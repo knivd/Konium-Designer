@@ -9,7 +9,7 @@ import { fetchable, handle as ai, likelyCost, resetModelCache, type AiEnv, type 
 import { StoreLogic, type Sql } from '../cloudflare/ai/src/store';
 import { handle as parts } from '../cloudflare/parts/src/handler';
 import { PartsStoreLogic } from '../cloudflare/parts/src/store';
-import { handle as library, type LibraryEnv } from '../cloudflare/library/src/handler';
+import { handle as library, type LibraryEnv, pinOf } from '../cloudflare/library/src/handler';
 import { LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { examplePart } from '../src/model/partExample';
 import { cleanRecord, forMessage, oneLine } from '../src/model/worldLibrary';
@@ -221,7 +221,7 @@ describe('the world parts library (26.200)', () => {
     const home = '203.0.113.50';
     const asked = await (await library(post('/signin', { email: 'ada@example.org' }, home), ENV, s2, fetchFn, T0)).json() as { ticket: string };
     const link = /confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(mails[0]!)!;
-    await library(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString() }), ENV, s2, fetchFn, T0 + 1000);
+    await library(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(ENV, link[1]!) }).toString() }), ENV, s2, fetchFn, T0 + 1000);
     expect((await library(post('/session', { ticket: asked.ticket }, home), ENV, s2, fetchFn, T0 + 2000)).status).toBe(200);
     const later = T0 + 5 * 3_600_000;
     for (let k = 0; k < 3; k++) expect(await (async () => (await library(post('/signin', { email: 'ada@example.org' }, `198.51.100.${k + 1}`), ENV, s2, fetchFn, later)).status)()).toBe(200);

@@ -50,6 +50,7 @@ export const CONTEXT: Record<string, string> = {
   'panel:fieldSolver': 'pcb-field',
   'panel:calculators': 'calculators',
   'panel:antennaAnalysis': 'pcb-antenna',
+  'panel:parts': 'lib-parts',
   'panel:liveSim': 'sch-live',
   'panel:liveScope': 'sch-live',
   'panel:scripts': 'scr-intro',

@@ -995,6 +995,9 @@ label.np-row > input { grid-column: 2 / span 2; }
 .cp-partnav { display: flex; gap: 4px; }
 .cp-partnav .btn { min-width: 0; width: 44px; padding: 0; }
 .cp-partno { white-space: nowrap; }
+/* (a part of a component of several: whether it keeps a footprint and parameters of its own, and which parts share them) */
+.cp-ownline { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cp-ownnote { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-vault { align-self: flex-end; display: inline-flex; gap: 6px; align-items: center; margin-top: -24px; }
 .cp-validate { display: flex; justify-content: flex-end; }
 .cp-loc { grid-template-columns: 120px 14px 1fr 14px 1fr; }
@@ -3158,6 +3161,24 @@ h4.dg-lib-head { cursor: default; }
 .pub-mail { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .pub-mail .btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; }
 .pub-form input[type='text'], .pub-form input[type='email'] { height: 24px; }
+/* (the steps to a published part, along one line: done, the one to do now, those to come) */
+.pub-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
+.pub-steps li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.pub-steps li + li::before { content: ''; flex: none; width: 12px; height: 1px; background: var(--line-strong); }
+.pub-step-n, .pub-n { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: 0; }
+.pub-steps li.now { color: var(--text); font-weight: 600; }
+.pub-steps li.now .pub-step-n { border-color: var(--sel-strong); background: var(--sel-strong); color: var(--sel-strong-text); }
+:root[data-theme='dark'] .pub-steps li.now .pub-step-n { border-color: var(--accent); background: var(--accent); color: #13201d; }
+.pub-steps li.done .pub-step-n { border-color: var(--ok); color: var(--ok); }
+.pub-steps li.stop { color: var(--err); font-weight: 600; }
+.pub-steps li.stop .pub-step-n { border-color: var(--err); color: var(--err); }
+.pubpart .kv-head h4 { display: flex; align-items: center; gap: 6px; }
+/* (what the Publish button waits for, said beside it) */
+.pub-why { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--text-dim); }
+/* (the code to type on the page behind the mailed link: large, under the waiting line) */
+.pub-pin { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: center; gap: 12px; padding: 4px 0 2px; }
+.pub-pin small { font-size: 11px; color: var(--text-dim); }
+.pub-pin b { font: 600 22px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
 .pub-who { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--text-dim); }
 .pub-wait { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--hover-line); border-radius: 6px; background: var(--hover); line-height: 1.35; overflow-wrap: anywhere; }
 .pub-spin { width: 12px; height: 12px; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: lp-spin 0.9s linear infinite; }
@@ -3235,7 +3256,14 @@ h4.dg-lib-head { cursor: default; }
 .parts-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .parts-checks li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; align-items: start; font-size: 11px; line-height: 1.35; }
 .parts-checks .icon { margin-top: 1px; }
-.btn.parts-place { align-self: stretch; height: 28px; }
+/* (placing a part and publishing it: one row, Place taking what width is left) */
+.parts-do { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.parts-do .btn { height: 28px; }
+/* (the second of the two: outlined, so that Place stays the one filled) */
+.btn.parts-cta.parts-publish { background: transparent; color: var(--sel-strong); }
+.btn.parts-cta.parts-publish:hover:not(:disabled) { background: color-mix(in srgb, var(--sel-strong) 10%, transparent); filter: none; }
+:root[data-theme='dark'] .btn.parts-cta.parts-publish { background: transparent; color: var(--accent); }
+:root[data-theme='dark'] .btn.parts-cta.parts-publish:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .parts-note { display: grid; grid-template-columns: 13px minmax(0, 1fr); gap: 6px; margin: auto 0 0; padding-top: 4px; font-size: 11px; line-height: 1.35; color: var(--text-faint); }
 .parts-note .icon { margin-top: 1px; }
 /* Plan, Place and Route: its stages as steps down a line, each with its state */

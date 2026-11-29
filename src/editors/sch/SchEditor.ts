@@ -15,6 +15,7 @@ import { SCH_GRIDS, mil, formatCoord, type Coord } from '../../core/units';
 import { Scene, css, rgba, type DrawGroup } from '../../render/Scene';
 import { hex4, type GridSpec } from '../../render/gl/Renderer';
 import { partSuffix, bagOf, DIR_VECTORS, isShown, schCoord, SCH_DEFAULTS, SR, SR_NAME, type SchDocument, type SchObject } from '../../model/sch';
+import { partsOf, shareParts, type PartInfo, type PartsCarried } from '../../model/schParts';
 import { specialResolver, type SpecialContext, type SpecialResolver } from '../../model/schSpecial';
 import { addRecords, removeObjects, replaceBags, setProps, uniqueId } from '../../model/schEdit';
 import { resetPastedDesignators } from '../../model/annotate';
@@ -42,6 +43,7 @@ import type { PropertyBag } from '../../formats/altium/props';
 import type { ToolPointer } from '../../core/tools';
 import type { Scope } from '../../core/commands';
 import { hexToRgb, settings, updateSettings } from '../../core/settings';
+import { Emitter } from '../../core/events';
 
 const DIR = DIR_VECTORS;
 
@@ -177,7 +179,27 @@ export class SchEditor extends Editor {
     // Hot spots as the document stands after each edit (never a tool's preview records)
     this.spots = electricalSpots(doc);
     this.undo.changed.on(() => { this.spots = electricalSpots(this.doc); });
+    // The parts of one component share its footprint and parameters (model/schParts.ts): the sheet's parts are noted as
+    // an edit opens, and as it closes what one part gained is carried to the others in the same step. What concerns
+    // the project's other sheets is told once the step is made.
+    this.undo.opening = () => { this.partsBefore = this.sharesParts() ? partsOf(this.doc) : null; };
+    this.undo.closing = (tx) => {
+      const before = this.partsBefore;
+      this.partsBefore = null;
+      if (!before) return;
+      const c = shareParts(this.doc, before, tx.add);
+      if (c.edits.length || c.joins.length) this.carried = c;
+    };
+    this.undo.changed.on(() => { const c = this.carried; this.carried = null; if (c) this.partsCarried.emit(c); });
   }
+
+  /** Told after an edit whose change to a component's part concerns the project's other sheets (and how many parts followed on this one). */
+  readonly partsCarried = new Emitter<PartsCarried>();
+  /** Set while another sheet's change is being made here: it is not carried on again. */
+  quietParts = false;
+  private partsBefore: PartInfo[] | null = null;
+  private carried: PartsCarried | null = null;
+  private sharesParts(): boolean { return settings.schSharePartProperties && !this.quietParts && !this.libraryMode; }
 
   /* ── net colours ── */
   /** View › Set Net Colors: a colour per net name on this sheet (for the session). */

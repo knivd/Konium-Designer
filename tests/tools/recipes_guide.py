@@ -633,6 +633,36 @@ def _(pg):
     return ".dlg.ai-builder"
 
 
+def parts_shelf(pg):
+    """The Parts panel with one part on the shelf: Konium Designer's example, under a maker's name the libraries take."""
+    demo_sch(pg, "Demo.SchDoc")
+    run(pg, "parts.panel", 700)
+    ev(pg, f"{K}.run('parts.example')", 900)
+    ev(pg, f"{K}.partMaker('KD-EX1833-SO8', 'Konium Demo Parts')", 500)
+    pg.locator(".parts-panel .parts-row").first.click()
+    pg.wait_for_timeout(400)
+
+
+@recipe("lib-parts")
+def _(pg):
+    parts_shelf(pg)
+    pg.wait_for_timeout(5000)   # (the line that says the part was added has gone)
+    return None
+
+
+@recipe("lib-parts-publish")
+def _(pg):
+    import json
+    # (the library's service is a stand-in here: it says that it is open and can mail sign-in links, and nothing is sent)
+    pg.route("https://konium.app/api/library/**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"ready": True, "signIn": True, "repo": "knivd/Konium-Library", "web": "https://github.com/knivd/Konium-Library", "licence": "CC0-1.0", "publishPerDay": 20, "parts": 0})))
+    parts_shelf(pg)
+    pg.locator(".parts-panel").get_by_role("button", name="Publish to the World Library").click()
+    pg.wait_for_selector(".dlg.pubpart .pub-steps", timeout=15000)
+    pg.wait_for_timeout(500)
+    return ".dlg.pubpart"
+
+
 @recipe("lib-database")
 def _(pg):
     demo_sch(pg, "Demo.DbLib")

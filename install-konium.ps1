@@ -10,7 +10,7 @@
     report  bug reports (konium-report): Email Routing, the address reports go to, a GitHub token
     vcs     version control (konium-vcs): the R2 bucket, salt
     library the world parts library (konium-library): a GitHub token for the parts' repository, its
-            secret. Not among the steps run by default: asked for by name (-Steps library)
+            secret
     check   every part tried from outside, as a user would
   It signs in to Cloudflare once (a browser window), deploys each Worker with its routes on
   konium.app, and sets each secret: the salts are made here and never shown; keys and the report
@@ -29,7 +29,7 @@
   .\install-konium.ps1 -Steps site,check
 #>
 param(
-  [string[]]$Steps = @('site', 'ai', 'parts', 'report', 'vcs', 'check'),
+  [string[]]$Steps = @('site', 'ai', 'parts', 'report', 'vcs', 'library', 'check'),
   [switch]$ReplaceKeys
 )
 
@@ -366,7 +366,7 @@ function StepVcs {
   Result 'Version control' 'Deployed' "konium.app/api/vcs, /api/git"
 }
 
-# The world parts library: asked for by name (-Steps library), since it opens with its release
+# The world parts library (among the default steps from 26.210, the library's release)
 function StepLibrary {
   Title 'World parts library (konium-library)'
   $toml = Get-Content (Join-Path (WorkerDir 'library') 'wrangler.toml') -Raw
@@ -387,8 +387,15 @@ function StepLibrary {
     Say "     only $repo; Contents: Read and write; nothing else"
   }
   if (-not (PutKey 'library' 'GITHUB_TOKEN' "the GitHub token for $repo")) { Result 'Parts library' 'Failed' 'token'; return }
-  $c = Fetch "https://$Domain/api/library/config"
-  $ready = $c.Code -eq 200 -and $c.Body -match '"ready"\s*:\s*true'
+  # A secret just set takes some seconds to reach Cloudflare's edge, and an answer asked for before then still says
+  # "not ready": the library is asked until it says ready, for half a minute at most
+  $c = $null; $ready = $false
+  foreach ($try in 1..8) {
+    $c = Fetch "https://$Domain/api/library/config"
+    $ready = $c.Code -eq 200 -and $c.Body -match '"ready"\s*:\s*true'
+    if ($ready) { break }
+    Start-Sleep -Seconds 4
+  }
   $mail = $c.Body -match '"signIn"\s*:\s*true'
   $pages = (Fetch "https://$Domain/parts").Code
   if ($ready -and $mail -and $pages -eq 200) { Good "The library answers: ready, sign-in by mail, its pages at $Domain/parts" }

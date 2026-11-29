@@ -21,7 +21,9 @@ import { SimModelDialog, newSimModel, type SimModelValue } from './SimModel';
 import { simModelAt, simModelBags } from '../../model/simModels';
 import { MODEL_KINDS } from '../../model/simKinds';
 import { modelFinder } from '../simRun';
-import { activeProject } from '../project';
+import { activeProject, projectSheets } from '../project';
+import { OWN_KEY, partsOf } from '../../model/schParts';
+import { settings } from '../../core/settings';
 import {
   COMPONENT_KINDS, ORIENTATIONS, componentKind, componentKindPatch, fmtCoord, hexOf, bgrOf, schProps, type SchCtx,
 } from '../../model/schProps';
@@ -79,6 +81,17 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
     return { index: o.index, name: b.get('MODELNAME') ?? '', type: MODEL_TYPES[raw] ?? raw, description: b.get('DESCRIPTION') ?? '', current: b.bool('ISCURRENT'), raw, useLib: b.bool('USECOMPONENTLIBRARY'), library: b.get('MODELDATAFILE0') ?? '' };
   });
   const partCount = Math.max(1, cb.int('PARTCOUNT', 2) - 1);
+  // The component's other parts on the project's sheets: they hold the same footprint and parameters, unless this part keeps its own
+  const [own, setOwn] = useState(cb.bool(OWN_KEY));
+  const [others] = useState<{ sharing: string[]; placed: number }>(() => {
+    const me = partsOf(doc).find((p) => p.index === index);
+    if (!me?.group || template) return { sharing: [], placed: 0 };
+    const p = activeProject();
+    const sheets = p ? projectSheets(p) : [{ name: docName, doc }];
+    const all = sheets.flatMap((s) => partsOf(s.name.toLowerCase() === docName.toLowerCase() ? doc : s.doc).filter((q) => q.group === me.group && q.unique !== me.unique && q.partId !== me.partId));
+    // (a part that keeps its own shares with nobody)
+    return { sharing: [...new Set(all.filter((q) => !q.own).map((q) => partLetter(q.partId)))].sort(), placed: all.length };
+  });
   const modes = Math.max(1, cb.int('DISPLAYMODECOUNT', 1));
 
   const [f, setF] = useState(() => ({
@@ -118,6 +131,7 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
     const flag = (k: string, on: boolean, was: boolean) => { if (on !== was) patch[k] = on ? 'T' : null; };
     flag('DESIGNATORLOCKED', f.desLocked, cb.bool('DESIGNATORLOCKED'));
     flag('PARTIDLOCKED', f.partLocked, cb.bool('PARTIDLOCKED'));
+    flag(OWN_KEY, own, cb.bool(OWN_KEY));
     flag('GRAPHICALLYLOCKED', f.locked, cb.bool('GRAPHICALLYLOCKED'));
     flag('OVERIDECOLORS', f.localColours, cb.bool('OVERIDECOLORS'));
     flag('SHOWHIDDENPINS', f.showPins, cb.bool('SHOWHIDDENPINS'));
@@ -318,6 +332,9 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
               </span>
               <span class="cp-partno">Part {f.part}/{partCount}</span>
               <label class="cp-check"><input type="checkbox" checked={f.partLocked} onChange={(e) => set({ partLocked: (e.target as HTMLInputElement).checked })} />Locked</label></div>
+            {partCount > 1 && !template && settings.schSharePartProperties && <div class="cp-row wide cp-own"><span />
+              <span class="cp-ownline"><label class="cp-check" title="Ticked: this part's comment, description, parameters and footprint are its own. Not ticked: they are the component's, the same in every part of it, and a change made here is made to the other parts."><input type="checkbox" checked={own} onChange={(e) => setOwn((e.target as HTMLInputElement).checked)} />Its own footprint and parameters</label>
+                <span class="cp-ownnote">{own ? 'Not shared with the other parts.' : others.sharing.length ? `Shared with ${others.sharing.length === 1 ? 'part' : 'parts'} ${others.sharing.join(', ')}.` : others.placed ? 'No other part shares them: each keeps its own.' : 'Shared with its other parts once they are placed.'}</span></span></div>}
             <div class="cp-row wide"><span class="dlg-label">Description</span><input type="text" value={f.description} onInput={(e) => set({ description: (e.target as HTMLInputElement).value })} /></div>
             <div class="cp-row"><span class="dlg-label">Unique Id</span><input type="text" value={f.uniqueId} onInput={(e) => set({ uniqueId: (e.target as HTMLInputElement).value })} />
               <button class="btn" onClick={() => set({ uniqueId: uniqueId() })}>Reset</button><span /></div>

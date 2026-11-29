@@ -298,9 +298,6 @@ export function PartsPanel() {
                 onClick={() => void refresh()}><Icon name="partsRefresh" /></button>}
               {lib && !lib.org && <button type="button" class="ex-icon-btn" aria-label="Review" title="Review it: say that it is right, that a board with it works, or what is wrong with it…"
                 onClick={() => showDialog(ReviewPartDialog, { part: sel })}><Icon name="partsReview" /></button>}
-              <button type="button" class="ex-icon-btn" aria-label={lib ? 'Publish Again' : 'Publish to the World Library'} disabled={!mayPublish}
-                title={lib?.org ? `Publish this copy again, to ${lib.org}'s library or to the world's…` : !mayPublish ? (lib!.status !== 'unverified' ? `In the world library as ${STATUS_NAMES[lib!.status]}: no longer changed by publishing again` : `In the world library, published by ${byOf(lib!)}: theirs to change`) : lib ? 'Publish this copy to the world library again, as its next revision…' : 'Publish to the world library, for everyone…'}
-                onClick={() => showDialog(PublishPartDialog, { part: sel })}><Icon name="partsPublish" /></button>
               <button type="button" class="ex-icon-btn" aria-label="Save as Integrated Library" title="Save as an integrated library, as the desktop software opens it…" onClick={() => void exportIntLib()}><Icon name="partsIntLib" /></button>
               <button type="button" class="ex-icon-btn" aria-label="Save as Part File" title="Save as a part file, for another Konium Designer to take in…" onClick={() => void exportFile()}><Icon name="partsFileOut" /></button>
               <button type="button" class="ex-icon-btn parts-del" aria-label="Remove" title="Take it off your shelf" onClick={() => { removePart(r.mpn); setOpen(null); notify(`${r.mpn} taken off your shelf`); }}><Icon name="partsRemove" /></button>
@@ -325,7 +322,13 @@ export function PartsPanel() {
             {(checksOf.get(sel) ?? []).map((c, i) => <li key={i} class={`pm-${c.level}`}><Icon name={c.level === 'note' ? 'partsOk' : 'warn'} size={14} /><span>{c.text}</span></li>)}
             <Problems entry={lib} />
           </ul>
-          <button type="button" class="btn default parts-cta parts-place" disabled={!sch} title={sch ? 'The part follows the cursor in the schematic in front' : 'Bring a schematic in front to place it'} onClick={place}><Icon name="partsPlace" />Place</button>
+          {/* Placing it and giving it to the library: the two things done with a part, as buttons that say so */}
+          <div class="parts-do">
+            <button type="button" class="btn default parts-cta parts-place" disabled={!sch} title={sch ? 'The part follows the cursor in the schematic in front' : 'Bring a schematic in front to place it'} onClick={place}><Icon name="partsPlace" />Place</button>
+            <button type="button" class="btn parts-cta parts-publish" aria-label={lib ? 'Publish Again' : 'Publish to the World Library'} disabled={!mayPublish}
+              title={lib?.org ? `Publish this copy again, to ${lib.org}'s library or to the world's…` : !mayPublish ? (lib!.status !== 'unverified' ? `In the world library as ${STATUS_NAMES[lib!.status]}: no longer changed by publishing again` : `In the world library, published by ${byOf(lib!)}: theirs to change`) : lib ? 'Publish this copy to the world library again, as its next revision…' : 'Publish to the world library, for everyone…'}
+              onClick={() => showDialog(PublishPartDialog, { part: sel })}><Icon name="partsPublish" />{lib ? 'Publish Again…' : 'Publish…'}</button>
+          </div>
         </div>
       )}
 

@@ -4,7 +4,7 @@
  * the real ones can't be reached from the tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handle } from '../cloudflare/library/src/handler';
+import { handle, pinOf } from '../cloudflare/library/src/handler';
 import { LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { ENV, T0, sqlite, world } from './helpers/libraryWorld';
 import { examplePart } from '../src/model/partExample';
@@ -18,7 +18,8 @@ import {
   LibraryError, askSignIn, findInLibrary, keptSession, libraryConfig, publishPart, publishProblems, resetLibraryConfig, sessionFor, signOut, whoAmI,
 } from '../src/platform/libraryService';
 
-const PART = examplePart('26.201');
+// (the example as it comes is refused by the libraries from 26.210: this is the example under another maker's name)
+const PART = ((p) => ({ ...p, record: { ...p.record, maker: 'Konium Test Parts' } }))(examplePart('26.201'));
 const KEY = partKey(PART.record.mpn);
 
 /** The service as the app reaches it: every request the client makes goes to the service's own code. */
@@ -34,7 +35,7 @@ function service(ip = '203.0.113.7') {
   /** The person with the mail: the link opened and confirmed. */
   const confirm = async () => {
     const link = /https:\/\/konium\.app\/api\/library\/confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails.at(-1)!.text)!;
-    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), ENV, store, w.fetchFn, clock.now);
+    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(ENV, link[1]!) }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), ENV, store, w.fetchFn, clock.now);
   };
   /** A whole sign-in as the app does it. */
   const signIn = async (email: string) => {
@@ -194,7 +195,8 @@ describe('the world parts library from the app (26.201)', () => {
     expect(row.sends).toMatch(/the part number.*your email address.*never published.*of the datasheet only its link and its fingerprint.*Nothing of your designs/);
     // (outside a browser every feature is on, so the row shows here; in the program it shows from the feature's release on)
     expect(shownConnections()).toContain(row);
-    expect(FEATURES.partsLibrary.stage).toBeGreaterThan(STAGE);
+    // (planned until 26.210, the library's release)
+    expect(FEATURES.partsLibrary.stage).toBeLessThanOrEqual(STAGE);
   });
 });
 

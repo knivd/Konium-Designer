@@ -141,6 +141,8 @@ export interface Settings {
   schPortDirection: boolean;
   schUnconnectedLeftToRight: boolean;
   schDragOrthogonal: boolean;
+  /** The parts of one component (U1A, U1B …) share its footprint and parameters: an edit of one is carried to the others. */
+  schSharePartProperties: boolean;
   schClipNoErc: boolean;
   schClipParameterSets: boolean;
   schClipNotes: boolean;
@@ -625,7 +627,7 @@ export const DEFAULTS: Settings = {
   projShowStatus: true, projShowPosition: false, projShowStructure: true, projSort: 'project', projAscending: true, projExpand: 'source', projSingleClick: 'activate',
   libraryPath: 'project',
   schBreakAtAutoJunctions: true, schOptimizeWires: true, schComponentsCutWires: false, schInPlaceEditing: true, schConvertCrossJunctions: true,
-  schDisplayCrossOvers: false, schSheetEntryDirection: true, schPortDirection: true, schUnconnectedLeftToRight: false, schDragOrthogonal: false,
+  schDisplayCrossOvers: false, schSheetEntryDirection: true, schPortDirection: true, schUnconnectedLeftToRight: false, schDragOrthogonal: false, schSharePartProperties: true,
   schClipNoErc: true, schClipParameterSets: true, schClipNotes: true, schSuffix: 'alpha', schIncPrimary: 1, schIncSecondary: 1, schRemoveLeadingZeroes: false,
   schFilterScope: 'current', schDefaultSheet: 'A4',
   schClipboardReference: true, schTemplateToClipboard: false, schGrabCentre: false, schGrabHotSpot: true, schAutoZoom: true, schSingleNegation: false,

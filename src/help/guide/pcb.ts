@@ -21,7 +21,7 @@ export const PCB: Chapter = {
           ['**View › 2D Layout Mode**', '2', 'The normal editing view.'],
           ['**View › 3D Layout Mode**', '3', 'The board in 3D, for looking only. See [3D view and STEP export](#pcb-3d).'],
         ], head: ['Command', 'Key', 'What you get'] },
-        { p: "Pan with the right or middle mouse button held down; zoom with Ctrl+wheel, Page Up and Page Down (the wheel alone scrolls). A right-click without a drag opens the right-click menu for what is under the cursor, and a double-click opens an object's properties dialog. More on moving round a document is in [the window](#gs-window)." },
+        { p: "Pan with the right mouse button held down; zoom with Ctrl+wheel, Page Up and Page Down, or by holding the wheel down and moving the mouse forward or back (the wheel alone scrolls). A right-click without a drag opens the right-click menu for what is under the cursor, and a double-click opens an object's properties dialog. More on moving round a document is in [the window](#gs-window)." },
         { p: 'Single keys open small menus at the cursor, and the letters in a menu pick its items, so you can run most commands from the keyboard. For example P, C is **Place › Component...** and U, T is **Route › Interactive Routing**.' },
         { table: [
           ['S', 'Select', 'X', 'DeSelect'],
@@ -857,6 +857,7 @@ export const PCB: Chapter = {
           ['Shift+right-drag', 'Turn the board'],
           ['Right-drag', 'Pan'],
           ['Ctrl+wheel', 'Zoom at the cursor'],
+          ['Hold the wheel down and move the mouse, or Ctrl+right-drag, or the right button with the left pressed after it', 'Zoom: forward zooms in, back zooms out'],
           ['0', 'Look down on the board'],
           ['9', 'Look down, turned 90 degrees'],
           ['8', 'An angled view'],

@@ -71,13 +71,22 @@ export function PublishPartDialog({ part }: { part: PartPackage }) {
   const off = !mayConnect('library');
   const ready = config !== 'asking' && !!config?.ready;
   const can = ready && !!session && (agreed || toCompany) && !problems.length && !busy;
-  const why = !session ? 'Sign in first' : problems.length ? 'The part has something to put right first' : !agreed && !toCompany ? 'Tick the agreement first' : '';
+  // The steps to a published part, in the order they are done: the first not done is the one to do now, and what
+  // the Publish button waits for is said beside it
+  const steps: { name: string; done: boolean; stop?: boolean }[] = [
+    { name: problems.length ? 'Put the part right' : 'The part is sound', done: !problems.length, stop: problems.length > 0 },
+    { name: session ? 'Signed in' : 'Sign in', done: !!session },
+    ...(toCompany ? [] : [{ name: agreed ? 'Given to the public domain' : 'Give it to the public domain', done: agreed }]),
+    { name: 'Publish', done: false },
+  ];
+  const now = steps.findIndex((s) => !s.done);
+  const why = problems.length ? 'First put right what step 1 lists' : !session ? 'Next: sign in (step 2)' : !agreed && !toCompany ? 'Next: tick the agreement (step 3)' : '';
   const repo = ready ? webLink(config.web) : '';
 
   return (
     <Dialog title={toCompany ? `Publish to ${company}'s Library` : 'Publish to the World Library'} width={540} onClose={closeDialog} class="pubpart"
       footer={done ? <><span class="spacer" /><button class="btn default" onClick={closeDialog}>Close</button></> : <>
-        {repo && !toCompany && <a class="parts-link" href={repo} target="_blank" rel="noopener noreferrer">The library's repository<Icon name="partsLink" size={12} /></a>}
+        {ready && !off && !can && why && busy !== 'publish' && <span class="pub-why"><Icon name="chevronRight" size={12} />{why}</span>}
         <span class="spacer" />
         <button class="btn default kv-cta" disabled={!can} title={why} onClick={() => void publish()}><Icon name="partsPublish" />{busy === 'publish' ? 'Publishing...' : 'Publish'}</button>
         <button class="btn" disabled={busy === 'publish'} onClick={closeDialog}>Cancel</button>
@@ -107,6 +116,10 @@ export function PublishPartDialog({ part }: { part: PartPackage }) {
           {config ? 'The Konium service has not been given its library yet. Your part stays on your shelf, and goes out as a part file meanwhile.' : 'Either there is no connection, or the service is not there. Your part stays on your shelf, and goes out as a part file meanwhile.'}
         </EmptyState>
       ) : (<>
+        <ol class="pub-steps" aria-label="The steps to a published part">
+          {steps.map((s, i) => <li key={i} class={s.done ? 'done' : s.stop ? 'stop' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}>
+            <span class="pub-step-n">{s.done ? <Icon name="partsOk" size={11} /> : i + 1}</span><span>{s.name}</span></li>)}
+        </ol>
         {member && (<>
           <div class="kv-head"><h4>Where it goes</h4></div>
           <div class="rev-choices" role="radiogroup" aria-label="Where it goes">
@@ -120,7 +133,7 @@ export function PublishPartDialog({ part }: { part: PartPackage }) {
             </label>
           </div>
         </>)}
-        <div class="kv-head"><h4>What goes</h4></div>
+        <div class="kv-head"><h4><span class="pub-n">1</span>What goes</h4></div>
         <ul class="pub-goes">
           <li><Icon name="partsFileOut" /><span>Its record<small>the part number, maker, description, package and {r.pins.length} pins</small></span><em>{size(recordSize)}</em></li>
           <li><Icon name="partsSymbol" /><span>Its symbol<small>{r.symbol}</small></span><em>{size(part.schlib.byteLength)}</em></li>
@@ -134,7 +147,7 @@ export function PublishPartDialog({ part }: { part: PartPackage }) {
           <ul class="parts-checks">{problems.map((t, i) => <li key={i} class="pm-error"><Icon name="warn" size={14} /><span>{t}</span></li>)}</ul>
         </>)}
 
-        <div class="kv-head"><h4>Who publishes</h4>
+        <div class="kv-head"><h4><span class="pub-n">2</span>Who publishes</h4>
           <span class="kv-tools"><SignOutTool disabled={!!busy} onOut={() => setError(null)} /></span>
         </div>
         <div class="pub-form">
@@ -143,13 +156,17 @@ export function PublishPartDialog({ part }: { part: PartPackage }) {
           <input id="pub-name" type="text" value={name} maxLength={40} placeholder={session ? `your number, ${session.user.id}` : 'your contributor number'} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </div>
         <p class="kp-note"><Icon name="partsMail" size={13} /><span>{config.signIn
-          ? 'No password: a link is mailed to you. The address is kept by the library to sign you in and to reach you about your parts, and is never published. Beside your parts stands the name above, or your number alone.'
+          ? 'No password: a link is mailed to you, and this window shows a code to type on the page the link opens. The address is kept by the library to sign you in and to reach you about your parts, and is never published. Beside your parts stands the name above, or your number alone.'
           : 'The library can\'t mail sign-in links yet: publishing opens when it can.'}</span></p>
 
+        {!toCompany && <div class="kv-head"><h4><span class="pub-n">3</span>The agreement</h4></div>}
         {!toCompany && <label class="pub-agree">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed((e.target as HTMLInputElement).checked)} />
           <span>I made this part, or may give it away, and I give it to the public domain under <a class="parts-link" href={LICENCE_URL} target="_blank" rel="noopener noreferrer">{LICENCE_NAME}<Icon name="partsLink" size={12} /></a>: anyone may use it, change it and pass it on, for any purpose, and that can't be taken back.</span>
         </label>}
+        <p class="kp-note"><Icon name="partsWorld" size={13} /><span>{toCompany
+          ? `Once published, ${company}'s members who look its number up get it, and nobody else does.`
+          : <>Once published, anyone who looks its number up gets it, marked Unverified. Two other people who compare it with its datasheet and find it right make it Confirmed, and a board built with it that works makes it Proven. You can publish it again, put right, until it is Confirmed.{repo && <> <a class="parts-link" href={repo} target="_blank" rel="noopener noreferrer">The library's repository<Icon name="partsLink" size={12} /></a></>}</>}</span></p>
         {error && <div class="pub-error" role="alert"><p>{error.text}{/[.:!?]$/.test(error.text) ? '' : '.'}</p>{error.list.length > 0 && <ul>{error.list.map((t, i) => <li key={i}>{t}</li>)}</ul>}</div>}
       </>)}
     </Dialog>

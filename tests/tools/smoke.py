@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.209 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.209" in first and more == "Earlier releases (32)" and rels_all == 35 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 71
+    check(f"Help › What's New: the Home page's feature log — 26.210 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.210" in first and more == "Earlier releases (33)" and rels_all == 36 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 73
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -3685,7 +3685,7 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('help.about')"); page.wait_for_timeout(300)
     about_rows = page.locator(".about-net tbody tr").count()
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 16)
+    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 17)   # (17 from 26.210: the world parts library's connection is in the release)
     check(f"Release stage (R8, 26.146): nothing in File › New greyed as planned ({planned}, {tags} tags); Diagram, Draftsman, Multi-board Schematic, Enclosure and Requirements on; File › New › Enclosure and › Requirements make one each ({enc_tabs}, {req_tabs}); the Requirements panel opens ({req_panel})",
           planned == [] and tags == 0 and "planned" not in diagram_cls and "planned" not in enc_cls and "planned" not in req_cls
           and "planned" not in draftsman and "planned" not in mbs and "planned feature" not in toast.lower() and enc_tabs >= 1 and enc_view >= 1
@@ -7102,7 +7102,9 @@ with sync_playwright() as p:
           "Your shelf is empty" in empty and "kept in this browser only" in empty and len(rows) == 1 and "KD-EX1833-SO8" in rows[0] and "Konium (example) · SO-8 · 8 pins" in rows[0]
           and len(shelf) == 1 and shelf[0]["package"]["footprint"] == "SOIC127P600X175-8N" and "SOIC127P600X175-8N" in detail and "pads by IPC-7351B" in detail and "Every one of its 8 pins has its pad, and every pad its pin" in detail
           and "It doesn't say which datasheet it was read from" in detail and count.inner_text() == "1" and "My Parts.SchLib" in (count.get_attribute("title") or "")
-          and tools == ["Company Library", "Add a Part File", "Add the Example Part", "Publish to the World Library", "Save as Integrated Library", "Save as Part File", "Remove"] and pp.locator(".parts-row .parts-mark.pm-warning").count() == 1)
+          and tools == ["Company Library", "Add a Part File", "Add the Example Part", "Save as Integrated Library", "Save as Part File", "Remove"] and pp.locator(".parts-row .parts-mark.pm-warning").count() == 1
+          # (26.210: publishing is a button that says so, beside Place, and no longer an icon among the card's)
+          and pp.locator(".parts-do .btn").all_inner_texts() == ["Place", "Publish…"] and pp.locator(".parts-do .parts-publish").get_attribute("aria-label") == "Publish to the World Library")
     # Placed in the schematic in front from the shelf's library, with what a bill of materials reads from it
     comps = "window.konium.state.active.value.doc.records.filter((r) => r.bag.get('RECORD') === '1').length"
     n0 = pg.evaluate(comps)
@@ -7175,7 +7177,7 @@ with sync_playwright() as p:
           by_package == 1 and found.startswith("KD-EX1833-SO8") and "AB123D is not on your shelf." in missing and none_shown == 1 and typed == "AB123D" and pjobs == ["datasheet", "fetch"] and "2 pages" in file_line and ready == 1)
     aib.locator(".btn", has_text="Close").click(); pg.wait_for_timeout(200)
     pg.unroute("https://konium.app/api/ai/**")
-    # In the release itself (no features=all) the parts library is planned
+    # In the release itself (no features=all) the parts library is on (planned until 26.210, the library's release)
     pg.evaluate("window.konium.prefs.set({ aiMode: 'off' })")
     pg.goto(URL.replace("&features=all", "")); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1200)
     pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
@@ -7183,8 +7185,11 @@ with sync_playwright() as p:
     pg.locator(".menubar-item", has_text="Tools").first.click(); pg.wait_for_timeout(200)
     item = pg.locator(".menu-popup .menu-item", has_text="Parts...")
     cls = (item.first.get_attribute("class") or "") if item.count() else "missing"
-    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
-    check(f"…planned until its release: with no features=all Tools › Parts is shown as planned ({cls})", "planned" in cls)
+    if item.count(): item.first.click()
+    else: pg.keyboard.press("Escape")
+    pg.wait_for_timeout(600)
+    in_release = pg.locator(".parts-panel").count()
+    check(f"…in the release from 26.210 (R21): with no features=all Tools › Parts is not shown as planned ({cls!r}), and it opens the Parts panel ({in_release})", cls != "missing" and "planned" not in cls and in_release == 1)
     c.close()
 
     # 26.199: single layer mode in the 3D view; the dark theme's icons; Konium's own panels in one style
@@ -7412,7 +7417,7 @@ with sync_playwright() as p:
             if not m.group(2): return J({"found": True, "entry": part["entry"], "commit": part["commit"]} if part else {"found": False})
             if not part or m.group(3) != part["commit"]: return J({"error": "That file isn't in the library"}, 404)
             return route.fulfill(status=200, content_type="application/json" if m.group(2) == "part.json" else "application/octet-stream", body=part["files"][m.group(2)])
-        if path == "/signin": lib["mail"] = json.loads(rq.post_data)["email"]; return J({"ticket": "ab" * 16, "minutes": 15})
+        if path == "/signin": lib["mail"] = json.loads(rq.post_data)["email"]; return J({"ticket": "ab" * 16, "minutes": 15, "pin": "4821"})
         if path == "/session": return J({"token": LIB_TOKEN, "until": int(LIB_TOKEN.split(".")[1]), "user": LIB_USER})
         if rq.headers.get("authorization") != "Bearer " + LIB_TOKEN: return J({"error": "Sign in to the parts library first"}, 401)
         if path == "/me": return J({"user": LIB_USER})
@@ -7507,6 +7512,18 @@ with sync_playwright() as p:
     card0 = pp.locator(".parts-card").inner_text()
     note = pp.locator(".parts-note").inner_text()
     asked0 = list(lib["calls"])
+    # 26.210: the example as it comes is no part that exists, and the libraries refuse it: the window says so and Publish stays shut
+    pp.get_by_role("button", name="Publish to the World Library").click()
+    exw = pg.locator(".dlg.pubpart")
+    exw.locator(".pub-goes").wait_for(timeout=10000); pg.wait_for_timeout(200)
+    ex_first = exw.locator(".pub-steps li").first
+    ex_says = exw.locator(".parts-checks .pm-error").all_inner_texts()
+    ex_why = exw.locator(".dlg-foot .pub-why").inner_text()
+    check(f"The example part and the library (26.210): its Publish window puts the part first among the steps ('{ex_first.inner_text().split(chr(10))[-1]}', {ex_first.get_attribute('class')}), says why under To put right first ({ex_says}), and Publish stays shut ('{ex_why}')",
+          "stop" in (ex_first.get_attribute("class") or "") and ex_first.inner_text().split("\n")[-1] == "Put the part right" and len(ex_says) == 1 and "example part" in ex_says[0] and "does not take it" in ex_says[0]
+          and exw.locator(".dlg-foot .btn", has_text="Publish").is_disabled() and ex_why == "First put right what step 1 lists")
+    exw.locator(".dlg-foot .btn", has_text="Cancel").click(); pg.wait_for_timeout(300)
+    pg.evaluate("window.konium.partMaker('KD-EX1833-SO8', 'Konium Test Parts')"); pg.wait_for_timeout(300)   # (the same part under a maker's name the libraries take)
     # The window: what goes and what does not, and nothing but the service's own word asked for by opening it
     pp.get_by_role("button", name="Publish to the World Library").click()
     pub = pg.locator(".dlg.pubpart")
@@ -7518,13 +7535,17 @@ with sync_playwright() as p:
     check(f"World library (26.201): a part of the shelf says 'On your shelf only'; nothing is asked of the library before a press ({asked0}); Publish to the World Library opens a window that asks only whether the library is there ({lib['calls']}) and says what goes ({[g.splitlines()[0] for g in goes]}), that nothing of the designs does, and where the address is kept; Publish waits for a sign-in ('{go.get_attribute('title')}')",
           "On your shelf only" in card0 and "not published" in card0 and "goes to the world library when you publish it" in note and asked0 == [] and lib["calls"] == ["GET /config"]
           and [g.splitlines()[0] for g in goes] == ["Its record", "Its symbol", "Its footprint, with its 3D body", "Its datasheet's link and fingerprint"] and all(re.search(r"\d (KB|bytes)$", g) for g in goes[:3])
-          and "Nothing of your designs goes" in said and "never published" in said and "CC0 1.0 Universal" in said and go.is_disabled() and go.get_attribute("title") == "Sign in first"
-          and pub.locator(".dlg-foot a", has_text="The library's repository").get_attribute("href") == "https://github.com/o/parts")
+          and "Nothing of your designs goes" in said and "never published" in said and "CC0 1.0 Universal" in said and go.is_disabled() and go.get_attribute("title") == "Next: sign in (step 2)"
+          and pub.locator("a", has_text="The library's repository").get_attribute("href") == "https://github.com/o/parts"
+          # (26.210: the steps along the top, the one to do now marked, and what Publish waits for said beside it)
+          and [x.strip() for x in pub.locator(".pub-steps li").all_inner_texts()] == ["The part is sound", "2\nSign in", "3\nGive it to the public domain", "4\nPublish"]
+          and pub.locator(".pub-steps li.now").inner_text().split("\n")[-1] == "Sign in" and pub.locator(".dlg-foot .pub-why").inner_text() == "Next: sign in (step 2)")
     # Signing in: the link is asked for, the window waits and carries on by itself once it is confirmed
     pub.locator("#pub-email").fill("Ada@Example.org")
     pub.locator(".btn", has_text="Send the Link").click()
     pub.locator(".pub-wait").wait_for(timeout=5000)
     waiting = pub.locator(".pub-wait").inner_text()
+    pin_shown = pub.locator(".pub-wait .pub-pin b").inner_text() if pub.locator(".pub-wait .pub-pin b").count() else ""
     shot(pg, "201-waiting.png")
     pub.locator(".pub-who").wait_for(timeout=10000)
     who = pub.locator(".pub-who").inner_text()
@@ -7541,8 +7562,8 @@ with sync_playwright() as p:
     shot(pg, "201-published.png")
     sent = lib["sent"]
     check(f"…signing in: a link is asked for the address typed ('{lib['mail']}'), the window waits ('{waiting[:60]}…') and carries on once it is confirmed ('{who}'); Publish then waits for the agreement ('{still}'), and with it sends the two libraries and then the record ({lib['calls'][n_before:]}), signed, with the licence ({sent.get('licence')}), the name to show ({sent.get('name')}) and nothing but a record's fields ({sorted(sent.get('record', {}).keys())}); '{done.splitlines()[0]}'",
-          lib["mail"] == "ada@example.org" and "A link is on its way to ada@example.org" in waiting and "within 15 minutes" in waiting and "ada@example.org" in who and "contributor k-0123abcd" in who
-          and still == "Tick the agreement first" and ready and lib["calls"][n_before:] == ["POST /blob?kind=symbol", "POST /blob?kind=footprint", "POST /publish"] and all(a == "Bearer " + LIB_TOKEN for a in lib["auth"][n_before:])
+          lib["mail"] == "ada@example.org" and "A link is on its way to ada@example.org" in waiting and "within 15 minutes" in waiting and "type the code below" in waiting and pin_shown == "4821" and "ada@example.org" in who and "contributor k-0123abcd" in who
+          and still == "Next: tick the agreement (step 3)" and ready and lib["calls"][n_before:] == ["POST /blob?kind=symbol", "POST /blob?kind=footprint", "POST /publish"] and all(a == "Bearer " + LIB_TOKEN for a in lib["auth"][n_before:])
           and sent.get("licence") == "CC0-1.0" and sent.get("name") == "Ada L." and re.fullmatch(r"26\.\d+", sent.get("app", "")) is not None
           and sorted(sent["record"].keys()) == ["datasheet", "description", "device", "format", "made", "maker", "mpn", "package", "pins", "symbol"]
           and "KD-EX1833-SO8 is in the world library" in done and "Unverified" in done and link == "https://github.com/o/parts/tree/main/parts/KD/KDEX1833SO8")
@@ -7572,7 +7593,7 @@ with sync_playwright() as p:
           kept_note is not None and kept_note["status"] == "unverified" and kept_note["name"] == "Ada L." and kept_note["by"] == "k-0123abcd" and "In the world library" in card1 and "published by Ada L." in card1 and "CC0 1.0 Universal" in card1
           and mark == "In the world library: Unverified" and again == 1 and "kd-ex1833 so8 is not on your shelf." in callout and "sends this part number" in callout and pp.get_by_role("button", name="Build It").count() == 0
           and looked == ["GET /part/KDEX1833SO8"] + [f"GET /part/KDEX1833SO8/{n}?c={commit}" for n in ("part.json", "symbol.SchLib", "footprint.PcbLib")] and all(a == "" for a in lib["auth"][n_before:n_before + 4])
-          and "Unverified" in found and "published by Ada L." in found and "Konium (example)" in found and "Every one of its 8 pins has its pad, and every pad its pin" in found and (chip or "").startswith("Unverified: as its author published it")
+          and "Unverified" in found and "published by Ada L." in found and "Konium Test Parts" in found and "Every one of its 8 pins has its pad, and every pad its pin" in found and (chip or "").startswith("Unverified: as its author published it")
           and [p["mpn"] for p in back] == ["KD-EX1833-SO8"] and back[0]["library"] == kept_note and back[0]["pins"] == sent["record"]["pins"] and "In the world library" in card2)
     # A number the library has not: built instead. The sign-in is kept in this browser until Sign Out. With network activity off the library is not offered at all
     pp.get_by_label("Part number").fill("AB123D"); pg.wait_for_timeout(300)
@@ -7601,7 +7622,7 @@ with sync_playwright() as p:
     check(f"…a number the library has not ('{none.splitlines()[0]}') is offered to the Component Builder. The sign-in is kept in this browser ({kept_session and kept_session['user']['id']}; the window opens signed in, the name there: '{name_again}') until Sign Out (the address is asked for again: {out_field}; kept: '{out_kept}'). With network activity off the library is not offered ('{off.splitlines()[-1]}') and nothing is asked ({lib['calls'][n_before:]})",
           "AB123D is not in the world library yet." in none and "Publish it afterwards" in none and kept_session is not None and kept_session["token"] == LIB_TOKEN and kept_session["user"]["id"] == "k-0123abcd" and name_again == "Ada L."
           and out_field == 1 and out_kept == "" and "ZZ9999 is not on your shelf." in off and "Look in the World Library" not in off and off.rstrip().endswith("Build It") and lib["calls"][n_before:] == [])
-    # In the release itself the connection is not in the list (the feature is planned); with every feature on it is
+    # The connection is in the list, in the release itself too (from 26.210, the library's release; it was there with every feature on only)
     pg.evaluate("window.konium.prefs.set({ offline: false })")
     pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1000)
     pg.evaluate("window.konium.run('help.about')"); pg.wait_for_timeout(600)
@@ -7610,8 +7631,8 @@ with sync_playwright() as p:
     pg.evaluate("window.konium.run('help.about')"); pg.wait_for_timeout(600)
     rows_rel = pg.locator(".about-net tbody tr").all_inner_texts()
     lib_row = next((r for r in rows_all if r.startswith("World parts library")), "")
-    check(f"…About's list of connections: with every feature on, {len(rows_all)} rows, the world library's among them ('{lib_row[:70]}…'); in the release itself {len(rows_rel)}, without it",
-          len(rows_all) == 17 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 16 and not any(r.startswith("World parts library") for r in rows_rel))
+    check(f"…About's list of connections: with every feature on, {len(rows_all)} rows, the world library's among them ('{lib_row[:70]}…'); in the release itself {len(rows_rel)}, with it too",
+          len(rows_all) == 17 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 17 and any(r.startswith("World parts library") for r in rows_rel))
     c.close()
 
     # 26.203 (R21, step 3, planned): approval. A part of the library reviewed from the shelf (it is right; a board with it works; something is
@@ -7629,6 +7650,7 @@ with sync_playwright() as p:
     if pin.count(): pin.first.click(); pg.wait_for_timeout(500)
     pp = pg.locator(".parts-panel")
     pp.locator(".btn", has_text="Add the Example Part").click(); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.partMaker('KD-EX1833-SO8', 'Konium Test Parts')"); pg.wait_for_timeout(300)   # (26.210: the example as it comes is refused by the libraries)
     tools0 = pp.locator(".parts-card .parts-tools .ex-icon-btn").evaluate_all("(els) => els.map((e) => e.getAttribute('aria-label'))")
     # Ada publishes it (as in 26.201)
     pp.get_by_role("button", name="Publish to the World Library").click()
@@ -7670,7 +7692,7 @@ with sync_playwright() as p:
     rev.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(300)
     card2 = pp.locator(".parts-card").inner_text()
     check(f"Approval (26.203): a published part's card has {tools1} (before: {tools0}). Review lays out its {len(pins) - 1} pins to compare and offers three words; to its author only a board that works ({[(o[0], o[1]) for o in own]}). Somebody else, signed in, may say all three ({other}); Send waits for a choice ('{why0}'), then sends the word for that revision with the name to show ({said1}); '{done1.splitlines()[0]}' and the shelf's card says '{[l for l in card2.splitlines() if 'checks' in l]}'",
-          tools0 == ["Publish to the World Library", "Save as Integrated Library", "Save as Part File", "Remove"] and tools1 == ["Check the World Library", "Review", "Publish Again", "Save as Integrated Library", "Save as Part File", "Remove"]
+          tools0 == ["Save as Integrated Library", "Save as Part File", "Remove"] and tools1 == ["Check the World Library", "Review", "Save as Integrated Library", "Save as Part File", "Remove"]
           and "0 of 2 checks" in card1 and len(pins) == 9 and pins[0].split() == ["Pin", "Name", "Kind"] and "what to compare with the datasheet" in said0.lower() and "never your address" in said0
           and [(o[0], o[1]) for o in own] == [("It is right", True), ("A board with it works", False), ("Something is wrong with it", True)] and "somebody else's check" in own[0][2] and "publish it again" in own[2][2]
           and other == [False, False, False] and why0 == "Choose what you have to say" and lib["calls"][n_before:] == ["POST /check"]
@@ -7754,6 +7776,7 @@ with sync_playwright() as p:
     if pin.count(): pin.first.click(); pg.wait_for_timeout(500)
     pp = pg.locator(".parts-panel")
     pp.locator(".btn", has_text="Add the Example Part").click(); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.partMaker('KD-EX1833-SO8', 'Konium Test Parts')"); pg.wait_for_timeout(300)   # (26.210: the example as it comes is refused by the libraries)
     pp.get_by_role("button", name="Company Library").click()
     org = pg.locator(".dlg.orgpart")
     org.locator("#pub-email").wait_for(timeout=10000)
@@ -7814,9 +7837,9 @@ with sync_playwright() as p:
     kept_toast = pg.locator(".toast").last.inner_text() if pg.locator(".toast").count() else ""
     back = pg.evaluate("window.konium.parts().map((p) => [p.mpn, p.library.org, p.library.licence, p.library.revision])")
     check(f"…Publish offers {where}; for the world it waits for the agreement ({agree0}, '{why0}'), for the company there is none to give ({agree1}; ready: {can1}). Sent: {went} with {sorted(sent.keys())} (no licence: it is given to nobody); '{done.splitlines()[0]}'. The card says '{[l for l in card.splitlines() if 'library' in l][:2]}' with {tools}; its row's mark: '{mark}'. Looked up ('{callout.splitlines()[-2][:80]}…'): {looked}, found as '{[l for l in found.splitlines() if 'library' in l][:1]}', kept ({back})",
-          where == ["The world library", "example.com's library"] and agree0 == 1 and why0 == "Tick the agreement first" and agree1 == 0 and can1 and went == ["POST /org/publish"]
+          where == ["The world library", "example.com's library"] and agree0 == 1 and why0 == "Next: tick the agreement (step 3)" and agree1 == 0 and can1 and went == ["POST /org/publish"]
           and sorted(sent.keys()) == ["app", "domain", "footprint", "name", "record", "symbol"] and sent["domain"] == "example.com" and sent["symbol"] == "0M8R4KGxGuE" and "KD-EX1833-SO8 is in example.com's library" in done and "nobody else does" in done
-          and "In example.com's library" in card and "Company" in card and "given to nobody else" in card and tools == ["Publish Again", "Save as Integrated Library", "Save as Part File", "Remove"] and mark == "In example.com's library"
+          and "In example.com's library" in card and "Company" in card and "given to nobody else" in card and tools == ["Save as Integrated Library", "Save as Part File", "Remove"] and mark == "In example.com's library"
           and "example.com's library and the world library" in callout
           and looked == ["GET /org/part/KDEX1833SO8?domain=example.com"] + [f"GET /org/part/KDEX1833SO8/{n}?domain=example.com" for n in ("part.json", "symbol.SchLib", "footprint.PcbLib")]
           and "In example.com's library" in found and "Company" in found and back == [["KD-EX1833-SO8", "example.com", "private", 1]] and kept_toast == "KD-EX1833-SO8 added to your shelf from example.com's library")
@@ -7937,6 +7960,7 @@ with sync_playwright() as p:
     # The example part published (as in 26.201): the window's last word links its page, and so does its card on the shelf
     field.fill(""); pg.wait_for_timeout(200)
     pp.locator(".btn", has_text="Add the Example Part").click(); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.partMaker('KD-EX1833-SO8', 'Konium Test Parts')"); pg.wait_for_timeout(300)   # (26.210: the example as it comes is refused by the libraries)
     page0 = pp.locator(".parts-card .parts-page").count()
     pp.get_by_role("button", name="Publish to the World Library").click()
     pub = pg.locator(".dlg.pubpart")
@@ -7966,11 +7990,12 @@ with sync_playwright() as p:
     pg.evaluate("window.konium.prefs.set({ theme: 'dark' })"); pg.wait_for_timeout(400)
     shot(pg, "206-dark.png")
     pg.evaluate("window.konium.prefs.set({ theme: 'light' })"); pg.wait_for_timeout(200)
-    # (and without the planned features on, the number in the address does nothing)
+    # (and in the release itself, with no features=all, the same: the library is in it from 26.210)
     pg.goto(URL.replace("&features=all", "") + "&part=KD-EX1833-SO8"); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
     released = pg.locator(".parts-panel input[aria-label='Part number']").count()
-    check(f"…opened from the page again with the part on the shelf, the number is typed ('{typed1}'), the shelf is narrowed to it ({rows1}) and it is the part open ('{open1}'), with nothing asked of the library ({len(lib['calls']) - asked1}); in the release as it stands the number does nothing ({released})",
-          typed1 == "KD-EX1833-SO8" and open1 == "KD-EX1833-SO8" and rows1 == 1 and len(lib["calls"]) == asked1 and released == 0)
+    typed_rel = pg.locator(".parts-panel input[aria-label='Part number']").input_value() if released else ""
+    check(f"…opened from the page again with the part on the shelf, the number is typed ('{typed1}'), the shelf is narrowed to it ({rows1}) and it is the part open ('{open1}'), with nothing asked of the library ({len(lib['calls']) - asked1}); in the release itself the number is typed too ('{typed_rel}')",
+          typed1 == "KD-EX1833-SO8" and open1 == "KD-EX1833-SO8" and rows1 == 1 and len(lib["calls"]) == asked1 and released == 1 and typed_rel == "KD-EX1833-SO8")
     c.close()
 
     # 26.207: one name for one person. The Home page, Report a Bug and the AI preferences say "the author" (they used to say
@@ -8149,7 +8174,7 @@ with sync_playwright() as p:
     c.close()
 
     # (5) The panels at first (26.209): three tabs docked on the left, the rest behind tabs on the right edge (Parts among
-    # them only once the parts library is switched on). A desktop kept by an earlier build is brought to it once
+    # them from 26.210, the release that switched the parts library on). A desktop kept by an earlier build is brought to it once
     c, pg = site_page("26.209-panels")
     pg.goto(SITE + "app/?debug"); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
     strip0 = pg.locator(".strip-right .strip-tab").all_inner_texts()
@@ -8162,7 +8187,7 @@ with sync_playwright() as p:
     shot(pg, "209-panels.png")
     docked = pg.locator(".zone-right").count()
     check(f"The panels at first (26.209): docked on the left {left0}; behind tabs on the right edge {strip0} (with every feature on: {strip_all}); a click on the Calculators tab slides the panel out ({slid}) with nothing docked on the right ({docked})",
-          left0 == ["Projects", "Storage Manager", "PCB Inspector"] and strip0 == ["Libraries", "Requirements", "Calculators", "Clipboard"]
+          left0 == ["Projects", "Storage Manager", "PCB Inspector"] and strip0 == ["Libraries", "Parts", "Requirements", "Calculators", "Clipboard"]
           and strip_all == ["Libraries", "Parts", "Requirements", "Calculators", "Clipboard"] and slid == ["Calculators"] and docked == 0)
     # The desktop of an earlier build: its own first arrangement, Calculators open in a group of its own on the right, Messages at the bottom
     group = lambda gid, panels, **more: {"id": gid, "panels": panels, "active": panels[0], "weight": 1, **more}
@@ -8179,8 +8204,156 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
     again = seen()
     check(f"A desktop kept by an earlier build (26.209) is brought to the arrangement once: {first} (revision {rev}); arranged by hand after that, it is left alone: {again}",
-          first == {"left": [["projects", "storage", "inspector"]], "right": [[["libraries", "requirements", "calculators", "clipboard"], True]], "bottom": [["messages"]]} and rev == "2"
+          first == {"left": [["projects", "storage", "inspector"]], "right": [[["libraries", "parts", "requirements", "calculators", "clipboard"], True]], "bottom": [["messages"]]} and rev == "2"
           and again == {"left": [["projects", "navigator", "library", "filter", "inspector"]], "right": [[["libraries"], True], [["calculators"], False]], "bottom": [["messages"]]})
+    c.close()
+
+    # 26.210: the wheel held down zooms as the mouse moves forward or back (it used to pan like the right button), in the
+    # schematic and PCB editors and in the 3D view; Ctrl with the right button zooms the same way; the right button alone pans
+    c, pg = site_page("26.210-drag-zoom")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    step6 = pg.evaluate("Math.pow(window.konium.prefs.get().zoomStep, 6)")   # (96 pixels of travel: six steps of zoom)
+    def drag_zoom_checks(tab, kind):
+        pg.locator(".doctab", has_text=tab).first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+        vp = pg.locator(".viewport").bounding_box()
+        px, py = vp["x"] + vp["width"] * 0.4, vp["y"] + vp["height"] * 0.6
+        def state():
+            return pg.evaluate(f"(() => {{ const c = {ED}.viewport.cam, r = document.querySelector('.viewport').getBoundingClientRect(); const w = c.toWorld({{ x: {px} - r.left, y: {py} - r.top }}); return {{ scale: c.scale, cx: c.cx, cy: c.cy, wx: w.x, wy: w.y, menus: document.querySelectorAll('.menu-popup').length }}; }})()")
+        def drag(button, dx, dy, ctrl=False):
+            if ctrl: pg.keyboard.down("Control")
+            pg.mouse.move(px, py); pg.mouse.down(button=button)
+            for i in range(1, 9): pg.mouse.move(px + dx * i / 8, py + dy * i / 8)
+            pg.mouse.up(button=button)
+            if ctrl: pg.keyboard.up("Control")
+            pg.wait_for_timeout(200)
+        s0 = state()
+        drag("middle", 0, -96); s1 = state()
+        drag("middle", 0, 96); s2 = state()
+        drag("right", 60, 40); s3 = state()
+        drag("right", 0, -96, ctrl=True); s4 = state()
+        near = lambda a, b: abs(a / b - 1) < 0.01
+        still = lambda a, b: abs(a["wx"] - b["wx"]) + abs(a["wy"] - b["wy"]) < 3 / b["scale"]
+        check(f"Zooming by dragging in the {kind} editor (26.210): the wheel held and the mouse moved 96 pixels forward zooms in {s1['scale'] / s0['scale']:.3f} times (six steps: {step6:.3f}) about the point pressed ({still(s1, s0)}); moved back, the view is as it was ({near(s2['scale'], s0['scale'])}); the right button alone pans without zooming ({s3['cx'] != s2['cx']}, {s3['scale'] == s2['scale']}); with Ctrl it zooms {s4['scale'] / s3['scale']:.3f} times; no menu opens ({[s['menus'] for s in (s1, s2, s3, s4)]})",
+              near(s1["scale"] / s0["scale"], step6) and still(s1, s0) and near(s2["scale"], s0["scale"]) and still(s2, s0)
+              and s3["scale"] == s2["scale"] and (s3["cx"] != s2["cx"] or s3["cy"] != s2["cy"]) and near(s4["scale"] / s3["scale"], step6)
+              and all(s["menus"] == 0 for s in (s1, s2, s3, s4)))
+        # The third way: the right button held and then the left with it zooms while both are down; the left let go, it pans again
+        pg.mouse.move(px, py); pg.mouse.down(button="right"); pg.mouse.move(px + 3, py); pg.mouse.down(button="left")
+        for i in range(1, 9): pg.mouse.move(px + 3, py - 96 * i / 8)
+        s5 = state()
+        pg.mouse.up(button="left")
+        for i in range(1, 5): pg.mouse.move(px + 3 + 10 * i, py - 96 + 8 * i)
+        pg.mouse.up(button="right"); pg.wait_for_timeout(200); s6 = state()
+        check(f"Zooming by dragging in the {kind} editor (26.210): with the right button held and the left pressed with it, the mouse moved 96 pixels forward zooms in {s5['scale'] / s4['scale']:.3f} times (six steps: {step6:.3f}); the left let go, the right button pans again without zooming ({s6['cx'] != s5['cx'] or s6['cy'] != s5['cy']}); no menu opens ({s6['menus']})",
+              near(s5["scale"] / s4["scale"], step6) and s6["scale"] == s5["scale"] and (s6["cx"] != s5["cx"] or s6["cy"] != s5["cy"]) and s5["menus"] == 0 and s6["menus"] == 0)
+        return px, py
+    drag_zoom_checks("Demo.SchDoc", "schematic")
+    px, py = drag_zoom_checks("Demo.PcbDoc", "PCB")
+    # In 3D: the wheel held zooms (the eye comes nearer), the right button pans (the point looked at moves), Shift with it turns
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(300)
+    pg.mouse.move(px, py); pg.keyboard.press("3"); pg.wait_for_timeout(1500)
+    v3 = lambda: pg.evaluate(f"(() => {{ const v = {ED}.view3d; return {{ dist: v.dist, yaw: v.yaw, target: [...v.target] }}; }})()")
+    def drag3(button, dx, dy, key=None):
+        if key: pg.keyboard.down(key)
+        pg.mouse.move(px, py); pg.mouse.down(button=button)
+        for i in range(1, 9): pg.mouse.move(px + dx * i / 8, py + dy * i / 8)
+        pg.mouse.up(button=button)
+        if key: pg.keyboard.up(key)
+        pg.wait_for_timeout(250)
+    a0 = v3()
+    drag3("middle", 0, -96); a1 = v3()
+    drag3("middle", 0, 96); a2 = v3()
+    drag3("right", 60, 40); a3 = v3()
+    drag3("right", 0, -96, "Control"); a4 = v3()
+    drag3("right", 80, 0, "Shift"); a5 = v3()
+    shot(pg, "210-drag-zoom-3d.png")
+    check(f"Zooming by dragging in the 3D view (26.210): the wheel held and the mouse moved forward brings the eye {a0['dist'] / a1['dist']:.3f} times nearer ({step6:.3f}); moved back, as far as before ({abs(a2['dist'] / a0['dist'] - 1) < 0.01}); the right button pans at the same distance ({a3['target'] != a2['target']}, {a3['dist'] == a2['dist']}); with Ctrl it zooms {a3['dist'] / a4['dist']:.3f} times; with Shift it turns the board ({a5['yaw'] != a4['yaw']}, {a5['dist'] == a4['dist']})",
+          abs(a0["dist"] / a1["dist"] / step6 - 1) < 0.01 and abs(a2["dist"] / a0["dist"] - 1) < 0.01 and a3["target"] != a2["target"] and a3["dist"] == a2["dist"]
+          and abs(a3["dist"] / a4["dist"] / step6 - 1) < 0.01 and a5["yaw"] != a4["yaw"] and a5["dist"] == a4["dist"])
+    c.close()
+
+    # 26.210: in the 3D view the bottom side of the board is lit as the top side is (the light came from above only, so
+    # the side seen from below had none of it: from a report)
+    c, pg = site_page("26.210-3d-light")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    vp = pg.locator(".viewport").bounding_box()
+    pg.mouse.move(vp["x"] + vp["width"] * 0.5, vp["y"] + vp["height"] * 0.5); pg.keyboard.press("3"); pg.wait_for_timeout(1500)
+    # How light the board's bare solder mask is painted, of 255: of the picture's green points (the mask, with and without
+    # copper under it) the tenth darkest in a hundred, which is mask with no copper under it on either side of this board
+    FACE = f"""((kind) => {{ const v = {ED}.view3d; v.view(kind); v.render();
+      const g = v.canvas, t = document.createElement('canvas'); t.width = g.width; t.height = g.height;
+      const x = t.getContext('2d'); x.drawImage(g, 0, 0);
+      const d = x.getImageData(0, 0, g.width, g.height).data, l = [];
+      for (let i = 0; i < d.length; i += 4) if (d[i + 1] > d[i] + 12 && d[i + 1] > d[i + 2] + 12) l.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+      l.sort((a, b) => a - b); return {{ light: l[Math.floor(l.length / 10)] || 0, mask: l.length / (g.width * g.height), below: v.fromBelow }}; }})"""
+    top = pg.evaluate(FACE, "top"); shot(pg, "210-3d-top.png")
+    bottom = pg.evaluate(FACE, "bottom"); shot(pg, "210-3d-bottom.png")
+    pg.evaluate(f"{ED}.view3d.view('angle')")
+    check(f"The 3D view's light (26.210): the bare solder mask of the board's top side seen from above is painted {top['light']:.0f} of 255 light (the mask is {top['mask']:.0%} of the picture), that of its bottom side seen from below ({bottom['below']}) {bottom['light']:.0f} ({bottom['mask']:.0%}): the two sides are lit alike ({bottom['light'] / max(top['light'], 1):.2f} of the top)",
+          not top["below"] and bottom["below"] and top["mask"] > 0.3 and bottom["mask"] > 0.3 and top["light"] > 20 and 0.9 < bottom["light"] / max(top["light"], 1) < 1.1)
+    c.close()
+
+    # 26.210: the parts of one component (U9A, U9B) share its comment, description, parameters and footprint: an edit of one
+    # is carried to the other in the same step; a part with "Its own footprint and parameters" ticked keeps its own
+    c, pg = site_page("26.210-parts-share")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    pg.locator(".libraries .lib-pick select").select_option(index=0); pg.wait_for_timeout(200)
+    pg.locator(".libraries .grid-row", has_text="LM358").first.click()
+    pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
+    vb = pg.locator(".viewport").bounding_box()
+    ax, ay, bx = vb["x"] + vb["width"] * 0.30, vb["y"] + vb["height"] * 0.22, vb["x"] + vb["width"] * 0.48
+    pg.mouse.move(ax, ay); pg.keyboard.press("Tab"); pg.wait_for_timeout(250)
+    pg.locator(".compprops .cp-row", has_text="Designator").locator("input[type=text]").fill("U9")
+    pg.locator(".compprops .dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(200)
+    pg.mouse.click(ax, ay); pg.wait_for_timeout(200); pg.mouse.move(bx, ay); pg.mouse.click(bx, ay); pg.wait_for_timeout(200)
+    pg.mouse.click(bx, ay, button="right"); pg.wait_for_timeout(300)
+    U9 = f"""(() => {{ const ed = {ED}, d = ed.doc; return d.objects.filter((o) => o.kind === 'component' && o.designator === 'U9').sort((a, b) => a.partId - b.partId).map((o) => {{
+      const kids = d.objects.filter((k) => k.owner === o.index), bag = (k) => d.records[k.index + 1].bag;
+      const lists = new Set(kids.filter((k) => bag(k).get('RECORD') === '44').map((k) => k.index));
+      const com = kids.find((k) => bag(k).get('RECORD') === '41' && bag(k).get('NAME') === 'Comment');
+      return {{ index: o.index, part: o.partId, comment: com ? bag(com).get('TEXT') : null, own: bag(o).get('KONIUMOWNPART') || '',
+        fps: d.objects.filter((k) => lists.has(k.owner) && bag(k).get('RECORD') === '45').map((k) => bag(k).get('MODELNAME')) }}; }}); }})()"""
+    def props(part):
+        at = pg.evaluate(f"(() => {{ const ed = {ED}; const o = ed.doc.objects.filter((o) => o.kind === 'component' && o.designator === 'U9').find((o) => o.partId === {part}); const b = ed.boundsOf(['o' + o.index]); return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]; }})()")
+        x, y = pg.evaluate(TO_SCREEN, at)
+        pg.keyboard.press("Escape"); pg.mouse.dblclick(x, y); pg.wait_for_timeout(500)
+        return pg.locator(".dlg.compprops")
+    placed = pg.evaluate(U9)
+    dlg = props(1)
+    own_row = dlg.locator(".cp-own").inner_text() if dlg.locator(".cp-own").count() else ""
+    shot(pg, "210-part-shared.png")
+    dlg.locator(".cp-row", has_text="Comment").locator("input[type=text]").first.fill("LM358N")
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
+    after = pg.evaluate(U9)
+    toast = " | ".join(pg.locator(".toast").all_inner_texts())
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
+    undone = pg.evaluate(U9)
+    pg.keyboard.press("Control+y"); pg.wait_for_timeout(300)
+    # Part B keeps its own: an edit of part A no longer reaches it
+    dlg = props(2)
+    dlg.locator(".cp-own input[type=checkbox]").check(); pg.wait_for_timeout(150)
+    own_note = dlg.locator(".cp-own").inner_text()
+    pg.evaluate("window.konium.prefs.set({ theme: 'dark' })"); pg.wait_for_timeout(400); shot(pg, "210-part-own-dark.png"); pg.evaluate("window.konium.prefs.set({ theme: 'light' })"); pg.wait_for_timeout(300)
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(400)
+    dlg = props(1)
+    alone = dlg.locator(".cp-own").inner_text()
+    dlg.locator(".cp-row", has_text="Comment").locator("input[type=text]").first.fill("TL072")
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
+    apart = pg.evaluate(U9)
+    check(f"Parts of one component (26.210): LM358 placed as U9A and U9B ({[(x['part'], x['comment']) for x in placed]}); part A's properties offer '{' / '.join(own_row.split(chr(10)))}'; its comment changed to LM358N is part B's too ({[x['comment'] for x in after]}; said: '{toast}'), in one step that Undo takes back for both ({[x['comment'] for x in undone]})",
+          len(placed) == 2 and [x["part"] for x in placed] == [1, 2] and "Its own footprint and parameters" in own_row and "Shared with part B" in own_row
+          and [x["comment"] for x in after] == ["LM358N", "LM358N"] and "U9" in toast and [x["comment"] for x in undone] == [placed[0]["comment"], placed[1]["comment"]])
+    check(f"…a part with Its own footprint and parameters ticked keeps its own ('{' / '.join(own_note.split(chr(10)))}'; part A then says '{' / '.join(alone.split(chr(10)))}'): part A's comment changed to TL072 leaves part B's as it was ({[(x['part'], x['comment'], x['own']) for x in apart]})",
+          "Not shared" in own_note and "No other part shares them" in alone and [x["comment"] for x in apart] == ["TL072", "LM358N"] and apart[1]["own"] == "T" and apart[0]["own"] == "")
     c.close()
     b.close()
 

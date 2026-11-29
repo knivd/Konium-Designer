@@ -301,7 +301,7 @@ After the release (26.196, not public), from a bug report:
 - A save whose place the browser can't write no longer leaves an empty file that passes for the saved one: the empty file is taken away, the document is downloaded instead, and a window says so (src/platform/fs.ts). A failed save is said in a window. A report's diagnostics list the last files saved.
 - Bug reports take large attachments: zipped in the app over 8 MB (40 MB zipped at most) and sent after the report in parts, which the report Worker passes on to the reports repository (cloudflare/report; deploy again).
 
-## R21 (STAGE = 21): the parts library (planned; built from 26.197)
+## R21 (STAGE = 21): the parts library, public from 26.210 (built from 26.197 to 26.207)
 
 Planned on 19 Nov: a parts library that is not part of Konium Designer but online, filled by all its users. A user types an exact part number; the AI service finds its datasheet (a link is asked for only when it can't be found) and reads it; a symbol, a footprint and a 3D body are made; the user can edit them; the part is stored, and anyone typing that number later gets it.
 
@@ -389,3 +389,14 @@ The world library's second step follows after it.
 ### The public release 26.209
 
 **26.209 is public**, with STAGE still 20: it switches on nothing that was planned, and the parts library (R21) stays planned. Its What's New entry sums up what the builds 26.201 to 26.209 changed in what is switched on: teardrops as copper regions with their settings window; Live Simulation's button in the menu bar, its panel's head, its two sets of symbols and the polarised capacitor; Update From Libraries leaving a simulation model its values; the four faults of 26.208 (a project's folder in a browser without the folder picker, the routing mode in force, a layer alone in 3D, the 3D view near to); the panels' first arrangement; the website's Free section.
+
+### The public release 26.210: the parts library opens
+
+**26.210 is public, with STAGE = 21**: the parts library (R21) is switched on. What went with it:
+
+- The service deployed (29 Nov 2026) with a token for the parts' repository alone, and found ready; the sign-in mail tried on the live service and delivered; the repository's first commit (a README and the CC0 1.0 text). The repository is made public as the release is deployed, and is named in the public tree from this build.
+- From trying the live service: publishing was too hard to find and its steps not plain enough (Publish is now a button beside Place; the window shows its steps and says what it waits for); a sign-in link that reached the wrong person would have signed the asker in as them if they confirmed (the page behind the link now asks for four digits that only the asker's screen shows); the example part could have been published by the first person to try (it is refused, in the program and in the service); the installer said "not ready" of a service that was (it now waits for the answer).
+- The guide's three sections, the website's block and What's New's entry tell what is there: finding a part, the shelf, building one, publishing with a sign-in by a mailed link, the three standings and reviewing, a part's public page, a company's own library, and what is sent where. Nothing is said of what is not built: package families, distributors' data beside a part, a drawing of the symbol and footprint on a part's page.
+- With it, from comments on a forum and a report: the parts of a multi-part component share its comment, description, parameters and footprint; the wheel held down zooms, with the desktop software's two other ways; the 3D view lights the bottom side as the top.
+- The library starts with no parts: it holds what is published to it.
+

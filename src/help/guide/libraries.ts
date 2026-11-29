@@ -577,6 +577,73 @@ export const LIBRARIES: Chapter = {
       ],
     },
     {
+      id: 'lib-parts', title: 'The parts library: a part by its number', blocks: [
+        { p: "A **part** is one exact manufacturer's part number with everything a design needs of it: its schematic symbol, its footprint with a 3D body, and a record of what it is (the maker, the package, every pin, and the datasheet it was read from). **Tools › Parts...**, or the **Parts** tab on the right edge of the window, is where parts are found, kept, placed and shared." },
+        { img: 'lib-parts', alt: 'The Parts panel on the right of the window: the field for an exact part number at the top, My shelf with one part in it, and below it that part\'s card with its maker, symbol, footprint, datasheet and library lines, its two checks, and the Place and Publish buttons side by side.', caption: 'The Parts panel with one part on the shelf' },
+        { p: "Parts come from three places, and all of them end on **My shelf**, which is kept in this browser:" },
+        { table: [
+          ['The world library', 'A library that is not part of Konium Designer but online at konium.app, filled by the people who use it. Anyone may take a part from it without signing in. Everything in it is given to the public domain.'],
+          ['The Component Builder', 'A part that nobody has made yet is built from its datasheet, with AI switched on (see [The Component Builder](#lib-ai-builder)).'],
+          ['A part file', 'A part saved by another copy of Konium Designer as a `.kpart` file.'],
+        ], head: ['From', 'What it is'] },
+        { p: "**Finding a part.** Type the exact part number in the field at the top. The shelf is searched as you type, and Enter opens the first match. For a number that is not on your shelf the panel offers two things:" },
+        { steps: [
+          '**Look in the World Library** asks the library for that number. The number is all that is sent, and nothing is asked before you press.',
+          'A part that is found is shown before you take it: what it is, who published it and when, its standing in the library (see below), and what the checks made here say of it.',
+          '**Keep on My Shelf** puts it on your shelf. A part whose checks find a fault can\'t be kept as it is.',
+          'A number the library does not have is offered to **Build It**: the Component Builder opens with the number, finds the datasheet, reads it and makes the footprint and the symbol for you to check; **Keep as a Part** there puts the result on your shelf.',
+        ] },
+        { p: "**The shelf and a part's card.** Click a part on the shelf to open its card. The card says the maker, the symbol with its pin count, the footprint and where its pads came from (the datasheet's land pattern, IPC-7351B or drawn by hand), the datasheet, when and how the part was made, and where it stands in a library. Under these are its checks: that every pin has its pad and every pad its pin, and whether it says which datasheet it was read from. The icons at the top of the card save the part as an integrated library (**Save as Integrated Library**) or as a part file for another copy of Konium Designer (**Save as Part File**), and take it off the shelf (**Remove**). At the head of the shelf are **Company Library**, **Add a Part File** and **Add the Example Part**." },
+        { p: "**Placing a part.** With a schematic in front, **Place** on the card puts the part on the cursor; a double-click on its row does the same. The shelf's parts are two libraries, `My Parts.SchLib` and `My Parts.PcbLib`, kept among the installed libraries while the shelf holds anything, so **Place › Part...**, the Libraries panel and an update of the board find them like any other library's." },
+        { note: "**Add the Example Part** puts a made-up regulator on the shelf, to try placing and saving with. No such part exists, so the libraries refuse it: it can't be published." },
+      ],
+    },
+    {
+      id: 'lib-parts-publish', title: 'Publishing a part to the world library', blocks: [
+        { p: "A part you made, or one you may give away, goes to the world library from its card: **Publish...**, beside Place. From then on anyone who types its number gets it. Publishing is free and takes a sign-in by email; taking parts needs none." },
+        { img: 'lib-parts-publish', alt: 'The Publish to the World Library window for a part: the steps along the top (the part is sound, sign in, give it to the public domain, publish) with the sign-in step marked as the one to do, then What goes with the sizes of the record, symbol and footprint, Who publishes with the email field and Send the Link, The agreement with its tick box, a note on what happens once published, and at the bottom what the Publish button is waiting for.', caption: 'The Publish window: its steps along the top, and what Publish waits for at the bottom' },
+        { p: "The window shows the steps along its top, each ticked as it is done, and says beside the **Publish** button which one it is waiting for." },
+        { steps: [
+          '**The part is sound.** *What goes* lists exactly what is sent: the part\'s record (part number, maker, description, package and pins), its symbol, its footprint with its 3D body, and the datasheet\'s link and fingerprint, never the datasheet itself. Nothing of your designs goes, and nothing else of your computer. If the part has a fault (pins without pads, no maker, a library too large) it is listed under *To put right first*, and the part can\'t go until it is put right.',
+          '**Sign in.** Under *Who publishes*, type your email and press **Send the Link**. The window shows a code of four digits and waits. A mail from the Konium parts library arrives; open its link, type the code on the page it shows and press **Confirm My Sign-In**. The window carries on by itself once you have. There is no password. The link works once and for 15 minutes; if it runs out, ask for another.',
+          '**Shown as.** Optionally type the name to show beside your parts. Left empty, your parts carry your contributor number alone. Your address is never published.',
+          '**The agreement.** Tick that you made the part, or may give it away, and that you give it to the public domain under CC0 1.0 Universal: anyone may use it, change it and pass it on, for any purpose, and that can\'t be taken back.',
+          '**Publish.** The part is in the library at once, and your copy on the shelf carries the library\'s note. The window then links the part\'s public page and its files in the library\'s repository.',
+        ] },
+        { p: "**Signing in and out.** A sign-in is kept in this browser for 90 days, or until **Sign Out** (the icon at the head of *Who publishes*). The library keeps your address to sign you in and to reach you about your parts, and publishes it nowhere. The code is shown only in the window that asked, so a link that reaches somebody else, by a mistyped address or otherwise, signs nobody in. If a sign-in mail arrives that you did not ask for, do nothing." },
+        { p: "**Publishing again.** While your part is still Unverified you can correct it and publish it again from its card (**Publish Again...**): it becomes the next revision, and what others have said of the earlier revision starts afresh. Once it is Confirmed it is no longer changed by publishing, and a part published by somebody else is theirs to change. Someone who has an earlier revision on their shelf is offered the later one when they look the number up, or press **Check the World Library** on its card." },
+        { table: [
+          ['Unverified', 'As its author published it. Nobody else has checked it yet, so check it against the datasheet yourself before you rely on it.'],
+          ['Confirmed', 'Two other people have compared it with its datasheet and found it right.'],
+          ['Proven', 'Confirmed, and somebody has had a board made with it that works.'],
+        ], head: ['Standing', 'What it means'] },
+        { p: "A part that two people have found something wrong with is Unverified again, whatever it was, until its author publishes it put right. A design that uses a part which is Unverified, or which people have found wrong, gets a warning for it when the project is compiled." },
+        { note: "What a standing is worth: an address is all a sign-in costs, so Confirmed means that three sign-ins agree. The library's repository shows who said what, by contributor number, and every revision of every part." },
+      ],
+    },
+    {
+      id: 'lib-parts-review', title: 'Reviewing parts, their pages and company libraries', blocks: [
+        { p: "**Reviewing a part.** A part of the world library on your shelf has **Review** on its card. The window lays the part's pins out beside a link to its datasheet, and takes one of three words from you, each for the revision you have:" },
+        { table: [
+          ['It is right', 'You compared every pin\'s number and name, and the footprint\'s pads and size, with the datasheet. Two of these from people other than its author make the part Confirmed.'],
+          ['A board with it works', 'You had a board made with the part as it is here, and the part does its work on it. With the part Confirmed, this makes it Proven. Its author\'s own board counts.'],
+          ['Something is wrong with it', 'You say what, in a line. Its author sees it in the library\'s note, and so does everyone who looks the part up.'],
+        ], head: ['Your word', 'What it says'] },
+        { p: "A review needs a sign-in, like publishing. Your word is published with the name you show, or your contributor number, and never your address. An author can't confirm their own part or report a problem with it. **Check the World Library** on a card asks where the part stands now: its standing, who has checked it, and whether there is a later revision." },
+        { p: "**A part's public page.** Every part of the world library has a page at `konium.app/parts/` followed by its number, that anyone can read without Konium Designer: what the part is, its pins, where it stands and who said what, who published it, that it is public domain, a link that opens Konium Designer with the number typed in, and links to its files. `konium.app/parts` lists the latest parts. On a card, **Its page in the library** opens the page." },
+        { p: "**A company's own library.** A company can keep parts that only its own people can fetch. They are kept by the same service and in no public repository. **Company Library**, at the head of the shelf, is where it is set up and used:" },
+        { steps: [
+          'Company libraries are opened one company at a time by Konium Designer\'s author: write through **Help › Contact the Author**, naming the company\'s domain. Nothing is charged for one.',
+          'Somebody with an address at the domain signs in and opens the library by putting a TXT record, which the window gives, into the domain\'s DNS. Whoever controls the DNS can take the library back in the same way.',
+          'Administrators let members in by their addresses at the domain, and put them out. A member put out gets nothing more of the library from that moment.',
+          'Members sign in with their address at the company; a new sign-in is asked for every 30 days, so a closed mailbox loses the library with it.',
+          'With a company\'s library in use, **Publish...** offers it beside the world library, a number typed in the panel is looked for there first, and its parts are marked **Company**. The library\'s log says who did and fetched what.',
+        ] },
+        { note: "A part fetched and placed in a design stays in that design: putting a member out ends what they can fetch, not what they have already fetched." },
+        { p: "**What is sent, and where.** Looking a number up sends that number. Signing in sends your email address. Publishing sends the part as listed in the Publish window, the name you chose to show and this copy's version. Nothing of your designs is ever sent. The full table, with who each thing reaches, is in [Network connections](#ref-network); **Preferences › System › Network Activity** switches the library's connection off with the others." },
+      ],
+    },
+    {
       id: 'lib-database', title: 'Database libraries', blocks: [
         { p: 'A database library (.DbLib) turns the rows of a database table into parts. Each record names its symbol and the library it is in, its footprints, its description and its other values, which become the placed part’s parameters. You keep one row per real part (for example one per resistor value) while the library holds a single resistor symbol.' },
         { p: 'Konium Designer reads Excel workbooks (.xlsx, and .xls), CSV files, Access databases (.mdb, .accdb) and SQLite files. A browser can’t reach an ODBC data source or a database server: point the library at a copy of the database file instead.' },

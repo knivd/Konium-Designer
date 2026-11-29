@@ -163,6 +163,14 @@ export function readEntry(v: unknown): LibraryEntry | null {
 }
 
 /**
+ * Konium Designer's example part (src/model/partExample.ts: a made-up regulator, to try the shelf
+ * with) is known by its maker, given as an example. Neither library takes one: everybody has the
+ * same example, and it is no part that exists.
+ */
+export const EXAMPLE_MAKER = /\(example\)\s*$/i;
+const isExampleRecord = (rec: Record<string, unknown>): boolean => typeof rec.maker === 'string' && EXAMPLE_MAKER.test(rec.maker);
+
+/**
  * What stops a record from being published, each in words for its author (none: it may go). The
  * record's own text only: that the pins match the pads is the app's check before it sends, and
  * again every app's that fetches the part.
@@ -170,6 +178,7 @@ export function readEntry(v: unknown): LibraryEntry | null {
 export function recordProblems(r: unknown): string[] {
   const out: string[] = [];
   const rec = obj(r), pk = obj(rec.package), ds = obj(rec.datasheet), made = obj(rec.made);
+  if (isExampleRecord(rec)) out.push('It is the example part, made up to try the shelf with: no such part exists, so the library does not take it');
   if (typeof rec.format !== 'number' || rec.format < 1) out.push('It is not a part record');
   if (!text(rec.mpn, 80) || !KEY_FORMAT.test(partKey(rec.mpn))) out.push('Its part number must have three letters or digits at least, and 80 characters at most');
   if (!text(rec.maker, 120) || !rec.maker.trim()) out.push('It names no manufacturer');

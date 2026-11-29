@@ -177,7 +177,7 @@ src/
   platform/    file access (FSA API, project + folder access, recent projects, launch queue, drag-drop)
 tests/         vitest + tools/ (corpus runner, olefile cross-check, headless smoke test)
 docs/          ARCHITECTURE.md (how it is laid out, and its rules), FORMATS.md (what each format's reading rests on), PROVENANCE.md (where everything comes from), STATUS.md and RELEASES.md (the record and the plan), REVIEW-26.200.md (the review before the source went public)
-cloudflare/    the Workers behind konium.app/api: ai/ (the Konium AI service), parts/ (part searches), report/ (Report a Bug), vcs/ (version control's store and Git relay), library/ (the world parts library, not in service yet); each has a README with how it is set up and what it guards against
+cloudflare/    the Workers behind konium.app/api: ai/ (the Konium AI service), parts/ (part searches), report/ (Report a Bug), vcs/ (version control's store and Git relay), library/ (the world parts library); each has a README with how it is set up and what it guards against
 website/       konium.app's website (26.169): site.mjs writes its pages (Home, Features, Formats, Download, What's New, FAQ, Support, and the guides of guides.mjs: the pages for what people search for), indexnow.mjs tells Bing and others of new pages after an upload, build.mjs runs after the app's build (moves the app into dist/app/, stamps its checksum, writes the pages); site.css, img/
 dist/          what npm run build makes: the website with the built app in app/ (upload as it is); not kept in the repository
 demo/          the example files written by Konium's own encoders (npm run samples)
@@ -198,7 +198,7 @@ are made there and sent straight to Cloudflare; keys and the report address are 
 prompts and kept only as Worker secrets. Then it tries each part from outside. What it can't do for
 you (an OpenRouter or distributor account, R2 switched on, the DNS record for the web host) it
 explains, opens the page, and waits. Run it again after each build: it deploys the new site and
-Workers and keeps what is set (a salt is never replaced). `-Steps ai,check` runs some steps only (`-Steps library` deploys the parts library's Worker, which is not among the default steps while the library is not in service);
+Workers and keeps what is set (a salt is never replaced). `-Steps ai,check` runs some steps only;
 `-ReplaceKeys` asks again for the keys.
 
 ## Status

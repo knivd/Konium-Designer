@@ -5,7 +5,7 @@
  * the service's own code; GitHub, the mail and the DNS are stood in for.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handle, orgOpen, type LibraryEnv } from '../cloudflare/library/src/handler';
+import { handle, orgOpen, type LibraryEnv, pinOf } from '../cloudflare/library/src/handler';
 import { LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { OrgStoreLogic } from '../cloudflare/library/src/org';
 import { ENV, T0, sqlite, world } from './helpers/libraryWorld';
@@ -16,7 +16,8 @@ import { atDomain, orgDomain, readEntry } from '../src/model/worldLibrary';
 import { LibraryError, askSignIn, findInLibrary, keptSession, publishPart, resetLibraryConfig, sessionFor } from '../src/platform/libraryService';
 import { keepOrg, keptOrg, orgAudit, orgClaim, orgDrop, orgFind, orgMember, orgParts, orgPublish, orgStatus } from '../src/platform/orgService';
 
-const PART = examplePart('26.204');
+// (the example as it comes is refused by the libraries from 26.210: this is the example under another maker's name)
+const PART = ((p) => ({ ...p, record: { ...p.record, maker: 'Konium Test Parts' } }))(examplePart('26.204'));
 const KEY = partKey(PART.record.mpn);
 const DAY = 86_400_000;
 
@@ -45,7 +46,7 @@ function service(more: Partial<LibraryEnv> = {}) {
     clock.now += 3_600_000;
     const { ticket } = await askSignIn(email, f);
     const link = /confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails.at(-1)!.text)!;
-    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, outside, clock.now, orgs);
+    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(env, link[1]!) }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, outside, clock.now, orgs);
     const s = await sessionFor(ticket, f, clock.now);
     if (s === 'pending') throw new Error('still pending');
     return s.user.id;

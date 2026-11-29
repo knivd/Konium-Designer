@@ -12,6 +12,7 @@ import { bytesToBin } from '../formats/text';
 import { newPcbDocBytes } from '../formats/altium/newBoard';
 import { SchLibEditor } from '../editors/sch/SchLibEditor';
 import { SchEditor } from '../editors/sch/SchEditor';
+import { wireSharedParts } from './sharedParts';
 import { PcbEditor } from '../editors/pcb/PcbEditor';
 import { BendingLineDialog, BoardRegionDialog } from './dialogs/RigidFlex';
 import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
@@ -147,7 +148,7 @@ export const nextId = (p: string) => `${p}${++seq}`;
 function makeEditor(od: OpenDoc): Editor | null {
   const d = od.doc;
   let ed: Editor | null = null;
-  if (d.kind === 'SchDoc') ed = new SchEditor(d);
+  if (d.kind === 'SchDoc') { const se = new SchEditor(d); wireSharedParts(od, se); ed = se; }
   else if (d.kind === 'PcbDoc') { const pe = new PcbEditor(d); pe.units = () => units.value; ed = pe; }
   else if (d.kind === 'PcbLib') { const le = new PcbLibEditor(d); le.units = () => units.value; ed = le; }
   else if (d.kind === 'CamDoc') {

@@ -16,6 +16,7 @@ import { addModelFolder, allowModelFolders, modelFolders, modelFoldersChanged } 
 import { apply, invert, type StepModel } from '../../formats/step/tessellate';
 import { UNITS_PER_MM } from '../../core/units';
 import type { Vec2 } from '../../core/geom';
+import { chordZooms, dragZoomFactor, dragZooms } from '../dragZoom';
 import { loneColour, paintSide, paintSingle, singleFace } from './boardTexture';
 import { foldPoints, regionAt } from '../../model/rigidFlex';
 import type { PcbDocument } from '../../model/pcb';
@@ -56,7 +57,7 @@ export const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vUv; in vec3 vP;
 uniform vec4 uColour; uniform int uTex; uniform sampler2D uSampler; uniform vec3 uEye; uniform float uSee;
-uniform int uDet; uniform sampler2D uDetail; uniform vec4 uDetRect;
+uniform int uDet; uniform sampler2D uDetail; uniform vec4 uDetRect; uniform float uUnder;
 out vec4 o;
 void main() {
   vec4 c = uColour;
@@ -73,12 +74,23 @@ void main() {
   }
   vec3 n = normalize(vN);
   if (dot(n, uEye - vP) < 0.0) n = -n;
-  vec3 l1 = normalize(vec3(-0.35, -0.5, 1.0)), l2 = normalize(vec3(0.6, 0.45, 0.5));
+  // The light is on the eye's side of the board (uUnder: 0 seen from above, 1 from below), so both sides are lit alike
+  float side = 1.0 - 2.0 * uUnder;
+  vec3 l1 = normalize(vec3(-0.35, -0.5, side)), l2 = normalize(vec3(0.6, 0.45, 0.5 * side));
   float d = 0.36 + 0.52 * max(dot(n, l1), 0.0) + 0.22 * max(dot(n, l2), 0.0);
   vec3 h = normalize(l1 + normalize(uEye - vP));
   float s = pow(max(dot(n, h), 0.0), 40.0) * 0.12;
   o = vec4(min(c.rgb * d + s, vec3(1.0)), c.a);
 }`;
+
+/**
+ * Which side of the board the light is on: 0 with the eye above it, 1 with the eye below, turning
+ * over as the eye passes the board's edge (z: how far above the board the eye is, of one; within
+ * LIGHT_TURN of the edge the faces are seen nearly edge on). The light used to come from above
+ * only, which left the side seen from below with none of it.
+ */
+export const LIGHT_TURN = 0.12;
+export const lightUnder = (z: number): number => Math.min(1, Math.max(0, 0.5 - z / (2 * LIGHT_TURN)));
 
 /** The workspace behind the board: its colour, shaded top to bottom. */
 export const BG_VS = `#version 300 es
@@ -196,7 +208,7 @@ export class Viewer3D {
   yaw = 0;
   pitch = 0;
   private fov = (30 * Math.PI) / 180;
-  private drag: { button: number; x: number; y: number; rotate: boolean } | null = null;
+  private drag: { button: number; x: number; y: number; rotate: boolean; zoom?: { sx: number; sy: number }; chord?: boolean } | null = null;
   private disposed = false;
   /** The window the view is in (a document window's too). */
   private get win(): Window & typeof globalThis { return (this.host.ownerDocument.defaultView ?? window) as Window & typeof globalThis; }
@@ -547,7 +559,7 @@ export class Viewer3D {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
     this.prog = p;
-    for (const u of ['uMvp', 'uColour', 'uTex', 'uSampler', 'uEye', 'uSee', 'uDet', 'uDetail', 'uDetRect']) this.loc[u] = gl.getUniformLocation(p, u);
+    for (const u of ['uMvp', 'uColour', 'uTex', 'uSampler', 'uEye', 'uSee', 'uDet', 'uDetail', 'uDetRect', 'uUnder']) this.loc[u] = gl.getUniformLocation(p, u);
     const b = gl.createProgram()!;
     gl.attachShader(b, sh(gl.VERTEX_SHADER, BG_VS));
     gl.attachShader(b, sh(gl.FRAGMENT_SHADER, BG_FS));
@@ -669,6 +681,7 @@ export class Viewer3D {
     gl.uniformMatrix4fv(this.loc.uMvp!, false, this.mvp());
     // Lighting looks along the view: from far back along it when there is no perspective
     gl.uniform3fv(this.loc.uEye!, this.ortho ? add(this.eye(), scale(this.basis().back, this.size() * 50)) : this.eye());
+    gl.uniform1f(this.loc.uUnder!, lightUnder(this.basis().back[2]));
     gl.uniform1i(this.loc.uSampler!, 0);
     gl.uniform1i(this.loc.uDetail!, 1);
     // Solid things first, then the see-through ones far side first (the board's faces: the one away from the eye)
@@ -828,8 +841,11 @@ export class Viewer3D {
       }
       this.downAt = { x: e.clientX, y: e.clientY };
       h.setPointerCapture(e.pointerId);
-      // Altium: Shift + right-drag rotates; right-drag (or middle) pans
-      this.drag = { button: e.button, x: e.clientX, y: e.clientY, rotate: e.button === 2 && e.shiftKey || (e.button === 0 && e.shiftKey) };
+      // Altium: Shift + right-drag rotates; right-drag pans; the wheel held down (or Ctrl + the right button) zooms as the
+      // mouse moves forward or back, about the point where the button went down
+      const r = h.getBoundingClientRect();
+      this.drag = { button: e.button, x: e.clientX, y: e.clientY, rotate: e.button === 2 && e.shiftKey || (e.button === 0 && e.shiftKey),
+        zoom: dragZooms(e.button, e.ctrlKey || e.metaKey) && !e.shiftKey ? { sx: e.clientX - r.left, sy: e.clientY - r.top } : undefined };
     });
     h.addEventListener('pointermove', (e) => {
       e.stopPropagation();
@@ -837,11 +853,16 @@ export class Viewer3D {
       if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       d.x = e.clientX; d.y = e.clientY;
+      // The right button held and then the left with it zooms too, while both are down
+      const both = !d.rotate && chordZooms(d.button, e.buttons);
+      if (both && !d.zoom) { const r = h.getBoundingClientRect(); d.zoom = { sx: e.clientX - r.left, sy: e.clientY - r.top }; d.chord = true; return; }
+      if (!both && d.chord) { d.zoom = undefined; d.chord = false; }
       if (d.rotate) {
         this.yaw -= dx * 0.008;
         // Vertical drag tilts the board the way Altium does
         this.pitch -= dy * 0.008;
-      } else if (d.button === 2 || d.button === 1) this.pan(dx, dy);
+      } else if (d.zoom) this.zoomAt(d.zoom.sx, d.zoom.sy, dragZoomFactor(-dy, settings.zoomStep));
+      else if (d.button === 2) this.pan(dx, dy);
       else return;
       this.onNavigate?.();
       this.requestRender();

@@ -24,7 +24,7 @@ export function LibrarySignIn({ canMail, disabled, onError, onSession }: {
 }) {
   const session = librarySession.value;
   const [email, setEmail] = useState('');
-  const [waiting, setWaiting] = useState<{ ticket: string; to: string; minutes: number } | null>(null);
+  const [waiting, setWaiting] = useState<{ ticket: string; to: string; minutes: number; pin: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -56,7 +56,7 @@ export function LibrarySignIn({ canMail, disabled, onError, onSession }: {
     const to = mailAddress(email);
     if (!to) { onError(new Error('Your email address is needed, to send you the sign-in link.')); return; }
     setBusy(true); onError(null);
-    try { const t = await askSignIn(to); if (alive.current) setWaiting({ ticket: t.ticket, to, minutes: t.minutes }); } catch (e) { if (alive.current) { syncSession(); onError(e); } }
+    try { const t = await askSignIn(to); if (alive.current) setWaiting({ ticket: t.ticket, to, minutes: t.minutes, pin: t.pin }); } catch (e) { if (alive.current) { syncSession(); onError(e); } }
     if (alive.current) setBusy(false);
   };
 
@@ -68,8 +68,9 @@ export function LibrarySignIn({ canMail, disabled, onError, onSession }: {
     <label>Sign in</label>
     <div class="pub-wait" role="status">
       <span class="pub-spin" />
-      <span>A link is on its way to <b>{waiting.to}</b>. Open it and confirm within {waiting.minutes} minutes: this window carries on by itself.</span>
+      <span>A link is on its way to <b>{waiting.to}</b>, in a mail from the Konium parts library. Open the link{waiting.pin ? <>, type the code below on the page it shows</> : ''} and press <b>Confirm My Sign-In</b>, within {waiting.minutes} minutes: this window carries on by itself.</span>
       <Tool icon="close" label="Use Another Address" onClick={() => setWaiting(null)} />
+      {waiting.pin && <span class="pub-pin" aria-label={`Your code: ${waiting.pin.split('').join(' ')}`}><small>Your code</small><b>{waiting.pin}</b></span>}
     </div>
   </>);
   return (<>

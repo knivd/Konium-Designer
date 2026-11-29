@@ -4,7 +4,7 @@
  * the real ones can't be reached from the tests.
  */
 import { describe, expect, it } from 'vitest';
-import { PASS_MS, SESSION_MS, SIGNIN_MS, byOf, handle, uidOf } from '../cloudflare/library/src/handler';
+import { PASS_MS, SESSION_MS, SIGNIN_MS, byOf, handle, uidOf, pinOf, PIN_TRIES } from '../cloudflare/library/src/handler';
 import { LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { ENV, T0, b64, sqlite, world } from './helpers/libraryWorld';
 import { examplePart } from '../src/model/partExample';
@@ -21,11 +21,12 @@ const post = (path: string, body: unknown, o: { ip?: string; token?: string } = 
 async function signIn(w: ReturnType<typeof world>, store: LibraryStoreLogic, email: string, now = T0, ip = '203.0.113.7'): Promise<{ token: string; user: { id: string; name: string; email: string } }> {
   const asked = await (await handle(post('/signin', { email }, { ip }), ENV, store, w.fetchFn, now)).json() as { ticket: string };
   const link = /https:\/\/konium\.app\/api\/library\/confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails.at(-1)!.text)!;
-  await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), ENV, store, w.fetchFn, now + 1000);
+  await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(ENV, link[1]!) }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), ENV, store, w.fetchFn, now + 1000);
   return (await handle(post('/session', { ticket: asked.ticket }), ENV, store, w.fetchFn, now + 2000)).json() as Promise<{ token: string; user: { id: string; name: string; email: string } }>;
 }
 
-const PART = examplePart('26.200');
+// (the example as it comes is refused by the libraries from 26.210: this is the example under another maker's name)
+const PART = ((p) => ({ ...p, record: { ...p.record, maker: 'Konium Test Parts' } }))(examplePart('26.200'));
 const blobBody = (bytes: Uint8Array) => JSON.stringify({ content: b64(bytes), encoding: 'base64' });
 async function sendBlobs(w: ReturnType<typeof world>, store: LibraryStoreLogic, token: string, now = T0 + 5000) {
   const send = async (kind: string, bytes: Uint8Array) => (await handle(at(`/blob?kind=${kind}`, { method: 'POST', body: blobBody(bytes), token, headers: { 'Content-Type': 'application/json' } }), ENV, store, w.fetchFn, now)).json() as Promise<{ sha: string; pass: string }>;
@@ -96,17 +97,23 @@ describe('the world parts library\'s service (26.200)', () => {
     expect((await handle(at('/nowhere'), ENV, store, w.fetchFn, T0)).status).toBe(404);
   });
 
-  it('signs in by a mailed link that only a press confirms; the ticket is good once', async () => {
+  it('signs in by a mailed link and the four digits the program shows; the link alone signs nobody in; the ticket is good once', async () => {
     const w = world(), store = new LibraryStoreLogic(sqlite());
     expect((await handle(post('/signin', { email: 'not an address' }), ENV, store, w.fetchFn, T0)).status).toBe(400);
     const res = await handle(post('/signin', { email: ' Ada@Example.org ' }), ENV, store, w.fetchFn, T0);
-    const { ticket, minutes } = await res.json() as { ticket: string; minutes: number };
+    const { ticket, minutes, pin } = await res.json() as { ticket: string; minutes: number; pin: string };
+    // The digits go to the program that asked, and are not in the mail
+    expect(pin).toMatch(/^[0-9]{4}$/);
+    expect(pin).toBe(await pinOf(ENV, ticket));
     expect(ticket).toMatch(/^[0-9a-f]{32}$/);
     expect(minutes).toBe(SIGNIN_MS / 60_000);
     expect(w.mails).toHaveLength(1);
     expect(w.mails[0]).toMatchObject({ to: ['ada@example.org'], from: 'Konium parts library <library@konium.app>', subject: 'Your sign-in link for the Konium parts library' });
     const link = /https:\/\/konium\.app\/api\/library\/confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails[0]!.text)!;
     expect(link[1]).toBe(ticket);
+    expect(w.mails[0]!.text).not.toContain(pin);
+    expect(w.mails[0]!.text).toContain('type the four digits that Konium Designer is showing');
+    expect(w.mails[0]!.text).toContain('nobody is signed in without those digits');
     // Until confirmed the app is told to wait
     expect(await (await handle(post('/session', { ticket }), ENV, store, w.fetchFn, T0 + 500)).json()).toEqual({ pending: true });
     // The link itself (a mail scanner follows it) signs nobody in: it shows a page with a button
@@ -117,11 +124,21 @@ describe('the world parts library\'s service (26.200)', () => {
     expect(shown.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
     expect(page).toContain('<form method="post" action="/api/library/confirm">');
     expect(page).toContain('Confirm My Sign-In');
+    expect(page).toContain('name="pin"');
+    expect(page).toContain('type the four digits that Konium Designer is showing');
+    expect(page).not.toContain(pin);
     expect(await (await handle(post('/session', { ticket }), ENV, store, w.fetchFn, T0 + 700)).json()).toEqual({ pending: true });
     // A wrong code, or the right one too late: the same page saying the link is no longer good
-    const form = (id: string, code: string, now: number) => handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id, code }).toString() }), ENV, store, w.fetchFn, now);
+    const form = (id: string, code: string, now: number, digits = pin) => handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id, code, pin: digits }).toString() }), ENV, store, w.fetchFn, now);
     expect((await form(link[1]!, '0'.repeat(40), T0 + 800)).status).toBe(410);
     expect((await form(link[1]!, link[2]!, T0 + SIGNIN_MS + 1)).status).toBe(410);
+    // The link with no digits, or with the wrong ones (whoever the mail reached cannot know them): the page again, saying so, and nobody signed in
+    const other = String((Number(pin) + 1) % 10_000).padStart(4, '0');
+    for (const digits of ['', '12', other]) {
+      const again = await form(link[1]!, link[2]!, T0 + 850, digits);
+      expect(again.status).toBe(400);
+      expect(await again.text()).toContain('Those are not the digits Konium Designer is showing');
+    }
     expect(await (await handle(post('/session', { ticket }), ENV, store, w.fetchFn, T0 + 900)).json()).toEqual({ pending: true });
     // The press
     const done = await form(link[1]!, link[2]!, T0 + 1000);
@@ -143,6 +160,22 @@ describe('the world parts library\'s service (26.200)', () => {
     expect((await me(session.token, T0 + 2000 + SESSION_MS + 1)).status).toBe(401);
     expect((await me(session.token, T0 + 4000, { ...ENV, LIBRARY_SECRET: 'another' })).status).toBe(401);
     expect((await handle(at('/me'), ENV, store, w.fetchFn, T0)).status).toBe(401);
+  });
+
+  it('takes wrong digits a few times; then the link is no longer good, even with the right ones (26.210)', async () => {
+    const w = world(), store = new LibraryStoreLogic(sqlite());
+    const { ticket, pin } = await (await handle(post('/signin', { email: 'ada@example.org' }), ENV, store, w.fetchFn, T0)).json() as { ticket: string; pin: string };
+    const link = /confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails[0]!.text)!;
+    const form = (digits: string, now: number) => handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: digits }).toString() }), ENV, store, w.fetchFn, now);
+    const wrong = String((Number(pin) + 7) % 10_000).padStart(4, '0');
+    for (let i = 0; i < PIN_TRIES; i++) expect((await form(wrong, T0 + 100 + i)).status).toBe(400);
+    expect((await form(wrong, T0 + 200)).status).toBe(410);
+    expect((await form(pin, T0 + 300)).status).toBe(410);
+    expect((await handle(post('/session', { ticket }), ENV, store, w.fetchFn, T0 + 400)).status).toBe(410);
+    // Another sign-in's digits are its own
+    const second = await (await handle(post('/signin', { email: 'ada@example.org' }), ENV, store, w.fetchFn, T0 + 500)).json() as { ticket: string; pin: string };
+    expect(second.ticket).not.toBe(ticket);
+    expect(second.pin).toBe(await pinOf(ENV, second.ticket));
   });
 
   it('limits the sign-in mails: from one place, and to one address', async () => {
@@ -208,7 +241,7 @@ describe('the world parts library\'s service (26.200)', () => {
     expect(out.url).toBe('https://github.com/o/parts/tree/main/parts/KD/KDEX1833SO8');
     expect(out.commit).toBe(w.head());
     const commit = w.commits.get(out.commit)!;
-    expect(commit.message.split('\n')[0]).toBe('Add KD-EX1833-SO8 (Konium (example); SO-8, 8 pins)');
+    expect(commit.message.split('\n')[0]).toBe('Add KD-EX1833-SO8 (Konium Test Parts; SO-8, 8 pins)');
     expect(commit.message).toContain(`by Ada L. (${user.id}), under CC0-1.0.`);
     // The address is nowhere in what is published
     expect(commit.author).toEqual({ name: 'Ada L.', email: `${user.id}@parts.konium.app`, date: new Date(T0 + 6000).toISOString() });
@@ -255,7 +288,7 @@ describe('the world parts library\'s service (26.200)', () => {
     const again = await sendBlobs(w, store, ada.token, T0 + 20_000);
     const second = await (await handle(post('/publish', body(again), { token: ada.token }), ENV, store, w.fetchFn, T0 + 21_000)).json() as { entry: LibraryEntry; commit: string };
     expect(second.entry).toMatchObject({ revision: 2, name: 'Ada', by: ada.user.id });
-    expect(w.commits.get(second.commit)!.message.split('\n')[0]).toBe('Update KD-EX1833-SO8 (Konium (example); SO-8, 8 pins), revision 2');
+    expect(w.commits.get(second.commit)!.message.split('\n')[0]).toBe('Update KD-EX1833-SO8 (Konium Test Parts; SO-8, 8 pins), revision 2');
     expect(w.head()).toBe(second.commit);
     expect(w.calls.filter((c) => c === 'PATCH gh:/git/refs/heads/main')).toHaveLength(3);
     // Twenty parts a day, each person

@@ -21,7 +21,7 @@ describe('where each connection goes (26.191)', () => {
       expect(released[i]!.to).toBe(plain(r[2]!));
       expect(released[i]!.sends).toBe(plain(r[3]!));
     }
-    expect(CONNECTIONS.filter((c) => !released.includes(c)).map((c) => c.feature)).toEqual(['partsLibrary']);
+    expect(CONNECTIONS.filter((c) => !released.includes(c)).map((c) => c.feature)).toEqual([]);
   });
 
   it('To names who the data reaches after konium.app: OpenRouter, Digi-Key, Mouser, GitHub, and Ko-fi for the links', () => {

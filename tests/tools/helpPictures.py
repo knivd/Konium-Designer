@@ -21,7 +21,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "help", "pictur
 W, H = 1280, 800
 RECIPES = {}
 # Panels of features the release has not switched on yet (src/core/release.ts): kept out of the pictures' edge tabs
-PLANNED_PANELS = ["parts"]
+PLANNED_PANELS = []  # (the Parts panel was the last: it is in the release from 26.210)
 
 
 def recipe(name):

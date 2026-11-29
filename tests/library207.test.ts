@@ -50,8 +50,8 @@ describe('the parts library\'s sign-in mail by Cloudflare\'s Email Service (26.2
     expect(row.to).not.toMatch(/mail provider/);
   });
 
-  it('has a step of its own in the installer: asked for by name, the secret made once and never again', () => {
-    expect(/\[string\[\]\]\$Steps = @\(([^)]*)\)/.exec(installer)![1]).toBe("'site', 'ai', 'parts', 'report', 'vcs', 'check'");
+  it('has a step of its own in the installer (among the default steps from 26.210, the library\'s release), the secret made once and never again', () => {
+    expect(/\[string\[\]\]\$Steps = @\(([^)]*)\)/.exec(installer)![1]).toBe("'site', 'ai', 'parts', 'report', 'vcs', 'library', 'check'");
     expect(/\$AllSteps = @\(([^)]*)\)/.exec(installer)![1]).toBe("'site', 'ai', 'parts', 'report', 'vcs', 'library', 'check'");
     expect(installer).toContain("'library' { StepLibrary }");
     const step = installer.slice(installer.indexOf('function StepLibrary'), installer.indexOf('# ---- Checks, from outside'));

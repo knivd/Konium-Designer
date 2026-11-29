@@ -131,6 +131,18 @@ function same(a: string, b: string): boolean {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
+/**
+ * The four digits the program shows while a sign-in waits, typed on the page behind the mailed link by whoever
+ * confirms. A mail that reached somebody else (a mistyped address, or an address given on purpose) then signs nobody
+ * in: the digits are on the asker's screen alone. Made from the sign-in's id and the secret, and kept nowhere.
+ */
+export async function pinOf(env: LibraryEnv, id: string): Promise<string> {
+  return String(parseInt((await hmac(env.LIBRARY_SECRET!, `pin|${id}`)).slice(0, 8), 16) % 10_000).padStart(4, '0');
+}
+/** How many times wrong digits are taken for one sign-in before its link is no longer good. */
+export const PIN_TRIES = 5;
+const confirmPage = (id: string, code: string, wrong = false): Response => page('The parts library: confirm your sign-in',
+  `<h1>Sign in to the Konium parts library</h1><p>Someone asked to sign in with this address from Konium Designer. If it was you, type the four digits that Konium Designer is showing where you asked, and confirm.</p>${wrong ? '<p class="bad">Those are not the digits Konium Designer is showing. Look again and type all four.</p>' : ''}<form method="post" action="/api/library/confirm"><input type="hidden" name="id" value="${id}"><input type="hidden" name="code" value="${code}"><p><label for="pin">The four digits</label> <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required autofocus></p><p><button type="submit">Confirm My Sign-In</button></p></form><p class="dim">If it was not you, close this page: nothing happens, and nobody is signed in without the digits.</p>`, wrong ? 400 : 200);
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Who a request counts as, for the limits: a hash of the IP address (an IPv6 address by its /64). */
@@ -387,8 +399,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function page(title: string, body: string, status = 200): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
 <style>body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f5f7;color:#1c2630}main{max-width:460px;margin:12vh auto 0;padding:28px 28px 24px;background:#fff;border:1px solid #d5dbe1;border-radius:10px}
-h1{margin:0 0 10px;font-size:20px}p{margin:0 0 12px}.dim{color:#5c6b7a;font-size:14px}button{font:inherit;font-weight:600;padding:9px 18px;border:0;border-radius:6px;background:#2f6fb3;color:#fff;cursor:pointer}button:hover{background:#285f9a}
-@media(prefers-color-scheme:dark){body{background:#101815;color:#e6ece9}main{background:#17221e;border-color:#2b3a34}.dim{color:#9fb0a8}button{background:#d2b04c;color:#13201d}button:hover{background:#dfbf5f}}</style></head><body><main>${body}</main></body></html>`;
+h1{margin:0 0 10px;font-size:20px}p{margin:0 0 12px}.dim{color:#5c6b7a;font-size:14px}.bad{color:#b3261e;font-weight:600}label{font-weight:600}input[type=text]{font:600 22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.3em;width:5.2em;padding:6px 8px;margin-left:8px;border:1px solid #9aa7b4;border-radius:6px;background:#fff;color:inherit;text-align:center}button{font:inherit;font-weight:600;padding:9px 18px;border:0;border-radius:6px;background:#2f6fb3;color:#fff;cursor:pointer}button:hover{background:#285f9a}
+@media(prefers-color-scheme:dark){body{background:#101815;color:#e6ece9}main{background:#17221e;border-color:#2b3a34}.dim{color:#9fb0a8}.bad{color:#ff8a80}input[type=text]{background:#101815;border-color:#3d5048}button{background:#d2b04c;color:#13201d}button:hover{background:#dfbf5f}}</style></head><body><main>${body}</main></body></html>`;
   return new Response(html, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -515,8 +527,8 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     try {
       await sendMail(env, fetchFn, {
         to: email, subject: 'Your sign-in link for the Konium parts library',
-        text: `Someone asked to sign in to the Konium parts library with this address, from Konium Designer.\n\nIf it was you, open this link and confirm (it works once, for 15 minutes):\n${link}\n\nIf it was not you, do nothing: without the link nobody is signed in.\n\nKonium Designer, ${siteOf(env)}\n`,
-        html: `<p>Someone asked to sign in to the Konium parts library with this address, from Konium Designer.</p><p>If it was you, open this link and confirm (it works once, for 15 minutes):<br><a href="${esc(link)}">${esc(link)}</a></p><p>If it was not you, do nothing: without the link nobody is signed in.</p><p>Konium Designer, <a href="${esc(siteOf(env))}">${esc(siteOf(env).replace('https://', ''))}</a></p>`,
+        text: `Someone asked to sign in to the Konium parts library with this address, from Konium Designer.\n\nIf it was you, open this link and type the four digits that Konium Designer is showing (the link works once, for 15 minutes):\n${link}\n\nIf it was not you, do nothing: nobody is signed in without those digits, and only whoever asked can see them.\n\nKonium Designer, ${siteOf(env)}\n`,
+        html: `<p>Someone asked to sign in to the Konium parts library with this address, from Konium Designer.</p><p>If it was you, open this link and type the four digits that Konium Designer is showing (the link works once, for 15 minutes):<br><a href="${esc(link)}">${esc(link)}</a></p><p>If it was not you, do nothing: nobody is signed in without those digits, and only whoever asked can see them.</p><p>Konium Designer, <a href="${esc(siteOf(env))}">${esc(siteOf(env).replace('https://', ''))}</a></p>`,
       });
     } catch (e) {
       console.log(`library: sign-in mail: ${(e as Error).message}`);
@@ -524,24 +536,29 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
       return reply({ error: 'The sign-in link couldn\'t be sent: try again shortly' }, 502);
     }
     await store.prune(new Date(now - 3 * 86_400_000).toISOString().slice(0, 10), now);
-    return reply({ ticket: id, minutes: SIGNIN_MS / 60_000 });
+    return reply({ ticket: id, minutes: SIGNIN_MS / 60_000, pin: await pinOf(env, id) });
   }
 
   if (path === '/confirm' && (req.method === 'GET' || req.method === 'POST')) {
-    let id = url.searchParams.get('id') ?? '', code = url.searchParams.get('code') ?? '';
+    let id = url.searchParams.get('id') ?? '', code = url.searchParams.get('code') ?? '', pin = '';
     if (req.method === 'POST') {
       const sent = await bodyUpTo(req, SMALL);
       if (!sent) return STALE();
       const form = new URLSearchParams(new TextDecoder().decode(sent));
-      id = form.get('id') ?? ''; code = form.get('code') ?? '';
+      id = form.get('id') ?? ''; code = form.get('code') ?? ''; pin = (form.get('pin') ?? '').replace(/\D/g, '');
     }
     if (!/^[0-9a-f]{32}$/.test(id) || !/^[0-9a-f]{40}$/.test(code)) return STALE();
     const s = await store.signIn(id);
     if (!s || !(s.until > now) || !same(await hmac(env.LIBRARY_SECRET!, `code|${code}`), s.code)) return STALE();
     if (req.method === 'GET') {
-      // The press is what signs in: a mail scanner that only follows the link gets this page and no further
-      return page('The parts library: confirm your sign-in',
-        `<h1>Sign in to the Konium parts library</h1><p>Someone asked to sign in with this address from Konium Designer. If it was you, confirm.</p><form method="post" action="/api/library/confirm"><input type="hidden" name="id" value="${id}"><input type="hidden" name="code" value="${code}"><p><button type="submit">Confirm My Sign-In</button></p></form><p class="dim">If it was not you, close this page: nothing happens.</p>`);
+      // The digits and the press are what sign in: a mail scanner that only follows the link gets this page and no further
+      return confirmPage(id, code);
+    }
+    // The digits the asker's own screen shows: without them the link signs nobody in, whoever holds it. A few
+    // wrong tries and the link is no longer good (so they can't be guessed through)
+    if (pin.length !== 4 || !same(pin, await pinOf(env, id))) {
+      if (!(await store.take(hour, id, 'pin', PIN_TRIES)).ok) { await store.endSignIn(id); return STALE(); }
+      return confirmPage(id, code, true);
     }
     await store.confirmSignIn(id);
     return page('The parts library: signed in', '<h1>You are signed in</h1><p>Go back to Konium Designer: it has noticed already. You can close this page.</p><p class="dim">Your address is kept by the library to sign you in and to reach you about your parts. It is never published: your parts carry a contributor number instead.</p>');

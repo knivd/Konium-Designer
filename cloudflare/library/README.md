@@ -2,10 +2,10 @@
 
 (The commands are written for Windows, where `npx.cmd` is needed in PowerShell; elsewhere it is `npx`.)
 
-**Not in service yet.** The Worker and its tests are here, and from 26.201 the program's side too
-(Tools › Parts with the parts library switched on: looking a part up, signing in, publishing).
-Until this is deployed the program says that the library isn't there. The sign-in mail goes by
-Cloudflare's Email Service, and the program's list of connections says so.
+**In service from 26.210**, the release that switched the parts library on in the program (Tools ›
+Parts: looking a part up, signing in, publishing, reviewing). Where this Worker is not deployed the
+program says that the library isn't there. The sign-in mail goes by Cloudflare's Email Service, and
+the program's list of connections says so.
 
 Parts made in Konium Designer (a symbol, a footprint and what is known of the part) can be
 published to one library for everyone and fetched by anyone who types the same part number. The
@@ -15,8 +15,11 @@ library is a public Git repository at GitHub; this Worker stands between it and 
 - **Fetching needs no sign-in.** A part is found by its key (its part number in upper case, letters
   and digits only) and its files are passed on from the repository as they are, at the commit the
   library's own index names.
-- **Publishing needs a sign-in**: a link mailed to an address, confirmed by a press on the page the
-  link opens (so a mail scanner that follows links signs nobody in). The address is kept in this
+- **Publishing needs a sign-in**: a link mailed to an address, confirmed on the page the link opens
+  by typing the four digits that the program shows to whoever asked, and a press (so a mail scanner
+  that follows links signs nobody in, and neither does a mail that reached the wrong person: the
+  digits are on the asker's screen alone, made from the sign-in's id and the secret and kept
+  nowhere; five wrong tries and the link is no longer good). The address is kept in this
   Worker's own store and is never published: a part carries a contributor number made from the
   address with the Worker's secret (`k-` and eight characters), and the name the contributor chose
   to show, if any.
@@ -25,6 +28,8 @@ library is a public Git repository at GitHub; this Worker stands between it and 
 - A part is four files in one commit: `parts/<first two of the key>/<key>/part.json`,
   `library.json`, `symbol.SchLib` and `footprint.PcbLib`. A part already in the library can be
   published again only by whoever published it, and only while nobody has confirmed it.
+- **The example part is refused** (a record whose maker is given as an example: every copy of the
+  program has the same made-up part to try its shelf with, and it is no part that exists).
 
 ## What a sender cannot do
 
@@ -108,10 +113,10 @@ Beside the service, the Worker answers at the site's own `/parts` (the two route
   for again within five minutes is answered from Cloudflare's cache (kept by its path alone). A
   part the index does not know is looked for in the repository 300 times an hour at most, for
   everyone together.
-- **When the library opens:** add `Sitemap: https://konium.app/parts/sitemap.xml` to the site's
-  robots.txt, and check that `https://konium.app/parts` answers.
+- The site's robots.txt names the parts' sitemap (`Sitemap: https://konium.app/parts/sitemap.xml`,
+  from 26.210).
 
-## Set-up (once, when the library opens)
+## Set-up (once)
 
 1. **The repository.** A public repository at GitHub with a first commit holding a README and the
    CC0 1.0 text as its licence (the Worker adds to a branch that exists; it does not make one).

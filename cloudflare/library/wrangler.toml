@@ -38,7 +38,7 @@ allowed_sender_addresses = ["library@konium.app"]
 
 [vars]
 # The public repository the parts are kept in ("owner/name") and its branch
-LIBRARY_REPO = ""
+LIBRARY_REPO = "knivd/Konium-Library"
 LIBRARY_BRANCH = "main"
 # The sign-in mail's sender (an address on the site's domain, verified with whoever sends the mail)
 MAIL_FROM = "library@konium.app"

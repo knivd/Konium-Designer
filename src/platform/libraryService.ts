@@ -168,12 +168,13 @@ function keepSession(s: LibrarySession | null): void {
 export function signOut(): void { keepSession(null); }
 
 /** A sign-in link asked for: the ticket to wait with, and for how many minutes the link is good. */
-export async function askSignIn(email: string, f: typeof fetch = fetch): Promise<{ ticket: string; minutes: number }> {
+export async function askSignIn(email: string, f: typeof fetch = fetch): Promise<{ ticket: string; minutes: number; pin: string }> {
   const to = mailAddress(email);
   if (!to) throw new LibraryError('That is not an email address');
-  const a = await answer<{ ticket?: unknown; minutes?: unknown }>(await ask(f, '/signin', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ email: to }) }));
+  const a = await answer<{ ticket?: unknown; minutes?: unknown; pin?: unknown }>(await ask(f, '/signin', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ email: to }) }));
   if (typeof a.ticket !== 'string' || !/^[0-9a-f]{32}$/.test(a.ticket)) throw new LibraryError('The world parts library gave no sign-in to wait for');
-  return { ticket: a.ticket, minutes: Number(a.minutes) || 15 };
+  // (the four digits to show: whoever opens the mailed link types them, so the link alone signs nobody in)
+  return { ticket: a.ticket, minutes: Number(a.minutes) || 15, pin: typeof a.pin === 'string' && /^[0-9]{4}$/.test(a.pin) ? a.pin : '' };
 }
 
 /** Has the link been confirmed? The session (kept from here on), or 'pending' while it has not. Throws once the link has run out. */

@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://konium.app/sitemap.xml
+Sitemap: https://konium.app/parts/sitemap.xml

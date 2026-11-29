@@ -8,7 +8,7 @@
  * ?features=all in the address (or localStorage "konium.features" = "all") switches everything on,
  * for testing; outside a browser (tests, tools) everything is on.
  */
-export const STAGE = 20;
+export const STAGE = 21;
 
 export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'partsLibrary';
 

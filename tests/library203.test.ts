@@ -5,7 +5,7 @@
  * with GitHub and the mail stood in for: the real ones can't be reached from the tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handle, type LibraryEnv } from '../cloudflare/library/src/handler';
+import { handle, type LibraryEnv, pinOf } from '../cloudflare/library/src/handler';
 import { LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { ENV, T0, sqlite, world } from './helpers/libraryWorld';
 import { examplePart } from '../src/model/partExample';
@@ -18,7 +18,8 @@ import { LIVE_EXAMPLES, liveExampleBytes, liveExampleFile } from '../src/app/liv
 import { libraryWarnings } from '../src/app/worldLibrary';
 import { LibraryError, askSignIn, findInLibrary, keptSession, libraryNote, publishPart, resetLibraryConfig, sayOfPart, sessionFor, signOut } from '../src/platform/libraryService';
 
-const PART = examplePart('26.203');
+// (the example as it comes is refused by the libraries from 26.210: this is the example under another maker's name)
+const PART = ((p) => ({ ...p, record: { ...p.record, maker: 'Konium Test Parts' } }))(examplePart('26.203'));
 const KEY = partKey(PART.record.mpn);
 const WRONG = 'Pin 3 is VOUT in the datasheet, not GND';
 
@@ -36,7 +37,7 @@ function service(env: LibraryEnv = ENV) {
     clock.now += 3_600_000;   // (an hour on: the service counts the sign-in links asked for from one place in an hour)
     const { ticket } = await askSignIn(email, f);
     const link = /confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails.at(-1)!.text)!;
-    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, w.fetchFn, clock.now);
+    await handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(env, link[1]!) }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, w.fetchFn, clock.now);
     const s = await sessionFor(ticket, f, clock.now);
     if (s === 'pending') throw new Error('still pending');
     clock.now += 1000;

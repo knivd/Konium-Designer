@@ -10,7 +10,7 @@
 import { settings, wheelAction } from '../../core/settings';
 import { hexRgb, workspaceEnds } from '../../core/view3d';
 import type { Mesh, RGBA } from './boardModel';
-import { BG_FS, BG_VS, FS, VS, bar, ident, marker, mul, ortho, perspective } from './Viewer3D';
+import { BG_FS, BG_VS, FS, VS, bar, ident, lightUnder, marker, mul, ortho, perspective } from './Viewer3D';
 import { BLUR_FS, DEFAULT_LIGHTING, FULL_VS, GROUND_FS, GROUND_VS, SATIN, SHADOW_FS, SHADOW_VS, STUDIO_FS, STUDIO_VS, envGradient, lightUniforms, type Lighting, type Material, type PictureBackground } from './studio';
 
 type M4 = Float32Array;
@@ -163,7 +163,7 @@ export class ModelView {
     this.prog = link(VS, FS);
     this.studio = link(STUDIO_VS, STUDIO_FS);
     for (const u of ['uMvp', 'uColour', 'uEye', 'uMat', 'uKey', 'uFill', 'uRim', 'uKeyI', 'uAmb', 'uEnvTop', 'uEnvBottom', 'uHue']) this.loc[`s${u}`] = gl.getUniformLocation(this.studio, u);
-    for (const u of ['uMvp', 'uColour', 'uTex', 'uSampler', 'uEye', 'uSee']) this.loc[u] = gl.getUniformLocation(this.prog, u);
+    for (const u of ['uMvp', 'uColour', 'uTex', 'uSampler', 'uEye', 'uSee', 'uUnder']) this.loc[u] = gl.getUniformLocation(this.prog, u);
     const b = link(BG_VS, BG_FS);
     if (gl.getProgramParameter(b, gl.LINK_STATUS)) { this.bgProg = b; this.bgVao = gl.createVertexArray(); this.loc.uTop = gl.getUniformLocation(b, 'uTop'); this.loc.uBottom = gl.getUniformLocation(b, 'uBottom'); }
   }
@@ -251,7 +251,7 @@ export class ModelView {
     gl.useProgram(studio ? this.studio : this.prog);
     gl.uniformMatrix4fv(L('uMvp'), false, this.mvp());
     gl.uniform3fv(L('uEye'), this.eyeAt());
-    if (!studio) gl.uniform1i(this.loc.uTex!, 0);
+    if (!studio) { gl.uniform1i(this.loc.uTex!, 0); gl.uniform1f(this.loc.uUnder!, lightUnder(this.basis().back[2])); }
     else {
       const u = lightUniforms(this.lighting);
       gl.uniform3fv(L('uKey'), u.key); gl.uniform3fv(L('uFill'), u.fill); gl.uniform3fv(L('uRim'), u.rim);

@@ -201,6 +201,7 @@ export const PAGES: Page[] = [
       sw('schUnconnectedLeftToRight', 'Unconnected Left To Right', 'Ports joined to nothing point left to right.'),
       { key: 'schOverlines', label: 'Render overlines', help: 'R\\S\\T\\ shows RST with a bar over it.', type: B },
       sw('schDragOrthogonal', 'Drag Orthogonal', 'Wires dragged with a part stay at right angles (off: they stretch straight).'),
+      sw('schSharePartProperties', 'Parts Share Footprint and Parameters', 'The parts of one component (U1A, U1B) hold the same comment, description, parameters and footprint: a change made to one is made to the others, and a part that joins a component takes them. Off: each part is set by itself.'),
     ] },
     { title: 'Include with Clipboard', fields: [sw('schClipNoErc', 'No-ERC Markers'), sw('schClipParameterSets', 'Parameter Sets'), sw('schClipNotes', 'Notes')] },
     { title: 'Alpha Numeric Suffix', fields: [{ key: 'schSuffix', label: 'Suffix', help: 'Parts of a package as U1A, U1B or U1:1, U1:2.', type: { kind: 'radio', options: [['alpha', 'Alpha'], ['numeric', 'Numeric']] } }] },

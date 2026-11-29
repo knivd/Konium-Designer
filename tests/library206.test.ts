@@ -7,7 +7,7 @@
  * service's own code is driven, with GitHub, the mail and the DNS stood in for.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAGE_MISSES_PER_HOUR, PAGE_SECONDS, handle, isPagePath, type LibraryEnv } from '../cloudflare/library/src/handler';
+import { PAGE_MISSES_PER_HOUR, PAGE_SECONDS, handle, isPagePath, type LibraryEnv, pinOf } from '../cloudflare/library/src/handler';
 import { LIST_MOST, LibraryStoreLogic } from '../cloudflare/library/src/store';
 import { OrgStoreLogic } from '../cloudflare/library/src/org';
 import { partPage, partsSitemap, webAddress } from '../cloudflare/library/src/pages';
@@ -21,7 +21,8 @@ import { orgClaim, orgPublish, orgStatus } from '../src/platform/orgService';
 import { askedPart } from '../src/app/worldLibrary';
 import { count, noun } from '../src/core/words';
 
-const PART = examplePart('26.206');
+// (the example as it comes is refused by the libraries from 26.210: this is the example under another maker's name)
+const PART = ((p) => ({ ...p, record: { ...p.record, maker: 'Konium Test Parts' } }))(examplePart('26.206'));
 const KEY = partKey(PART.record.mpn);
 const SITE = 'https://konium.app';
 
@@ -47,7 +48,7 @@ function service(more: Partial<LibraryEnv> = {}) {
     clock.now += 3_600_000;
     const { ticket } = await askSignIn(email, f);
     const link = /confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails.at(-1)!.text)!;
-    await handle(new Request(`${SITE}/api/library/confirm`, { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]! }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, outside, clock.now, orgs);
+    await handle(new Request(`${SITE}/api/library/confirm`, { method: 'POST', body: new URLSearchParams({ id: link[1]!, code: link[2]!, pin: await pinOf(env, link[1]!) }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, store, outside, clock.now, orgs);
     const s = await sessionFor(ticket, f, clock.now);
     if (s === 'pending') throw new Error('still pending');
     clock.now += 1000;

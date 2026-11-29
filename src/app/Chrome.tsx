@@ -414,6 +414,9 @@ export function ShortcutSheet() {
             {effectiveShortcuts().filter((s) => { const c = commands.get(s.command); return !!c && !c.planned; }).map((s) => <tr key={s.combo + s.command}><td><kbd>{s.combo}</kbd></td><td>{commands.get(s.command)?.label}{s.scopes ? <span class="muted"> ({s.scopes.join(', ')})</span> : null}</td></tr>)}
             <tr><td><kbd>Ctrl+click</kbd></td><td>Highlight net (PCB)</td></tr>
             <tr><td><kbd>Right-drag</kbd></td><td>Pan</td></tr>
+            <tr><td><kbd>Wheel held, drag</kbd></td><td>Zoom (forward in, back out)</td></tr>
+            <tr><td><kbd>Ctrl+right-drag</kbd></td><td>Zoom (forward in, back out)</td></tr>
+            <tr><td><kbd>Right button, then left with it, drag</kbd></td><td>Zoom (forward in, back out)</td></tr>
             {WHEEL_MODS.filter((m) => settings.wheelMap[m] !== 'none').map((m) => (
               <tr key={m}><td><kbd>{m === 'Wheel' ? 'Wheel' : `${m}+wheel`}</kbd></td><td>{WHEEL_WORDS[settings.wheelMap[m]]}</td></tr>
             ))}

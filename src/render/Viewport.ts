@@ -6,6 +6,7 @@ import type { Scene } from './Scene';
 import type { BBox, Vec2 } from '../core/geom';
 import type { ToolPointer } from '../core/tools';
 import { settings, settingsChanged, wheelAction } from '../core/settings';
+import { chordZooms, dragZoomFactor, dragZooms } from './dragZoom';
 
 export interface ViewportClient {
   scene(): Scene;
@@ -63,8 +64,10 @@ export interface AutoPan {
  * Canvas host + navigation, Altium-style:
  *   wheel = scroll vertically, Shift+wheel = horizontally, Ctrl+wheel / pinch = zoom at cursor
  *   (or wheel = zoom when Preferences › wheel is set to zoom),
- *   right-drag or middle-drag = pan, right-click = cancel / step back.
+ *   right-drag = pan, right-click = cancel / step back,
+ *   the wheel held down (or Ctrl + the right button) and the mouse moved forward or back = zoom in or out.
  */
+
 export class Viewport {
   private snapP(w: Vec2): Vec2 { return this.client.snapPointer ? this.client.snapPointer(w) : this.client.snap(w); }
   readonly cam = new Camera();
@@ -85,7 +88,7 @@ export class Viewport {
    * can't move the pointer, so until the mouse really moves a click lands on the crosshair, not under the pointer.
    */
   private kb: { mouse: Vec2 | null } | null = null;
-  private drag: { button: number; start: Vec2; last: Vec2; moved: boolean; box: boolean } | null = null;
+  private drag: { button: number; start: Vec2; last: Vec2; moved: boolean; box: boolean; zoom?: boolean; chord?: boolean } | null = null;
   private disposed = false;
   /** Fit to content on first real layout. Cleared when a saved camera is restored. */
   autoFitPending = true;
@@ -376,7 +379,7 @@ export class Viewport {
         this.drag = { button: 0, start: s, last: s, moved: false, box };
         if (!box) this.client.pointerDown(p);
       } else {
-        this.drag = { button: e.button, start: s, last: s, moved: false, box: false };
+        this.drag = { button: e.button, start: s, last: s, moved: false, box: false, zoom: dragZooms(e.button, e.ctrlKey || e.metaKey) };
       }
     });
 
@@ -394,7 +397,14 @@ export class Viewport {
       const d = this.drag;
       if (d) {
         if (Math.hypot(s.x - d.start.x, s.y - d.start.y) > 4) d.moved = true;
-        if (d.button === 1 || d.button === 2) { this.navigated(); this.cam.panScreen(s.x - d.last.x, s.y - d.last.y); }
+        // The right button held and then the left with it zooms too, about where the left went down, while both are
+        // down (no menu opens after it, and the left button's press is no click)
+        const both = chordZooms(d.button, e.buttons);
+        if (both && !d.zoom) { d.zoom = d.chord = true; d.start = s; d.last = s; d.moved = true; }
+        else if (!both && d.chord) d.zoom = d.chord = false;
+        // (zoomed about the point where the button went down: what was under the cursor there stays there)
+        if (d.zoom) { this.navigated(); this.cam.zoomAt(d.start, dragZoomFactor(d.last.y - s.y, settings.zoomStep)); }
+        else if (d.button === 2) { this.navigated(); this.cam.panScreen(s.x - d.last.x, s.y - d.last.y); }
         d.last = s;
       }
       const p = this.pointer(e);

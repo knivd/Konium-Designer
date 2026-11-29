@@ -34,6 +34,13 @@ export class UndoStack {
   revision = 0;
   /** Runs around every top-level edit, undo and redo (the editor puts its tool aside). */
   around: (<T>(fn: () => T) => T) | null = null;
+  /** Runs as a top-level edit opens, before anything in it is done. Not for undo or redo. */
+  opening: (() => void) | null = null;
+  /**
+   * Runs as a top-level edit closes, its step still open: what this adds belongs to the step (the schematic editor
+   * carries one part's footprint and parameters to the component's other parts). Not for undo or redo.
+   */
+  closing: ((tx: { add(c: Change): void }) => void) | null = null;
 
   /** One user action = one step. A transaction started inside another joins it (batch edits). */
   transact(label: string, fn: (tx: { add(c: Change): void }) => void): void {
@@ -52,7 +59,10 @@ export class UndoStack {
     const t: Transaction = { label, changes: [], at: Date.now() };
     this.open = t;
     try {
-      fn({ add: (c) => { c.apply(); t.changes.push(c); } });
+      const tx = { add: (c: Change) => { c.apply(); t.changes.push(c); } };
+      this.opening?.();
+      fn(tx);
+      if (t.changes.length) this.closing?.(tx);
     } catch (e) {
       for (let i = t.changes.length - 1; i >= 0; i--) t.changes[i]!.revert();
       throw e;

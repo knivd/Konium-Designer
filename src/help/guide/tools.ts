@@ -17,6 +17,7 @@ export const TOOLS: Chapter = {
           ['Plan, Place and Route', '**Tools › Plan, Place and Route...** (PCB editor)', '[Plan, Place and Route in one run](#pcb-board-run)'],
           ['Free-flowing routes', '**Preferences › PCB Editor › Interactive Routing › Routing Style**, and **Route › Make Free-Flowing**', '[Free-flowing routes](#pcb-free-flowing)'],
           ['Component Builder', '**Tools › Component Builder...** (library editors)', '[The Component Builder](#lib-ai-builder)'],
+          ['Parts library', '**Tools › Parts...** and the Parts panel', '[The parts library: a part by its number](#lib-parts)'],
           ['AI part numbers for a BOM', '**Fill Part Numbers With AI...** in a BOM document', '[BOM documents, part choices and costs](#out-bom-document)'],
           ['Requirements', '**File › New › Requirements** and the Requirements panel', '[Requirements documents](#kd-requirements)'],
           ['Diagrams', '**File › New › Diagram**', '[Diagrams](#kd-diagrams)'],

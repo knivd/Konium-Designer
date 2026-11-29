@@ -1,6 +1,38 @@
 {
  "releases": [
   {
+   "version": "26.210",
+   "title": "The parts library opens; the parts of a component share its footprint; zooming with the wheel held down",
+   "sha256": "e2acab05db317a83dc580ee627ffabfa24f887fe4bd4169f23b1f09f71cd1a10",
+   "items": [
+    {
+     "text": "The parts library is open. Tools › Parts, and the Parts tab on the right edge of the window, find a part by its exact manufacturer's part number: its schematic symbol, its footprint with a 3D body, and a record of its pins and of the datasheet it was read from. A number that is not on your shelf is looked up in the world library, which is online at konium.app and filled by the people who use Konium Designer; taking a part needs no sign-in, and the number is all that is sent. A part nobody has made yet is built from its datasheet by the Component Builder. The parts on your shelf are placed like any library's, and saved as an integrated library or as a part file for another copy of Konium Designer.",
+     "image": "whats-new/26.210-parts.webp",
+     "alt": "The Parts panel beside the demo schematic: the field for an exact part number, My shelf with one part, and that part's card with its maker, symbol, footprint, datasheet and library lines, its checks, and the Place and Publish buttons side by side."
+    },
+    {
+     "text": "Publish, beside Place on a part's card, gives a part you made to the world library, for everyone. The window shows its steps along the top (the part is sound, sign in, give it to the public domain, publish) and says beside the Publish button which one it is waiting for. Signing in is by a link mailed to you and a code of four digits that the window shows, with no password; the code is why a link that reaches the wrong person signs nobody in. Your address is never published: your parts carry the name you choose, or a contributor number. Every part of the library is given to the public domain under CC0 1.0, so it can be used in any design.",
+     "image": "whats-new/26.210-publish.webp",
+     "alt": "The Publish to the World Library window for a part: the four steps along the top with Sign in marked as the one to do, What goes with the sizes of the record, the symbol and the footprint, Who publishes with the email field and Send the Link, The agreement with its tick box, and at the bottom the note that Publish waits for the sign-in."
+    },
+    {
+     "text": "Each part of the world library says where it stands: Unverified as its author published it, Confirmed when two other people have compared it with its datasheet and found it right, Proven when a board built with it works. Review, on the card of a library part, is where you say that it is right, that a board with it works, or what is wrong with it. A design that uses an Unverified part gets a warning for it when the project is compiled. Every part has a public page at konium.app/parts, and the library itself is a public repository that holds every revision of every part."
+    },
+    {
+     "text": "A company can keep parts that only its own people can fetch: Company Library, at the head of the shelf. A company's library is opened by a record in its domain's DNS, its members are let in by their addresses at the domain, and its parts are in no public repository."
+    },
+    {
+     "text": "The parts of a multi-part component, such as U1A and U1B, now share its comment, description, parameters and footprint: change one part and the others have it too, in the same undo step, and on the project's other sheets as well. A part that joins a component takes what its parts hold. For a part that should differ, tick Its own footprint and parameters in its properties. Preferences › Schematic › General › Parts Share Footprint and Parameters turns the sharing off."
+    },
+    {
+     "text": "With the mouse wheel held down, moving the mouse forward zooms in and moving it back zooms out, as in the desktop software (the wheel's button used to pan the view). Ctrl with the right button does the same, and so does the right button with the left pressed after it. The right button alone pans as before. This works in the schematic, PCB and library editors and in the 3D view."
+    },
+    {
+     "text": "In the 3D view the bottom side of a board is now lit as the top side is. It used to be much darker."
+    }
+   ]
+  },
+  {
    "version": "26.209",
    "title": "Teardrops as copper regions; Live Simulation's own button and symbols; a tidier desktop",
    "sha256": "c695855b8c2c9cadc477d06b07030c6e1d9a081dd8ac6f4a9637abfdb6dc26c1",
