@@ -309,6 +309,12 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
   };
   const [addMenu, setAddMenu] = useState(false);
   const footprints = models.filter((m) => m.raw === 'PCBLIB');
+  // The footprint in use, and the choice of another: by its place in the list, for two models may be one footprint
+  // with two orders of pins (a SOT-89 with its base on pad 1, and one with its emitter there)
+  const fpNow = footprints.find((q) => q.current) ?? footprints[0];
+  const pickFootprint = (i: number) => setModels(models.map((q, k) => (q.raw === 'PCBLIB' ? { ...q, current: k === i } : q)));
+  const fpLabel = (q: ModelRow) => (!q.description || q.description === q.name ? q.name : q.description.startsWith(q.name) ? q.description : `${q.description}  (${q.name})`);
+  const fpTwice = (q: ModelRow) => footprints.filter((o) => o.name === q.name).length > 1;
   const valueAt = params.findIndex((q) => q.name.trim().toLowerCase() === 'value' && !q.rule);
   const commentChoices = params.map((p) => `=${p.name}`);
 
@@ -327,9 +333,9 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
             {/* A part with a Value: typed here (the parameter it is; a comment of =Value shows it). A part with several footprints: its package chosen here */}
             {valueAt >= 0 && <div class="cp-row"><span class="dlg-label">Value</span><input type="text" aria-label="Value" value={params[valueAt]!.value} onInput={(e) => { const v = (e.target as HTMLInputElement).value; setParams(params.map((q, k) => (k === valueAt ? { ...q, value: v } : q))); }} /></div>}
             {footprints.length > 1 && <div class="cp-row"><span class="dlg-label">Package</span>
-              <select aria-label="Package" value={footprints.find((q) => q.current)?.name ?? footprints[0]!.name} title="The footprint this part is given on the board"
-                onChange={(e) => { const n = (e.target as HTMLSelectElement).value; setModels(models.map((q) => (q.raw === 'PCBLIB' ? { ...q, current: q.name === n } : q))); }}>
-                {footprints.map((q) => <option key={q.name} value={q.name}>{q.description && q.description !== q.name ? `${q.description}  (${q.name})` : q.name}</option>)}</select></div>}
+              <select aria-label="Package" value={String(models.indexOf(fpNow!))} title="The footprint this part is given on the board; where a package has its own order of pins, which pin is on each pad"
+                onChange={(e) => pickFootprint(Number((e.target as HTMLSelectElement).value))}>
+                {footprints.map((q) => <option key={models.indexOf(q)} value={String(models.indexOf(q))}>{fpLabel(q)}</option>)}</select></div>}
             <div class="cp-row cp-parts"><span />
               <span class="cp-partnav">
                 <button class="btn" disabled={f.part <= 1} onClick={() => set({ part: 1 })}>&lt;&lt;</button>
@@ -401,10 +407,9 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
               {models.map((m, i) => (
                 <div key={i} class={`cp-mrow${mSel === i ? ' on' : ''}`} role="row" onMouseDown={() => setMSel(i)} onDblClick={editModel}>
                   {/* (of several footprints, the one in use is the row with the list to choose from; the others show their own names) */}
-                  {m.raw === 'PCBLIB' && footprints.length > 1 && m === (footprints.find((q) => q.current) ?? footprints[0])
-                    ? <select value={footprints.find((q) => q.current)?.name ?? m.name} aria-label="Current footprint"
-                        onChange={(e) => { const n = (e.target as HTMLSelectElement).value; setModels(models.map((q) => (q.raw === 'PCBLIB' ? { ...q, current: q.name === n } : q))); }}>
-                        {footprints.map((q) => <option key={q.name} value={q.name}>{q.name}</option>)}</select>
+                  {m.raw === 'PCBLIB' && footprints.length > 1 && m === fpNow
+                    ? <select value={String(i)} aria-label="Current footprint" onChange={(e) => pickFootprint(Number((e.target as HTMLSelectElement).value))}>
+                        {footprints.map((q) => <option key={models.indexOf(q)} value={String(models.indexOf(q))}>{fpTwice(q) ? fpLabel(q) : q.name}</option>)}</select>
                     : <span>{m.name}</span>}
                   <span>{m.type}</span><span>{m.description}</span><span /><span /><span>{m.raw === 'PCBLIB' ? '[Unknown]' : ''}</span>
                 </div>

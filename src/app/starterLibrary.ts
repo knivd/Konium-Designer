@@ -17,7 +17,7 @@ export function installStarterLibrary(): void {
   const pcb = starterPcbLib();
   installedPcbLibs.value = [...installedPcbLibs.peek().filter((f) => !isStarterLibrary(f.name)), pcb];
   const symbols = () => {
-    const libs = starterSchLibs(settings.starterSymbols, { resistor: settings.starterResistor, capacitor: settings.starterCapacitor, inductor: settings.starterInductor, tantalum: settings.starterTantalum, diode: settings.starterDiode });
+    const libs = starterSchLibs(settings.starterSymbols, { resistor: settings.starterResistor, capacitor: settings.starterCapacitor, inductor: settings.starterInductor, tantalum: settings.starterTantalum, diode: settings.starterDiode, transistor: settings.starterTransistor });
     installedLibs.value = [...installedLibs.peek().filter((f) => !isStarterLibrary(f.name)), ...libs];
     tick.value = tick.peek() + 1;
   };

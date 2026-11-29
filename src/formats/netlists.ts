@@ -8,7 +8,7 @@
  *   designator {CN pin net …}}.
  * - MultiWire: a NETLIST header, the parts, then each net with its pins.
  */
-import { natural, type CompiledProject } from '../model/compile';
+import { natural, onPads, type CompiledProject } from '../model/compile';
 
 const CRLF = '\r\n';
 
@@ -67,7 +67,8 @@ function pinNets(c: CompiledProject): Map<string, Map<string, string>> {
   return out;
 }
 
-export function pcadNetlist(c: CompiledProject): string {
+export function pcadNetlist(c0: CompiledProject): string {
+  const c = onPads(c0);
   const nets = pinNets(c);
   const lines = ['{COMPONENT PCB.PCB', ' {ENVIRONMENT PCB.ENV}', ' {DETAIL', '  {SUBCOMP'];
   for (const comp of [...c.components].filter((x) => x.kind !== 2).sort((a, b) => natural(a.designator, b.designator))) {
@@ -79,7 +80,8 @@ export function pcadNetlist(c: CompiledProject): string {
   return lines.join(CRLF);
 }
 
-export function multiwireNetlist(c: CompiledProject, design: string): string {
+export function multiwireNetlist(c0: CompiledProject, design: string): string {
+  const c = onPads(c0);
   const lines = ['NETLIST', `DESIGN ${design}`, '', 'PARTS'];
   for (const comp of [...c.components].filter((x) => x.kind !== 2).sort((a, b) => natural(a.designator, b.designator))) {
     lines.push(`${comp.designator.padEnd(12)}${(comp.footprint || '').padEnd(24)}${comp.comment}`);

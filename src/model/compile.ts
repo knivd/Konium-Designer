@@ -29,6 +29,20 @@ export interface CompiledPin {
   ref: ObjRef;
   /** The sheet instance (its key: the sheet's name, or its channel's path) the pin is in. */
   inst?: string;
+  /** The pads it goes to on the board, where the part's footprint model maps it to others than the pad of its own number (none: it has no pad). */
+  pads?: string[];
+}
+
+/** A pin's pads on the board: the pad of its own number, or those its part's footprint model maps it to. */
+export const padsOf = (p: CompiledPin): string[] => p.pads ?? [p.pin];
+
+/**
+ * The project as the board has it: every pin by the pads it goes to (a transistor's base is pad 1 of one package and
+ * pad 3 of another; a collector may be a lead and the tab). The project itself where no footprint model maps a pin.
+ */
+export function onPads(c: CompiledProject): CompiledProject {
+  if (!c.nets.some((n) => n.pins.some((p) => p.pads))) return c;
+  return { ...c, nets: c.nets.map((n) => ({ ...n, pins: n.pins.flatMap((p) => { if (!p.pads) return [p]; const { pads, ...rest } = p; return pads.map((pad) => ({ ...rest, pin: pad })); }) })) };
 }
 
 export interface CompiledNet {
@@ -51,6 +65,8 @@ export interface CompiledComponent {
   footprint: string;
   /** The footprint model's PCB Library: MODELDATAFILE0, a library name or a full path ('' or absent: Any). */
   footprintLibrary?: string;
+  /** The footprint model's pin map, where it sends a pin to other pads than the one of its number: pin → pads. */
+  padMap?: Record<string, string[]>;
   description: string;
   sheet: string;
   parts: number;
@@ -553,12 +569,22 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
           }
           const bag = doc.records[o.index + 1]?.bag;
           // Footprint: the current PCBLIB model under the component's implementation list
-          let footprint = '', footprintLibrary = '';
+          let footprint = '', footprintLibrary = '', footprintModel = -1;
           for (const list of kids.filter((c) => c.record === SR.IMPLEMENTATION_LIST)) {
             for (const impl of (owned.get(list.index) ?? []).filter((c) => c.record === SR.IMPLEMENTATION)) {
               const ib = doc.records[impl.index + 1]?.bag;
               if (ib?.get('MODELTYPE')?.toUpperCase() !== 'PCBLIB') continue;
-              if (!footprint || ib.bool('ISCURRENT')) { footprint = ib.get('MODELNAME') ?? footprint; footprintLibrary = ib.bool('USECOMPONENTLIBRARY') ? '' : ib.get('MODELDATAFILE0') ?? ''; }
+              if (!footprint || ib.bool('ISCURRENT')) { footprint = ib.get('MODELNAME') ?? footprint; footprintLibrary = ib.bool('USECOMPONENTLIBRARY') ? '' : ib.get('MODELDATAFILE0') ?? ''; footprintModel = impl.index; }
+            }
+          }
+          // The model's pin map (its map definers): which pads each pin goes to, kept where that is not the pad of the pin's own number
+          const padMap: Record<string, string[]> = {};
+          for (const list of (owned.get(footprintModel) ?? []).filter((c) => c.record === SR.MAP_DEFINER_LIST)) {
+            for (const md of (owned.get(list.index) ?? []).filter((c) => c.record === SR.MAP_DEFINER)) {
+              const mb = doc.records[md.index + 1]?.bag, pin = mb?.get('DESINTF');
+              if (!mb || pin === undefined) continue;
+              const pads = Array.from({ length: mb.int('DESIMPCOUNT', 0) }, (_, k) => mb.get(`DESIMP${k}`) ?? '').filter((x) => x !== '');
+              if (pads.length !== 1 || pads[0] !== pin) padMap[pin] = pads;
             }
           }
           const uid = bag?.get('UNIQUEID') ?? '';
@@ -566,6 +592,7 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
           // In a channel: its designator by the channel format, its ID by the channel's path, its room
           components.push({
             designator: des(o.designator), comment: resolveComment(param('Comment'), params), libRef: o.libRef, footprint, ...(footprintLibrary ? { footprintLibrary } : {}),
+            ...(Object.keys(padMap).length ? { padMap } : {}),
             description: bag?.get('COMPONENTDESCRIPTION') ?? '', sheet, parts: Math.max(1, o.partCount - 1), refs: [ref(o)], params, ...(rules.length ? { rules } : {}),
             uniqueId: uid && instance.uids.length ? [...instance.uids, uid].join('\\') : uid, kind: bag ? componentKind(bag) : 0,
             ...(instance.rooms.length ? { channel: roomName(instance, chSep) } : {}), inst,
@@ -850,6 +877,8 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
     if (!c.designator || c.designator.includes('?')) report('UnDesignatedPart', c.sheet, `Un-Designated Part ${c.designator || '(blank)'}`, c.refs);
   }
   projectChecks();
+  // A pin's pads, where its part's footprint model maps it
+  for (const n of nets) for (const p of n.pins) { const m = byDesig.get(p.designator)?.padMap?.[p.pin]; if (m) p.pads = m; }
 
   // No ERC markers: an active one suppresses what happens at its spot (all, or the kinds it names)
   const kept = raw.filter((m) => !m.points?.some((pt) => noErc.get(pt)?.some((n) => n.all || (m.kind && n.kinds.has(ercKind(m.kind)?.label.toLowerCase() ?? '')) || (m.kind === 'Matrix' && n.matrix))));

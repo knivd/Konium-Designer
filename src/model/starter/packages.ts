@@ -173,6 +173,23 @@ const power = (name: string, also: string[], d: { pitch: number; leadLand: [numb
   return { name, also, pins: 3, polarised: false, source, layout: { pads, body: { x: round(right - d.length / 2), y: 0, w: d.length, h: d.width }, height: d.height, excess: 0.25, family: 'DPAK', pieces: { term: d.foot, leadW: d.lead, ...(d.tabWidth ? { tabW: d.tabWidth } : {}) } } };
 };
 
+const NEXPERIA = (code: string, what: string, date: string) => `Nexperia, package information ${code} (${what}), ${date}`;
+/** An IC's package of gull-wing leads in two rows (SOIC at 1.27 mm, the shrink outlines below it). */
+const so = (name: string, also: string[], pins: number, pitch: number, d: { length: Range; width: Range; over: Range; foot: Range; lead: Range; height: number }, source: string): SharedPackage =>
+  ({ name, also, pins, polarised: false, source, spec: { ...ipcDefaults(pitch >= 1.27 ? 'SOIC' : 'SOP'), density: 'N', pins, pitch, bodyD: d.length, bodyE: d.width, span: d.over, term: d.foot, leadW: d.lead, height: d.height } });
+/** A square quad flat package: leads on four sides. (A body or a span its drawing gives as a basic dimension has no tolerance here either.) */
+const qfp = (name: string, also: string[], pins: number, pitch: number, d: { body: Range; over: Range; foot: Range; lead: Range; height: number }, source: string): SharedPackage =>
+  ({ name, also, pins, polarised: false, source, spec: { ...ipcDefaults('QFP'), density: 'N', pins, pinsSide: pins / 4, pitch, bodyD: d.body, bodyE: d.body, span: d.over, span2: d.over, term: d.foot, leadW: d.lead, height: d.height } });
+/** A square quad flat package without leads, on its exposed pad (which is one pad more than its terminals). */
+const qfn = (name: string, also: string[], pins: number, pitch: number, d: { body: Range; foot: Range; lead: Range; pad: number; height: number }, source: string): SharedPackage =>
+  ({ name, also, pins: pins + 1, polarised: false, source, spec: { ...ipcDefaults('QFN'), density: 'N', pins, pinsSide: pins / 4, pitch, bodyD: d.body, bodyE: d.body, span: d.body, span2: d.body, term: d.foot, leadW: d.lead, tabW: d.pad, tabL: d.pad, height: d.height } });
+// The lead dimensions the small-outline families share, each as read from its maker's sheets (MS-012, MS-013, MO-153, MO-150)
+const SO_N = { width: R(3.8, 4.0), over: R(5.8, 6.2), foot: R(0.4, 1.27), lead: R(0.31, 0.51), height: 1.75 };
+const SO_W = { width: R(7.4, 7.6), over: R(9.97, 10.63), foot: R(0.4, 1.27), lead: R(0.31, 0.51), height: 2.65 };
+const TSSOP = { width: R(4.3, 4.5), over: R(6.2, 6.6), foot: R(0.45, 0.75), lead: R(0.19, 0.30), height: 1.2 };
+const SSOP = { width: R(5.2, 5.4), over: R(7.6, 7.9), foot: R(0.63, 1.03), lead: R(0.25, 0.38), height: 2.0 };
+const MO220 = { foot: R(0.3, 0.5), lead: R(0.18, 0.30), height: 1.0 };
+
 export const SHARED_PACKAGES: SharedPackage[] = [
   // Diodes
   smx('SMA', ['DO-214AC'], { length: R(4.00, 4.60), width: R(2.29, 2.92), over: R(4.80, 5.59), foot: R(0.76, 1.52), lead: R(1.27, 1.63), height: 2.40 }, DIODES_INC('SMA', '2017-03-14')),
@@ -200,6 +217,36 @@ export const SHARED_PACKAGES: SharedPackage[] = [
     spec: { ...ipcDefaults('SOT223'), density: 'N', pins: 4, pitch: 2.30, bodyD: R(6.45, 6.55), bodyE: R(3.45, 3.55), span: R(6.90, 7.10), term: R(0.85, 1.05), leadW: R(0.60, 0.80), tabW: 3.00, height: 1.80 } },
   power('DPAK', ['TO-252'], { pitch: 2.286, leadLand: [2.60, 1.06], tabLand: [5.70, 5.632], overall: 10.70, length: 6.10, width: 6.58, over: 9.91, tabOut: 1.08, tabWidth: 5.33, foot: R(1.40, 1.78), lead: R(0.64, 0.88), height: 2.39 }, DIODES_INC('TO252 (DPAK)', '2022-05-10')),
   power('D2PAK', ['TO-263', 'TO-263AB'], { pitch: 2.54, leadLand: [3.50, 1.10], tabLand: [7.01, 10.41], overall: 15.99, length: 9.02, width: 10.16, over: 15.24, tabOut: 1.30, foot: R(1.78, 2.79), lead: R(0.51, 0.99), height: 4.82 }, DIODES_INC('TO263AB (D2PAK)', '2016-11-15')),
+  // SOT-89: the lands its maker draws: a lead either side of the middle one, which runs on under the body into the tab's land
+  { name: 'SOT-89', also: ['SC-62', 'TO-243'], pins: 3, polarised: false, source: DIODES_INC('SOT89', '2026-01-16'),
+    layout: { pads: [
+      { name: '1', x: -1.45, y: 1.5, w: 1.63, h: 0.58, shape: 'rect' }, { name: '3', x: -1.45, y: -1.5, w: 1.63, h: 0.58, shape: 'rect' },
+      { name: '2', x: -0.75, y: 0, w: 3.03, h: 0.76, shape: 'rect' }, { name: '2', x: 1.515, y: 0, w: 1.5, h: 1.933, shape: 'rect' },
+    ], body: { x: 0.25, y: 0, w: 2.5, h: 4.5 }, height: 1.6, excess: 0.25, family: 'DPAK', pieces: { term: R(0.90, 1.20), leadW: R(0.42, 0.54), tabW: 1.73 } } },
+  // ICs
+  so('SOIC-8', ['SO-8', 'SO8'], 8, 1.27, { length: R(4.8, 5.0), ...SO_N }, NEXPERIA('SOT96-1', 'SO8, MS-012', '15 September 2026')),
+  so('SOIC-14', ['SO-14', 'SO14'], 14, 1.27, { length: R(8.55, 8.75), ...SO_N }, NEXPERIA('SOT108-1', 'SO14, MS-012', '7 November 2023')),
+  so('SOIC-16', ['SO-16', 'SO16'], 16, 1.27, { length: R(9.8, 10.0), ...SO_N }, NEXPERIA('SOT109-1', 'SO16, MS-012', '7 November 2023')),
+  so('SOIC-16W', ['SO-16W'], 16, 1.27, { length: R(10.1, 10.5), ...SO_W }, NEXPERIA('SOT162-1', 'SO16 of 7.5 mm body, MS-013', '30 January 2017')),
+  so('SOIC-20W', ['SO-20', 'SO20'], 20, 1.27, { length: R(12.6, 13.0), ...SO_W }, NEXPERIA('SOT163-1', 'SO20, MS-013', '15 November 2024')),
+  so('SOIC-24W', ['SO-24', 'SO24'], 24, 1.27, { length: R(15.2, 15.6), ...SO_W }, NEXPERIA('SOT137-1', 'SO24, MS-013', '21 June 2022')),
+  so('TSSOP-8', [], 8, 0.65, { length: R(2.9, 3.1), ...TSSOP, over: R(6.3, 6.5), height: 1.1 }, NEXPERIA('SOT530-1', 'TSSOP8 of 4.4 mm body, MO-153', '3 June 2022')),
+  so('TSSOP-14', [], 14, 0.65, { length: R(4.9, 5.1), ...TSSOP }, NEXPERIA('SOT402-1', 'TSSOP14, MO-153', '7 November 2023')),
+  so('TSSOP-16', [], 16, 0.65, { length: R(4.9, 5.1), ...TSSOP }, NEXPERIA('SOT403-1', 'TSSOP16, MO-153', '8 November 2023')),
+  so('TSSOP-20', [], 20, 0.65, { length: R(6.4, 6.6), ...TSSOP }, NEXPERIA('SOT360-1', 'TSSOP20, MO-153', '15 November 2024')),
+  so('TSSOP-24', [], 24, 0.65, { length: R(7.7, 7.9), ...TSSOP }, NEXPERIA('SOT355-1', 'TSSOP24, MO-153', '15 November 2024')),
+  so('MSOP-8', [], 8, 0.65, { length: R(2.9, 3.1), width: R(2.9, 3.1), over: R(4.7, 5.1), foot: R(0.4, 0.7), lead: R(0.25, 0.45), height: 1.1 }, NEXPERIA('SOT505-1', 'its TSSOP8 of 3 mm body', '30 January 2017')),
+  so('MSOP-10', [], 10, 0.5, { length: R(2.9, 3.1), width: R(2.9, 3.1), over: R(4.8, 5.0), foot: R(0.4, 0.7), lead: R(0.15, 0.30), height: 1.1 }, NEXPERIA('SOT552-1', 'its TSSOP10 of 3 mm body', '19 March 2025')),
+  so('SSOP-16', [], 16, 0.65, { length: R(6.0, 6.4), ...SSOP }, NEXPERIA('SOT338-1', 'SSOP16, MO-150', '20 June 2022')),
+  so('SSOP-20', [], 20, 0.65, { length: R(7.0, 7.4), ...SSOP }, NEXPERIA('SOT339-1', 'SSOP20, MO-150', '18 October 2018')),
+  so('SSOP-24', [], 24, 0.65, { length: R(8.0, 8.4), ...SSOP }, NEXPERIA('SOT340-1', 'SSOP24, MO-150', '12 June 2017')),
+  qfp('TQFP-32', [], 32, 0.8, { body: R(6.9, 7.1), over: R(8.9, 9.1), foot: R(0.45, 0.75), lead: R(0.30, 0.45), height: 1.2 }, 'Renesas, package outline drawing Q32.7x7 (TQFP, MS-026 ABA), Rev. 0, 10/06'),
+  qfp('LQFP-48', [], 48, 0.5, { body: R(7.0, 7.0), over: R(9.0, 9.0), foot: R(0.45, 0.75), lead: R(0.17, 0.27), height: 1.6 }, 'Renesas, package outline drawing Q48.7x7A (LQFP, MS-026 BBC), Rev. 4, 7/11'),
+  qfp('LQFP-64', [], 64, 0.5, { body: R(10.0, 10.0), over: R(12.0, 12.0), foot: R(0.45, 0.75), lead: R(0.17, 0.27), height: 1.6 }, 'Renesas, package outline drawing Q64.10x10A (LQFP, MS-026 ACD), Rev. 3, 10/11'),
+  qfp('LQFP-100', [], 100, 0.5, { body: R(14.0, 14.0), over: R(16.0, 16.0), foot: R(0.45, 0.75), lead: R(0.17, 0.27), height: 1.6 }, 'Analog Devices, package outline ST-100-1 (LQFP, MS-026 BED)'),
+  qfn('QFN-16', ['QFN-16 3x3'], 16, 0.5, { body: R(2.9, 3.1), ...MO220, pad: 1.6 }, 'NXP, package information SOT758-1 (HVQFN16, MO-220), 29 September 2025'),
+  qfn('QFN-24', ['QFN-24 4x4'], 24, 0.5, { body: R(3.9, 4.1), ...MO220, pad: 2.6 }, 'NXP, package information SOT616-3 (HVQFN24, MO-220), 4 March 2016'),
+  qfn('QFN-32', ['QFN-32 5x5'], 32, 0.5, { body: R(4.9, 5.1), ...MO220, pad: 3.1 }, 'NXP, package information SOT617-1 (HVQFN32, MO-220), 12 July 2021'),
 ];
 
 /** A shared package by its name, or by one of the names it also goes by. */

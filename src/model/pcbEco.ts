@@ -10,7 +10,7 @@
 import type { Change } from '../core/undo';
 import type { BBox, Vec2 } from '../core/geom';
 import { mil, mm, formatAltiumLength, parseLength } from '../core/units';
-import { natural, type CompiledProject, type CompiledComponent } from './compile';
+import { natural, onPads, type CompiledProject, type CompiledComponent } from './compile';
 import { NO_NET, type PcbDocument } from './pcb';
 import { L } from './layers';
 import { PropertyBag } from '../formats/altium/props';
@@ -97,8 +97,10 @@ export function matchComponents(project: CompiledProject, doc: PcbDocument): Map
   return matched;
 }
 
-export function planPcbUpdate(project: CompiledProject, doc: PcbDocument, find: FootprintFinder): PcbEcoItem[] {
+export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find: FootprintFinder): PcbEcoItem[] {
   const out: PcbEcoItem[] = [];
+  // (the board has pads: a pin is each pad its part's footprint model sends it to)
+  const project = onPads(project0);
   const sch = boardParts(project);
   const schByDesig = new Map(sch.map((c) => [c.designator, c]));
   const matched = matchComponents(project, doc); // schematic designator → PCB component index

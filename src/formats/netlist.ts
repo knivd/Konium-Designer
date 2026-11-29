@@ -4,9 +4,11 @@
  * then three empty lines) and a block per net in parentheses (its name, then each pin as
  * DESIGNATOR-PIN), lines ending CR LF.
  */
-import { natural, type CompiledProject } from '../model/compile';
+import { natural, onPads, type CompiledProject } from '../model/compile';
 
-export function protelNetlist(c: CompiledProject): string {
+export function protelNetlist(c0: CompiledProject): string {
+  // (a netlist for a board names pads: a pin is each pad its part's footprint model sends it to)
+  const c = onPads(c0);
   const out: string[] = [];
   for (const comp of [...c.components].sort((a, b) => natural(a.designator, b.designator))) {
     out.push('[', comp.designator, comp.footprint, comp.comment, '', '', '', ']');

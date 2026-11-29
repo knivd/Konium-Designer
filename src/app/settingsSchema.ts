@@ -174,6 +174,7 @@ export const PAGES: Page[] = [
         { key: 'starterInductor', label: 'Inductor', type: { kind: 'enum', options: packagesOf('inductor').map((p) => [p.name, `${p.name}  (${p.metric} metric)`]) } },
         { key: 'starterTantalum', label: 'Polarised capacitor', help: 'A moulded tantalum case, or an aluminium can by its diameter and height in millimetres.', type: { kind: 'enum', options: polarisedChoices().map((c) => [c.package, c.package.replace(/^Can (.+)x(.+)$/, 'Can $1 × $2 mm')]) } },
         { key: 'starterDiode', label: 'Diode', type: { kind: 'enum', options: DIODE_PACKAGES.map((n) => [n, n]) } },
+        { key: 'starterTransistor', label: 'Transistor', help: 'A kind of transistor that does not come in this package comes in the first it has.', type: { kind: 'enum', options: ['SOT-23', 'SC-70', 'SC-75', 'SOT-523', 'SOT-223', 'SOT-89', 'DPAK', 'D2PAK'].map((n) => [n, n]) } },
       ] },
     ] },
   { id: 'dm-vcs', group: 'Data Management', title: 'Version Control', custom: 'vcs', feature: 'versionControl',
