@@ -35,7 +35,7 @@ export interface SimModelSpec {
 }
 
 export class SimSymbolBuilder extends SymbolBuilder {
-  private list = -1;
+  protected list = -1;
   circle(c: XY, r: number, part = 1): this {
     const i = this.add({ RECORD: SR.ELLIPSE, OWNERPARTID: part, LINEWIDTH: 1, COLOR: C.body, AREACOLOR: C.fill, ISSOLID: true }, { LOCATION: c });
     setSchCoord(this.bags[i]!, 'RADIUS', r * SCH_UNIT);
@@ -151,6 +151,17 @@ export function curvedPlate(s: SimSymbolBuilder): SimSymbolBuilder {
   return s;
 }
 
+/** An inductor's winding between pins at 10 and -10: half circles one under the other, or loops that overlap (each a whole circle, the first and the last meeting the pins). */
+export function coil<T extends SimSymbolBuilder>(ind: T, american: boolean): T {
+  for (let k = 0; k < 4; k++) {
+    const i = american
+      ? ind.add({ RECORD: SR.ARC, OWNERPARTID: 1, LINEWIDTH: 1, COLOR: C.body, STARTANGLE: 0, ENDANGLE: 360 }, { LOCATION: [1.5, 7 - k * 4.5 - (k > 1 ? 0.5 : 0)] })
+      : ind.add({ RECORD: SR.ARC, OWNERPARTID: 1, LINEWIDTH: 1, COLOR: C.body, STARTANGLE: 270, ENDANGLE: 90 }, { LOCATION: [0, 7.5 - k * 5] });
+    setSchCoord(ind.bags[i]!, 'RADIUS', (american ? 3.5 : 2.5) * SCH_UNIT);
+  }
+  return ind;
+}
+
 export function simPartSymbols(style: SymbolStyle = 'european'): SimSymbolBuilder[] {
   const american = style === 'american';
   const two = (s: SimSymbolBuilder, top: number, bottom: number) => s.pin('1', '1', [0, top], 1, 20 - top, { showName: false, showDesignator: false }).pin('2', '2', [0, bottom], 3, 20 + bottom, { showName: false, showDesignator: false });
@@ -161,14 +172,7 @@ export function simPartSymbols(style: SymbolStyle = 'european'): SimSymbolBuilde
   if (american) curvedPlate(cap); else cap.line([-8, -2], [8, -2], 1, 2);
   two(cap, 2, -2).designator('C?', [12, 4]).param('Comment', '=Value', [12, -6], true).param('Value', '100n', [12, -6])
     .sim({ name: 'CAP', description: 'Capacitor', kind: 'General', subKind: 'Capacitor', prefix: 'C', netlist: '@DESIGNATOR %1 %2 @VALUE ?"INITIAL VOLTAGE"¦IC=@"INITIAL VOLTAGE"¦', params: [['Value', '*'], ['Initial Voltage', '']] });
-  const ind = new SimSymbolBuilder('IND', 'Inductor');
-  for (let k = 0; k < 4; k++) {
-    // Half circles one under the other, or loops that overlap (each a whole circle, the first and the last meeting the pins)
-    const i = american
-      ? ind.add({ RECORD: SR.ARC, OWNERPARTID: 1, LINEWIDTH: 1, COLOR: C.body, STARTANGLE: 0, ENDANGLE: 360 }, { LOCATION: [1.5, 7 - k * 4.5 - (k > 1 ? 0.5 : 0)] })
-      : ind.add({ RECORD: SR.ARC, OWNERPARTID: 1, LINEWIDTH: 1, COLOR: C.body, STARTANGLE: 270, ENDANGLE: 90 }, { LOCATION: [0, 7.5 - k * 5] });
-    setSchCoord(ind.bags[i]!, 'RADIUS', (american ? 3.5 : 2.5) * SCH_UNIT);
-  }
+  const ind = coil(new SimSymbolBuilder('IND', 'Inductor'), american);
   two(ind, 10, -10).designator('L?', [8, 4]).param('Comment', '=Value', [8, -6], true).param('Value', '10u', [8, -6])
     .sim({ name: 'INDUCTOR', description: 'Inductor', kind: 'General', subKind: 'Inductor', prefix: 'L', netlist: '@DESIGNATOR %1 %2 @VALUE ?"INITIAL CURRENT"¦IC=@"INITIAL CURRENT"¦', params: [['Value', '*'], ['Initial Current', '']] });
   const diode = (libRef: string, model: string, description: string, kind: '' | 'led' | 'schottky' | 'zener' = '') => {

@@ -5,6 +5,7 @@ import { installedDbLibs, type InstalledDbLib } from './dbLib';
 import type { PickedFile } from '../platform/fs';
 import { tick } from './state';
 import { SHELF_PCB, SHELF_SCH } from '../model/partPackage';
+import { isStarterLibrary } from '../model/starter/library';
 
 let started = false;
 let chain: Promise<void> = Promise.resolve();
@@ -33,7 +34,7 @@ export async function restoreInstalledLibraries(): Promise<void> {
   installedDbLibs.value = [...dbs.filter((d) => !installedDbLibs.value.some((g) => g.name === d.name)), ...installedDbLibs.value];
   if (rows.length) tick.value++;
   effect(() => {
-    const list: { name: string; kind: StoredKind; bytes: Uint8Array }[] = [...installedLibs.value.filter((f) => f.name !== SHELF_SCH).map((f) => ({ name: f.name, kind: 'sch' as const, bytes: f.bytes })), ...installedPcbLibs.value.filter((f) => f.name !== SHELF_PCB).map((f) => ({ name: f.name, kind: 'pcb' as const, bytes: f.bytes }))];
+    const list: { name: string; kind: StoredKind; bytes: Uint8Array }[] = [...installedLibs.value.filter((f) => f.name !== SHELF_SCH && !isStarterLibrary(f.name)).map((f) => ({ name: f.name, kind: 'sch' as const, bytes: f.bytes })), ...installedPcbLibs.value.filter((f) => f.name !== SHELF_PCB && !isStarterLibrary(f.name)).map((f) => ({ name: f.name, kind: 'pcb' as const, bytes: f.bytes }))];
     for (const d of installedDbLibs.value) {
       list.push({ name: d.name, kind: 'dblib', bytes: d.bytes }, { name: `${d.name}|@`, kind: 'dbfile', bytes: new TextEncoder().encode(d.folder.at) });
       for (const [path, f] of d.folder.files) list.push({ name: `${d.name}|${f.path ?? path}`, kind: 'dbfile', bytes: f.bytes });

@@ -819,7 +819,7 @@ with sync_playwright() as p:
     npages = page.locator(".prefs-page").count()
     ptext = page.locator(".prefs").inner_text()
     check(f"Preferences: AD's page tree ({npages} pages: System, Data Management, Schematic, PCB Editor, Text Editors), no 'Altium'",
-          npages == 46 and all(g in ptext for g in ["Data Management", "Board Insight Display", "Break Wire", "Port Cross References"]) and "Altium" not in ptext)
+          npages == 47 and all(g in ptext for g in ["Data Management", "Board Insight Display", "Break Wire", "Port Cross References", "Starter Library"]) and "Altium" not in ptext)
     page.locator(".prefs-page", has_text="Break Wire").click()
     check("Break Wire page drives the tool settings", page.locator(".prefs-page-body .pref-row").count() >= 4)
     page.locator(".prefs-page", has_text="Interactive Routing").click()
@@ -8354,6 +8354,83 @@ with sync_playwright() as p:
           and [x["comment"] for x in after] == ["LM358N", "LM358N"] and "U9" in toast and [x["comment"] for x in undone] == [placed[0]["comment"], placed[1]["comment"]])
     check(f"…a part with Its own footprint and parameters ticked keeps its own ('{' / '.join(own_note.split(chr(10)))}'; part A then says '{' / '.join(alone.split(chr(10)))}'): part A's comment changed to TL072 leaves part B's as it was ({[(x['part'], x['comment'], x['own']) for x in apart]})",
           "Not shared" in own_note and "No other part shares them" in alone and [x["comment"] for x in apart] == ["TL072", "LM358N"] and apart[1]["own"] == "T" and apart[0]["own"] == "")
+    c.close()
+
+    # 26.211 (R22, in work, planned: on here with features=all): the starter library. Generic parts and the standard packages
+    # among the installed libraries, made by the program; a part's value typed and its package chosen in its properties
+    c, pg = site_page("26.211-starter")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    pick = pg.locator(".libraries .lib-pick select")
+    offered = pick.locator("option").all_inner_texts()
+    pick.select_option("Konium Footprints.PcbLib"); pg.wait_for_timeout(400)
+    n_fp = pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").count()
+    pg.locator(".libraries .grid-row", has_text="SOT-23").first.click(); pg.wait_for_timeout(300)
+    shot(pg, "211-starter-footprints.png")
+    pick.select_option("Konium Passives.SchLib"); pg.wait_for_timeout(400)
+    syms = [r.split("\n")[0].strip() for r in pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").all_inner_texts()]
+    pg.locator(".libraries .grid-row", has_text="Resistor").first.click(); pg.wait_for_timeout(200)
+    pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
+    vb = pg.locator(".viewport").bounding_box()
+    rx, ry = vb["x"] + vb["width"] * 0.30, vb["y"] + vb["height"] * 0.22
+    pg.mouse.move(rx, ry); pg.mouse.click(rx, ry); pg.wait_for_timeout(200); pg.mouse.click(rx, ry, button="right"); pg.wait_for_timeout(300)
+    PART = f"""(() => {{ const ed = {ED}, d = ed.doc; const o = d.objects.filter((o) => o.kind === 'component' && o.libRef === 'Resistor').at(-1); if (!o) return null;
+      const kids = d.objects.filter((k) => k.owner === o.index), bag = (k) => d.records[k.index + 1].bag;
+      const lists = new Set(kids.filter((k) => bag(k).get('RECORD') === '44').map((k) => k.index));
+      const fps = d.objects.filter((k) => lists.has(k.owner) && bag(k).get('RECORD') === '45' && bag(k).get('MODELTYPE') === 'PCBLIB').map((k) => bag(k));
+      const par = (n) => {{ const k = kids.find((k) => bag(k).get('RECORD') === '41' && bag(k).get('NAME') === n); return k ? bag(k).get('TEXT') : null; }};
+      const b = ed.boundsOf(['o' + o.index]);
+      return {{ designator: o.designator, comment: par('Comment'), value: par('Value'), packages: fps.map((f) => f.get('DESCRIPTION')), current: fps.filter((f) => f.get('ISCURRENT') === 'T').map((f) => f.get('MODELNAME') + ' in ' + f.get('MODELDATAFILE0')),
+        at: [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2] }}; }})()"""
+    placed = pg.evaluate(PART)
+    # (the part was put down by its middle: a double-click there opens its properties)
+    pg.keyboard.press("Escape"); pg.mouse.dblclick(rx, ry); pg.wait_for_timeout(500)
+    dlg = pg.locator(".dlg.compprops")
+    value0 = dlg.locator("input[aria-label='Value']").input_value()
+    pk = dlg.locator("select[aria-label='Package']")
+    pk_options = pk.locator("option").all_inner_texts()
+    pk_now = pk.input_value()
+    shot(pg, "211-starter-properties.png")
+    dlg.locator("input[aria-label='Value']").fill("4k7")
+    pk.select_option(label=next(o for o in pk_options if o.startswith("0805")))
+    pg.evaluate("window.konium.prefs.set({ theme: 'dark' })"); pg.wait_for_timeout(400); shot(pg, "211-starter-properties-dark.png"); pg.evaluate("window.konium.prefs.set({ theme: 'light' })"); pg.wait_for_timeout(300)
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
+    after = pg.evaluate(PART)
+    check(f"Starter library (26.211): among the libraries offered ({[o for o in offered if o.startswith('Konium')]}); its footprint library lists {n_fp} footprints; its passives are {syms}. A Resistor placed is {placed['designator']} with the value {placed['value']} shown by its comment ({placed['comment']}) and the packages {placed['packages']}, {placed['current']} the one it comes with",
+          [o for o in offered if o.startswith("Konium")] == ["Konium Passives.SchLib", "Konium Diodes.SchLib", "Konium Footprints.PcbLib"] and n_fp == 50 and syms == ["Resistor", "Capacitor", "Polarised Capacitor", "Inductor"]
+          and placed["value"] == "10k" and placed["comment"] == "=Value" and placed["packages"] == ["0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"] and placed["current"] == ["RESC1608X55N in Konium Footprints.PcbLib"])
+    check(f"…its properties have Value ('{value0}') and Package ({len(pk_options)} to choose from, '{pk_now}' now): with 4k7 typed and 0805 chosen the part has the value {after['value']} and the footprint {after['current']}, its other packages kept ({len(after['packages'])})",
+          value0 == "10k" and len(pk_options) == 8 and pk_now == "RESC1608X55N" and pk_options[2].startswith("0603") and "RESC1608X55N" in pk_options[2]
+          and after["value"] == "4k7" and after["comment"] == "=Value" and after["current"] == ["RESC2013X60N in Konium Footprints.PcbLib"] and len(after["packages"]) == 8)
+    # A polarised capacitor beside it, in an aluminium can; then both to the board: each arrives as its package's footprint, pads and 3D body with it
+    if not pg.locator(".libraries .lib-list").is_visible(): pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    pg.locator(".libraries .grid-row", has_text="Polarised Capacitor").first.click(); pg.wait_for_timeout(200)
+    pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
+    cx2, cy2 = rx + 90, ry
+    pg.mouse.move(cx2, cy2); pg.mouse.click(cx2, cy2); pg.wait_for_timeout(200); pg.mouse.click(cx2, cy2, button="right"); pg.wait_for_timeout(300)
+    pg.keyboard.press("Escape"); pg.mouse.dblclick(cx2, cy2); pg.wait_for_timeout(500)
+    pk2 = dlg.locator("select[aria-label='Package']")
+    pk2_options = pk2.locator("option").all_inner_texts()
+    pk2.select_option(label=next(o for o in pk2_options if o.startswith("Can 6.3x7.7")))
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
+    # (the two are R? and C? until annotated, and a part with no number is not sent to the board)
+    pg.evaluate("window.konium.run('tools.annotateQuietly')"); pg.wait_for_timeout(500)
+    pg.mouse.move(rx, ry + 120); pg.keyboard.press("d"); pg.keyboard.press("u"); pg.wait_for_timeout(600)
+    eco_rows = pg.locator(".eco .grid-body .grid-row:not(.eco-group)").all_inner_texts()
+    pg.locator(".dlg-foot .btn", has_text="Validate Changes").click(); pg.wait_for_timeout(300)
+    eco_err = pg.locator(".eco .eco-err").count()
+    pg.locator(".dlg-foot .btn", has_text="Execute Changes").click(); pg.wait_for_timeout(600)
+    eco_err2 = pg.locator(".eco .eco-err").count()
+    pg.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(900)
+    on_board = pg.evaluate(f"""(() => {{ const d = {ED}.doc; if (!d.components) return null; return d.components.filter((c) => /^(RESC|CAPAE|CAPMP)/.test(c.pattern)).map((c) => {{
+      const mine = d.prims.filter((p) => p.component === c.index); return [c.pattern, mine.filter((p) => p.kind === 'pad').map((p) => p.name).sort().join(''), mine.filter((p) => p.kind === 'body').length]; }}); }})()""")
+    shot(pg, "211-starter-board.png")
+    check(f"…a polarised capacitor placed beside it offers {len(pk2_options)} packages (tantalum cases and aluminium cans); Update PCB ({len(eco_rows)} changes, {eco_err + eco_err2} refused) brings both to the board as their packages' footprints, each with its pads and its 3D body: {on_board}",
+          len(pk2_options) == 12 and pk2_options[0].startswith("Case A") and eco_err + eco_err2 == 0 and on_board is not None
+          and sorted(on_board) == [["CAPAE660X800", "12", 8], ["RESC2013X60N", "12", 4]])
     c.close()
     b.close()
 

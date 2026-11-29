@@ -28,9 +28,11 @@ describe('the pieces of a package (26.187)', () => {
 
   it('a chip is two metal ends and the body between; a capacitor\'s body is not a resistor\'s colour', () => {
     const r = made('CHIP'), c = made('CHIP', { prefix: 'CAPC' });
-    expect([count(r.pieces, 'lead'), count(r.pieces, 'body')]).toEqual([2, 1]);
-    const body = (p: BodyPiece[]) => p.find((x) => x.what === 'body')!;
+    // (a resistor is white alumina with its dark coat on top: two pieces; a capacitor is ceramic through)
+    expect([count(r.pieces, 'lead'), count(r.pieces, 'body'), count(c.pieces, 'body')]).toEqual([2, 2, 1]);
+    const body = (p: BodyPiece[]) => p.filter((x) => x.what === 'body').sort((a, b) => b.to - a.to)[0]!;
     expect(body(r.pieces).colour).toBe(PIECE_COLOURS.resistor); expect(body(c.pieces).colour).toBe(PIECE_COLOURS.ceramic);
+    expect(r.pieces.filter((x) => x.what === 'body').map((x) => x.colour)).toContain(PIECE_COLOURS.alumina);
     // The ends are the terminal's length, at the body's two ends, the whole height
     const ends = r.pieces.filter((x) => x.what === 'lead').map(box).sort((a, b) => a.x0 - b.x0);
     expect(ends[0]!.x0).toBeCloseTo(-r.fp.body.w / 2, 6); expect(ends[1]!.x1).toBeCloseTo(r.fp.body.w / 2, 6);
@@ -76,7 +78,7 @@ describe('the pieces of a package (26.187)', () => {
   it('a MELF is round (slabs widest at its middle), a moulded capacitor is yellow with a stripe, a DPAK has its tab, a diode its band', () => {
     // (a diode's body is in two parts either side of its band, slab by slab: a resistor's MELF is whole)
     const melf = made('MELF', { prefix: 'RESMELF' }).pieces.filter((p) => p.what === 'body').map((p) => box(p).y1 - box(p).y0);
-    expect(melf.length).toBe(6); expect(count(made('MELF').pieces, 'mark')).toBe(6); expect(count(made('MELF').pieces, 'body')).toBe(12); expect(melf[0]).toBeLessThan(melf[2]!); expect(melf[5]).toBeLessThan(melf[3]!); expect(melf[0]).toBeCloseTo(melf[5]!, 6);
+    expect(melf.length).toBe(10); expect(count(made('MELF').pieces, 'mark')).toBe(10); expect(count(made('MELF').pieces, 'body')).toBe(20); expect(melf[0]).toBeLessThan(melf[4]!); expect(melf[9]).toBeLessThan(melf[5]!); expect(melf[0]).toBeCloseTo(melf[9]!, 6);
     const cap = made('MOLDED').pieces;
     expect(cap.filter((p) => p.what === 'body').every((p) => p.colour === PIECE_COLOURS.tantalum)).toBe(true); expect(count(cap, 'mark')).toBe(1);
     const dpak = made('DPAK');

@@ -10,7 +10,7 @@
  */
 export const STAGE = 21;
 
-export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'partsLibrary';
+export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'partsLibrary' | 'starterLibrary';
 
 export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   si: { stage: 2, name: 'Signal Integrity' },
@@ -29,6 +29,7 @@ export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   calculators: { stage: 19, name: 'Calculators' },
   aiLayout: { stage: 20, name: 'AI layout planner, Smart Router and free-flowing routing' },
   partsLibrary: { stage: 21, name: 'Parts library' },
+  starterLibrary: { stage: 22, name: 'Starter library' },
 };
 
 /** Commands that belong to a feature (they show as planned until it is on). */

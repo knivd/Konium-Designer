@@ -309,6 +309,7 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
   };
   const [addMenu, setAddMenu] = useState(false);
   const footprints = models.filter((m) => m.raw === 'PCBLIB');
+  const valueAt = params.findIndex((q) => q.name.trim().toLowerCase() === 'value' && !q.rule);
   const commentChoices = params.map((p) => `=${p.name}`);
 
   return (
@@ -323,6 +324,12 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
             <div class="cp-row"><span class="dlg-label">Comment</span><input type="text" list="cp-comment-list" value={f.comment} onInput={(e) => set({ comment: (e.target as HTMLInputElement).value })} />
               <datalist id="cp-comment-list">{commentChoices.map((c) => <option key={c} value={c} />)}</datalist>
               <label class="cp-check"><input type="checkbox" checked={f.comVisible} onChange={(e) => set({ comVisible: (e.target as HTMLInputElement).checked })} />Visible</label><span /></div>
+            {/* A part with a Value: typed here (the parameter it is; a comment of =Value shows it). A part with several footprints: its package chosen here */}
+            {valueAt >= 0 && <div class="cp-row"><span class="dlg-label">Value</span><input type="text" aria-label="Value" value={params[valueAt]!.value} onInput={(e) => { const v = (e.target as HTMLInputElement).value; setParams(params.map((q, k) => (k === valueAt ? { ...q, value: v } : q))); }} /></div>}
+            {footprints.length > 1 && <div class="cp-row"><span class="dlg-label">Package</span>
+              <select aria-label="Package" value={footprints.find((q) => q.current)?.name ?? footprints[0]!.name} title="The footprint this part is given on the board"
+                onChange={(e) => { const n = (e.target as HTMLSelectElement).value; setModels(models.map((q) => (q.raw === 'PCBLIB' ? { ...q, current: q.name === n } : q))); }}>
+                {footprints.map((q) => <option key={q.name} value={q.name}>{q.description && q.description !== q.name ? `${q.description}  (${q.name})` : q.name}</option>)}</select></div>}
             <div class="cp-row cp-parts"><span />
               <span class="cp-partnav">
                 <button class="btn" disabled={f.part <= 1} onClick={() => set({ part: 1 })}>&lt;&lt;</button>
@@ -393,7 +400,8 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
               <div class="cp-mrow cp-ghead" role="row"><span>Name</span><span>Type</span><span>Description</span><span>Vault</span><span>Item Revision</span><span>Revision State</span></div>
               {models.map((m, i) => (
                 <div key={i} class={`cp-mrow${mSel === i ? ' on' : ''}`} role="row" onMouseDown={() => setMSel(i)} onDblClick={editModel}>
-                  {m.raw === 'PCBLIB' && footprints.length > 1
+                  {/* (of several footprints, the one in use is the row with the list to choose from; the others show their own names) */}
+                  {m.raw === 'PCBLIB' && footprints.length > 1 && m === (footprints.find((q) => q.current) ?? footprints[0])
                     ? <select value={footprints.find((q) => q.current)?.name ?? m.name} aria-label="Current footprint"
                         onChange={(e) => { const n = (e.target as HTMLSelectElement).value; setModels(models.map((q) => (q.raw === 'PCBLIB' ? { ...q, current: q.name === n } : q))); }}>
                         {footprints.map((q) => <option key={q.name} value={q.name}>{q.name}</option>)}</select>

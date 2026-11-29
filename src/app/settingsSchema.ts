@@ -1,4 +1,6 @@
 import type { Settings } from '../core/settings';
+import { packagesOf } from '../model/starter/packages';
+import { DIODE_PACKAGES, polarisedChoices } from '../model/starter/symbols';
 import { featureOn, type Feature } from '../core/release';
 import { VIEW3D_PRESETS } from '../core/view3d';
 
@@ -162,6 +164,18 @@ export const PAGES: Page[] = [
       { label: 'Browser storage only', type: { kind: 'action', command: 'dm.clearBackupFolder', button: 'No Folder' } },
     ] },
   ] },
+  { id: 'dm-starter', group: 'Data Management', title: 'Starter Library', feature: 'starterLibrary',
+    note: 'Generic parts and the standard packages, which come with Konium Designer among the installed libraries: one symbol for each kind of part, and one footprint for each package. A part\'s value and its package are chosen in its properties.',
+    sections: [
+      { title: 'Symbols', fields: [{ key: 'starterSymbols', label: 'Drawn', help: 'How the resistor, the capacitor and the others are drawn when placed from now on. Parts already on a sheet stay as they are.', type: { kind: 'radio', options: [['european', 'The European way'], ['american', 'The American way']] } }] },
+      { title: 'A New Part\'s Package', fields: [
+        { key: 'starterResistor', label: 'Resistor', help: 'The package a resistor placed from the starter library comes with. Each part\'s own is chosen in its properties.', type: { kind: 'enum', options: packagesOf('resistor').map((p) => [p.name, `${p.name}  (${p.metric} metric)`]) } },
+        { key: 'starterCapacitor', label: 'Capacitor', type: { kind: 'enum', options: packagesOf('capacitor').map((p) => [p.name, `${p.name}  (${p.metric} metric)`]) } },
+        { key: 'starterInductor', label: 'Inductor', type: { kind: 'enum', options: packagesOf('inductor').map((p) => [p.name, `${p.name}  (${p.metric} metric)`]) } },
+        { key: 'starterTantalum', label: 'Polarised capacitor', help: 'A moulded tantalum case, or an aluminium can by its diameter and height in millimetres.', type: { kind: 'enum', options: polarisedChoices().map((c) => [c.package, c.package.replace(/^Can (.+)x(.+)$/, 'Can $1 × $2 mm')]) } },
+        { key: 'starterDiode', label: 'Diode', type: { kind: 'enum', options: DIODE_PACKAGES.map((n) => [n, n]) } },
+      ] },
+    ] },
   { id: 'dm-vcs', group: 'Data Management', title: 'Version Control', custom: 'vcs', feature: 'versionControl',
     note: 'A project opened from its folder can be put under version control (Project › Version Control): every version kept in a Git repository in its folder, and kept with the team in Konium\'s store or on the team\'s own Git server.',
     sections: [

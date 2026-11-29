@@ -143,6 +143,9 @@ export interface Settings {
   schDragOrthogonal: boolean;
   /** The parts of one component (U1A, U1B …) share its footprint and parameters: an edit of one is carried to the others. */
   schSharePartProperties: boolean;
+  /** The starter library (R22): how its generic symbols are drawn, and the package a new resistor, capacitor, inductor, polarised capacitor and diode comes with. */
+  starterSymbols: 'european' | 'american';
+  starterResistor: string; starterCapacitor: string; starterInductor: string; starterTantalum: string; starterDiode: string;
   schClipNoErc: boolean;
   schClipParameterSets: boolean;
   schClipNotes: boolean;
@@ -628,6 +631,7 @@ export const DEFAULTS: Settings = {
   libraryPath: 'project',
   schBreakAtAutoJunctions: true, schOptimizeWires: true, schComponentsCutWires: false, schInPlaceEditing: true, schConvertCrossJunctions: true,
   schDisplayCrossOvers: false, schSheetEntryDirection: true, schPortDirection: true, schUnconnectedLeftToRight: false, schDragOrthogonal: false, schSharePartProperties: true,
+  starterSymbols: 'european', starterResistor: '0603', starterCapacitor: '0603', starterInductor: '0603', starterTantalum: 'Case A', starterDiode: 'SOD-123',
   schClipNoErc: true, schClipParameterSets: true, schClipNotes: true, schSuffix: 'alpha', schIncPrimary: 1, schIncSecondary: 1, schRemoveLeadingZeroes: false,
   schFilterScope: 'current', schDefaultSheet: 'A4',
   schClipboardReference: true, schTemplateToClipboard: false, schGrabCentre: false, schGrabHotSpot: true, schAutoZoom: true, schSingleNegation: false,

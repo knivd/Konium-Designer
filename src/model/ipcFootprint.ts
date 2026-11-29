@@ -19,7 +19,7 @@ import { encodeArc, encodeBody, encodePad, encodeTrack } from '../formats/altium
 import type { PcbRawRecord } from '../formats/altium/framing';
 import { L, mechLayer } from './layers';
 import { ballRow } from './footprintWizard';
-import { packagePieces } from './packageBody';
+import { packagePieces, type BodyPiece } from './packageBody';
 
 export type IpcFamily = 'CHIP' | 'MOLDED' | 'MELF' | 'SOD' | 'SOT23' | 'SOT223' | 'DPAK' | 'SOIC' | 'SOP' | 'SOJ' | 'QFP' | 'PLCC' | 'SON' | 'QFN' | 'BGA';
 export type Density = 'M' | 'N' | 'L';
@@ -113,6 +113,11 @@ const up = (v: number, step = 0.01) => +(Math.ceil(v / step - 1e-9) * step).toFi
 const down = (v: number, step = 0.01) => +(Math.floor(v / step + 1e-9) * step).toFixed(3);
 const rms = (...v: number[]) => Math.sqrt(v.reduce((a, x) => a + x * x, 0));
 
+/** The least copper-to-copper gap left between two lands of one row (mm): a lead whose width is loosely toleranced would otherwise close it. */
+export const ROW_GAP = 0.2;
+/** A row's land width, narrowed where it would leave less than ROW_GAP to its neighbour at this pitch. */
+const rowWidth = (w: number, pitch: number): number => (pitch > 0 && w > pitch - ROW_GAP + 1e-9 ? Math.max(down(pitch - ROW_GAP, ROUND), 0.1) : w);
+
 /** One row's land: outer edge Z, inner edge G, width X; pad length and centre-to-centre distance. */
 export function land(span: Range, term: Range, w: Range, f: Fillets): { Z: number; G: number; X: number; padL: number; padW: number; C: number } {
   const CL = span.max - span.min, CT = term.max - term.min, CW = w.max - w.min;
@@ -133,7 +138,11 @@ export interface IpcPad {
 }
 /** A rectangle by its size and (when not at the origin) its centre. */
 export interface Box { w: number; h: number; x?: number; y?: number }
-export interface IpcFootprint { name: string; description: string; pads: IpcPad[]; body: Box; courtyard: Box; silk: [Vec2, Vec2][]; pin1: Vec2; height: number; land?: ReturnType<typeof land> }
+export interface IpcFootprint {
+  name: string; description: string; pads: IpcPad[]; body: Box; courtyard: Box; silk: [Vec2, Vec2][]; pin1: Vec2; height: number; land?: ReturnType<typeof land>;
+  /** Its 3D body where it is not one `packagePieces` works out from the pads (an aluminium can on its base). */
+  pieces?: BodyPiece[];
+}
 
 const mid = (v: Range) => (v.min + v.max) / 2;
 const h100 = (v: number) => String(Math.round(v * 100));
@@ -190,6 +199,7 @@ export function ipcFootprint(s: IpcSpec): IpcFootprint {
     case 'SOT23': case 'SOIC': case 'SOP': case 'SOJ': case 'SON': {
       // Two columns: left top to bottom 1…n, right bottom to top (SOT23-3: 1, 2 left; 3 right, centred)
       const l = land(s.span, s.term, s.leadW, f);
+      l.padW = l.X = rowWidth(l.padW, s.pitch);
       landInfo = l;
       const left = s.family === 'SOT23' ? (s.pins === 3 ? 2 : 3) : Math.ceil(s.pins / 2), right = s.pins - left;
       pads.push(...column(-l.C / 2, left, s.family === 'SOT23' && s.pins === 3 ? s.pitch * 2 : s.pitch, l.padL, l.padW, 1));
@@ -214,6 +224,7 @@ export function ipcFootprint(s: IpcSpec): IpcFootprint {
     case 'QFP': case 'QFN': case 'PLCC': {
       const side = s.pinsSide || s.pins / 4, top = (s.pins - 2 * side) / 2;
       const lx = land(s.span, s.term, s.leadW, f), ly = land(s.span2.max ? s.span2 : s.span, s.term, s.leadW, f);
+      lx.padW = lx.X = rowWidth(lx.padW, s.pitch); ly.padW = ly.X = rowWidth(ly.padW, s.pitch);
       landInfo = lx;
       const run = (n: number) => ((n - 1) / 2) * s.pitch;
       let k = 1;
@@ -320,7 +331,7 @@ export function ipcRecords(fp: IpcFootprint, s: Pick<IpcSpec, 'silk' | 'courtyar
   };
   const body = rect(fp.body, mechLayer(13), 0.1);
   rect(fp.courtyard, mechLayer(15), s.courtyardLine);
-  const pieces = packagePieces(fp, s);
+  const pieces = fp.pieces ?? packagePieces(fp, s);
   if (!pieces.length) out.push(encodeBody({ component: 0xffff, outline: body, standoff: 0, overall: P(fp.height), colour: 0x404040, layer: mechLayer(13) }));
   for (const piece of pieces) out.push(encodeBody({ component: 0xffff, outline: piece.outline.map((v) => ({ x: P(v.x), y: P(v.y) })), standoff: P(piece.from), overall: P(piece.to), colour: piece.colour, layer: mechLayer(13) }));
   return out;

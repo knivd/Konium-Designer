@@ -367,6 +367,20 @@ Step 5 as built (26.206): a public page for each part.
 
 The set-up as prepared (26.207): the sign-in mail by Cloudflare's Email Service (the Worker's `EMAIL` binding, from library@konium.app alone); the installer's `library` step (run by name: the Worker, the library's secret made once, the GitHub token typed into a hidden prompt, a check that the service answers). At the library's release: the repository made public and named in the public tree, the step run, the parts' sitemap added to robots.txt, the guide and the website.
 
+## R22 (STAGE = 22): a library to start with (planned; in work from 26.211)
+
+Planned on 29 Nov 2026: generic parts and the standard packages come with the program, so that a resistor, a diode or a transistor is placed with its footprint without bringing a file. Laid out the author's way: symbol libraries and footprint libraries apart; one generic symbol for each kind of part; one footprint for each package; the two joined at design time, by choosing the package and typing the value in the part's properties.
+
+What is settled:
+
+- The libraries are made by the program from a table in its code (src/model/starter), as the simulation libraries are: nothing is downloaded, and they are there at the first start among the installed libraries. Given to the public domain (CC0 1.0), like the parts library.
+- Every package is by its maker's own dimensions, each with the datasheet it was read from named beside it; the lands are worked out from them by the IPC-7351B generator, at the nominal density, or are the maker's own where IPC-7351B has no family for the package or where the land carries heat (a power package's tab).
+- A chip size has a footprint for each kind of part (a 0603 resistor and a 0603 capacitor are not the same part); every other package is one footprint shared by the kinds of part that come in it.
+- The symbols are drawn the European or the American way, by a preference. Each carries a footprint model for every package its kind may have, and its simulation model.
+- Every footprint has a 3D body of the pieces its package is seen to have.
+
+As built so far (26.211, planned: on with `?features=all`): 50 footprints. Chip resistors 0201 to 2512, ceramic chip capacitors 0201 to 1812, chip inductors 0603 and 0805, moulded tantalum cases A to E, aluminium electrolytic cans of 4, 5, 6.3, 8 and 10 mm in seven sizes; SMA, SMB, SMC, SOD-123, SOD-323, SOD-523, SOD-80, SOD-882; SOT-23, SOT-25, SOT-26, SOT-28, SC-70 with three, five and six leads, SC-75, SOT-523, SOT-563, SOT-223, DPAK, D2PAK. Symbols: resistor, capacitor, polarised capacitor, inductor; diode, Schottky, Zener and the two suppressors. Value and Package in a part's properties; Preferences › Data Management › Starter Library. A power package's lands (DPAK, D2PAK) and a can's are their maker's own, as its sheet recommends them, and their footprints say so: a tab's land is a matter of heat as much as of solder.
+
 ### The open-source release (26.200)
 
 **26.200 is the first build whose source is public.** What was settled for it, and done:

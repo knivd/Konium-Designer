@@ -49,6 +49,7 @@ import { restoreInstalledLibraries } from './installedStore';
 import { featureOn } from '../core/release';
 import { askedPart, partAsked } from './worldLibrary';
 import { restoreShelf } from './partShelf';
+import { installStarterLibrary } from './starterLibrary';
 import { installColumnResize } from './columnResize';
 import { bindWindowInput } from './windowInput';
 import { activateWindow, mainShown, shownHere, trackOwner, useWin } from './docWindows';
@@ -131,6 +132,8 @@ export function App() {
     void restoreInstalledLibraries();
     // The parts shelf (R21): the parts kept here, as two libraries among the installed ones
     if (featureOn('partsLibrary')) void restoreShelf();
+    // The starter library (R22): generic parts and the standard packages, made here and kept among the installed libraries
+    if (featureOn('starterLibrary')) installStarterLibrary();
     installColumnResize();
     const offSettings = settingsChanged.on((patch) => {
       if ('theme' in patch || 'panelShadows' in patch || 'hideFloatsOnBlur' in patch || 'transparentFloats' in patch) applyTheme();

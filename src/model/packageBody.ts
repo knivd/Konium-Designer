@@ -31,6 +31,7 @@ export const PIECE_COLOURS = {
   mould: rgb(38, 38, 40), mouldTop: rgb(46, 46, 48), metal: rgb(200, 200, 204), mark: rgb(170, 170, 170),
   resistor: rgb(28, 28, 30), ceramic: rgb(181, 150, 110), ferrite: rgb(70, 70, 74), tantalum: rgb(214, 160, 40), stripe: rgb(120, 70, 20),
   glass: rgb(70, 45, 38), film: rgb(110, 160, 165), substrate: rgb(30, 72, 44),
+  alumina: rgb(226, 224, 216), can: rgb(186, 188, 192), canTop: rgb(204, 206, 210), sleeve: rgb(24, 24, 26),
 };
 const mid = (v: Range | undefined): number => (v ? (v.min + v.max) / 2 : 0);
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -54,6 +55,31 @@ function sided(side: 'l' | 'r' | 't' | 'b', bx: number, by: number, u0: number, 
     case 't': return box(v0, by + u0, v1, by + u1);
     default: return box(v0, by - u0, v1, by - u1);
   }
+}
+
+/**
+ * An aluminium electrolytic capacitor in its can: a moulded base with the two corners of its positive side cut off,
+ * the can on it with the groove it is crimped at, a dark segment on its top over the negative terminal, and the
+ * terminals out from under the base. Pad 1, the positive, is to the left. `base`: the base's side; `over`: across
+ * both terminals; `lead`: a terminal's width; `gap`: between the lands.
+ */
+export function canPieces(d: { diameter: number; base: number; height: number; over: number; lead: number; gap: number }): BodyPiece[] {
+  const C = PIECE_COLOURS, H = d.height, a = d.base / 2, r = d.diameter / 2, cut = clamp(0.2 * d.base, 0.6, 1.6);
+  const plate = clamp(0.16 * H, 0.7, 1.5), body = H - plate, groove = plate + clamp(0.1 * body, 0.35, 0.9), rim = clamp(0.06 * body, 0.2, 0.5), n = 40;
+  const out: BodyPiece[] = [
+    { what: 'body', outline: [{ x: -a + cut, y: -a }, { x: a, y: -a }, { x: a, y: a }, { x: -a + cut, y: a }, { x: -a, y: a - cut }, { x: -a, y: -a + cut }], from: 0.05, to: plate, colour: C.mould },
+    { what: 'body', outline: disc(0, 0, r, n), from: plate, to: groove, colour: C.can },
+    { what: 'body', outline: disc(0, 0, r * 0.93, n), from: groove, to: groove + rim, colour: C.can },
+    { what: 'body', outline: disc(0, 0, r, n), from: groove + rim, to: H - 0.12, colour: C.can },
+    { what: 'body', outline: disc(0, 0, r * 0.97, n), from: H - 0.12, to: H - 0.01, colour: C.canTop },
+  ];
+  // The mark over the negative terminal: the part of the top beyond a chord
+  const chord = 0.3 * r, R = r * 0.97, seg: Vec2[] = [];
+  const a0 = -Math.acos(chord / R), steps = 14;
+  for (let k = 0; k <= steps; k++) { const t = a0 + (2 * -a0 * k) / steps; seg.push({ x: R * Math.cos(t), y: R * Math.sin(t) }); }
+  out.push({ what: 'mark', outline: seg, from: H - 0.01, to: H, colour: C.sleeve });
+  for (const s of [-1, 1]) out.push({ what: 'lead', outline: box(s * d.gap / 2, -d.lead / 2, s * d.over / 2, d.lead / 2), from: 0, to: 0.2, colour: C.metal });
+  return out.map(round3);
 }
 
 export interface PieceOptions { family?: IpcFamily; prefix?: string; span?: Range; span2?: Range; term?: Range; leadW?: Range; ball?: number; tabW?: number; tabL?: number; pins?: number }
@@ -106,12 +132,17 @@ export function packagePieces(fp: IpcFootprint, o: PieceOptions = {}): BodyPiece
     const t = clamp(mid(o.term) || 0.2 * w, 0.1, 0.35 * w);
     const colour = /^CAP/i.test(o.prefix ?? '') ? C.ceramic : /^IND|^FB/i.test(o.prefix ?? '') ? C.ferrite : /^RES/i.test(o.prefix ?? '') ? C.resistor : /^(C|L)\d/i.test(fp.name) ? C.ceramic : C.resistor;
     out.push({ what: 'lead', outline: box(bx - hw, by - hh, bx - hw + t, by + hh), from: 0, to: H, colour: C.metal }, { what: 'lead', outline: box(bx + hw - t, by - hh, bx + hw, by + hh), from: 0, to: H, colour: C.metal });
-    out.push({ what: 'body', outline: box(bx - hw + t, by - hh + 0.02, bx + hw - t, by + hh - 0.02), from: 0.01, to: H - 0.01, colour });
+    if (colour === C.resistor) {
+      // (a chip resistor is white alumina, its film under a dark coat on top)
+      const coat = clamp(0.12 * H, 0.02, 0.06);
+      out.push({ what: 'body', outline: box(bx - hw + t, by - hh + 0.02, bx + hw - t, by + hh - 0.02), from: 0.01, to: H - 0.01 - coat, colour: C.alumina });
+      out.push({ what: 'body', outline: box(bx - hw + t, by - hh + 0.04, bx + hw - t, by + hh - 0.04), from: H - 0.01 - coat, to: H - 0.01, colour });
+    } else out.push({ what: 'body', outline: box(bx - hw + t, by - hh + 0.02, bx + hw - t, by + hh - 0.02), from: 0.01, to: H - 0.01, colour });
     return out.map(round3);
   }
   // A MELF: a round body lying along its pads, as slabs; its ends in metal
   if (fam === 'MELF') {
-    const t = clamp(mid(o.term) || 0.15 * w, 0.1, 0.3 * w), r = Math.min(hh, H / 2), n = 6;
+    const t = clamp(mid(o.term) || 0.15 * w, 0.1, 0.3 * w), r = Math.min(hh, H / 2), n = 10;
     const colour = /^DIO/i.test(o.prefix ?? '') ? C.glass : C.film;
     for (let k = 0; k < n; k++) {
       const z0 = (2 * r * k) / n, z1 = (2 * r * (k + 1)) / n, zm = (z0 + z1) / 2 - r, half = Math.sqrt(Math.max(0, r * r - zm * zm));
