@@ -19,7 +19,8 @@ import { SR } from '../sch';
 import type { PropertyBag } from '../../formats/altium/props';
 import { uniqueId } from '../schEdit';
 import { SimSymbolBuilder, ZIGZAG, coil, curvedPlate, inStyle, simPartSymbols, type SymbolStyle } from '../../formats/synthetic/simLib';
-import { SHARED_PACKAGES, footprintName, packagesOf, sharedPackage, type PackageKind } from './packages';
+import { footprintName, packagesOf, type PackageKind } from './packages';
+import { packageNamed } from './catalogue';
 
 export const STARTER_PCB_LIB = 'Konium Footprints.PcbLib';
 export const STARTER_PASSIVES_LIB = 'Konium Passives.SchLib';
@@ -27,6 +28,8 @@ export const STARTER_DIODES_LIB = 'Konium Diodes.SchLib';
 export const STARTER_TRANSISTORS_LIB = 'Konium Transistors.SchLib';
 export const STARTER_ANALOGUE_LIB = 'Konium Analogue.SchLib';
 export const STARTER_LOGIC_LIB = 'Konium Logic.SchLib';
+export const STARTER_SWITCHES_LIB = 'Konium Switches.SchLib';
+export const STARTER_CONNECTORS_LIB = 'Konium Connectors.SchLib';
 
 /**
  * A package a symbol may have: the name it is chosen by, and its footprint's name in the footprint library. Where the
@@ -38,7 +41,7 @@ export const kindChoices = (kind: PackageKind): PackageChoice[] => packagesOf(ki
 /** A polarised capacitor's packages: the moulded tantalum cases, then the aluminium cans. */
 export const polarisedChoices = (): PackageChoice[] => [...kindChoices('tantalum'), ...kindChoices('aluminium')];
 /** Shared packages by their names (their footprints carry the same names). */
-export const sharedChoices = (names: string[]): PackageChoice[] => names.map((n) => { const p = SHARED_PACKAGES.find((q) => q.name === n); if (!p) throw new Error(`No package ${n}`); return { package: p.name, footprint: p.name }; });
+export const sharedChoices = (names: string[]): PackageChoice[] => names.map((n) => { const p = packageNamed(n); if (!p) throw new Error(`No package ${n}`); return { package: p.name, footprint: p.name }; });
 
 /** What a new part's package is, by kind, until Preferences say otherwise. */
 export interface StarterDefaults { resistor: string; capacitor: string; inductor: string; tantalum: string; diode: string; transistor: string }
@@ -119,7 +122,7 @@ export class StarterSymbol extends SimSymbolBuilder {
   choicesBy(choices: [string, string[]][]): PackageChoice[] {
     const pins = new Map(this.bags.filter(isPin).map((b) => [b.get('DESIGNATOR') ?? '', b.get('NAME') ?? '']));
     return choices.map(([pkg, order]) => {
-      const p = sharedPackage(pkg);
+      const p = packageNamed(pkg);
       if (!p) throw new Error(`${this.libRef}: no package ${pkg}`);
       if (order.length !== p.pins) throw new Error(`${this.libRef}: ${pkg} has ${p.pins} pads, ${order.length} are named`);
       for (const n of order) if (n !== 'nc' && ![...pins.values()].includes(n)) throw new Error(`${this.libRef}: ${pkg} names a pin ${n} the symbol has not`);
@@ -141,7 +144,7 @@ export function passiveSymbols(style: SymbolStyle = 'european', d: StarterDefaul
   if (american) res.polyline(ZIGZAG); else res.rect([-3, -10], [3, 10]);
   valued(two(res, 10, -10), 'R?', '10k', 8)
     .sim({ name: 'RESISTOR', description: 'Resistor', kind: 'General', subKind: 'Resistor', prefix: 'R', netlist: '@DESIGNATOR %1 %2 @VALUE', params: [['Value', '*']] })
-    .packages(kindChoices('resistor'), d.resistor);
+    .packages([...kindChoices('resistor'), ...sharedChoices(AXIAL)], d.resistor);
   const cap = new StarterSymbol('Capacitor', 'Capacitor').line([-8, 2], [8, 2], 1, 2);
   if (american) curvedPlate(cap); else cap.line([-8, -2], [8, -2], 1, 2);
   valued(two(cap, 2, -2), 'C?', '100n', 12)
@@ -153,15 +156,45 @@ export function passiveSymbols(style: SymbolStyle = 'european', d: StarterDefaul
   pol.line([-8, 7], [-4, 7]).line([-6, 5], [-6, 9]);
   valued(two(pol, 2, american ? -2 : -4), 'C?', '10u', 12)
     .sim({ name: 'CAP', description: 'Capacitor', kind: 'General', subKind: 'Capacitor', prefix: 'C', netlist: '@DESIGNATOR %1 %2 @VALUE ?"INITIAL VOLTAGE"¦IC=@"INITIAL VOLTAGE"¦', params: [['Value', '*'], ['Initial Voltage', '']] })
-    .packages(polarisedChoices(), d.tantalum);
+    .packages([...polarisedChoices(), ...sharedChoices(RADIAL)], d.tantalum);
   const ind = coil(new StarterSymbol('Inductor', 'Inductor'), american);
   valued(two(ind, 10, -10), 'L?', '10u', 8)
     .sim({ name: 'INDUCTOR', description: 'Inductor', kind: 'General', subKind: 'Inductor', prefix: 'L', netlist: '@DESIGNATOR %1 %2 @VALUE ?"INITIAL CURRENT"¦IC=@"INITIAL CURRENT"¦', params: [['Value', '*'], ['Initial Current', '']] })
     .packages(kindChoices('inductor'), d.inductor);
-  return [res, cap, pol, ind];
+  // The rest: the simulation parts under the library's names where there is one, and plain drawings for the others
+  const kit = new Map(simPartSymbols(style).map((s) => [s.libRef, s]));
+  const K = (ref: string, libRef: string, description: string, designator: string) => StarterSymbol.from(kit.get(ref)!, libRef, description, { designator });
+  const boxed = (libRef: string, description: string, designator: string, draw: (s: StarterSymbol) => void) => {
+    const s = new StarterSymbol(libRef, description).rect([-3, -10], [3, 10]);
+    draw(s);
+    return two(s, 10, -10).designator(designator, [10, 4]).param('Comment', libRef, [10, -6], true);
+  };
+  const ntc = boxed('Thermistor NTC', 'Thermistor, negative temperature coefficient', 'RT?', (s) => s.line([-8, -8], [6, 8]).line([-12, -8], [-8, -8]));
+  const ptc = boxed('Thermistor PTC', 'Thermistor, positive temperature coefficient', 'RT?', (s) => s.line([-8, -8], [6, 8]).line([6, 8], [10, 8]));
+  const varistor = boxed('Varistor', 'Varistor', 'RV?', (s) => s.line([-8, -8], [6, 8]).line([-8, -8], [-8, -12]));
+  const bead = boxed('Ferrite Bead', 'Ferrite bead', 'FB?', (s) => s.line([0, -10], [0, 10], 1, 2));
+  const trimcap = new StarterSymbol('Variable Capacitor', 'Variable capacitor').line([-8, 2], [8, 2], 1, 2).line([-8, -2], [8, -2], 1, 2);
+  arrow(trimcap, [-9, -8], [9, 8]);
+  two(trimcap, 2, -2).designator('C?', [14, 4]).param('Comment', 'Variable Capacitor', [14, -6], true);
+  // Four resistors in one package, each between the pins facing each other (1 and 8, 2 and 7 …)
+  const array = new StarterSymbol('Resistor Array 4', 'Four resistors in one package, each on its own two pins');
+  for (let k = 0; k < 4; k++) {
+    const y = 15 - 10 * k;
+    array.rect([-8, y - 2], [8, y + 2]).pin(String(k + 1), String(k + 1), [-8, y], 2, 12, { showName: false }).pin(String(8 - k), String(8 - k), [8, y], 0, 12, { showName: false });
+  }
+  array.designator('RN?', [-8, 22]).param('Comment', '=Value', [-8, -28], true).param('Value', '10k', [-8, -28]);
+  return [res, cap, pol, ind,
+    K('POT', 'Potentiometer', 'Potentiometer', 'RV?'), K('POT', 'Trimmer', 'Trimmer potentiometer', 'RV?'), ntc, ptc, varistor, trimcap, array, bead,
+    K('TRANSFORMER', 'Transformer', 'Transformer, two windings', 'T?'), K('TRANSFORMER', 'Common-Mode Choke', 'Common-mode choke, two windings on one core', 'L?'),
+    K('XTAL', 'Crystal', 'Crystal', 'Y?').packages(sharedChoices(['HC-49US']), 'HC-49US'),
+    K('FUSE', 'Fuse', 'Fuse', 'F?'), K('FUSE', 'Resettable Fuse', 'Resettable fuse (PTC)', 'F?')];
 }
 
 export const DIODE_PACKAGES = ['SOD-123', 'SOD-323', 'SOD-523', 'SOD-882', 'SOD-80', 'SMA', 'SMB', 'SMC'];
+/** The through-hole packages of the passive parts and the diodes. */
+const AXIAL = ['Axial 3.4 mm', 'Axial 6.3 mm', 'Axial 9 mm', 'Axial 11.5 mm', 'Axial 15.5 mm'];
+const RADIAL = ['Radial 5 mm', 'Radial 6.3 mm', 'Radial 8 mm', 'Radial 10 mm', 'Radial 12.5 mm', 'Radial 16 mm'];
+const AXIAL_DIODE = ['DO-35', 'DO-41'];
 
 /** The diodes: pin 1 the cathode (at the bottom, where the bar is), pin 2 the anode. */
 export function diodeSymbols(d: StarterDefaults = STARTER_DEFAULTS): StarterSymbol[] {
@@ -179,7 +212,7 @@ export function diodeSymbols(d: StarterDefaults = STARTER_DEFAULTS): StarterSymb
       file: { entity: model, kind: 'MDL' }, params: [['Area', ''], ['Off', ''], ['Initial Voltage', ''], ['Temperature', '']], portMap: [['1', '2'], ['2', '1']] });
     // (one diode in a three-lead package: anode on pad 1, cathode on pad 3, pad 2 with no pin)
     const three = kind === '' || kind === 'schottky' || kind === 'zener' ? s.choicesBy(every(['SOT-23', 'SC-70'], ['A', 'nc', 'K'])) : [];
-    return s.packages([...sharedChoices(DIODE_PACKAGES), ...three], d.diode);
+    return s.packages([...sharedChoices(DIODE_PACKAGES), ...three, ...(kind === 'tvs2' ? [] : sharedChoices(AXIAL_DIODE))], d.diode);
   };
   // Two diodes in a three-lead package, numbered as the package has them (as BAV99, BAV70 and BAW56)
   const pair = (libRef: string, description: string, draw: (s: StarterSymbol) => StarterSymbol) =>
@@ -196,7 +229,7 @@ export function diodeSymbols(d: StarterDefaults = STARTER_DEFAULTS): StarterSymb
   });
   // A light-emitting diode from the simulation parts (it lights in Live Simulation); a photodiode; three LEDs on one anode; a bridge
   const kit = new Map(simPartSymbols().map((s) => [s.libRef, s]));
-  const led = StarterSymbol.from(kit.get('LED_VF')!, 'LED', 'Light-emitting diode', { designator: 'D?' });
+  const led = StarterSymbol.from(kit.get('LED_VF')!, 'LED', 'Light-emitting diode', { designator: 'D?' }).packagesBy(every(['LED 0603', 'LED 3 mm', 'LED 5 mm'], ['K', 'A']), 'LED 0603');
   const photo = new StarterSymbol('Photodiode', 'Photodiode').polygon([[-6, 5], [6, 5], [0, -5]]).line([-6, -5], [6, -5], 1, 2);
   arrow(arrow(photo, [-18, 9], [-9, 3]), [-18, 3], [-9, -3]);
   photo.pin('1', 'K', [0, -5], 3, 15, QUIET).pin('2', 'A', [0, 5], 1, 15, QUIET).designator('D?', [10, 4]).param('Comment', 'Photodiode', [10, -6], true);
@@ -238,8 +271,10 @@ type XY = [number, number];
 export function transistorSymbols(style: SymbolStyle = 'european', d: StarterDefaults = STARTER_DEFAULTS): StarterSymbol[] {
   const kit = new Map(simPartSymbols(style).map((s) => [s.libRef, s]));
   const K = (ref: string, libRef: string, description: string, o: Parameters<typeof StarterSymbol.from>[3] = {}) => StarterSymbol.from(kit.get(ref)!, libRef, description, { designator: 'Q?', ...o });
-  const bjt: [string, string[]][] = [...every(SMALL, ['B', 'E', 'C']), ['SOT-223', ['B', 'C', 'E', 'C']], ['SOT-89', ['B', 'C', 'E']], ['SOT-89', ['E', 'C', 'B']], ...every(['DPAK', 'D2PAK'], ['B', 'C', 'E'])];
-  const mos: [string, string[]][] = [...every(SMALL, ['G', 'S', 'D']), ['SOT-223', ['G', 'D', 'S', 'D']], ['SOT-89', ['G', 'D', 'S']], ...every(['DPAK', 'D2PAK'], ['G', 'D', 'S']), ['SOIC-8', ['S', 'S', 'S', 'G', 'D', 'D', 'D', 'D']]];
+  const bjt: [string, string[]][] = [...every(SMALL, ['B', 'E', 'C']), ['SOT-223', ['B', 'C', 'E', 'C']], ['SOT-89', ['B', 'C', 'E']], ['SOT-89', ['E', 'C', 'B']], ...every(['DPAK', 'D2PAK'], ['B', 'C', 'E']),
+    ['TO-92', ['E', 'B', 'C']], ['TO-92', ['C', 'B', 'E']], ...every(['TO-220', 'TO-247'], ['B', 'C', 'E'])];
+  const mos: [string, string[]][] = [...every(SMALL, ['G', 'S', 'D']), ['SOT-223', ['G', 'D', 'S', 'D']], ['SOT-89', ['G', 'D', 'S']], ...every(['DPAK', 'D2PAK'], ['G', 'D', 'S']), ['SOIC-8', ['S', 'S', 'S', 'G', 'D', 'D', 'D', 'D']],
+    ['TO-92', ['S', 'G', 'D']], ['TO-92', ['D', 'G', 'S']], ...every(['TO-220', 'TO-247'], ['G', 'D', 'S'])];
   const igbt = new StarterSymbol('IGBT', 'Insulated-gate bipolar transistor').line([-6, -6], [-6, 6], 1, 2).line([-3, -7], [-3, 7], 1, 2).line([-3, 3], [10, 10]).line([-3, -3], [10, -10]).polygon([[10, -10], [5, -9.6], [7.5, -6]]);
   igbt.pin('1', 'C', [10, 10], 1, 10, HIDDEN).pin('2', 'G', [-6, 0], 2, 14, HIDDEN).pin('3', 'E', [10, -10], 3, 10, HIDDEN).designator('Q?', [18, 4]).param('Comment', 'IGBT', [18, -6], true);
   const photo = new StarterSymbol('Phototransistor', 'Phototransistor (NPN)').circle([3, 0], 12).line([-4, -7], [-4, 7], 1, 2).line([-4, 3], [10, 10]).line([-4, -3], [10, -10]).polygon([[10, -10], [5, -9.6], [7.5, -6]]);
@@ -251,13 +286,13 @@ export function transistorSymbols(style: SymbolStyle = 'european', d: StarterDef
     K('DARLINGTON', 'Darlington', 'Darlington pair (NPN)').packagesBy(bjt, d.transistor),
     K('NMOS_VT', 'N-MOSFET', 'N-channel MOSFET').packagesBy(mos, d.transistor),
     K('PMOS_VT', 'P-MOSFET', 'P-channel MOSFET').packagesBy(mos, d.transistor),
-    K('NJFET', 'N-JFET', 'N-channel JFET').packagesBy([['SOT-23', ['D', 'S', 'G']]], d.transistor),
-    K('PJFET', 'P-JFET', 'P-channel JFET').packagesBy([['SOT-23', ['D', 'S', 'G']]], d.transistor),
-    igbt.packagesBy(every(['DPAK', 'D2PAK'], ['G', 'C', 'E']), d.transistor),
+    K('NJFET', 'N-JFET', 'N-channel JFET').packagesBy(every(['SOT-23', 'TO-92'], ['D', 'S', 'G']), d.transistor),
+    K('PJFET', 'P-JFET', 'P-channel JFET').packagesBy(every(['SOT-23', 'TO-92'], ['D', 'S', 'G']), d.transistor),
+    igbt.packagesBy(every(['DPAK', 'D2PAK', 'TO-220', 'TO-247'], ['G', 'C', 'E']), d.transistor),
     photo,
     K('OPTO', 'Optocoupler', 'Optocoupler: an LED and a phototransistor', { designator: 'U?' }),
-    K('SCR', 'Thyristor', 'Thyristor (SCR)', { names: { 1: 'A', 2: 'K' } }).packagesBy([['SOT-223', ['K', 'A', 'G', 'A']], ['DPAK', ['K', 'A', 'G']]], d.transistor),
-    K('TRIAC', 'TRIAC', 'TRIAC', { names: { 1: 'T2', 2: 'T1' } }).packagesBy([['SOT-223', ['T1', 'T2', 'G', 'T2']], ['DPAK', ['T1', 'T2', 'G']]], d.transistor),
+    K('SCR', 'Thyristor', 'Thyristor (SCR)', { names: { 1: 'A', 2: 'K' } }).packagesBy([['SOT-223', ['K', 'A', 'G', 'A']], ...every(['DPAK', 'TO-220'], ['K', 'A', 'G'])], d.transistor),
+    K('TRIAC', 'TRIAC', 'TRIAC', { names: { 1: 'T2', 2: 'T1' } }).packagesBy([['SOT-223', ['T1', 'T2', 'G', 'T2']], ...every(['DPAK', 'TO-220'], ['T1', 'T2', 'G'])], d.transistor),
   ];
 }
 
@@ -265,7 +300,7 @@ export function transistorSymbols(style: SymbolStyle = 'european', d: StarterDef
 export function analogueSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
   const kit = new Map(simPartSymbols(style).map((s) => [s.libRef, s]));
   const amp = kit.get('OPAMP')!;
-  const SO8 = ['SOIC-8', 'MSOP-8', 'TSSOP-8'], FIVE = ['SOT-25', 'SC-70-5'];
+  const SO8 = ['SOIC-8', 'MSOP-8', 'TSSOP-8', 'DIP-8'], FIVE = ['SOT-25', 'SC-70-5'];
   const titled = (s: StarterSymbol) => s.designator('U?', [0, 24]).param('Comment', s.libRef, [24, 16], true);
   // (a comparator's mark inside the triangle: a step)
   const step = (s: StarterSymbol, parts: number) => { for (let k = 1; k <= parts; k++) s.polyline([[12, -4], [16, -4], [16, 4], [20, 4]], k); return s; };
@@ -277,23 +312,23 @@ export function analogueSymbols(style: SymbolStyle = 'european'): StarterSymbol[
     .part(amp, 1, { 3: '3', 2: '2', 6: '1', 7: '4', 4: '11' }).part(amp, 2, { 3: '5', 2: '6', 6: '7' }).part(amp, 3, { 3: '10', 2: '9', 6: '8' }).part(amp, 4, { 3: '12', 2: '13', 6: '14' }));
   const comparator = step(titled(new StarterSymbol('Comparator', 'Comparator').part(amp, 1, { 3: '1', 2: '3', 6: '4', 7: '5', 4: '2' })), 1);
   const reg = StarterSymbol.from(kit.get('REGULATOR')!, 'Voltage Regulator', 'Voltage regulator, fixed, three pins', { designator: 'U?' })
-    .packagesBy([['SOT-223', ['GND', 'OUT', 'IN', 'OUT']], ...every(['DPAK', 'D2PAK'], ['IN', 'GND', 'OUT']), ['SOT-23', ['GND', 'OUT', 'IN']], ['SOT-89', ['OUT', 'GND', 'IN']], ['SOT-89', ['GND', 'IN', 'OUT']]], 'SOT-223');
+    .packagesBy([['SOT-223', ['GND', 'OUT', 'IN', 'OUT']], ...every(['DPAK', 'D2PAK'], ['IN', 'GND', 'OUT']), ['SOT-23', ['GND', 'OUT', 'IN']], ['SOT-89', ['OUT', 'GND', 'IN']], ['SOT-89', ['GND', 'IN', 'OUT']], ['TO-220', ['IN', 'GND', 'OUT']], ['TO-92', ['OUT', 'GND', 'IN']]], 'SOT-223');
   const NAMED = { showDesignator: false };
   const adj = new StarterSymbol('Voltage Regulator Adjustable', 'Voltage regulator, adjustable, three pins').rect([-15, -10], [15, 10]);
   adj.pin('3', 'IN', [-15, 0], 2, 15, NAMED).pin('1', 'ADJ', [0, -10], 3, 10, NAMED).pin('2', 'OUT', [15, 0], 0, 15, NAMED).designator('U?', [-15, 13]).param('Comment', 'Adjustable Regulator', [6, -20], true);
-  adj.packagesBy([['SOT-223', ['ADJ', 'OUT', 'IN', 'OUT']], ...every(['DPAK', 'D2PAK'], ['ADJ', 'OUT', 'IN'])], 'SOT-223');
+  adj.packagesBy([['SOT-223', ['ADJ', 'OUT', 'IN', 'OUT']], ...every(['DPAK', 'D2PAK', 'TO-220', 'TO-92'], ['ADJ', 'OUT', 'IN'])], 'SOT-223');
   // A shunt reference: a Zener's drawing with its reference pin at the side, the cathode up
   const ref = new StarterSymbol('Voltage Reference', 'Voltage reference, shunt, adjustable').polygon([[-6, -5], [6, -5], [0, 5]]).line([-6, 5], [6, 5], 1, 2).line([-6, 5], [-6, 2]).line([6, 5], [6, 8]).line([-10, 0], [-3, 0]);
   ref.pin('1', 'K', [0, 5], 1, 15, HIDDEN).pin('2', 'A', [0, -5], 3, 15, HIDDEN).pin('3', 'REF', [-10, 0], 2, 10, HIDDEN).designator('U?', [10, 4]).param('Comment', 'Voltage Reference', [10, -6], true);
-  ref.packagesBy([['SOT-23', ['K', 'REF', 'A']], ['SOT-23', ['REF', 'K', 'A']]], 'SOT-23');
+  ref.packagesBy([['SOT-23', ['K', 'REF', 'A']], ['SOT-23', ['REF', 'K', 'A']], ['TO-92', ['REF', 'A', 'K']]], 'SOT-23');
   return [
     single,
     dual('Op-Amp Dual', 'Operational amplifier, two in a package').packages(sharedChoices(SO8), 'SOIC-8'),
-    quad.packages(sharedChoices(['SOIC-14', 'TSSOP-14']), 'SOIC-14'),
+    quad.packages(sharedChoices(['SOIC-14', 'TSSOP-14', 'DIP-14']), 'SOIC-14'),
     comparator.packages(sharedChoices(FIVE), 'SOT-25'),
     step(dual('Comparator Dual', 'Comparator, two in a package'), 2).packages(sharedChoices(SO8), 'SOIC-8'),
     reg, adj, ref,
-    StarterSymbol.from(kit.get('NE555')!, '555 Timer', '555 timer', { designator: 'U?', comment: '555', numbers: true }).packages(sharedChoices(['SOIC-8']), 'SOIC-8'),
+    StarterSymbol.from(kit.get('NE555')!, '555 Timer', '555 timer', { designator: 'U?', comment: '555', numbers: true }).packages(sharedChoices(['SOIC-8', 'DIP-8']), 'SOIC-8'),
   ];
 }
 
@@ -319,7 +354,7 @@ export function logicSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
     gates.forEach((pins, k) => s.part(g, k + 1, pins.length === 3 ? { 1: pins[0]!, 2: pins[1]!, 3: pins[2]! } : { 1: pins[0]!, 2: pins[1]! }));
     const p = gates.length + 1;
     s.rect([-5, -10], [5, 10], p).pin('14', 'VCC', [0, 10], 1, 10, { part: p, electrical: 7 }).pin('7', 'GND', [0, -10], 3, 10, { part: p, electrical: 7 });
-    return s.designator('U?', [-10, 22]).param('Comment', libRef, [-10, -30], true).packages(sharedChoices(['SOIC-14', 'TSSOP-14']), 'SOIC-14');
+    return s.designator('U?', [-10, 22]).param('Comment', libRef, [-10, -30], true).packages(sharedChoices(['SOIC-14', 'TSSOP-14', 'DIP-14']), 'SOIC-14');
   };
   const QUAD = [['1', '2', '3'], ['4', '5', '6'], ['9', '10', '8'], ['12', '13', '11']];
   const HEX = [['1', '2'], ['3', '4'], ['5', '6'], ['9', '8'], ['11', '10'], ['13', '12']];
@@ -334,4 +369,69 @@ export function logicSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
     many('XOR', 'Quad XOR Gate', 'Exclusive-OR gates, two inputs, four in a package (as 74x86)', QUAD),
     many('NOT', 'Hex Inverter', 'Inverters, six in a package (as 74x04)', HEX), many('SCHMITT_NOT', 'Hex Schmitt Inverter', 'Schmitt-trigger inverters, six in a package (as 74x14)', HEX),
   ];
+}
+
+/* ─── Switches and what a circuit drives; connectors and board parts ─────────────────────────────── */
+
+/** Switches, a relay, and the things a circuit drives or is fed by. Their footprints are their makers', so they come without one. */
+export function switchSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
+  const kit = new Map(simPartSymbols(style).map((s) => [s.libRef, s]));
+  const K = (ref: string, libRef: string, description: string, designator: string) => StarterSymbol.from(kit.get(ref)!, libRef, description, { designator });
+  const NUM = { showName: false };
+  // Two changeover switches thrown together: 1, 2 (common), 3 and 4, 5 (common), 6
+  const dpdt = new StarterSymbol('Switch DPDT', 'Switch, two poles, two ways');
+  for (const [k, x] of [-20, 20].entries()) {
+    dpdt.circle([x - 10, 8], 1.5).circle([x + 10, 8], 1.5).circle([x, -8], 1.5).line([x, -8], [x - 9, 7], 1, 2);
+    dpdt.pin(String(3 * k + 1), String(3 * k + 1), [x - 10, 8], 1, 12, NUM).pin(String(3 * k + 2), String(3 * k + 2), [x, -8], 3, 12, NUM).pin(String(3 * k + 3), String(3 * k + 3), [x + 10, 8], 1, 12, NUM);
+  }
+  dpdt.line([-24, 0], [16, 0]).designator('SW?', [34, 4]).param('Comment', 'Switch DPDT', [34, -6], true);
+  // A relay with a changeover contact: the coil on 1 and 2, then common, the contact it rests on, the contact it makes
+  const relay = new StarterSymbol('Relay SPDT', 'Relay, one changeover contact').rect([-26, -6], [-14, 6]).line([-26, -6], [-14, 6])
+    .circle([10, -8], 1.5).circle([0, 8], 1.5).circle([20, 8], 1.5).line([10, -8], [1, 7], 1, 2).line([-14, 0], [5, 0]);
+  relay.pin('1', 'A1', [-20, 6], 1, 14, NUM).pin('2', 'A2', [-20, -6], 3, 14, NUM).pin('3', 'COM', [10, -8], 3, 12, NUM).pin('4', 'NC', [0, 8], 1, 12, NUM).pin('5', 'NO', [20, 8], 1, 12, NUM)
+    .designator('K?', [28, 4]).param('Comment', 'Relay SPDT', [28, -6], true);
+  const dome = Array.from({ length: 13 }, (_, k): XY => [10 * Math.cos((Math.PI * k) / 12), 10 * Math.sin((Math.PI * k) / 12)]);
+  const buzzer = new StarterSymbol('Buzzer', 'Buzzer').polyline([...dome, [-10, 0], [10, 0]]).line([4, 14], [8, 14]).line([6, 12], [6, 16]);
+  buzzer.pin('1', '+', [10, 0], 3, 10, HIDDEN).pin('2', '-', [-10, 0], 3, 10, HIDDEN).designator('BZ?', [14, 10]).param('Comment', 'Buzzer', [14, 0], true);
+  const mic = new StarterSymbol('Microphone', 'Microphone').circle([0, 0], 8).line([8, -9], [8, 9], 1, 2);
+  mic.pin('1', '+', [0, 8], 1, 12, HIDDEN).pin('2', '-', [0, -8], 3, 12, HIDDEN).designator('MK?', [14, 4]).param('Comment', 'Microphone', [14, -6], true);
+  const motor = new StarterSymbol('Motor', 'Motor').circle([0, 0], 10).polyline([[-5, -5], [-5, 5], [0, -1], [5, 5], [5, -5]]);
+  motor.pin('1', '+', [0, 10], 1, 10, HIDDEN).pin('2', '-', [0, -10], 3, 10, HIDDEN).designator('M?', [14, 4]).param('Comment', 'Motor', [14, -6], true);
+  const battery = new StarterSymbol('Battery', 'Battery').line([-8, 6], [8, 6]).line([-4, 2], [4, 2], 1, 2).line([-8, -2], [8, -2]).line([-4, -6], [4, -6], 1, 2).line([-12, 12], [-8, 12]).line([-10, 10], [-10, 14]);
+  battery.pin('1', '+', [0, 6], 1, 14, HIDDEN).pin('2', '-', [0, -6], 3, 14, HIDDEN).designator('BT?', [14, 4]).param('Comment', 'Battery', [14, -6], true);
+  return [
+    K('SWITCH', 'Switch', 'Switch, one pole, on and off', 'SW?'), K('SWITCH_SPDT', 'Switch SPDT', 'Switch, one pole, two ways', 'SW?'), dpdt, K('PUSHBUTTON', 'Push Button', 'Push button', 'SW?'),
+    K('RELAY', 'Relay', 'Relay, one contact that closes', 'K?'), relay, buzzer, K('SPEAKER', 'Speaker', 'Speaker', 'LS?'), mic, motor, battery, K('LAMP', 'Lamp', 'Lamp', 'DS?'),
+  ];
+}
+
+/** How many pins a row of a header may have. */
+export const HEADER_PINS = 40;
+/** Pin headers of one row and of two (each with its footprint), and what a board has besides parts: a jumper, a test point, a hole for a screw, a fiducial mark, an antenna. */
+export function connectorSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
+  const kit = new Map(simPartSymbols(style).map((s) => [s.libRef, s]));
+  const PASSIVE = { showName: false };
+  const header = (rows: 1 | 2, n: number) => {
+    const name = `Header ${rows}x${n}`, w = rows === 1 ? 15 : 20, low = -(n - 1) * 10 - 5;
+    const s = new StarterSymbol(name, rows === 1 ? `Pin header, one row of ${n}` : `Pin header, two rows of ${n}`).rect([0, low], [w, 5]);
+    for (let k = 0; k < n; k++) {
+      if (rows === 1) s.pin(String(k + 1), String(k + 1), [0, -k * 10], 2, 10, PASSIVE);
+      else s.pin(String(2 * k + 1), String(2 * k + 1), [0, -k * 10], 2, 10, PASSIVE).pin(String(2 * k + 2), String(2 * k + 2), [w, -k * 10], 0, 10, PASSIVE);
+    }
+    return s.designator('J?', [0, 8]).param('Comment', name, [0, low - 10], true).packages(sharedChoices([`HDR${rows}X${n}`]), '');
+  };
+  const board = (s: StarterSymbol, designator: string, at: XY = [10, 4]) => { s.bags[0]!.set('COMPONENTKIND', '5'); return s.designator(designator, at).param('Comment', s.libRef, [at[0], at[1] - 10], true); };
+  const jumper = new StarterSymbol('Jumper', 'Jumper: two pins and the link over them').circle([-5, 0], 1.5).circle([5, 0], 1.5).polyline([[-5, 2], [-3, 5], [3, 5], [5, 2]]);
+  jumper.pin('1', '1', [-5, 0], 2, 5, HIDDEN).pin('2', '2', [5, 0], 0, 5, HIDDEN).designator('JP?', [-8, 8]).param('Comment', 'Jumper', [-8, -12], true).packages(sharedChoices(['HDR1X2']), '');
+  const bridge = new StarterSymbol('Solder Bridge', 'Solder bridge: two lands a blob of solder joins').rect([-5, -3], [-1, 3]).rect([1, -3], [5, 3]);
+  bridge.pin('1', '1', [-5, 0], 2, 5, HIDDEN).pin('2', '2', [5, 0], 0, 5, HIDDEN).designator('SB?', [-8, 6]).param('Comment', 'Solder Bridge', [-8, -14], true);
+  const tp = StarterSymbol.from(kit.get('TESTPOINT')!, 'Test Point', 'Test point', { designator: 'TP?' }).packages(sharedChoices(['Test Point 1.0 mm', 'Test Point 1.5 mm', 'Test Point 2.0 mm', 'Test Point Hole 1 mm']), 'Test Point 1.0 mm');
+  tp.bags[0]!.set('COMPONENTKIND', '5');
+  const hole = new StarterSymbol('Mounting Hole', 'Hole for a screw, its land a pin (for the chassis or ground)').circle([0, 0], 6).circle([0, 0], 3).pin('1', '1', [0, -6], 3, 4, HIDDEN);
+  board(hole, 'H?').packages(sharedChoices(['Hole M2', 'Hole M2.5', 'Hole M3', 'Hole M4']), 'Hole M3');
+  const fid = new StarterSymbol('Fiducial', 'Fiducial mark for the assembly machine\'s camera').circle([0, 0], 5).polygon([[-2, 0], [0, 2], [2, 0], [0, -2]]);
+  board(fid, 'FID?').packages(sharedChoices(['Fiducial 1 mm']), '');
+  const antenna = new StarterSymbol('Antenna', 'Antenna').line([0, 0], [0, 16]).line([0, 10], [-6, 16]).line([0, 10], [6, 16]);
+  antenna.pin('1', '1', [0, 0], 3, 10, HIDDEN).designator('AE?', [10, 12]).param('Comment', 'Antenna', [10, 2], true);
+  return [...Array.from({ length: HEADER_PINS }, (_, k) => header(1, k + 1)), ...Array.from({ length: HEADER_PINS - 1 }, (_, k) => header(2, k + 2)), jumper, bridge, tp, hole, fid, antenna];
 }

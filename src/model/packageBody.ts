@@ -31,7 +31,7 @@ export const PIECE_COLOURS = {
   mould: rgb(38, 38, 40), mouldTop: rgb(46, 46, 48), metal: rgb(200, 200, 204), mark: rgb(170, 170, 170),
   resistor: rgb(28, 28, 30), ceramic: rgb(181, 150, 110), ferrite: rgb(70, 70, 74), tantalum: rgb(214, 160, 40), stripe: rgb(120, 70, 20),
   glass: rgb(70, 45, 38), film: rgb(110, 160, 165), substrate: rgb(30, 72, 44),
-  alumina: rgb(226, 224, 216), can: rgb(186, 188, 192), canTop: rgb(204, 206, 210), sleeve: rgb(24, 24, 26),
+  alumina: rgb(226, 224, 216), lens: rgb(236, 232, 196), can: rgb(186, 188, 192), canTop: rgb(204, 206, 210), sleeve: rgb(24, 24, 26),
 };
 const mid = (v: Range | undefined): number => (v ? (v.min + v.max) / 2 : 0);
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -130,7 +130,7 @@ export function packagePieces(fp: IpcFootprint, o: PieceOptions = {}): BodyPiece
   // A chip: two metal ends, the body between them
   if (fam === 'CHIP' || (!fam && smd.length === 2 && !holes.length && smd.every((p) => sideOf(p, bx, by, hw, hh) !== '' && Math.abs(p.x - bx) - p.w / 2 < hw && Math.abs(p.y - by) < 1e-6) && H <= Math.max(w, h))) {
     const t = clamp(mid(o.term) || 0.2 * w, 0.1, 0.35 * w);
-    const colour = /^CAP/i.test(o.prefix ?? '') ? C.ceramic : /^IND|^FB/i.test(o.prefix ?? '') ? C.ferrite : /^RES/i.test(o.prefix ?? '') ? C.resistor : /^(C|L)\d/i.test(fp.name) ? C.ceramic : C.resistor;
+    const colour = /^CAP/i.test(o.prefix ?? '') ? C.ceramic : /^IND|^FB/i.test(o.prefix ?? '') ? C.ferrite : /^LED/i.test(o.prefix ?? '') ? C.lens : /^RES/i.test(o.prefix ?? '') ? C.resistor : /^(C|L)\d/i.test(fp.name) ? C.ceramic : C.resistor;
     out.push({ what: 'lead', outline: box(bx - hw, by - hh, bx - hw + t, by + hh), from: 0, to: H, colour: C.metal }, { what: 'lead', outline: box(bx + hw - t, by - hh, bx + hw, by + hh), from: 0, to: H, colour: C.metal });
     if (colour === C.resistor) {
       // (a chip resistor is white alumina, its film under a dark coat on top)

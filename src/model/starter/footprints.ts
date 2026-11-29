@@ -6,7 +6,8 @@
 import { ipcFootprint, ipcRecords, outlineFor, type IpcFootprint, type IpcSpec } from '../ipcFootprint';
 import { canPieces } from '../packageBody';
 import type { FootprintDef } from '../../formats/altium/pcblib';
-import { SHARED_PACKAGES, STARTER_PACKAGES, footprintName, starterSpec, twoLands, type SharedPackage, type StarterPackage } from './packages';
+import { STARTER_PACKAGES, footprintName, starterSpec, twoLands, type SharedPackage, type StarterPackage } from './packages';
+import { ALL_PACKAGES } from './catalogue';
 
 const mils = (mm: number): string => `${(mm / 0.0254).toFixed(2)}mil`;
 
@@ -15,7 +16,8 @@ export function sharedFootprint(p: SharedPackage): { fp: IpcFootprint; spec: Pic
   if (p.spec) return { fp: ipcFootprint(p.spec), spec: p.spec };
   const l = p.layout!, o = outlineFor(l.pads, l.body, l.excess, 0.12);
   return {
-    fp: { name: p.name.replace(/[^A-Za-z0-9]/g, ''), description: `${p.name}: the lands its maker recommends`, pads: l.pads, body: l.body, courtyard: o.courtyard, silk: o.silk, pin1: o.pin1, height: l.height },
+    fp: { name: p.name.replace(/[^A-Za-z0-9]/g, ''), description: `${p.name}: the lands its maker recommends`, pads: l.pads, body: l.body, courtyard: o.courtyard, silk: l.silk ?? o.silk, pin1: o.pin1, height: l.height,
+      ...(l.body3d ? { pieces: l.body3d } : {}), ...(l.silk && !l.silk.length && l.body3d && !l.body3d.length ? { noMark: true } : {}) },
     spec: { silk: 0.12, courtyardLine: 0.05, ...(l.family ? { family: l.family } : {}), ...l.pieces },
   };
 }
@@ -44,9 +46,10 @@ export function kindFootprint(p: StarterPackage): FootprintDef {
 /** A shared package's footprint, under the package's own name. */
 export function packageFootprint(p: SharedPackage): FootprintDef {
   const { fp, spec } = sharedFootprint(p);
-  const how = p.spec ? 'lands by IPC-7351B, nominal' : 'the lands its maker recommends';
-  return def(fp, spec, p.name, `${p.name}${p.also.length ? ` (${p.also.join(', ')})` : ''}, ${p.pins} ${p.pins === 1 ? 'pin' : 'pins'}${p.polarised ? ', pad 1 the cathode' : ''}; ${how}. Dimensions: ${p.source}`);
+  const how = p.spec ? 'lands by IPC-7351B, nominal' : p.note ?? 'the lands its maker recommends';
+  const also = p.also.filter((n) => !/^\d+x\d+$/.test(n));
+  return def(fp, spec, p.name, `${p.name}${also.length ? ` (${also.join(', ')})` : ''}, ${p.pins} ${p.pins === 1 ? 'pin' : 'pins'}${p.polarised && !/pad 1/.test(how) ? `, pad 1 ${p.first ?? 'the cathode'}` : ''}; ${how}. Dimensions: ${p.source}`);
 }
 
 /** Every footprint of the starter library. */
-export const starterFootprints = (): FootprintDef[] => [...STARTER_PACKAGES.map(kindFootprint), ...SHARED_PACKAGES.map(packageFootprint)];
+export const starterFootprints = (): FootprintDef[] => [...STARTER_PACKAGES.map(kindFootprint), ...ALL_PACKAGES.map(packageFootprint)];

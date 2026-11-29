@@ -16,6 +16,7 @@ import { partRecords } from '../src/model/schPlace';
 import { compileProject, onPads, padsOf } from '../src/model/compile';
 import { planPcbUpdate } from '../src/model/pcbEco';
 import { SHARED_PACKAGES, sharedPackage } from '../src/model/starter/packages';
+import { ALL_PACKAGES, packageNamed } from '../src/model/starter/catalogue';
 import { sharedFootprint, starterFootprints } from '../src/model/starter/footprints';
 import { starterSchLibs, STARTER_SCH_LIBS } from '../src/model/starter/library';
 import { STARTER_ANALOGUE_LIB, STARTER_LOGIC_LIB, STARTER_TRANSISTORS_LIB, analogueSymbols, logicSymbols, passiveSymbols, transistorSymbols, type StarterSymbol } from '../src/model/starter/symbols';
@@ -79,7 +80,7 @@ describe('a footprint model\'s pin map on the way to the board (26.212)', () => 
 
 describe('the starter library\'s transistors, analogue parts and gates (26.212)', () => {
   const footprints = new Map(starterFootprints().map((d) => [d.name, d]));
-  const padsOfPackage = (name: string) => new Set(sharedFootprint(sharedPackage(name)!).fp.pads.map((p) => p.name));
+  const padsOfPackage = (name: string) => new Set(sharedFootprint(packageNamed(name)!).fp.pads.map((p) => p.name));
   const libs = Object.fromEntries(starterSchLibs().map((f) => [f.name, readSchLib(f.bytes, f.name)]));
   const bagsOf = (lib: string, libRef: string) => libs[lib]!.symbols.find((c) => c.libRef === libRef)!.bags;
   const models = (bags: ReturnType<typeof bagsOf>) => bags.map((b, i) => ({ b, i })).filter(({ b }) => b.get('RECORD') === '45' && b.get('MODELTYPE') === 'PCBLIB').map(({ b, i }) => {
@@ -89,7 +90,7 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
   });
 
   it('five symbol libraries; every footprint model names a footprint of the footprint library and one of them is in use', () => {
-    expect(STARTER_SCH_LIBS).toEqual(['Konium Passives.SchLib', 'Konium Diodes.SchLib', STARTER_TRANSISTORS_LIB, STARTER_ANALOGUE_LIB, STARTER_LOGIC_LIB]);
+    expect(STARTER_SCH_LIBS.slice(0, 5)).toEqual(['Konium Passives.SchLib', 'Konium Diodes.SchLib', STARTER_TRANSISTORS_LIB, STARTER_ANALOGUE_LIB, STARTER_LOGIC_LIB]);
     expect(libs[STARTER_TRANSISTORS_LIB]!.symbols.map((c) => c.libRef)).toEqual(['NPN', 'PNP', 'Darlington', 'N-MOSFET', 'P-MOSFET', 'N-JFET', 'P-JFET', 'IGBT', 'Phototransistor', 'Optocoupler', 'Thyristor', 'TRIAC']);
     expect(libs[STARTER_ANALOGUE_LIB]!.symbols.map((c) => c.libRef)).toEqual(['Op-Amp', 'Op-Amp Dual', 'Op-Amp Quad', 'Comparator', 'Comparator Dual', 'Voltage Regulator', 'Voltage Regulator Adjustable', 'Voltage Reference', '555 Timer']);
     expect(libs[STARTER_LOGIC_LIB]!.symbols.map((c) => c.libRef)).toEqual(['AND Gate', 'NAND Gate', 'OR Gate', 'NOR Gate', 'XOR Gate', 'Inverter', 'Schmitt Inverter', 'Buffer',
@@ -101,7 +102,7 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
       const pins = [...new Set(c.bags.filter((b) => b.get('RECORD') === '2').map((b) => b.get('DESIGNATOR')!))];
       for (const m of ms) {
         expect(footprints.has(m.name), `${tag}: ${m.name}`).toBe(true);
-        const shared = SHARED_PACKAGES.find((p) => p.name === m.name);
+        const shared = ALL_PACKAGES.find((p) => p.name === m.name);
         if (!shared) continue;
         const pads = padsOfPackage(m.name);
         // With a map: every pin has its pads, all of them pads of the footprint. Without: every pin's own number is a pad.
@@ -113,7 +114,8 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
 
   it('a package with its own order says which pin is on each pad, and its map says the same', () => {
     const npn = models(bagsOf(STARTER_TRANSISTORS_LIB, 'NPN'));
-    expect(npn.map((m) => m.description)).toEqual(['SOT-23 (1 B, 2 E, 3 C)', 'SC-70 (1 B, 2 E, 3 C)', 'SC-75 (1 B, 2 E, 3 C)', 'SOT-523 (1 B, 2 E, 3 C)', 'SOT-223 (1 B, 2 C, 3 E, 4 C)', 'SOT-89 (1 B, 2 C, 3 E)', 'SOT-89 (1 E, 2 C, 3 B)', 'DPAK (1 B, 2 C, 3 E)', 'D2PAK (1 B, 2 C, 3 E)']);
+    expect(npn.map((m) => m.description)).toEqual(['SOT-23 (1 B, 2 E, 3 C)', 'SC-70 (1 B, 2 E, 3 C)', 'SC-75 (1 B, 2 E, 3 C)', 'SOT-523 (1 B, 2 E, 3 C)', 'SOT-223 (1 B, 2 C, 3 E, 4 C)', 'SOT-89 (1 B, 2 C, 3 E)', 'SOT-89 (1 E, 2 C, 3 B)', 'DPAK (1 B, 2 C, 3 E)', 'D2PAK (1 B, 2 C, 3 E)',
+      'TO-92 (1 E, 2 B, 3 C)', 'TO-92 (1 C, 2 B, 3 E)', 'TO-220 (1 B, 2 C, 3 E)', 'TO-247 (1 B, 2 C, 3 E)']);
     // (the pins are the simulator's: 1 collector, 2 base, 3 emitter)
     expect(Object.fromEntries(npn[0]!.map)).toEqual({ 1: ['3'], 2: ['1'], 3: ['2'] });
     expect(Object.fromEntries(npn[4]!.map)).toEqual({ 1: ['2', '4'], 2: ['1'], 3: ['3'] });
@@ -127,7 +129,7 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
     // (in eight pins its pins are the pads: no map, and the order said all the same)
     expect(amp[0]).toMatchObject({ name: 'SOIC-8', description: 'SOIC-8 (1 no pin, 2 -, 3 +, 4 V-, 5 no pin, 6 OUT, 7 V+, 8 no pin)', current: true, map: [] });
     const reg = models(bagsOf(STARTER_ANALOGUE_LIB, 'Voltage Regulator'));
-    expect(reg.map((m) => m.description)).toEqual(['SOT-223 (1 GND, 2 OUT, 3 IN, 4 OUT)', 'DPAK (1 IN, 2 GND, 3 OUT)', 'D2PAK (1 IN, 2 GND, 3 OUT)', 'SOT-23 (1 GND, 2 OUT, 3 IN)', 'SOT-89 (1 OUT, 2 GND, 3 IN)', 'SOT-89 (1 GND, 2 IN, 3 OUT)']);
+    expect(reg.map((m) => m.description)).toEqual(['SOT-223 (1 GND, 2 OUT, 3 IN, 4 OUT)', 'DPAK (1 IN, 2 GND, 3 OUT)', 'D2PAK (1 IN, 2 GND, 3 OUT)', 'SOT-23 (1 GND, 2 OUT, 3 IN)', 'SOT-89 (1 OUT, 2 GND, 3 IN)', 'SOT-89 (1 GND, 2 IN, 3 OUT)', 'TO-220 (1 IN, 2 GND, 3 OUT)', 'TO-92 (1 OUT, 2 GND, 3 IN)']);
     const gate = models(bagsOf(STARTER_LOGIC_LIB, 'NAND Gate'));
     expect(gate[0]!.description).toBe('SOT-25 (1 A, 2 B, 3 GND, 4 OUT, 5 VCC)');
     expect(Object.fromEntries(gate[0]!.map)).toEqual({ 1: ['1'], 2: ['2'], 3: ['4'], VCC: ['5'], GND: ['3'] });
@@ -169,8 +171,8 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
 
   it('the ICs\' packages: each with a land for every pin, two rows or four sides, an exposed pad under a QFN', () => {
     const fp = (n: string) => sharedFootprint(sharedPackage(n)!).fp;
-    expect(SHARED_PACKAGES.filter((p) => /^(SOIC|TSSOP|MSOP|SSOP|TQFP|LQFP|QFN)/.test(p.name)).map((p) => `${p.name}:${fp(p.name).pads.length}`)).toEqual(['SOIC-8:8', 'SOIC-14:14', 'SOIC-16:16', 'SOIC-16W:16', 'SOIC-20W:20', 'SOIC-24W:24',
-      'TSSOP-8:8', 'TSSOP-14:14', 'TSSOP-16:16', 'TSSOP-20:20', 'TSSOP-24:24', 'MSOP-8:8', 'MSOP-10:10', 'SSOP-16:16', 'SSOP-20:20', 'SSOP-24:24', 'TQFP-32:32', 'LQFP-48:48', 'LQFP-64:64', 'LQFP-100:100', 'QFN-16:17', 'QFN-24:25', 'QFN-32:33']);
+    expect(SHARED_PACKAGES.filter((p) => /^(SOIC|TSSOP|MSOP|SSOP|TQFP|LQFP|QFN)/.test(p.name)).map((p) => `${p.name}:${fp(p.name).pads.length}`)).toEqual(['SOIC-8:8', 'SOIC-14:14', 'SOIC-16:16', 'SOIC-16W:16', 'SOIC-20W:20', 'SOIC-24W:24', 'SOIC-28W:28',
+      'TSSOP-8:8', 'TSSOP-14:14', 'TSSOP-16:16', 'TSSOP-20:20', 'TSSOP-24:24', 'TSSOP-28:28', 'MSOP-8:8', 'MSOP-10:10', 'SSOP-16:16', 'SSOP-20:20', 'SSOP-24:24', 'SSOP-28:28', 'TQFP-32:32', 'LQFP-48:48', 'LQFP-64:64', 'LQFP-100:100', 'QFN-16:17', 'QFN-24:25', 'QFN-32:33']);
     expect([fp('SOIC-8').name, fp('TSSOP-14').name, fp('LQFP-48').name, fp('QFN-32').name]).toEqual(['SOIC127P600X175-8N', 'SOP65P640X120-14N', 'QFP50P900X900X160-48N', 'QFN50P500X500X100-33N']);
     // SOIC-8: pin 1 top left, pin 8 opposite it, the rows 1.27 mm apart, near what the trade uses (lands about 2 by 0.6 mm, 5 mm between rows' middles)
     const so = fp('SOIC-8').pads;
@@ -182,6 +184,9 @@ describe('the starter library\'s transistors, analogue parts and gates (26.212)'
     // SOT-89: the middle lead runs on into the tab's land, both pad 2
     const s89 = fp('SOT-89').pads.filter((p) => p.name === '2');
     expect(s89).toHaveLength(2); expect(s89[0]!.x + s89[0]!.w / 2).toBeCloseTo(s89[1]!.x - s89[1]!.w / 2, 6);
+    // Twenty-eight pins: the wide SOIC at 1.27 mm, the TSSOP and the SSOP at 0.65 mm, each fourteen a side
+    expect([fp('SOIC-28W').name, fp('TSSOP-28').name, fp('SSOP-28').name]).toEqual(['SOIC127P1033X265-28N', 'SOP65P640X120-28N', 'SOP65P775X200-28N']);
+    expect([fp('TSSOP-28').pads[0]!.y, fp('TSSOP-28').pads[13]!.y, fp('SOIC-28W').pads[0]!.y].map((v) => Math.round(v * 1000) / 1000)).toEqual([4.225, -4.225, 8.255]);
     expect(sharedPackage('SO-8')?.name).toBe('SOIC-8'); expect(sharedPackage('SO20')?.name).toBe('SOIC-20W'); expect(sharedPackage('SC-62')?.name).toBe('SOT-89');
   });
 });

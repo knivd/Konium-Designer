@@ -11,7 +11,8 @@
  * package name. Millimetres.
  */
 import { ipcDefaults, ipcName, type Box, type IpcFamily, type IpcPad, type IpcSpec, type Range } from '../ipcFootprint';
-import type { PieceOptions } from '../packageBody';
+import type { BodyPiece, PieceOptions } from '../packageBody';
+import type { Vec2 } from '../../core/geom';
 
 /** What a package is a package of: it chooses the row, the footprint's name and its 3D body. */
 export type PackageKind = 'resistor' | 'capacitor' | 'inductor' | 'tantalum' | 'aluminium';
@@ -129,7 +130,13 @@ export const packagesOf = (kind: PackageKind): StarterPackage[] => STARTER_PACKA
 /** Two lands as their maker recommends them: the gap between, a land's length (along the part) and width. */
 export interface MakerLands { gap: number; length: number; width: number }
 /** A package given by its maker's own lands: the pads, the body over them, and what its 3D body is drawn by. */
-export interface MakerLayout { pads: IpcPad[]; body: Box; height: number; excess: number; family?: IpcFamily; pieces?: PieceOptions }
+export interface MakerLayout {
+  pads: IpcPad[]; body: Box; height: number; excess: number; family?: IpcFamily; pieces?: PieceOptions;
+  /** Its 3D body, where it is not one worked out from the pads (none: it has no body, a hole or a mark on the board). */
+  body3d?: BodyPiece[];
+  /** Its silkscreen, where it is not the body's rectangle (a round part's circle; none: nothing is printed). */
+  silk?: [Vec2, Vec2][];
+}
 
 export interface SharedPackage {
   /** The name it is chosen by, and others it goes by ("SOT-25": "SOT-23-5", "SC-74A"). */
@@ -138,9 +145,13 @@ export interface SharedPackage {
   /** The generator's input, from the outline's dimensions; or the maker's own lands with the body they are under. */
   spec?: IpcSpec;
   layout?: MakerLayout;
-  /** Pad 1 is the cathode (a diode's package) or nothing in particular. */
+  /** Pad 1 is the cathode (a diode's package), the positive (a capacitor's), or nothing in particular. */
   polarised: boolean;
   source: string;
+  /** How its lands were come by, for its description, where that is not "its maker's own". */
+  note?: string;
+  /** What pad 1 is where the package is polarised and it is not the cathode ("the positive"). */
+  first?: string;
 }
 
 const DIODES_INC = (file: string, rev: string) => `Diodes Incorporated, package outline dimensions and suggested pad layout, ${file}, Rev. ${rev}`;
@@ -230,16 +241,19 @@ export const SHARED_PACKAGES: SharedPackage[] = [
   so('SOIC-16W', ['SO-16W'], 16, 1.27, { length: R(10.1, 10.5), ...SO_W }, NEXPERIA('SOT162-1', 'SO16 of 7.5 mm body, MS-013', '30 January 2017')),
   so('SOIC-20W', ['SO-20', 'SO20'], 20, 1.27, { length: R(12.6, 13.0), ...SO_W }, NEXPERIA('SOT163-1', 'SO20, MS-013', '15 November 2024')),
   so('SOIC-24W', ['SO-24', 'SO24'], 24, 1.27, { length: R(15.2, 15.6), ...SO_W }, NEXPERIA('SOT137-1', 'SO24, MS-013', '21 June 2022')),
+  so('SOIC-28W', ['SO-28', 'SO28'], 28, 1.27, { length: R(17.7, 18.1), width: R(7.4, 7.6), over: R(10.0, 10.65), foot: R(0.4, 1.27), lead: R(0.33, 0.51), height: 2.65 }, 'Renesas, package outline drawing M28.3 (SOIC, MS-013 AE), Rev. 1, 1/13'),
   so('TSSOP-8', [], 8, 0.65, { length: R(2.9, 3.1), ...TSSOP, over: R(6.3, 6.5), height: 1.1 }, NEXPERIA('SOT530-1', 'TSSOP8 of 4.4 mm body, MO-153', '3 June 2022')),
   so('TSSOP-14', [], 14, 0.65, { length: R(4.9, 5.1), ...TSSOP }, NEXPERIA('SOT402-1', 'TSSOP14, MO-153', '7 November 2023')),
   so('TSSOP-16', [], 16, 0.65, { length: R(4.9, 5.1), ...TSSOP }, NEXPERIA('SOT403-1', 'TSSOP16, MO-153', '8 November 2023')),
   so('TSSOP-20', [], 20, 0.65, { length: R(6.4, 6.6), ...TSSOP }, NEXPERIA('SOT360-1', 'TSSOP20, MO-153', '15 November 2024')),
   so('TSSOP-24', [], 24, 0.65, { length: R(7.7, 7.9), ...TSSOP }, NEXPERIA('SOT355-1', 'TSSOP24, MO-153', '15 November 2024')),
+  so('TSSOP-28', [], 28, 0.65, { length: R(9.6, 9.8), ...TSSOP }, 'Renesas, package outline drawing M28.173 (TSSOP, MO-153), Rev. 1, 5/10'),
   so('MSOP-8', [], 8, 0.65, { length: R(2.9, 3.1), width: R(2.9, 3.1), over: R(4.7, 5.1), foot: R(0.4, 0.7), lead: R(0.25, 0.45), height: 1.1 }, NEXPERIA('SOT505-1', 'its TSSOP8 of 3 mm body', '30 January 2017')),
   so('MSOP-10', [], 10, 0.5, { length: R(2.9, 3.1), width: R(2.9, 3.1), over: R(4.8, 5.0), foot: R(0.4, 0.7), lead: R(0.15, 0.30), height: 1.1 }, NEXPERIA('SOT552-1', 'its TSSOP10 of 3 mm body', '19 March 2025')),
   so('SSOP-16', [], 16, 0.65, { length: R(6.0, 6.4), ...SSOP }, NEXPERIA('SOT338-1', 'SSOP16, MO-150', '20 June 2022')),
   so('SSOP-20', [], 20, 0.65, { length: R(7.0, 7.4), ...SSOP }, NEXPERIA('SOT339-1', 'SSOP20, MO-150', '18 October 2018')),
   so('SSOP-24', [], 24, 0.65, { length: R(8.0, 8.4), ...SSOP }, NEXPERIA('SOT340-1', 'SSOP24, MO-150', '12 June 2017')),
+  so('SSOP-28', [], 28, 0.65, { length: R(9.9, 10.5), width: R(5.0, 5.6), over: R(7.6, 7.9), foot: R(0.55, 0.95), lead: R(0.22, 0.38), height: 2.0 }, 'Renesas, package outline drawing M28.209 (SSOP, MO-150 AH), Rev. 2, 6/05'),
   qfp('TQFP-32', [], 32, 0.8, { body: R(6.9, 7.1), over: R(8.9, 9.1), foot: R(0.45, 0.75), lead: R(0.30, 0.45), height: 1.2 }, 'Renesas, package outline drawing Q32.7x7 (TQFP, MS-026 ABA), Rev. 0, 10/06'),
   qfp('LQFP-48', [], 48, 0.5, { body: R(7.0, 7.0), over: R(9.0, 9.0), foot: R(0.45, 0.75), lead: R(0.17, 0.27), height: 1.6 }, 'Renesas, package outline drawing Q48.7x7A (LQFP, MS-026 BBC), Rev. 4, 7/11'),
   qfp('LQFP-64', [], 64, 0.5, { body: R(10.0, 10.0), over: R(12.0, 12.0), foot: R(0.45, 0.75), lead: R(0.17, 0.27), height: 1.6 }, 'Renesas, package outline drawing Q64.10x10A (LQFP, MS-026 ACD), Rev. 3, 10/11'),

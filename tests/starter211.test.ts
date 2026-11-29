@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHARED_PACKAGES, STARTER_PACKAGES, footprintName, packagesOf, sharedPackage, starterSpec } from '../src/model/starter/packages';
 import { kindFootprint, sharedFootprint, starterFootprints } from '../src/model/starter/footprints';
+import { ALL_PACKAGES } from '../src/model/starter/catalogue';
 import { ROW_GAP, ipcFootprint, ipcName } from '../src/model/ipcFootprint';
 import { readPcbLib, writePcbLib } from '../src/formats/altium/pcblib';
 import { readSchLib } from '../src/formats/altium/schlib';
@@ -100,7 +101,7 @@ const MAKERS: Record<string, [number, number, number]> = {
 describe('the packages that kinds of part share (R22)', () => {
   it('each is one package under one name, found by the other names it goes by, with where its dimensions were read', () => {
     expect(SHARED_PACKAGES.map((p) => p.name)).toEqual(['SMA', 'SMB', 'SMC', 'SOD-123', 'SOD-323', 'SOD-523', 'SOD-80', 'SOD-882', 'SOT-23', 'SOT-25', 'SOT-26', 'SOT-28', 'SC-70', 'SC-70-5', 'SC-70-6', 'SC-75', 'SOT-523', 'SOT-563', 'SOT-223', 'DPAK', 'D2PAK',
-      'SOT-89', 'SOIC-8', 'SOIC-14', 'SOIC-16', 'SOIC-16W', 'SOIC-20W', 'SOIC-24W', 'TSSOP-8', 'TSSOP-14', 'TSSOP-16', 'TSSOP-20', 'TSSOP-24', 'MSOP-8', 'MSOP-10', 'SSOP-16', 'SSOP-20', 'SSOP-24', 'TQFP-32', 'LQFP-48', 'LQFP-64', 'LQFP-100', 'QFN-16', 'QFN-24', 'QFN-32']);
+      'SOT-89', 'SOIC-8', 'SOIC-14', 'SOIC-16', 'SOIC-16W', 'SOIC-20W', 'SOIC-24W', 'SOIC-28W', 'TSSOP-8', 'TSSOP-14', 'TSSOP-16', 'TSSOP-20', 'TSSOP-24', 'TSSOP-28', 'MSOP-8', 'MSOP-10', 'SSOP-16', 'SSOP-20', 'SSOP-24', 'SSOP-28', 'TQFP-32', 'LQFP-48', 'LQFP-64', 'LQFP-100', 'QFN-16', 'QFN-24', 'QFN-32']);
     const names = SHARED_PACKAGES.flatMap((p) => [p.name, ...p.also]).map((n) => n.toUpperCase());
     expect(new Set(names).size).toBe(names.length);
     for (const p of SHARED_PACKAGES) { expect(p.source, p.name).toMatch(/^(Diodes Incorporated, .*Rev\. \d{4}-\d\d-\d\d|(Nexperia|NXP), package information .* \d{4}|Renesas, package outline drawing .*Rev\. \d, \d+\/\d\d|Analog Devices, package outline .*)$/); expect(!!p.spec !== !!p.layout, p.name).toBe(true); }
@@ -168,14 +169,15 @@ describe('the packages that kinds of part share (R22)', () => {
 
   it('the footprints make a library that reads back, each with its 3D body', () => {
     const defs = starterFootprints();
-    expect(defs).toHaveLength(STARTER_PACKAGES.length + SHARED_PACKAGES.length);
+    expect(defs).toHaveLength(STARTER_PACKAGES.length + ALL_PACKAGES.length);
     expect(new Set(defs.map((d) => d.name)).size).toBe(defs.length);
     for (const d of defs) { expect(d.records.length, d.name).toBeGreaterThan(8); expect(d.description, d.name).toMatch(/Dimensions: /); }
     const lib = readPcbLib(writePcbLib(defs, 'Konium Footprints.PcbLib'), 'Konium Footprints.PcbLib');
     expect(lib.footprints.map((f) => f.name).sort()).toEqual(defs.map((d) => d.name).sort());
     for (const f of lib.footprints) {
-      expect(f.prims.filter((q) => q.kind === 'pad').length, f.name).toBeGreaterThanOrEqual(2);
-      expect(f.prims.filter((q) => q.kind === 'body').length, `${f.name}: 3D bodies`).toBeGreaterThanOrEqual(2);
+      expect(f.prims.filter((q) => q.kind === 'pad').length, f.name).toBeGreaterThanOrEqual(/^(HDR1X1|Hole|Fiducial|Test Point)/.test(f.name) ? 1 : 2);
+      // (a hole, a fiducial mark and a test point are of the board itself: no body)
+      if (!/^(Hole|Fiducial|Test Point)/.test(f.name)) expect(f.prims.filter((q) => q.kind === 'body').length, `${f.name}: 3D bodies`).toBeGreaterThanOrEqual(2);
     }
   });
 });
@@ -187,21 +189,22 @@ describe('the starter library\'s symbols (R22)', () => {
 
   it('one symbol for each kind of part, with a footprint model for every package it may have, each found in the footprint library', () => {
     const [passives, diodes] = starterSchLibs().map((f) => readSchLib(f.bytes, f.name));
-    expect(passives!.symbols.map((c) => c.libRef)).toEqual(['Resistor', 'Capacitor', 'Polarised Capacitor', 'Inductor']);
+    expect(passives!.symbols.map((c) => c.libRef).slice(0, 4)).toEqual(['Resistor', 'Capacitor', 'Polarised Capacitor', 'Inductor']);
     expect(diodes!.symbols.map((c) => c.libRef)).toEqual(['Diode', 'Schottky Diode', 'Zener Diode', 'TVS Diode', 'TVS Diode Bidirectional', 'LED', 'Photodiode', 'RGB LED', 'Dual Diode Series', 'Dual Diode Common Cathode', 'Dual Diode Common Anode', 'Bridge Rectifier']);
     // The package's name is the model's description; its footprint's name the model's
-    expect(models(passives!, 'Resistor').map((m) => [m.description, m.name])).toEqual(kindChoices('resistor').map((c) => [c.package, c.footprint]));
-    expect(models(passives!, 'Resistor').map((m) => m.description)).toEqual(['0201', '0402', '0603', '0805', '1206', '1210', '2010', '2512']);
+    expect(models(passives!, 'Resistor').slice(0, 8).map((m) => [m.description, m.name])).toEqual(kindChoices('resistor').map((c) => [c.package, c.footprint]));
+    expect(models(passives!, 'Resistor').map((m) => m.description)).toEqual(['0201', '0402', '0603', '0805', '1206', '1210', '2010', '2512', 'Axial 3.4 mm', 'Axial 6.3 mm', 'Axial 9 mm', 'Axial 11.5 mm', 'Axial 15.5 mm']);
     expect(models(passives!, 'Capacitor').find((m) => m.current)?.name).toBe('CAPC1608X90N');
-    expect(models(passives!, 'Polarised Capacitor').map((m) => m.description)).toEqual(['Case A', 'Case B', 'Case C', 'Case D', 'Case E', 'Can 4x5.4', 'Can 5x5.4', 'Can 6.3x5.4', 'Can 6.3x7.7', 'Can 8x6.2', 'Can 8x10.2', 'Can 10x10.2']);
-    expect(models(passives!, 'Polarised Capacitor').map((m) => m.name)).toEqual(polarisedChoices().map((c) => c.footprint));
+    expect(models(passives!, 'Polarised Capacitor').map((m) => m.description)).toEqual(['Case A', 'Case B', 'Case C', 'Case D', 'Case E', 'Can 4x5.4', 'Can 5x5.4', 'Can 6.3x5.4', 'Can 6.3x7.7', 'Can 8x6.2', 'Can 8x10.2', 'Can 10x10.2',
+      'Radial 5 mm', 'Radial 6.3 mm', 'Radial 8 mm', 'Radial 10 mm', 'Radial 12.5 mm', 'Radial 16 mm']);
+    expect(models(passives!, 'Polarised Capacitor').slice(0, 12).map((m) => m.name)).toEqual(polarisedChoices().map((c) => c.footprint));
     expect(models(passives!, 'Inductor').map((m) => [m.description, m.name, m.current])).toEqual([['0603', 'INDC1608X95N', true], ['0805', 'INDC2013X145N', false]]);
-    expect(models(diodes!, 'Diode').map((m) => m.name)).toEqual(['SOD-123', 'SOD-323', 'SOD-523', 'SOD-882', 'SOD-80', 'SMA', 'SMB', 'SMC', 'SOT-23', 'SC-70']);
-    expect(models(diodes!, 'TVS Diode').map((m) => m.name)).toEqual(['SOD-123', 'SOD-323', 'SOD-523', 'SOD-882', 'SOD-80', 'SMA', 'SMB', 'SMC']);
+    expect(models(diodes!, 'Diode').map((m) => m.name)).toEqual(['SOD-123', 'SOD-323', 'SOD-523', 'SOD-882', 'SOD-80', 'SMA', 'SMB', 'SMC', 'SOT-23', 'SC-70', 'DO-35', 'DO-41']);
+    expect(models(diodes!, 'TVS Diode').map((m) => m.name)).toEqual(['SOD-123', 'SOD-323', 'SOD-523', 'SOD-882', 'SOD-80', 'SMA', 'SMB', 'SMC', 'DO-35', 'DO-41']);
     for (const lib of [passives!, diodes!]) for (const c of lib.symbols) {
       const ms = models(lib, c.libRef);
       // (a kind with no usual package yet has no footprint model: its footprint is the user's to add)
-      if (!ms.length) { expect(['LED', 'Photodiode', 'RGB LED', 'Bridge Rectifier'], c.libRef).toContain(c.libRef); continue; }
+      if (!ms.length) { expect(['Photodiode', 'RGB LED', 'Bridge Rectifier', 'Potentiometer', 'Trimmer', 'Thermistor NTC', 'Thermistor PTC', 'Varistor', 'Variable Capacitor', 'Resistor Array 4', 'Ferrite Bead', 'Transformer', 'Common-Mode Choke', 'Fuse', 'Resettable Fuse'], c.libRef).toContain(c.libRef); continue; }
       expect(ms.filter((m) => m.current), c.libRef).toHaveLength(1);
       for (const m of ms) expect(footprints.has(m.name), `${c.libRef}: ${m.name}`).toBe(true);
     }
@@ -223,7 +226,7 @@ describe('the starter library\'s symbols (R22)', () => {
   });
 
   it('a part\'s value is its Value, shown as its comment; a diode\'s cathode is pin 1, as pad 1 of its packages is', () => {
-    for (const s of passiveSymbols()) {
+    for (const s of passiveSymbols().slice(0, 4)) {
       const p = s.bags.filter((b) => b.get('RECORD') === '41');
       expect(p.find((b) => b.get('NAME') === 'Comment')?.get('TEXT'), s.libRef).toBe('=Value');
       expect(p.find((b) => b.get('NAME') === 'Value')?.get('TEXT'), s.libRef).toMatch(/^\d+[kKnuµ]$/);

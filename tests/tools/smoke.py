@@ -8400,11 +8400,11 @@ with sync_playwright() as p:
     dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
     after = pg.evaluate(PART)
     check(f"Starter library (26.211): among the libraries offered ({[o for o in offered if o.startswith('Konium')]}); its footprint library lists {n_fp} footprints; its passives are {syms}. A Resistor placed is {placed['designator']} with the value {placed['value']} shown by its comment ({placed['comment']}) and the packages {placed['packages']}, {placed['current']} the one it comes with",
-          [o for o in offered if o.startswith("Konium")] == ["Konium Passives.SchLib", "Konium Diodes.SchLib", "Konium Transistors.SchLib", "Konium Analogue.SchLib", "Konium Logic.SchLib", "Konium Footprints.PcbLib"] and n_fp == 74 and syms == ["Resistor", "Capacitor", "Polarised Capacitor", "Inductor"]
-          and placed["value"] == "10k" and placed["comment"] == "=Value" and placed["packages"] == ["0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"] and placed["current"] == ["RESC1608X55N in Konium Footprints.PcbLib"])
+          [o for o in offered if o.startswith("Konium")] == ["Konium Passives.SchLib", "Konium Diodes.SchLib", "Konium Transistors.SchLib", "Konium Analogue.SchLib", "Konium Logic.SchLib", "Konium Switches.SchLib", "Konium Connectors.SchLib", "Konium Footprints.PcbLib"] and n_fp == 193 and syms[:4] == ["Resistor", "Capacitor", "Polarised Capacitor", "Inductor"] and len(syms) == 17
+          and placed["value"] == "10k" and placed["comment"] == "=Value" and placed["packages"][:8] == ["0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"] and placed["packages"][8:] == ["Axial 3.4 mm", "Axial 6.3 mm", "Axial 9 mm", "Axial 11.5 mm", "Axial 15.5 mm"] and placed["current"] == ["RESC1608X55N in Konium Footprints.PcbLib"])
     check(f"…its properties have Value ('{value0}') and Package ({len(pk_options)} to choose from, '{pk_now}' now): with 4k7 typed and 0805 chosen the part has the value {after['value']} and the footprint {after['current']}, its other packages kept ({len(after['packages'])})",
-          value0 == "10k" and len(pk_options) == 8 and pk_now.startswith("0603") and "RESC1608X55N" in pk_now and pk_options[2].startswith("0603") and "RESC1608X55N" in pk_options[2]
-          and after["value"] == "4k7" and after["comment"] == "=Value" and after["current"] == ["RESC2013X60N in Konium Footprints.PcbLib"] and len(after["packages"]) == 8)
+          value0 == "10k" and len(pk_options) == 13 and pk_now.startswith("0603") and "RESC1608X55N" in pk_now and pk_options[2].startswith("0603") and "RESC1608X55N" in pk_options[2]
+          and after["value"] == "4k7" and after["comment"] == "=Value" and after["current"] == ["RESC2013X60N in Konium Footprints.PcbLib"] and len(after["packages"]) == 13)
     # A polarised capacitor beside it, in an aluminium can; then both to the board: each arrives as its package's footprint, pads and 3D body with it
     if not pg.locator(".libraries .lib-list").is_visible(): pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
     pg.locator(".libraries .grid-row", has_text="Polarised Capacitor").first.click(); pg.wait_for_timeout(200)
@@ -8428,8 +8428,8 @@ with sync_playwright() as p:
     on_board = pg.evaluate(f"""(() => {{ const d = {ED}.doc; if (!d.components) return null; return d.components.filter((c) => /^(RESC|CAPAE|CAPMP)/.test(c.pattern)).map((c) => {{
       const mine = d.prims.filter((p) => p.component === c.index); return [c.pattern, mine.filter((p) => p.kind === 'pad').map((p) => p.name).sort().join(''), mine.filter((p) => p.kind === 'body').length]; }}); }})()""")
     shot(pg, "211-starter-board.png")
-    check(f"…a polarised capacitor placed beside it offers {len(pk2_options)} packages (tantalum cases and aluminium cans); Update PCB ({len(eco_rows)} changes, {eco_err + eco_err2} refused) brings both to the board as their packages' footprints, each with its pads and its 3D body: {on_board}",
-          len(pk2_options) == 12 and pk2_options[0].startswith("Case A") and eco_err + eco_err2 == 0 and on_board is not None
+    check(f"…a polarised capacitor placed beside it offers {len(pk2_options)} packages (tantalum cases, aluminium cans, radial ones); Update PCB ({len(eco_rows)} changes, {eco_err + eco_err2} refused) brings both to the board as their packages' footprints, each with its pads and its 3D body: {on_board}",
+          len(pk2_options) == 18 and pk2_options[0].startswith("Case A") and pk2_options[-1].startswith("Radial 16 mm") and eco_err + eco_err2 == 0 and on_board is not None
           and sorted(on_board) == [["CAPAE660X800", "12", 8], ["RESC2013X60N", "12", 4]])
     c.close()
 
@@ -8486,14 +8486,52 @@ with sync_playwright() as p:
       return [c.pattern, Object.fromEntries(d.prims.filter((p) => p.kind === 'pad' && p.component === c.index).map((p) => [p.name, p.net >= 0 && d.nets[p.net] ? d.nets[p.net].name : '']))]; }}""", D)
     pins_to = sorted(r.split(" To ")[0].replace("Add ", "") for r in eco if r.startswith(f"Add {D}-"))
     shot(pg, "212-transistor-board.png")
-    check(f"Starter library (26.212): transistors {listed['Konium Transistors.SchLib']}, {len(listed['Konium Analogue.SchLib'])} analogue parts and {len(listed['Konium Logic.SchLib'])} gates. An NPN comes as '{came_as}' and offers {len(orders)} packages, each saying which pin is on each pad (SOT-89 twice, with its two orders); with '{q['now']}' chosen",
+    check(f"Starter library (26.212): transistors {listed['Konium Transistors.SchLib']}, {len(listed['Konium Analogue.SchLib'])} analogue parts and {len(listed['Konium Logic.SchLib'])} gates. An NPN comes as '{came_as}' and offers {len(orders)} packages, each saying which pin is on each pad (SOT-89 and TO-92 twice, each with its two orders); with '{q['now']}' chosen",
           listed["Konium Transistors.SchLib"][:5] == ["NPN", "PNP", "Darlington", "N-MOSFET", "P-MOSFET"] and len(listed["Konium Transistors.SchLib"]) == 12 and len(listed["Konium Analogue.SchLib"]) == 9 and len(listed["Konium Logic.SchLib"]) == 15
-          and came_as == "SOT-23 (1 B, 2 E, 3 C)" and len(orders) == 9 and "SOT-89 (1 B, 2 C, 3 E)" in orders and "SOT-89 (1 E, 2 C, 3 B)" in orders and q["now"] == ["SOT-223 (1 B, 2 C, 3 E, 4 C)"])
+          and came_as == "SOT-23 (1 B, 2 E, 3 C)" and len(orders) == 13 and "TO-92 (1 E, 2 B, 3 C)" in orders and "TO-92 (1 C, 2 B, 3 E)" in orders and "SOT-89 (1 B, 2 C, 3 E)" in orders and "SOT-89 (1 E, 2 C, 3 B)" in orders and q["now"] == ["SOT-223 (1 B, 2 C, 3 E, 4 C)"])
     by_pin = {name: None for name, *_ in q["ends"]}
     check(f"…Update PCB sends its pins to the pads the package has them on ({pins_to}; {eco_err} refused): on the board {D} is a {pads and pads[0]} whose pads' nets are {pads and pads[1]}: the collector on pad 2 and the tab, the base on pad 1, the emitter on pad 3",
           eco_err == 0 and pads is not None and pads[0] == "SOT-223" and len(pins_to) == 4 and set(pads[1]) == {"1", "2", "3", "4"} and all(pads[1].values())
           and pads[1]["2"] == pads[1]["4"] and len({pads[1]["1"], pads[1]["2"], pads[1]["3"]}) == 3 and len(by_pin) == 3
           and pads[1]["2"] == f"Net{D}_1" and pads[1]["1"] == f"Net{D}_2" and pads[1]["3"] == f"Net{D}_3")
+    c.close()
+
+    # 26.213 (R22, in work): through-hole packages, pin headers and board parts; switches and connectors
+    c, pg = site_page("26.213-starter-headers")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    pick = pg.locator(".libraries .lib-pick select")
+    pick.select_option("Konium Switches.SchLib"); pg.wait_for_timeout(400)
+    switches = [r.split("\n")[0].strip() for r in pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").all_inner_texts()]
+    pick.select_option("Konium Connectors.SchLib"); pg.wait_for_timeout(400)
+    connectors = [r.split("\n")[0].strip() for r in pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").all_inner_texts()]
+    vb = pg.locator(".viewport").bounding_box()
+    rx, ry = vb["x"] + vb["width"] * 0.30, vb["y"] + vb["height"] * 0.20
+    def place(name, dx):
+        if not pg.locator(".libraries .lib-list").is_visible(): pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+        row = pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").filter(has=pg.locator("span", has_text=re.compile("^" + re.escape(name) + "$"))).first
+        row.scroll_into_view_if_needed(); row.click(); pg.wait_for_timeout(200)
+        pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
+        pg.mouse.move(rx + dx, ry); pg.mouse.click(rx + dx, ry); pg.wait_for_timeout(200); pg.mouse.click(rx + dx, ry, button="right"); pg.wait_for_timeout(300); pg.keyboard.press("Escape")
+    place("Header 2x5", 0); place("Mounting Hole", 110); place("Fiducial", 170)
+    shot(pg, "213-starter-sheet.png")
+    pg.evaluate("window.konium.run('tools.annotateQuietly')"); pg.wait_for_timeout(500)
+    pg.mouse.move(rx, ry + 160); pg.keyboard.press("d"); pg.keyboard.press("u"); pg.wait_for_timeout(600)
+    pg.locator(".dlg-foot .btn", has_text="Validate Changes").click(); pg.wait_for_timeout(300)
+    pg.locator(".dlg-foot .btn", has_text="Execute Changes").click(); pg.wait_for_timeout(600)
+    eco_err = pg.locator(".eco .eco-err").count()
+    pg.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(900)
+    came = pg.evaluate(f"""(() => {{ const d = {ED}.doc; if (!d.components) return null; const mm = (v) => Math.round(v / 393.70079) / 1000;
+      return d.components.filter((c) => /^(HDR2X5|Hole|Fiducial)/.test(c.pattern)).map((c) => {{ const mine = d.prims.filter((p) => p.component === c.index), pads = mine.filter((p) => p.kind === 'pad');
+        return [c.pattern, pads.length, mm(pads[0].hole), mm(pads[0].top.w), mine.filter((p) => p.kind === 'body').length]; }}).sort(); }})()""")
+    shot(pg, "213-starter-board.png")
+    check(f"Starter library (26.213): switches {switches}; {len(connectors)} connectors and board parts ({connectors[0]} to {connectors[39]}, {connectors[40]} to {connectors[78]}, then {connectors[79:]}). A header of two rows of five, a hole for a screw and a fiducial mark go to the board ({eco_err} refused) as [footprint, pads, hole, land, bodies]: {came}",
+          switches[:4] == ["Switch", "Switch SPDT", "Switch DPDT", "Push Button"] and len(switches) == 12 and len(connectors) == 85 and connectors[0] == "Header 1x1" and connectors[78] == "Header 2x40"
+          and connectors[79:] == ["Jumper", "Solder Bridge", "Test Point", "Mounting Hole", "Fiducial", "Antenna"] and eco_err == 0
+          and came == [["Fiducial 1 mm", 1, 0, 1, 0], ["HDR2X5", 10, 1.02, 1.7, 11], ["Hole M3", 1, 3.4, 7, 0]])
     c.close()
     b.close()
 

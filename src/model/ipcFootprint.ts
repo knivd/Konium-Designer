@@ -135,6 +135,8 @@ export interface IpcPad {
   name: string; x: number; y: number; w: number; h: number; shape: 'rect' | 'round' | 'roundrect';
   /** Through-hole: the drill (and a slot's length), plated unless said. */
   hole?: number; slot?: number; plated?: boolean;
+  /** Its own solder mask and paste expansions (a fiducial's bare ring; a land that takes no paste), else the rules'. */
+  mask?: number; paste?: number;
 }
 /** A rectangle by its size and (when not at the origin) its centre. */
 export interface Box { w: number; h: number; x?: number; y?: number }
@@ -142,6 +144,8 @@ export interface IpcFootprint {
   name: string; description: string; pads: IpcPad[]; body: Box; courtyard: Box; silk: [Vec2, Vec2][]; pin1: Vec2; height: number; land?: ReturnType<typeof land>;
   /** Its 3D body where it is not one `packagePieces` works out from the pads (an aluminium can on its base). */
   pieces?: BodyPiece[];
+  /** Nothing is printed for it, not even pad 1's dot (a hole, a fiducial mark). */
+  noMark?: boolean;
 }
 
 const mid = (v: Range) => (v.min + v.max) / 2;
@@ -319,10 +323,11 @@ export function ipcRecords(fp: IpcFootprint, s: Pick<IpcSpec, 'silk' | 'courtyar
     out.push(encodePad({
       name: p.name, layer: th ? L.MULTI : L.TOP, at: { x: P(p.x), y: P(p.y) }, w: P(p.w), h: P(p.h), shape: p.shape,
       ...(th ? { hole: P(p.hole!), plated: p.plated !== false } : {}), ...(slot ? { slot } : {}), ...(p.shape === 'roundrect' ? { cornerPct: 25 } : {}),
+      ...(p.mask !== undefined ? { solderExpansion: Math.round(P(p.mask)) } : {}), ...(p.paste !== undefined ? { pasteExpansion: Math.round(P(p.paste)) } : {}),
     }, th ? undefined : padTemplate));
   }
   for (const [a, b] of fp.silk) out.push(encodeTrack({ layer: L.TOP_OVERLAY, a: { x: P(a.x), y: P(a.y) }, b: { x: P(b.x), y: P(b.y) }, width: P(s.silk) }));
-  out.push(encodeArc({ layer: L.TOP_OVERLAY, c: { x: P(fp.pin1.x), y: P(fp.pin1.y) }, r: P(0.1), start: 0, end: 360, width: P(0.2) }));
+  if (!fp.noMark) out.push(encodeArc({ layer: L.TOP_OVERLAY, c: { x: P(fp.pin1.x), y: P(fp.pin1.y) }, r: P(0.1), start: 0, end: 360, width: P(0.2) }));
   const rect = (b: Box, layer: number, width: number) => {
     const x = b.x ?? 0, y = b.y ?? 0;
     const c = [{ x: x - b.w / 2, y: y + b.h / 2 }, { x: x + b.w / 2, y: y + b.h / 2 }, { x: x + b.w / 2, y: y - b.h / 2 }, { x: x - b.w / 2, y: y - b.h / 2 }].map((v) => ({ x: P(v.x), y: P(v.y) }));
@@ -332,7 +337,8 @@ export function ipcRecords(fp: IpcFootprint, s: Pick<IpcSpec, 'silk' | 'courtyar
   const body = rect(fp.body, mechLayer(13), 0.1);
   rect(fp.courtyard, mechLayer(15), s.courtyardLine);
   const pieces = fp.pieces ?? packagePieces(fp, s);
-  if (!pieces.length) out.push(encodeBody({ component: 0xffff, outline: body, standoff: 0, overall: P(fp.height), colour: 0x404040, layer: mechLayer(13) }));
+  // (a footprint that says it has no body has none: a hole, a mark on the board)
+  if (!pieces.length && !fp.pieces) out.push(encodeBody({ component: 0xffff, outline: body, standoff: 0, overall: P(fp.height), colour: 0x404040, layer: mechLayer(13) }));
   for (const piece of pieces) out.push(encodeBody({ component: 0xffff, outline: piece.outline.map((v) => ({ x: P(v.x), y: P(v.y) })), standoff: P(piece.from), overall: P(piece.to), colour: piece.colour, layer: mechLayer(13) }));
   return out;
 }
