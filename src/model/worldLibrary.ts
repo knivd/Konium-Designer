@@ -171,6 +171,14 @@ export const EXAMPLE_MAKER = /\(example\)\s*$/i;
 const isExampleRecord = (rec: Record<string, unknown>): boolean => typeof rec.maker === 'string' && EXAMPLE_MAKER.test(rec.maker);
 
 /**
+ * Numbers that begin with KONIUM are the starter library's footprints, which Konium Designer
+ * publishes itself (src/model/starter/published.ts: KONIUM- and the footprint's name). The world
+ * library takes one from nobody else, so that such a number is always the program's own part.
+ */
+export const reservedNumber = (mpn: unknown): boolean => typeof mpn === 'string' && /^KONIUM/.test(partKey(mpn));
+export const RESERVED_NOTE = 'Part numbers that begin with KONIUM are the footprints Konium Designer publishes itself: a part goes by its maker\'s own number';
+
+/**
  * What stops a record from being published, each in words for its author (none: it may go). The
  * record's own text only: that the pins match the pads is the app's check before it sends, and
  * again every app's that fetches the part.

@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.210 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.210" in first and more == "Earlier releases (33)" and rels_all == 36 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 73
+    check(f"Help › What's New: the Home page's feature log — 26.215 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.215" in first and more == "Earlier releases (34)" and rels_all == 37 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 76
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -8534,7 +8534,7 @@ with sync_playwright() as p:
           and came == [["Fiducial 1 mm", 1, 0, 1, 0], ["HDR2X5", 10, 1.02, 1.7, 11], ["Hole M3", 1, 3.4, 7, 0]])
     c.close()
 
-    # 26.214 (R22, in work): a part found by its name, its value and its package; a library saved as a file; a starter footprint's standing
+    # 26.214 and 26.215 (R22): a part found by its name, its value and its package; a library saved as a file; a starter footprint's standing, asked of the parts library on a press
     c, pg = site_page("26.214-starter-search")
     pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
     pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
@@ -8552,7 +8552,20 @@ with sync_playwright() as p:
     place_label = pg.locator(".libraries .btn.default").inner_text()
     standing = pg.locator(".libraries .lib-standing").inner_text()
     links = pg.locator(".libraries .lib-standing a").evaluate_all("(a) => a.map((x) => x.getAttribute('href'))")
+    place_box = [pg.locator(".libraries .btn.default").bounding_box(), pg.locator(".libraries .lib-buttons .btn").first.bounding_box(), pg.locator(".libraries .btn.default").evaluate("(b) => b.scrollWidth <= b.clientWidth")]
     shot(pg, "214-starter-search.png")
+    # Where it stands: nothing is asked before the press; then the library's answer (a stand-in here: one check so far) in the library's own words
+    lib_asked = []
+    def lib_answer(route):
+        lib_asked.append(route.request.url.split("/api/library")[-1])
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"found": True, "commit": "", "entry": {"key": "KONIUMRESC2013X60N", "mpn": "KONIUM-RESC2013X60N", "status": "unverified", "by": "k-00000000",
+            "name": "Konium Designer", "published": "2026-11-29T18:00:00.000Z", "revision": 1, "licence": "CC0-1.0", "app": "26.215", "checked": [{"by": "k-0000beef", "name": "Ada", "at": "2026-11-30T10:00:00.000Z"}]}}))
+    pg.route("https://konium.app/api/library/**", lib_answer)
+    asked_before = list(lib_asked)
+    pg.locator(".libraries .lib-standing a", has_text="Where it stands").click(); pg.wait_for_timeout(700)
+    stands = [pg.locator(".libraries .lib-standing").inner_text(), pg.locator(".libraries .lib-standing .pub-status").get_attribute("class"), pg.locator(".libraries .lib-standing a").all_inner_texts(), list(lib_asked)]
+    shot(pg, "215-starter-standing.png")
+    pg.unroute("https://konium.app/api/library/**")
     pg.evaluate("window.konium.prefs.set({ theme: 'dark' })"); pg.wait_for_timeout(400); shot(pg, "214-starter-search-dark.png"); pg.evaluate("window.konium.prefs.set({ theme: 'light' })"); pg.wait_for_timeout(300)
     pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
     vb = pg.locator(".viewport").bounding_box()
@@ -8577,9 +8590,24 @@ with sync_playwright() as p:
           by_words["10k 0603"] == ["Resistor | Konium Passives.SchLib", "Capacitor | Konium Passives.SchLib", "Inductor | Konium Passives.SchLib"] and by_words["npn sot-223"] == ["NPN | Konium Transistors.SchLib", "Darlington | Konium Transistors.SchLib"]
           and by_words["so-8 dual"] == ["Op-Amp Dual | Konium Analogue.SchLib", "Comparator Dual | Konium Analogue.SchLib"] and by_words["led 5 mm"][0] == "LED | Konium Diodes.SchLib" and "LED 5 mm | Konium Footprints.PcbLib" in by_words["led 5 mm"]
           and "Resistor | Konium Passives.SchLib" in by_words["RES*"] and "RESC1608X55N | Konium Footprints.PcbLib" in by_words["RES*"] and "Res | Demo.SchLib" in by_words["RES*"])
-    check(f"…what is found is what is placed: '4k7 0805' offers '{place_label}', and the resistor put down has the value and the footprint {put}; the model in use is marked ({in_use}), and another clicked is the one placed {clicked}; a starter footprint's standing is said ('{standing[:60]}…', its links {links}); the library saved as a file is {dl.value.suggested_filename}, {len(saved)} bytes",
-          place_label == "Place Resistor (4k7, RESC2013X60N)" and put == ["4k7", ["RESC2013X60N"]] and in_use == "RESC2013X60N" and clicked == ["Place Resistor (4k7, RESC3116X65N)", "RESC3116X65N"] and standing.startswith("Unverified") and "RESC2013X60N is published by Konium Designer" in standing
-          and len(links) == 2 and links[1].endswith("/parts/KONIUMRESC2013X60N") and dl.value.suggested_filename == "Konium Diodes.SchLib" and saved[:8] == bytes.fromhex("d0cf11e0a1b11ae1") and len(saved) > 20000)
+    check(f"…what is found is what is placed: '4k7 0805' offers '{place_label}', and the resistor put down has the value and the footprint {put}; the model in use is marked ({in_use}), and another clicked is the one placed {clicked}; a starter footprint's standing is said ('{standing[:60]}…', its links {links}), nothing asked of the library before the press ({asked_before}), and then its answer shown {stands}; the Place button has a row of its own and its whole label ({place_box[2]}); the library saved as a file is {dl.value.suggested_filename}, {len(saved)} bytes",
+          place_label == "Place Resistor (4k7, RESC2013X60N)" and put == ["4k7", ["RESC2013X60N"]] and in_use == "RESC2013X60N" and clicked == ["Place Resistor (4k7, RESC3116X65N)", "RESC3116X65N"] and standing.startswith("Footprint RESC2013X60N is published by Konium Designer from its maker's sheet, and is unverified until")
+          and len(links) == 3 and links[2].endswith("/parts/KONIUMRESC2013X60N") and asked_before == [] and stands[0].startswith("Unverified") and "Footprint RESC2013X60N, published by Konium Designer: 1 of 2 checks." in stands[0]
+          and "ps-unverified" in stands[1] and stands[2] == ["Review it", "Its page"] and stands[3] == ["/part/KONIUMRESC2013X60N"]
+          and place_box[0]["y"] > place_box[1]["y"] + 10 and place_box[2] is True and dl.value.suggested_filename == "Konium Diodes.SchLib" and saved[:8] == bytes.fromhex("d0cf11e0a1b11ae1") and len(saved) > 20000)
+    # In the release itself (no features=all) the starter library is on (planned until 26.215, its release)
+    pg.goto(URL.replace("&features=all", "")); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    if not pg.locator(".libraries .lib-list").is_visible(): pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(500)
+    in_rel = [n for n in pg.locator(".libraries .lib-pick select option").all_inner_texts() if n.startswith("Konium ")]
+    pg.locator(".libraries .lib-pick select").select_option("Konium Footprints.PcbLib"); pg.wait_for_timeout(500)
+    rel_note = pg.locator(".libraries .lib-standing").count()
+    pg.locator(".menubar-icon[aria-label=Preferences]").click(); pg.wait_for_timeout(700)
+    rel_page = pg.locator(".prefs .prefs-page", has_text="Starter Library").count()
+    pg.keyboard.press("Escape")
+    check(f"…in the release from 26.215 (R22): with no features=all the starter libraries are among the installed ones ({in_rel}), a starter footprint has its standing note ({rel_note}), and Preferences has the Starter Library page ({rel_page})",
+          len(in_rel) == 8 and "Konium Passives.SchLib" in in_rel and "Konium Footprints.PcbLib" in in_rel and rel_note == 1 and rel_page == 1)
     c.close()
     b.close()
 

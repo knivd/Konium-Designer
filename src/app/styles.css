@@ -1127,9 +1127,10 @@ label.np-row > input { grid-column: 2 / span 2; }
 .libreport .rc-name { grid-template-columns: 130px 1fr; }
 
 /* Libraries panel */
-.libraries .lib-buttons { display: flex; gap: 4px; padding: 6px 6px 2px; flex: none; }
+/* (Place with a long name, or with the value and the footprint the words chose, takes a row of its own) */
+.libraries .lib-buttons { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 6px 2px; flex: none; }
 .libraries .lib-buttons .btn { min-width: 0; padding: 0 8px; }
-.libraries .lib-buttons .btn.default { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.libraries .lib-buttons .btn.default { flex: 1 1 auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-pick { display: flex; padding: 4px 6px; flex: none; }
 .lib-pick select { flex: 1; min-width: 0; background: var(--field); border: 1px solid var(--input-line); }
 .lib-mask { margin: 0 6px 4px; background: var(--field); border: 1px solid var(--input-line); padding: 1px 4px; flex: none; }
@@ -1139,7 +1140,7 @@ label.np-row > input { grid-column: 2 / span 2; }
 .lib-pick .ex-icon-btn { flex: none; margin-left: 4px; }
 .lib-standing { margin: 4px 8px 6px !important; flex: none; line-height: 1.4; color: var(--text-dim); }
 .lib-standing a { color: var(--accent); }
-.lib-unverified { display: inline-block; margin-right: 4px; padding: 0 6px; border: 1px solid var(--input-line); border-radius: 9px; color: var(--text); font-weight: 600; }
+.lib-standing .pub-status { display: inline-block; margin-right: 4px; vertical-align: 1px; }
 .lib-preview { flex: 1; min-height: 120px; margin: 0 6px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; overflow: hidden; }
 .lib-preview .symbol-preview { width: 100%; height: 100%; }
 .lib-parts { display: flex; gap: 4px; padding: 4px 6px; flex-wrap: wrap; flex: none; }

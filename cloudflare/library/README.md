@@ -30,6 +30,11 @@ library is a public Git repository at GitHub; this Worker stands between it and 
   published again only by whoever published it, and only while nobody has confirmed it.
 - **The example part is refused** (a record whose maker is given as an example: every copy of the
   program has the same made-up part to try its shelf with, and it is no part that exists).
+- **Part numbers that begin with KONIUM are the program's own**: the footprints of its starter
+  library, one part each (`KONIUM-` and the footprint's name), published by Konium Designer. They
+  come to the repository with a release of the program, not through this Worker, which finds them
+  there as it finds any part and takes what people say of them. A part sent under such a number
+  is refused.
 
 ## What a sender cannot do
 

@@ -681,7 +681,7 @@ export const GETTING_STARTED: Chapter = {
             ['System › Network Activity', 'The network switches and every connection Konium Designer makes (see [Privacy and network connections](#gs-privacy)).'],
             ['System › Keyboard Shortcuts', 'Your own shortcuts (see [Menus, letter shortcuts and shortcut keys](#gs-shortcuts)).'],
             ['System › AI', 'How the AI tools connect: off until you choose a way.'],
-            ['Data Management', '**Installed Libraries**, where libraries are searched (**File-based Libraries**), sheet **Templates**, **Backup** (see [Auto Save](#gs-autosave)), **Version Control** and **Local History** (see [Local History](#gs-history)).'],
+            ['Data Management', '**Installed Libraries**, where libraries are searched (**File-based Libraries**), the **Starter Library**\'s symbols and packages, sheet **Templates**, **Backup** (see [Auto Save](#gs-autosave)), **Version Control** and **Local History** (see [Local History](#gs-history)).'],
             ['Schematic, PCB Editor, Text Editors', 'How each editor behaves and looks. The chapters Schematic capture and PCB design describe the options that matter there.'],
           ],
         },

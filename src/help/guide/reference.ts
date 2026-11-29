@@ -41,6 +41,7 @@ export const GUIDE_REFERENCE: Chapter = {
           head: ['Page', 'What it is for'],
           table: [
             ['Installed Libraries', 'The libraries kept in this browser for every design, with **Install...** and **Remove** (see [Adding and installing libraries](#lib-install)).'],
+            ['Starter Library', 'The generic parts that come with Konium Designer: how their symbols are drawn (the European or the American way), and the package a new resistor, capacitor, inductor, polarised capacitor, diode and transistor comes in (see [The starter library](#lib-starter)).'],
             ['File-based Libraries', 'Where Place Part, Update From Libraries and Update PCB look for symbols and footprints: the open, project and installed libraries; the project\'s (and open) libraries only; or installed libraries only.'],
             ['Templates', '**Choose Template...** picks the sheet template (.SchDot) new schematics start from, kept in this browser; **Use templates for new documents** switches it on.'],
             ['Backup', 'Auto Save: on or off, how often, how many copies, and a folder that gets the copies too (see [Auto Save and recovering unsaved work](#gs-autosave)).'],

@@ -34,7 +34,7 @@
 import { partKey } from '../../../src/model/partKey';
 import {
   ENTRY_FILE, FOOTPRINT_FILE, KEY_FORMAT, LIBRARY_FILES, LIBRARY_LICENCE, MAX_FOOTPRINT, MAX_NOTE, MAX_RECORD, MAX_SYMBOL, MIN_NOTE, RECORD_FILE, STATUS_NAMES, SYMBOL_FILE, VERDICTS, WORDS_OF,
-  ORG_RECORD_PREFIX, PRIVATE_LICENCE, atDomain, cleanRecord, forMessage, mailAddress, oneLine, orgDomain, orgRecordName, partFolder, readEntry, recordProblems, shownName, standing, standingText,
+  ORG_RECORD_PREFIX, PRIVATE_LICENCE, atDomain, cleanRecord, forMessage, mailAddress, oneLine, orgDomain, orgRecordName, partFolder, readEntry, recordProblems, reservedNumber, RESERVED_NOTE, shownName, standing, standingText,
   type LibraryEntry, type LibraryFile, type OrgPart, type OrgRole,
 } from '../../../src/model/worldLibrary';
 import { LIST_MOST, type Contributor, type Indexed, type Listed, type SignIn, type Taken } from './store';
@@ -623,6 +623,8 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     if (body === 'bad' || !body || typeof body !== 'object') return reply({ error: 'Not a part' }, 400);
     const problems = recordProblems(body.record);
     if (problems.length) return reply({ error: 'This part can\'t be published as it is', problems }, 400);
+    // (the starter library's footprints are Konium Designer's to publish: they come to the repository with a release)
+    if (reservedNumber((body.record as { mpn?: unknown }).mpn)) return reply({ error: 'This part can\'t be published as it is', problems: [RESERVED_NOTE] }, 400);
     if (body.licence !== LIBRARY_LICENCE) return reply({ error: 'The parts library takes parts given to the public domain (CC0 1.0) only' }, 400);
     const symbol = await passGood(env, uid, 'symbol', body.symbol, now), footprint = await passGood(env, uid, 'footprint', body.footprint, now);
     if (!symbol || !footprint) return reply({ error: 'The symbol and the footprint must be sent again: their passes ran out' }, 400);

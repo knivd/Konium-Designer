@@ -18,6 +18,7 @@ export const TOOLS: Chapter = {
           ['Free-flowing routes', '**Preferences › PCB Editor › Interactive Routing › Routing Style**, and **Route › Make Free-Flowing**', '[Free-flowing routes](#pcb-free-flowing)'],
           ['Component Builder', '**Tools › Component Builder...** (library editors)', '[The Component Builder](#lib-ai-builder)'],
           ['Parts library', '**Tools › Parts...** and the Parts panel', '[The parts library: a part by its number](#lib-parts)'],
+          ['Starter library', 'The Libraries panel: the libraries whose names begin with *Konium*', '[The starter library](#lib-starter)'],
           ['AI part numbers for a BOM', '**Fill Part Numbers With AI...** in a BOM document', '[BOM documents, part choices and costs](#out-bom-document)'],
           ['Requirements', '**File › New › Requirements** and the Requirements panel', '[Requirements documents](#kd-requirements)'],
           ['Diagrams', '**File › New › Diagram**', '[Diagrams](#kd-diagrams)'],

@@ -1,6 +1,40 @@
 {
  "releases": [
   {
+   "version": "26.215",
+   "title": "The starter library: generic parts and the standard packages come with Konium Designer; a part found by its value and its package",
+   "sha256": "45572233ef40144775154f3e2c71f9611c83ad12c97a646173528563b75298a9",
+   "items": [
+    {
+     "text": "Konium Designer now comes with a starter library, so a first design needs no library file: 170 generic symbols, one for each kind of part (resistors, capacitors, inductors, diodes, transistors, amplifiers, regulators, gates, switches, pin headers and connectors), and 224 footprints of the standard packages, from 0201 chips to DIP-40, pin headers and JST connectors. The libraries are among the installed ones from the first start, their names beginning with Konium, and they are public domain (CC0 1.0). The Libraries panel finds a part by what you would say of it: type 10k 0603 and the resistor is placed with that value and that footprint; npn sot-223 finds the transistors in that package, and a package is found by any name it goes by.",
+     "image": "whats-new/26.215-starter.webp",
+     "alt": "The Libraries panel beside the demo schematic with 10k 0603 typed in the mask: Resistor, Capacitor and Inductor of Konium Passives are listed, the resistor is drawn in the preview, the Place button reads Place Resistor (10k, RESC1608X55N), that footprint is highlighted in the list of models, and a note under it says who published the footprint."
+    },
+    {
+     "text": "One symbol for each kind of part, and one footprint for each package. A part's properties have a Value field and a Package list. A package with its own order of pins says which pad each pin is on, such as SOT-23 (1 B, 2 E, 3 C) for a transistor; where two orders are in common use, both are offered. Preferences › Data Management › Starter Library sets the package a new resistor, capacitor, inductor, diode or transistor comes in, and whether the symbols are drawn the European or the American way.",
+     "image": "whats-new/26.215-package.webp",
+     "alt": "The properties of an NPN transistor placed from the starter library on the demo schematic: the Package list shows SOT-23 (1 B, 2 E, 3 C), and the models below it list a footprint for each package the transistor comes in."
+    },
+    {
+     "text": "Every footprint is drawn from a maker's own package drawing, which its description names, with lands by IPC-7351B or as the maker recommends, and the parts have their 3D bodies: a chip resistor's dark top and metal ends, a tantalum's bar, gull-wing leads, an electrolytic's can, a DIP's legs, a TO-220's tab, a header's pins, a JST header's housing.",
+     "image": "whats-new/26.215-bodies.webp",
+     "alt": "Twelve footprints of the starter library in 3D, each on its piece of board: a chip resistor, a tantalum capacitor, an aluminium can, a SOT-23, a SOIC-8, a TQFP-32, a QFN-24, a DIP-8, a TO-220, an axial resistor, a pin header and a JST XH header."
+    },
+    {
+     "text": "The starter footprints are published in the parts library by Konium Designer and stand there as any part does: Unverified until two people have compared a footprint with its sheet and found it right, Proven when a board built with it works. Under a starter footprint the Libraries panel has three links: Where it stands asks the library, Review it opens the Parts panel with the footprint's number, and Its page opens its public page with the sheet it was read from. Until a footprint is confirmed, compare it with the datasheet of the part you will solder before you order boards."
+    },
+    {
+     "text": "A footprint model's pin map is now honoured on the way to the board: Update PCB, Show Differences and the netlists send each pin to the pads its model names. This is how one transistor symbol serves every package, and it mends files of the desktop software whose footprint models carry a pin map: their nets went to the pads of the pins' own numbers."
+    },
+    {
+     "text": "In the Libraries panel, the mask now takes words (with * or ? in it, it is a mask as before), the footprint model a part is placed with is highlighted in the list of models and another is chosen by a click, the Place button takes a row of its own when its label is long, and the button beside the library list saves an installed library as the .SchLib or .PcbLib file it is."
+    },
+    {
+     "text": "USB-C, USB-A, USB-B and USB Micro-B receptacles, microSD and SD sockets and an RJ45 jack are in the connectors library as symbols without a footprint: each maker's socket has its own, so give the part its footprint from the socket's datasheet."
+    }
+   ]
+  },
+  {
    "version": "26.210",
    "title": "The parts library opens; the parts of a component share its footprint; zooming with the wheel held down",
    "sha256": "e2acab05db317a83dc580ee627ffabfa24f887fe4bd4169f23b1f09f71cd1a10",

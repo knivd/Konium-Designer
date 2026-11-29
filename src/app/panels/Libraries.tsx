@@ -26,9 +26,10 @@ import { Icon } from '../icons';
 import { featureOn } from '../../core/release';
 import { isStarterLibrary } from '../../model/starter/library';
 import { STARTER_PCB_LIB } from '../../model/starter/symbols';
-import { starterKey, starterNumber } from '../../model/starter/published';
-import { partPageUrl } from '../../platform/libraryService';
+import { STARTER_BY, starterKey, starterNumber } from '../../model/starter/published';
+import { libraryNote, partPageUrl } from '../../platform/libraryService';
 import { partAsked } from '../worldLibrary';
+import { STATUS_NAMES, standingText, type LibraryEntry } from '../../model/worldLibrary';
 import { showPanel } from '../dock/store';
 
 /**
@@ -54,6 +55,34 @@ const tableLabel = (lib: string, table: string) => `${lib}/${table}`;
 export function focusLibrarySearch(): void {
   libSel.value = ALL;
   setTimeout(() => (document.getElementById('lib-mask') as HTMLInputElement | null)?.focus(), 60);
+}
+
+/**
+ * Where the starter footprints stand in the parts library, as it said when asked in this session. They are published there by
+ * Konium Designer and stand as any part does: unverified until people have checked them. Nothing is asked before a press.
+ */
+const starterNotes = signal<Record<string, LibraryEntry | 'asking' | 'none' | { error: string }>>({});
+async function askStanding(footprint: string): Promise<void> {
+  starterNotes.value = { ...starterNotes.value, [footprint]: 'asking' };
+  let got: LibraryEntry | 'none' | { error: string };
+  // (the number is Konium Designer's own: a part under it from anybody else is not this footprint)
+  try { const entry = (await libraryNote(starterNumber(footprint)))?.entry; got = entry && entry.by === STARTER_BY ? entry : 'none'; } catch (e) { got = { error: e instanceof Error ? e.message : String(e) }; }
+  starterNotes.value = { ...starterNotes.value, [footprint]: got };
+}
+function StarterStanding({ footprint }: { footprint: string }) {
+  const note = starterNotes.value[footprint];
+  const entry = note && typeof note === 'object' && 'key' in note ? note : null;
+  return (
+    <p class="lib-standing small" aria-label="The footprint's standing">
+      {entry
+        ? <><span class={`pub-status ps-${entry.status}`}>{STATUS_NAMES[entry.status]}</span> Footprint {footprint}, published by Konium Designer: {standingText(entry)}.{' '}</>
+        : <>Footprint {footprint} is published by Konium Designer from its maker's sheet, and is unverified until people have checked it against that sheet.{' '}
+          {note === 'asking' ? 'Asking the parts library... ' : note === 'none' ? 'The parts library does not have it yet. ' : note && 'error' in note ? `${note.error.replace(/\.$/, '')}. ` : ''}</>}
+      {!entry && note !== 'asking' && <><a href="#" title="Ask the parts library where this footprint stands now: its number is all that is sent" onClick={(e) => { e.preventDefault(); void askStanding(footprint); }}>Where it stands</a>{' · '}</>}
+      <a href="#" title="Fetch it from the parts library onto your shelf, where Review compares it with its sheet" onClick={(e) => { e.preventDefault(); partAsked.value = starterNumber(footprint); showPanel('parts'); }}>Review it</a>{' · '}
+      <a href={partPageUrl(starterKey(footprint))} target="_blank" rel="noopener noreferrer" title="Its page in the parts library: where it stands now and who has checked it">Its page</a>
+    </p>
+  );
 }
 
 export function LibrariesPanel() {
@@ -201,11 +230,7 @@ export function LibrariesPanel() {
         <Grid cols={[{ label: 'Model Name', get: (m: Model) => m.name }, { label: 'Model Type', width: '90px', get: (m) => m.type }]} rows={models} empty="No models."
           sel={inUse < 0 ? null : inUse} onSel={(i) => { const m = models[i]; if (sel?.kind === 'sym' && m?.fp !== undefined) setPicked({ key: keyOf(sel), model: m.fp }); }} />
       </div>
-      {starterFp && <p class="lib-standing small" aria-label="The footprint's standing">
-        <span class="lib-unverified">Unverified</span> Footprint {starterFp} is published by Konium Designer from its maker's sheet, and nobody has checked it yet.{' '}
-        <a href="#" title="Fetch it from the parts library onto your shelf, where Review compares it with its sheet" onClick={(e) => { e.preventDefault(); partAsked.value = starterNumber(starterFp); showPanel('parts'); }}>Review it</a>{' · '}
-        <a href={partPageUrl(starterKey(starterFp))} target="_blank" rel="noopener noreferrer" title="Its page in the parts library: where it stands now and who has checked it">Its page</a>
-      </p>}
+      {starterFp && <StarterStanding footprint={starterFp} />}
     </section>
   );
 }

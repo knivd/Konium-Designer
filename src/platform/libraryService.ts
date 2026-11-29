@@ -16,7 +16,7 @@ import { readLocal, writeLocal } from '../core/storage';
 import { partChecks, partKey, readPartPieces, type PartCheck, type PartPackage } from '../model/partPackage';
 import {
   FOOTPRINT_FILE, KEY_FORMAT, LIBRARY_LICENCE, MAX_FOOTPRINT, MAX_RECORD, MAX_SYMBOL, RECORD_FILE, SYMBOL_FILE,
-  MAX_NOTE, MIN_NOTE, cleanRecord, mailAddress, oneLine, readEntry, recordProblems, shownName, type LibraryEntry, type LibraryFile, type Verdict,
+  MAX_NOTE, MIN_NOTE, cleanRecord, mailAddress, oneLine, readEntry, recordProblems, reservedNumber, RESERVED_NOTE, shownName, type LibraryEntry, type LibraryFile, type Verdict,
 } from '../model/worldLibrary';
 
 /** The service: this site's when Konium is served from konium.app, else konium.app's. */
@@ -229,6 +229,7 @@ export function base64(bytes: Uint8Array): string {
  */
 export function publishProblems(p: PartPackage): string[] {
   const out = [...recordProblems(p.record), ...partChecks(p).filter((c) => c.level === 'error').map((c) => c.text)];
+  if (reservedNumber(p.record.mpn)) out.push(RESERVED_NOTE);
   if (p.schlib.byteLength > MAX_SYMBOL) out.push(`Its symbol's library is too large (${Math.round(MAX_SYMBOL / 1024)} KB at most)`);
   if (p.pcblib.byteLength > MAX_FOOTPRINT) out.push(`Its footprint's library is too large (${Math.round(MAX_FOOTPRINT / 1024)} KB at most): a lighter 3D body would do it`);
   return out;

@@ -517,6 +517,36 @@ def sch_libraries(pg):
     return "section.panel.libraries"
 
 
+@recipe("lib-starter")
+def _(pg):
+    # The starter library: a resistor found by its value and its package
+    demo_sch(pg)
+    panel(pg, "libraries", 700)
+    ev(pg, "(() => { const s = document.querySelector('section.panel.libraries .lib-pick select'); s.value = '(All Libraries)'; s.dispatchEvent(new Event('change', { bubbles: true })); })()", 600)
+    pg.locator("#lib-mask").fill("10k 0603")
+    pg.wait_for_timeout(700)
+    return "section.panel.libraries"
+
+
+@recipe("lib-starter-package")
+def _(pg):
+    # A transistor of the starter library placed, and its properties: the package with the pad of every pin
+    demo_sch(pg)
+    panel(pg, "libraries", 700)
+    ev(pg, "(() => { const s = document.querySelector('section.panel.libraries .lib-pick select'); s.value = '(All Libraries)'; s.dispatchEvent(new Event('change', { bubbles: true })); })()", 600)
+    pg.locator("#lib-mask").fill("npn sot-23")
+    pg.wait_for_timeout(700)
+    pg.locator("section.panel.libraries .btn.default").click()
+    pg.wait_for_timeout(300)
+    vb = pg.locator(".viewport").bounding_box()
+    x, y = vb["x"] + vb["width"] * 0.30, vb["y"] + vb["height"] * 0.22
+    pg.mouse.move(x, y); pg.mouse.click(x, y); pg.wait_for_timeout(200)
+    pg.mouse.click(x, y, button="right"); pg.wait_for_timeout(300)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.mouse.dblclick(x, y); pg.wait_for_timeout(900)
+    return ".dlg"
+
+
 @recipe("lib-install")
 def _(pg):
     demo_sch(pg)
