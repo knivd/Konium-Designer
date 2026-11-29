@@ -20,7 +20,7 @@ const HOLES = 'holes 0.2 mm over the lead (IPC-2222, level B), lands 0.7 mm over
 const diagonal = (a: number, b: number): number => Math.hypot(a, b);
 const R = (min: number, max: number): Range => ({ min, max });
 const rgb = (r: number, g: number, b: number): number => (b << 16) | (g << 8) | r;
-const C = { ...PIECE_COLOURS, resistor: rgb(196, 170, 128), glass: rgb(190, 90, 50), band: rgb(20, 20, 20), sleeve: rgb(28, 36, 84), stripe: rgb(190, 190, 196), led: rgb(206, 44, 40), plastic: rgb(30, 30, 32), gold: rgb(204, 170, 70), can: rgb(196, 198, 202) };
+const C = { ...PIECE_COLOURS, resistor: rgb(196, 170, 128), glass: rgb(190, 90, 50), band: rgb(20, 20, 20), sleeve: rgb(28, 36, 84), stripe: rgb(190, 190, 196), led: rgb(206, 44, 40), plastic: rgb(30, 30, 32), gold: rgb(204, 170, 70), can: rgb(196, 198, 202), ivory: rgb(232, 226, 208), block: rgb(46, 140, 78) };
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: Math.min(x0, x1), y: Math.min(y0, y1) }, { x: Math.max(x0, x1), y: Math.min(y0, y1) }, { x: Math.max(x0, x1), y: Math.max(y0, y1) }, { x: Math.min(x0, x1), y: Math.max(y0, y1) }];
 const disc = (cx: number, cy: number, r: number, n = 32): Vec2[] => Array.from({ length: n }, (_, k) => ({ x: r2(cx + r * Math.cos((2 * Math.PI * k) / n)), y: r2(cy + r * Math.sin((2 * Math.PI * k) / n)) }));
 /** A disc with a flat cut at x = `at` (what is beyond it is gone): a flange with its flat, a TO-92's face. */
@@ -176,6 +176,38 @@ export const LEADED_PACKAGES: SharedPackage[] = [
 
 /** Pin headers of 2.54 mm: one row of 1 to 40, two rows of 2 to 40 a row. */
 export const HEADER_PACKAGES: SharedPackage[] = [...Array.from({ length: 40 }, (_, k) => header(1, k + 1)), ...Array.from({ length: 39 }, (_, k) => header(2, k + 2))];
+
+/* ── Makers' connectors: each from its maker's sheet, on its maker's holes ── */
+
+/**
+ * A JST shrouded header, top entry: a column of posts, circuit 1 at the top, in a housing `ends` longer than the posts
+ * at each end and `depth` deep, the posts `back` from its back wall. Holes are the middle of the maker's range.
+ */
+function jst(series: 'XH' | 'PH', n: number): SharedPackage {
+  const d = series === 'XH' ? { pitch: 2.5, hole: 0.95, range: '0.9 to 1.0', post: 0.64, ends: 2.45, depth: 5.75, back: 2.35, height: 7.0, part: `B${n}B-XH-A`, source: 'JST, XH connector (2.5 mm pitch), catalogue sheet eXH' }
+    : { pitch: 2.0, hole: 0.75, range: '0.7 to 0.8', post: 0.5, ends: 1.95, depth: 4.5, back: 1.7, height: 6.0, part: `B${n}B-PH-K-S`, source: 'JST, PH connector (2.0 mm pitch), catalogue sheet ePH' };
+  const land = landFor(d.hole, d.pitch), top = ((n - 1) * d.pitch) / 2, l = (n - 1) * d.pitch + 2 * d.ends, x0 = -d.back, x1 = d.depth - d.back, wall = 0.6;
+  const pads = Array.from({ length: n }, (_, k) => pad(String(k + 1), 0, top - k * d.pitch, land, d.hole));
+  // The housing: its floor, its back and end walls whole, its front wall low (where the plug's latch goes)
+  const body3d = [piece('body', box(x0, -l / 2, x1, l / 2), 0, 1.2, C.ivory), piece('body', box(x0, -l / 2, x0 + wall, l / 2), 1.2, d.height, C.ivory),
+    piece('body', box(x0, -l / 2, x1, -l / 2 + wall), 1.2, d.height, C.ivory), piece('body', box(x0, l / 2 - wall, x1, l / 2), 1.2, d.height, C.ivory),
+    piece('body', box(x1 - wall, -l / 2, x1, l / 2), 1.2, d.height * 0.55, C.ivory), ...pins(pads, d.post, d.height - 1.2)];
+  return { name: `JST ${series} ${n}`, also: [d.part, `${series}-${n}`], pins: n, polarised: false, source: d.source, note: `its maker's hole (${d.range} mm), lands 0.7 mm over it or as the pitch allows; circuit 1 square`,
+    layout: { pads, body: { x: r2((x0 + x1) / 2), y: 0, w: d.depth, h: r2(l) }, height: d.height, excess: 0.5, body3d } };
+}
+export const JST_PINS = [2, 16] as const;
+/** A screw terminal block of 5.08 mm, two positions: its maker's hole and pin; the block drawn about its pins' middle (its sheet does not say where they stand under it). */
+const screwTerminal = (): SharedPackage => {
+  const hole = 1.3, land = landFor(hole, 5.08), pads = [pad('1', 0, 2.54, land, hole), pad('2', 0, -2.54, land, hole)];
+  const body3d = [piece('body', box(-4.9, -5.08, 4.9, 5.08), 0, 10.2, C.block), piece('body', box(-4.9, -5.08, 1.5, 5.08), 10.2, 13.8, C.block),
+    ...pads.map((p) => piece('mark', disc(-1.7, p.y, 1.6, 20), 13.8, 13.81, C.metal)), ...pins(pads, 0.9, 0.2)];
+  return { name: 'Screw Terminal 5.08 mm 2', also: ['MKDS 1,5/2-5,08', 'Phoenix 1715721'], pins: 2, polarised: false, source: 'Phoenix Contact, MKDS 1,5/ 2-5,08, item 1715721, data sheet of 29 Nov. 2026',
+    note: 'its maker\'s hole (1.3 mm) for its 0.9 mm square pin, lands 0.7 mm over it',
+    layout: { pads, body: { w: 9.8, h: 10.16 }, height: 13.8, excess: 0.5, body3d } };
+};
+export const CONNECTOR_PACKAGES: SharedPackage[] = [
+  ...Array.from({ length: JST_PINS[1] - JST_PINS[0] + 1 }, (_, k) => jst('XH', k + JST_PINS[0])), ...Array.from({ length: JST_PINS[1] - JST_PINS[0] + 1 }, (_, k) => jst('PH', k + JST_PINS[0])), screwTerminal(),
+];
 
 /* ── Board parts: holes for screws, fiducial marks, test points ── */
 

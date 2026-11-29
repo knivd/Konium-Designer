@@ -1136,6 +1136,10 @@ label.np-row > input { grid-column: 2 / span 2; }
 .lib-list { flex: 1.2; min-height: 120px; display: flex; overflow: hidden; margin: 0 6px; }
 .lib-list .grid { flex: 1; }
 .lib-count { margin: 2px 8px !important; flex: none; }
+.lib-pick .ex-icon-btn { flex: none; margin-left: 4px; }
+.lib-standing { margin: 4px 8px 6px !important; flex: none; line-height: 1.4; color: var(--text-dim); }
+.lib-standing a { color: var(--accent); }
+.lib-unverified { display: inline-block; margin-right: 4px; padding: 0 6px; border: 1px solid var(--input-line); border-radius: 9px; color: var(--text); font-weight: 600; }
 .lib-preview { flex: 1; min-height: 120px; margin: 0 6px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; overflow: hidden; }
 .lib-preview .symbol-preview { width: 100%; height: 100%; }
 .lib-parts { display: flex; gap: 4px; padding: 4px 6px; flex-wrap: wrap; flex: none; }

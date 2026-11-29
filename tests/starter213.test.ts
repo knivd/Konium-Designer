@@ -90,11 +90,11 @@ describe('pin headers and board parts (26.213)', () => {
     expect(fp('LED 0603').pads.map((q) => [q.x, q.w, q.h])).toEqual([[-0.75, 0.8, 0.8], [0.75, 0.8, 0.8]]);
   });
 
-  it('the whole footprint library is 193 footprints and reads back', () => {
+  it('the whole footprint library is 224 footprints (with the makers\' connectors of 26.214) and reads back', () => {
     const defs = starterFootprints();
-    expect(defs).toHaveLength(193);
+    expect(defs).toHaveLength(224);
     const lib = readPcbLib(writePcbLib(defs, 'Konium Footprints.PcbLib'), 'Konium Footprints.PcbLib');
-    expect(lib.footprints).toHaveLength(193);
+    expect(lib.footprints).toHaveLength(224);
   });
 });
 
@@ -105,9 +105,9 @@ describe('the symbols that come with them (26.213)', () => {
   it('seven symbol libraries; a header of each size with its footprint, and the board parts with theirs', () => {
     expect(STARTER_SCH_LIBS).toEqual(['Konium Passives.SchLib', 'Konium Diodes.SchLib', 'Konium Transistors.SchLib', 'Konium Analogue.SchLib', 'Konium Logic.SchLib', STARTER_SWITCHES_LIB, STARTER_CONNECTORS_LIB]);
     const c = libs[STARTER_CONNECTORS_LIB]!.symbols.map((s) => s.libRef);
-    expect(c).toHaveLength(85);
-    expect([c[0], c[39], c[40], c[78], ...c.slice(79)]).toEqual(['Header 1x1', 'Header 1x40', 'Header 2x2', 'Header 2x40', 'Jumper', 'Solder Bridge', 'Test Point', 'Mounting Hole', 'Fiducial', 'Antenna']);
-    expect([footprints(STARTER_CONNECTORS_LIB, 'Header 1x6'), footprints(STARTER_CONNECTORS_LIB, 'Header 2x20'), footprints(STARTER_CONNECTORS_LIB, 'Jumper'), footprints(STARTER_CONNECTORS_LIB, 'Fiducial')]).toEqual([['HDR1X6'], ['HDR2X20'], ['HDR1X2'], ['Fiducial 1 mm']]);
+    expect(c).toHaveLength(93);
+    expect([c[0], c[39], c[40], c[78], ...c.slice(79, 85)]).toEqual(['Header 1x1', 'Header 1x40', 'Header 2x2', 'Header 2x40', 'Jumper', 'Solder Bridge', 'Test Point', 'Mounting Hole', 'Fiducial', 'Antenna']);
+    expect([footprints(STARTER_CONNECTORS_LIB, 'Header 1x6'), footprints(STARTER_CONNECTORS_LIB, 'Header 2x20'), footprints(STARTER_CONNECTORS_LIB, 'Jumper'), footprints(STARTER_CONNECTORS_LIB, 'Fiducial')]).toEqual([['HDR1X6', 'JST XH 6', 'JST PH 6'], ['HDR2X20'], ['HDR1X2'], ['Fiducial 1 mm']]);
     expect(footprints(STARTER_CONNECTORS_LIB, 'Mounting Hole')).toEqual(['Hole M2', 'Hole M2.5', 'Hole M3', 'Hole M4']);
     // A header of two rows: odd numbers down the left, even down the right, as its footprint counts across
     const h = connectorSymbols().find((s) => s.libRef === 'Header 2x3')!.bags.filter((b) => b.get('RECORD') === '2').map((b) => b.get('DESIGNATOR'));

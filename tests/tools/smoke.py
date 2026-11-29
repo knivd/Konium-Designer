@@ -8400,7 +8400,7 @@ with sync_playwright() as p:
     dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
     after = pg.evaluate(PART)
     check(f"Starter library (26.211): among the libraries offered ({[o for o in offered if o.startswith('Konium')]}); its footprint library lists {n_fp} footprints; its passives are {syms}. A Resistor placed is {placed['designator']} with the value {placed['value']} shown by its comment ({placed['comment']}) and the packages {placed['packages']}, {placed['current']} the one it comes with",
-          [o for o in offered if o.startswith("Konium")] == ["Konium Passives.SchLib", "Konium Diodes.SchLib", "Konium Transistors.SchLib", "Konium Analogue.SchLib", "Konium Logic.SchLib", "Konium Switches.SchLib", "Konium Connectors.SchLib", "Konium Footprints.PcbLib"] and n_fp == 193 and syms[:4] == ["Resistor", "Capacitor", "Polarised Capacitor", "Inductor"] and len(syms) == 17
+          [o for o in offered if o.startswith("Konium")] == ["Konium Passives.SchLib", "Konium Diodes.SchLib", "Konium Transistors.SchLib", "Konium Analogue.SchLib", "Konium Logic.SchLib", "Konium Switches.SchLib", "Konium Connectors.SchLib", "Konium Footprints.PcbLib"] and n_fp == 224 and syms[:4] == ["Resistor", "Capacitor", "Polarised Capacitor", "Inductor"] and len(syms) == 17
           and placed["value"] == "10k" and placed["comment"] == "=Value" and placed["packages"][:8] == ["0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"] and placed["packages"][8:] == ["Axial 3.4 mm", "Axial 6.3 mm", "Axial 9 mm", "Axial 11.5 mm", "Axial 15.5 mm"] and placed["current"] == ["RESC1608X55N in Konium Footprints.PcbLib"])
     check(f"…its properties have Value ('{value0}') and Package ({len(pk_options)} to choose from, '{pk_now}' now): with 4k7 typed and 0805 chosen the part has the value {after['value']} and the footprint {after['current']}, its other packages kept ({len(after['packages'])})",
           value0 == "10k" and len(pk_options) == 13 and pk_now.startswith("0603") and "RESC1608X55N" in pk_now and pk_options[2].startswith("0603") and "RESC1608X55N" in pk_options[2]
@@ -8529,9 +8529,57 @@ with sync_playwright() as p:
         return [c.pattern, pads.length, mm(pads[0].hole), mm(pads[0].top.w), mine.filter((p) => p.kind === 'body').length]; }}).sort(); }})()""")
     shot(pg, "213-starter-board.png")
     check(f"Starter library (26.213): switches {switches}; {len(connectors)} connectors and board parts ({connectors[0]} to {connectors[39]}, {connectors[40]} to {connectors[78]}, then {connectors[79:]}). A header of two rows of five, a hole for a screw and a fiducial mark go to the board ({eco_err} refused) as [footprint, pads, hole, land, bodies]: {came}",
-          switches[:4] == ["Switch", "Switch SPDT", "Switch DPDT", "Push Button"] and len(switches) == 12 and len(connectors) == 85 and connectors[0] == "Header 1x1" and connectors[78] == "Header 2x40"
-          and connectors[79:] == ["Jumper", "Solder Bridge", "Test Point", "Mounting Hole", "Fiducial", "Antenna"] and eco_err == 0
+          switches[:4] == ["Switch", "Switch SPDT", "Switch DPDT", "Push Button"] and len(switches) == 12 and len(connectors) == 93 and connectors[0] == "Header 1x1" and connectors[78] == "Header 2x40"
+          and connectors[79:85] == ["Jumper", "Solder Bridge", "Test Point", "Mounting Hole", "Fiducial", "Antenna"] and connectors[85:] == ["Screw Terminal 2", "USB-C Receptacle", "USB-A Receptacle", "USB-B Receptacle", "USB Micro-B Receptacle", "microSD Socket", "SD Socket", "RJ45 Jack"] and eco_err == 0
           and came == [["Fiducial 1 mm", 1, 0, 1, 0], ["HDR2X5", 10, 1.02, 1.7, 11], ["Hole M3", 1, 3.4, 7, 0]])
+    c.close()
+
+    # 26.214 (R22, in work): a part found by its name, its value and its package; a library saved as a file; a starter footprint's standing
+    c, pg = site_page("26.214-starter-search")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    pick = pg.locator(".libraries .lib-pick select")
+    pick.select_option("(All Libraries)"); pg.wait_for_timeout(300)
+    mask = pg.locator("#lib-mask")
+    def found(words):
+        mask.fill(words); pg.wait_for_timeout(350)
+        return [" | ".join(x.strip() for x in r.split("\n")[:2]) for r in pg.locator(".libraries .lib-list .grid-row:not(.grid-head)").all_inner_texts()]
+    by_words = {w: found(w) for w in ["10k 0603", "npn sot-223", "so-8 dual", "led 5 mm", "RES*"]}
+    found("4k7 0805")
+    place_label = pg.locator(".libraries .btn.default").inner_text()
+    standing = pg.locator(".libraries .lib-standing").inner_text()
+    links = pg.locator(".libraries .lib-standing a").evaluate_all("(a) => a.map((x) => x.getAttribute('href'))")
+    shot(pg, "214-starter-search.png")
+    pg.evaluate("window.konium.prefs.set({ theme: 'dark' })"); pg.wait_for_timeout(400); shot(pg, "214-starter-search-dark.png"); pg.evaluate("window.konium.prefs.set({ theme: 'light' })"); pg.wait_for_timeout(300)
+    pg.locator(".libraries .btn.default").click(); pg.wait_for_timeout(200)
+    vb = pg.locator(".viewport").bounding_box()
+    rx, ry = vb["x"] + vb["width"] * 0.30, vb["y"] + vb["height"] * 0.22
+    pg.mouse.move(rx, ry); pg.mouse.click(rx, ry); pg.wait_for_timeout(200); pg.mouse.click(rx, ry, button="right"); pg.wait_for_timeout(300); pg.keyboard.press("Escape")
+    put = pg.evaluate(f"""(() => {{ const d = {ED}.doc; const o = d.objects.filter((o) => o.kind === 'component' && o.libRef === 'Resistor').at(-1); if (!o) return null;
+      const bag = (k) => d.records[k.index + 1].bag, kids = d.objects.filter((k) => k.owner === o.index), lists = new Set(kids.filter((k) => bag(k).get('RECORD') === '44').map((k) => k.index));
+      const now = d.objects.filter((k) => lists.has(k.owner) && bag(k).get('RECORD') === '45' && bag(k).get('MODELTYPE') === 'PCBLIB' && bag(k).get('ISCURRENT') === 'T').map((k) => bag(k).get('MODELNAME'));
+      const v = kids.find((k) => bag(k).get('RECORD') === '41' && bag(k).get('NAME') === 'Value'); return [v ? bag(v).get('TEXT') : null, now]; }})()""")
+    # The model in use is marked in the list of models, and another footprint clicked there is the one placed
+    if not pg.locator(".libraries .lib-list").is_visible(): pg.locator(".strip-right .strip-tab", has_text="Libraries").click(); pg.wait_for_timeout(400)
+    in_use = pg.locator(".libraries .lib-models .grid-row.on").inner_text().split("\n")[0].strip()
+    pg.locator(".libraries .lib-models .grid-row", has_text="RESC3116X65N").first.dispatch_event("mousedown"); pg.wait_for_timeout(250)
+    clicked = [pg.locator(".libraries .btn.default").inner_text(), pg.locator(".libraries .lib-models .grid-row.on").inner_text().split("\n")[0].strip()]
+    # A library saved as the file it is
+    mask.fill(""); pick.select_option("Konium Diodes.SchLib"); pg.wait_for_timeout(300)
+    pg.evaluate("window.showSaveFilePicker = undefined")   # (no file selector: the file is downloaded)
+    with pg.expect_download(timeout=15000) as dl:
+        pg.locator(".libraries .lib-pick button[aria-label='Save the Library as a File']").click()
+    saved = open(dl.value.path(), "rb").read()
+    check(f"Libraries (26.214): words find a part by its name, its value and its package: {dict((k, v[:4]) for k, v in by_words.items())}",
+          by_words["10k 0603"] == ["Resistor | Konium Passives.SchLib", "Capacitor | Konium Passives.SchLib", "Inductor | Konium Passives.SchLib"] and by_words["npn sot-223"] == ["NPN | Konium Transistors.SchLib", "Darlington | Konium Transistors.SchLib"]
+          and by_words["so-8 dual"] == ["Op-Amp Dual | Konium Analogue.SchLib", "Comparator Dual | Konium Analogue.SchLib"] and by_words["led 5 mm"][0] == "LED | Konium Diodes.SchLib" and "LED 5 mm | Konium Footprints.PcbLib" in by_words["led 5 mm"]
+          and "Resistor | Konium Passives.SchLib" in by_words["RES*"] and "RESC1608X55N | Konium Footprints.PcbLib" in by_words["RES*"] and "Res | Demo.SchLib" in by_words["RES*"])
+    check(f"…what is found is what is placed: '4k7 0805' offers '{place_label}', and the resistor put down has the value and the footprint {put}; the model in use is marked ({in_use}), and another clicked is the one placed {clicked}; a starter footprint's standing is said ('{standing[:60]}…', its links {links}); the library saved as a file is {dl.value.suggested_filename}, {len(saved)} bytes",
+          place_label == "Place Resistor (4k7, RESC2013X60N)" and put == ["4k7", ["RESC2013X60N"]] and in_use == "RESC2013X60N" and clicked == ["Place Resistor (4k7, RESC3116X65N)", "RESC3116X65N"] and standing.startswith("Unverified") and "RESC2013X60N is published by Konium Designer" in standing
+          and len(links) == 2 and links[1].endswith("/parts/KONIUMRESC2013X60N") and dl.value.suggested_filename == "Konium Diodes.SchLib" and saved[:8] == bytes.fromhex("d0cf11e0a1b11ae1") and len(saved) > 20000)
     c.close()
     b.close()
 

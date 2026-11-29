@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { settings } from '../../core/settings';
 import { signal } from '@preact/signals';
 import { Grid } from '../Dialog';
@@ -19,6 +19,17 @@ import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 import { dbLibContexts, dbLibData, defaultsOf, recordFootprint, recordSymbol, tableOf, type DbLibCtx, type DbLibData } from '../dbLib';
 import { dbPartRecords, recordKey, recordModels } from '../../model/dbLibParts';
 import { chooseDbLibFolder } from '../dbLibActions';
+import { applyChoice, findPart, wordsFind, type PartChoice } from '../../model/partSearch';
+import { installedPcbLibs } from '../dialogs/PlacePart';
+import { saveFileAs } from '../../platform/fs';
+import { Icon } from '../icons';
+import { featureOn } from '../../core/release';
+import { isStarterLibrary } from '../../model/starter/library';
+import { STARTER_PCB_LIB } from '../../model/starter/symbols';
+import { starterKey, starterNumber } from '../../model/starter/published';
+import { partPageUrl } from '../../platform/libraryService';
+import { partAsked } from '../worldLibrary';
+import { showPanel } from '../dock/store';
 
 /**
  * Libraries panel (System › Libraries), Altium's way to place parts: pick a library (or all of
@@ -35,7 +46,7 @@ const maskSel = signal('');
 
 /** A component of a schematic library, a footprint of a PCB library, or a record of a database library's table. */
 type DbRow = { kind: 'db'; name: string; lib: { name: string }; ctx: DbLibCtx; data: DbLibData; table: string; columns: string[]; row: Record<string, string>; description: string; footprint: string };
-type Row = { kind: 'sym'; name: string; sym: LibSymbol; lib: SchLibrary } | { kind: 'fp'; name: string; fp: Footprint; lib: { name: string } } | DbRow;
+type Row = { kind: 'sym'; name: string; sym: LibSymbol; lib: SchLibrary; choice?: PartChoice } | { kind: 'fp'; name: string; fp: Footprint; lib: { name: string } } | DbRow;
 /** A database library's table as the panel names it. */
 const tableLabel = (lib: string, table: string) => `${lib}/${table}`;
 
@@ -58,11 +69,19 @@ export function LibrariesPanel() {
   // System › View › Auto show symbol and model previews off: drawn only on asking
   const [peek, setPeek] = useState<string | null>(null);
   const [part, setPart] = useState(1);
+  // A footprint model clicked in the list of models is the one the part is placed with (until the words change)
+  const [picked, setPicked] = useState<{ key: string; model: number } | null>(null);
   const rows = useMemo<Row[]>(() => {
     const re = (() => { try { return new RegExp(maskSel.value.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'), 'i'); } catch { return /.*/; } })();
-    const hit = (a: string, b: string) => !maskSel.value || re.test(a) || re.test(b);
-    const sym = (name === ALL ? libs : libs.filter((l) => l.name === name))
-      .flatMap((lib) => lib.symbols.filter((s) => hit(s.libRef, s.description)).map((s): Row => ({ kind: 'sym', name: s.libRef, sym: s, lib })));
+    // A mask with a star or a question mark is a mask, as it ever was; anything else is words: each found in the name or the
+    // description, or, for a part, naming a package it comes in or reading as its value ("10k 0603", "npn sot-223")
+    const masked = /[*?]/.test(maskSel.value);
+    const hit = (a: string, b: string) => !maskSel.value || (masked ? re.test(a) || re.test(b) : wordsFind(maskSel.value, `${a} ${b}`));
+    const sym = (name === ALL ? libs : libs.filter((l) => l.name === name)).flatMap((lib) => lib.symbols.flatMap((s): Row[] => {
+      if (masked || !maskSel.value) return hit(s.libRef, s.description) ? [{ kind: 'sym', name: s.libRef, sym: s, lib }] : [];
+      const choice = findPart(maskSel.value, s, lib.name);
+      return choice ? [{ kind: 'sym', name: s.libRef, sym: s, lib, ...(choice.model !== undefined || choice.value !== undefined ? { choice } : {}) }] : [];
+    }));
     const fps = (name === ALL ? pcbLibs : pcbLibs.filter((l) => l.name === name))
       .flatMap((lib) => lib.footprints.filter((f) => hit(f.name, f.description)).map((fp): Row => ({ kind: 'fp', name: fp.name, fp, lib })));
     const recs: Row[] = [];
@@ -87,9 +106,25 @@ export function LibrariesPanel() {
   const fpOnly = name !== ALL && pcbLibs.some((l) => l.name === name);
   const keyOf = (r: Row) => `${r.kind}:${r.lib.name}:${r.name}`;
   const dbRec = sel?.kind === 'db' ? (() => { const def = tableOf(sel.ctx.doc(), sel.table)!; const m = recordModels(def, sel.columns, sel.row); return { def, m, symbol: m.libRef ? recordSymbol(sel.data, m.libPath, m.libRef, libs) : null }; })() : null;
-  const models = sel?.kind === 'db' ? [{ name: dbRec!.m.libRef || '(no symbol)', type: dbRec!.symbol ? 'Symbol' : 'Symbol (not found)' },
+  // What is placed with the part: the footprint model clicked, else the one the words chose, else the part's own
+  const fpModels = (r: Row) => (r.kind === 'sym' ? r.sym.bags.filter((b) => b.int('RECORD') === SR.IMPLEMENTATION && (b.get('MODELTYPE') ?? '').toUpperCase() === 'PCBLIB') : []);
+  const choiceOf = (r: Row | undefined): PartChoice | undefined => {
+    if (r?.kind !== 'sym') return undefined;
+    const m = picked && picked.key === keyOf(r) ? fpModels(r)[picked.model] : undefined;
+    return m ? { ...r.choice, model: picked!.model, footprint: m.get('MODELNAME') ?? '' } : r.choice;
+  };
+  const selChoice = choiceOf(sel);
+  type Model = { name: string; type: string; fp?: number; current?: boolean };
+  const models: Model[] = sel?.kind === 'db' ? [{ name: dbRec!.m.libRef || '(no symbol)', type: dbRec!.symbol ? 'Symbol' : 'Symbol (not found)' },
     ...dbRec!.m.footprints.map((f) => ({ name: f.ref, type: recordFootprint(sel.data, f.path, f.ref) ? 'Footprint' : 'Footprint (not found)' }))]
-    : sel?.kind === 'sym' ? sel.sym.bags.filter((b) => b.int('RECORD') === SR.IMPLEMENTATION).map((b) => ({ name: b.get('MODELNAME') ?? '', type: (b.get('MODELTYPE') ?? '').toUpperCase() === 'PCBLIB' ? 'Footprint' : b.get('MODELTYPE') ?? '' }))
+    : sel?.kind === 'sym' ? (() => {
+      let k = 0;
+      return sel.sym.bags.filter((b) => b.int('RECORD') === SR.IMPLEMENTATION).map((b): Model => {
+        if ((b.get('MODELTYPE') ?? '').toUpperCase() !== 'PCBLIB') return { name: b.get('MODELNAME') ?? '', type: b.get('MODELTYPE') ?? '' };
+        const fp = k++;
+        return { name: b.get('MODELNAME') ?? '', type: 'Footprint', fp, current: selChoice?.model !== undefined ? fp === selChoice.model : b.get('ISCURRENT') === 'T' };
+      });
+    })()
     : sel ? [{ name: sel.fp.name, type: 'Footprint' }, ...sel.fp.prims.filter((p) => p.kind === 'body').map((p) => ({ name: (p as { modelName: string }).modelName || (p as { identifier: string }).identifier || '3D body', type: '3D Model' }))] : [];
   const place = (r = sel) => {
     if (!r) return;
@@ -110,23 +145,36 @@ export function LibrariesPanel() {
       (document.querySelector('.viewport') as HTMLElement | null)?.focus();
       return;
     }
-    placePart({ items: partRecords(r.sym, r.lib.name, Math.min(part, r.sym.parts)), symbol: r.sym, library: r.lib.name });
+    // (what the words chose goes with it: that package the one in use, that value typed in)
+    const items = partRecords(r.sym, r.lib.name, Math.min(part, r.sym.parts));
+    applyChoice(items, choiceOf(r));
+    placePart({ items, symbol: r.sym, library: r.lib.name });
     (document.querySelector('.viewport') as HTMLElement | null)?.focus();
   };
+  // A library that is installed for the session, or made by the program, saved as the file it is
+  const file = name === ALL ? undefined : [...installedLibs.value, ...installedPcbLibs.value].find((f) => f.name === name);
+  const chosen = selChoice ? [selChoice.value, selChoice.footprint].filter(Boolean).join(', ') : '';
+  // A footprint of the starter library stands in the parts library as any part does: published by Konium Designer, unverified until checked
+  const starterFp = !featureOn('starterLibrary') || !sel ? '' : sel.kind === 'fp' ? (sel.lib.name === STARTER_PCB_LIB ? sel.fp.name : '')
+    : sel.kind === 'sym' && isStarterLibrary(sel.lib.name) ? selChoice?.footprint ?? symbolFootprint(sel.sym.bags) : '';
+  // The model in use stays in view in the list of models
+  const inUse = models.findIndex((m) => m.current);
+  useEffect(() => { (document.querySelector('.lib-models .grid-row.on') as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' }); }, [sel ? keyOf(sel) : '', inUse]);
   return (
     <section class="panel libraries" aria-label="Libraries">
       <div class="lib-buttons">
         <button class="btn" onClick={async () => { const n = await installLibraries(); if (n) libSel.value = n; }}>Libraries...</button>
         <button class="btn" onClick={() => { libSel.value = ALL; (document.getElementById('lib-mask') as HTMLInputElement | null)?.focus(); }}>Search...</button>
-        <button class="btn default" disabled={!sel} onClick={() => place()} title={sel ? `Place ${sel.name}` : ''}>Place {sel ? sel.name : ''}</button>
+        <button class="btn default" disabled={!sel} onClick={() => place()} title={sel ? `Place ${sel.name}${chosen ? ` (${chosen})` : ''}` : ''}>Place {sel ? sel.name : ''}{chosen ? ` (${chosen})` : ''}</button>
       </div>
       <div class="lib-pick">
         <select value={name} aria-label="Library" onChange={(e) => { libSel.value = (e.target as HTMLSelectElement).value; setRef(''); setPart(1); }}>
           {names.map((n) => <option key={n} value={n}>{n}</option>)}
           {names.length > 1 && <option value={ALL}>{ALL}</option>}
         </select>
+        {file && <button type="button" class="ex-icon-btn" aria-label="Save the Library as a File" title={`Save ${file.name} as a file`} onClick={() => void saveFileAs(file.name, file.bytes).catch((e) => notify(e instanceof Error ? e.message : String(e), 'error'))}><Icon name="save" size={14} /></button>}
       </div>
-      <input id="lib-mask" class="lib-mask" type="search" placeholder="*" value={maskSel.value} aria-label="Mask" onInput={(e) => { maskSel.value = (e.target as HTMLInputElement).value; }} onKeyDown={(e) => e.stopPropagation()} />
+      <input id="lib-mask" class="lib-mask" type="search" placeholder="Name, value, package: 10k 0603" title="Words find a part by its name, its value and a package it comes in; a mask with * or ? is a mask" value={maskSel.value} aria-label="Mask" onInput={(e) => { maskSel.value = (e.target as HTMLInputElement).value; setPicked(null); }} onKeyDown={(e) => e.stopPropagation()} />
       <div class="lib-list">
         <Grid
           cols={[
@@ -134,7 +182,7 @@ export function LibrariesPanel() {
             ...(name === ALL ? [{ label: 'Library', width: 'minmax(80px, 0.8fr)', get: (r: Row) => r.lib.name }] : []),
             { label: 'Description', width: 'minmax(100px, 1.3fr)', get: (r: Row) => (r.kind === 'sym' ? r.sym.description : r.kind === 'db' ? r.description : r.fp.description) },
             fpOnly ? { label: 'Pads', width: '48px', align: 'right' as const, get: (r: Row) => (r.kind === 'fp' ? r.fp.prims.filter((p) => p.kind === 'pad').length : '') }
-              : { label: 'Footprint', width: 'minmax(70px, 0.7fr)', get: (r: Row) => (r.kind === 'sym' ? symbolFootprint(r.sym.bags) : r.kind === 'db' ? r.footprint : r.name) },
+              : { label: 'Footprint', width: 'minmax(70px, 0.7fr)', get: (r: Row) => (r.kind === 'sym' ? choiceOf(r)?.footprint ?? symbolFootprint(r.sym.bags) : r.kind === 'db' ? r.footprint : r.name) },
           ]}
           rows={rows} sel={sel ? rows.indexOf(sel) : null}
           onSel={(i) => { const r = rows[i]; if (r) { setRef(keyOf(r)); setPart(1); } }}
@@ -150,8 +198,14 @@ export function LibrariesPanel() {
         <div class="lib-parts">{Array.from({ length: parts }, (_, i) => <button key={i} class={`btn${part === i + 1 ? ' on' : ''}`} onClick={() => setPart(i + 1)}>Part {partLetter(i + 1)}</button>)}</div>
       ); })()}
       <div class="lib-models">
-        <Grid cols={[{ label: 'Model Name', get: (m: { name: string; type: string }) => m.name }, { label: 'Model Type', width: '90px', get: (m) => m.type }]} rows={models} empty="No models." />
+        <Grid cols={[{ label: 'Model Name', get: (m: Model) => m.name }, { label: 'Model Type', width: '90px', get: (m) => m.type }]} rows={models} empty="No models."
+          sel={inUse < 0 ? null : inUse} onSel={(i) => { const m = models[i]; if (sel?.kind === 'sym' && m?.fp !== undefined) setPicked({ key: keyOf(sel), model: m.fp }); }} />
       </div>
+      {starterFp && <p class="lib-standing small" aria-label="The footprint's standing">
+        <span class="lib-unverified">Unverified</span> Footprint {starterFp} is published by Konium Designer from its maker's sheet, and nobody has checked it yet.{' '}
+        <a href="#" title="Fetch it from the parts library onto your shelf, where Review compares it with its sheet" onClick={(e) => { e.preventDefault(); partAsked.value = starterNumber(starterFp); showPanel('parts'); }}>Review it</a>{' · '}
+        <a href={partPageUrl(starterKey(starterFp))} target="_blank" rel="noopener noreferrer" title="Its page in the parts library: where it stands now and who has checked it">Its page</a>
+      </p>}
     </section>
   );
 }

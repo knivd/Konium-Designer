@@ -21,6 +21,7 @@ import { uniqueId } from '../schEdit';
 import { SimSymbolBuilder, ZIGZAG, coil, curvedPlate, inStyle, simPartSymbols, type SymbolStyle } from '../../formats/synthetic/simLib';
 import { footprintName, packagesOf, type PackageKind } from './packages';
 import { packageNamed } from './catalogue';
+import { JST_PINS } from './throughHole';
 
 export const STARTER_PCB_LIB = 'Konium Footprints.PcbLib';
 export const STARTER_PASSIVES_LIB = 'Konium Passives.SchLib';
@@ -418,8 +419,17 @@ export function connectorSymbols(style: SymbolStyle = 'european'): StarterSymbol
       if (rows === 1) s.pin(String(k + 1), String(k + 1), [0, -k * 10], 2, 10, PASSIVE);
       else s.pin(String(2 * k + 1), String(2 * k + 1), [0, -k * 10], 2, 10, PASSIVE).pin(String(2 * k + 2), String(2 * k + 2), [w, -k * 10], 0, 10, PASSIVE);
     }
-    return s.designator('J?', [0, 8]).param('Comment', name, [0, low - 10], true).packages(sharedChoices([`HDR${rows}X${n}`]), '');
+    // (a row of 2 to 16 also comes as a JST header of 2.5 or 2.0 mm, its circuits counted the same way)
+    const jst = rows === 1 && n >= JST_PINS[0] && n <= JST_PINS[1] ? [`JST XH ${n}`, `JST PH ${n}`] : [];
+    return s.designator('J?', [0, 8]).param('Comment', name, [0, low - 10], true).packages(sharedChoices([`HDR${rows}X${n}`, ...jst]), '');
   };
+  // A named connector: a box with its contacts down the left by their names (a contact number may stand for several pins of one name)
+  const named = (libRef: string, description: string, contacts: [string, string][], width = 40) => {
+    const low = -(contacts.length - 1) * 10 - 5, s = new StarterSymbol(libRef, description).rect([0, low], [width, 5]);
+    contacts.forEach(([number, name], k) => s.pin(number, name, [0, -k * 10], 2, 10));
+    return s.designator('J?', [0, 8]).param('Comment', libRef, [0, low - 10], true);
+  };
+  const terminal = named('Screw Terminal 2', 'Screw terminal block, two positions', [['1', '1'], ['2', '2']], 15).packages(sharedChoices(['Screw Terminal 5.08 mm 2']), '');
   const board = (s: StarterSymbol, designator: string, at: XY = [10, 4]) => { s.bags[0]!.set('COMPONENTKIND', '5'); return s.designator(designator, at).param('Comment', s.libRef, [at[0], at[1] - 10], true); };
   const jumper = new StarterSymbol('Jumper', 'Jumper: two pins and the link over them').circle([-5, 0], 1.5).circle([5, 0], 1.5).polyline([[-5, 2], [-3, 5], [3, 5], [5, 2]]);
   jumper.pin('1', '1', [-5, 0], 2, 5, HIDDEN).pin('2', '2', [5, 0], 0, 5, HIDDEN).designator('JP?', [-8, 8]).param('Comment', 'Jumper', [-8, -12], true).packages(sharedChoices(['HDR1X2']), '');
@@ -433,5 +443,16 @@ export function connectorSymbols(style: SymbolStyle = 'european'): StarterSymbol
   board(fid, 'FID?').packages(sharedChoices(['Fiducial 1 mm']), '');
   const antenna = new StarterSymbol('Antenna', 'Antenna').line([0, 0], [0, 16]).line([0, 10], [-6, 16]).line([0, 10], [6, 16]);
   antenna.pin('1', '1', [0, 0], 3, 10, HIDDEN).designator('AE?', [10, 12]).param('Comment', 'Antenna', [10, 2], true);
-  return [...Array.from({ length: HEADER_PINS }, (_, k) => header(1, k + 1)), ...Array.from({ length: HEADER_PINS - 1 }, (_, k) => header(2, k + 2)), jumper, bridge, tp, hole, fid, antenna];
+  // Sockets by their standards' contacts. Their footprints are their makers', one for each part number: they come without one
+  const USB2: [string, string][] = [['1', 'VBUS'], ['2', 'D-'], ['3', 'D+'], ['4', 'GND'], ['S', 'SHIELD']];
+  const sockets = [
+    named('USB-C Receptacle', 'USB Type-C receptacle, USB 2.0: its sixteen contacts and the shell', [['A4', 'VBUS'], ['A9', 'VBUS'], ['B4', 'VBUS'], ['B9', 'VBUS'], ['A5', 'CC1'], ['B5', 'CC2'], ['A6', 'D+'], ['B6', 'D+'], ['A7', 'D-'], ['B7', 'D-'],
+      ['A8', 'SBU1'], ['B8', 'SBU2'], ['A1', 'GND'], ['A12', 'GND'], ['B1', 'GND'], ['B12', 'GND'], ['S', 'SHIELD']]),
+    named('USB-A Receptacle', 'USB Type-A receptacle, USB 2.0', USB2), named('USB-B Receptacle', 'USB Type-B receptacle, USB 2.0', USB2),
+    named('USB Micro-B Receptacle', 'USB Micro-B receptacle, USB 2.0', [['1', 'VBUS'], ['2', 'D-'], ['3', 'D+'], ['4', 'ID'], ['5', 'GND'], ['S', 'SHIELD']]),
+    named('microSD Socket', 'microSD card socket: the card\'s eight contacts in SD mode', [['1', 'DAT2'], ['2', 'CD/DAT3'], ['3', 'CMD'], ['4', 'VDD'], ['5', 'CLK'], ['6', 'VSS'], ['7', 'DAT0'], ['8', 'DAT1'], ['S', 'SHIELD']]),
+    named('SD Socket', 'SD card socket: the card\'s nine contacts in SD mode', [['1', 'CD/DAT3'], ['2', 'CMD'], ['3', 'VSS1'], ['4', 'VDD'], ['5', 'CLK'], ['6', 'VSS2'], ['7', 'DAT0'], ['8', 'DAT1'], ['9', 'DAT2'], ['S', 'SHIELD']]),
+    named('RJ45 Jack', 'RJ45 jack, eight contacts and the shield', [...Array.from({ length: 8 }, (_, k): [string, string] => [String(k + 1), String(k + 1)]), ['S', 'SHIELD']], 30),
+  ];
+  return [...Array.from({ length: HEADER_PINS }, (_, k) => header(1, k + 1)), ...Array.from({ length: HEADER_PINS - 1 }, (_, k) => header(2, k + 2)), jumper, bridge, tp, hole, fid, antenna, terminal, ...sockets];
 }
