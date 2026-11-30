@@ -1,6 +1,37 @@
 {
  "releases": [
   {
+   "version": "26.217",
+   "title": "Measured and published: large boards many times faster, round trips scored, the simulator set beside ngspice",
+   "sha256": "4daf6c9b21864ede5dd17323f342f96e3a6be5c02cf5ceca11548154696d85ed",
+   "items": [
+    {
+     "text": "Large boards are many times faster. A board of 50,000 objects opens in 3 seconds where it took two minutes, and its design rule check takes under 5 seconds where it took seven minutes; a board of 200,000 objects, which did not open in twenty minutes, opens in 17 seconds and is checked in half a minute. Pours and Gerber files of a 50,000-object board are about three times faster. Measuring found four faults, each a time that grew with the square of the board: the design rule check beside a large pour, a pour's first drawing, pours and Gerber output on boards wider than 9.4 inches, and thousands of shapes clipped at once. The times are of boards made for measuring, on one machine.",
+     "image": "whats-new/26.217-measured.webp",
+     "alt": "The Measured page of konium.app: under Speed on large boards, a table of four boards from 946 to 201,074 objects with the memory each takes and the time of each step (the largest opens in 17.0 s), and under it the start of a table of the same boards in build 26.215 beside 26.217."
+    },
+    {
+     "text": "What Konium Designer does is now measured and published. One command in the published source, npm run measure, makes the measuring boards and times every heavy step, takes designs through file formats and back, and runs the simulator beside ngspice. The numbers are kept with the source (docs/measurements) and shown at konium.app/measured, each with how it is made and what is not measured. A build that got slower, lost something on a round trip or moved away from ngspice is seen before it is released."
+    },
+    {
+     "text": "The SPICE simulator agrees with ngspice. On 21 circuits, between them of every kind of part the simulator takes, 99 signals in 45 analyses were set beside ngspice's, and what differed was put right. The devices at an operating point were read a step before the solution, so a transistor's reported current, and an amplifier's gain in an AC analysis, could be 3 per cent off. A transistor's substrate capacitance was left out when its substrate was at ground. Away from 27 degrees MOSFETs kept their transconductance and threshold, transistors their gain and every junction its capacitance: all now follow SPICE's temperature laws. The largest difference left in an operating point is under a ten-thousandth of a per cent, and in a transient about a tenth of a per cent of the signal's swing. A MOSFET model of another level than 1 is taken as level 1, and the Messages panel now says so. In SimView a wave that is level to within rounding is drawn level: a source's own 0 dB had been drawn as a scribble on an axis nobody could read.",
+     "image": "whats-new/26.217-simulator.webp",
+     "alt": "SimView with the AC analysis of the simulation demo's amplifier, magnitude in decibels over frequency from 1 Hz to 1 MHz: in the upper plot the input, level at 0 dB; in the lower the output, rising to about 47 dB by 1 kHz and staying there, with cursor a on it."
+    },
+    {
+     "text": "A board read from KiCad and written back as a KiCad project stays on the page it had, where it was on it. It was centred anew on the way back, which could move it by a millimetre, or further where it had not been centred. Found by scoring round trips: the demo project, the showcase project and a measuring board come back whole through their own files and through KiCad's, object by object."
+    },
+    {
+     "text": "Polygon Connect Style rules that name the pour are now applied. A rule whose scope is InPolygonClass or InNamedPolygon was never taken on a repour, so pads that the rule joined directly were given thermal reliefs. The rule is of two scopes, a pad or a via and the pour that meets it, and the rules editor shows both."
+    },
+    {
+     "text": "An edge of a polygon pour slides. Drag an edge between its handles and it moves keeping its direction, as in the desktop software, the edges beside it growing or shrinking: a chamfer stays a chamfer. The handle in the middle of an edge, now hollow, still breaks the edge in two; it is shown on an edge long enough on the screen to be taken beside it.",
+     "image": "whats-new/26.217-edge-slide.webp",
+     "alt": "The demo board with its pour selected and one corner cut off by a chamfer: the chamfer's edge is being dragged into the board, its new place drawn as a thin line parallel to where it was, and the status bar reads Sliding the edge: it keeps its direction, and the edges beside it grow or shrink."
+    }
+   ]
+  },
+  {
    "version": "26.215",
    "title": "The starter library: generic parts and the standard packages come with Konium Designer; a part found by its value and its package",
    "sha256": "45572233ef40144775154f3e2c71f9611c83ad12c97a646173528563b75298a9",

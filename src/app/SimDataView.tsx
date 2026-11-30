@@ -114,7 +114,9 @@ function layout(top: number, height: number, c: ChartView, waves: { plot: number
         y0 /= 1.15; y1 *= 1.15;
       } else {
         // A flat wave (to within rounding): about its level
-        if (y1 - y0 < Math.max(1e-12, 1e-9 * Math.max(Math.abs(y0), Math.abs(y1)))) { const cc = (y0 + y1) / 2, m = Math.abs(cc) * 0.1 || 1; y0 = cc - m; y1 = cc + m; }
+        // (a level that is nothing but rounding is nothing: a source's own 0 dB came out as a few femto-decibels, and until 26.217
+        // the axis was drawn about those, its labels unreadable and the wave a scribble)
+        if (y1 - y0 < Math.max(1e-12, 1e-9 * Math.max(Math.abs(y0), Math.abs(y1)))) { const mid = (y0 + y1) / 2, cc = Math.abs(mid) < 1e-12 ? 0 : mid, m = Math.abs(cc) * 0.1 || 1; y0 = cc - m; y1 = cc + m; }
         const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad;
       }
       if (ao.min !== undefined && Number.isFinite(ao.min) && (!log || ao.min > 0)) y0 = ao.min;

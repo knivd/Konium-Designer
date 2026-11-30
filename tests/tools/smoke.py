@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.215 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.215" in first and more == "Earlier releases (34)" and rels_all == 37 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 76
+    check(f"Help › What's New: the Home page's feature log — 26.217 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.217" in first and more == "Earlier releases (35)" and rels_all == 38 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 79
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -5102,7 +5102,7 @@ with sync_playwright() as p:
         pg.on("console", lambda m: errors.append(f"console.{m.type} ({tag}): {m.text}") if m.type == "error" else None)
         return c, pg
     c, pg = site_page("website")
-    # (every page in the sitemap: the seven, the guides and their index)
+    # (every page in the sitemap: the seven, Measured, the guides and their index)
     pages = [u.replace("https://konium.app/", "") for u in re.findall(r"<loc>([^<]+)</loc>", urllib.request.urlopen(SITE + "sitemap.xml").read().decode())]
     seen = {}
     for u in pages:
@@ -5113,8 +5113,8 @@ with sync_playwright() as p:
         pg.goto(SITE + u); pg.wait_for_timeout(150)
         seen[u or "/"].append(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     pg.set_viewport_size({"width": 1366, "height": 860})
-    check(f"the website's {len(pages)} pages (26.169), the seven and the guides: each titled, one heading, the trademark line, no sideways scroll on a phone ({[k for k, v in seen.items() if v != [True, 1, 1, True]] or 'all'})",
-          len(pages) == 19 and pages[:7] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/"] and all(v == [True, 1, 1, True] for v in seen.values()))
+    check(f"the website's {len(pages)} pages (26.169; Measured from 26.217), the seven, Measured and the guides: each titled, one heading, the trademark line, no sideways scroll on a phone ({[k for k, v in seen.items() if v != [True, 1, 1, True]] or 'all'})",
+          len(pages) == 20 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
     # A guide: reached from the footer, through the guides' index; its steps numbered; Install going to the app's install window
     pg.goto(SITE); pg.locator("footer a", has_text="Guides").click(); pg.wait_for_url(SITE + "guides/")
     pg.locator("main a", has_text="Convert Altium to KiCad").click(); pg.wait_for_url(SITE + "guides/altium-to-kicad/")
@@ -8672,6 +8672,75 @@ with sync_playwright() as p:
     drawn = pg.evaluate(f"(() => {{ const ed = {ED}; ed.invalidate(); const t = performance.now(); const s = ed.scene(); return [!!s, Math.round(performance.now() - t)]; }})()")
     check(f"R23 (26.216): the demo board's pour with {n_vias} vias through it has {holes} holes, more than a polygon is triangulated whole with, and is drawn (in pieces) without a fault ({drawn}); the picture is kept",
           max(holes) > 32 and drawn[0] is True and len(errors) == faults_before)
+    c.close()
+
+    # 26.217 (R23): what measuring against ngspice put right in the simulator, seen in the program; the website's Measured page
+    c, pg = site_page("26.217-measured")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    STAGE_NET = """* An amplifier stage
+VCC vcc 0 DC 12
+V1 in 0 DC 0 AC 1
+C1 in b 10u
+R1 vcc b 47k
+R2 b 0 10k
+Q1 c b e QN
+RC vcc c 4.7k
+RE e 0 1k
+CE e 0 100u
+C2 c out 10u
+RL out 0 10k
+VG g 0 DC 2
+M1 d g 0 0 MX W=10u L=1u
+RD vcc d 10k
+.model QN NPN (IS=1e-14 BF=200 BR=4 VAF=80 RB=50 RC=2 RE=0.5 CJE=8p CJC=4p TF=0.4n TR=40n)
+.model MX NMOS (LEVEL=3 VTO=0.7 KP=100u)
+.op
+.ac dec 20 10 10meg
+.end
+"""
+    pg.evaluate("(t) => window.konium.openBatch([{ name: 'Stage.nsx', bytes: new TextEncoder().encode(t) }])", STAGE_NET)
+    pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Stage.nsx'", timeout=20000); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('sim.run')")
+    pg.wait_for_selector(".simview", timeout=20000); pg.wait_for_timeout(800)
+    pg.locator(".sv-tab", has_text="Operating Point").click(); pg.wait_for_timeout(300)
+    op217 = dict((l.split("\t")[0].lower(), l.split("\t")[1]) for l in pg.locator(".sv-table").inner_text().split("\n") if "\t" in l)
+    num = lambda t: float(re.sub(r"[^0-9.eE+-]", "", t.replace("m", "e-3").replace("u", "e-6").replace("V", "").replace("A", ""))) if t else float("nan")
+    ic, vc = num(op217.get("q1[ic]", "")), num(op217.get("c", ""))
+    check(f"Simulation (26.217): at an operating point a transistor's own current is the solution's: Q1's collector at {op217.get('c')}, its collector current {op217.get('q1[ic]')} against {(12 - vc) / 4700 * 1000:.3f} mA through its collector resistor (ngspice: 5.511 V, 1.381 mA; it read 1.428 mA)",
+          abs(vc - 5.5108) < 0.002 and abs(ic - (12 - vc) / 4700) < 2e-6 and abs(ic - 1.3807e-3) < 2e-6)
+    pg.locator(".sv-tab", has_text="AC Analysis").click(); pg.wait_for_timeout(300)
+    pg.locator(".sv-acshow").select_option("Magnitude (dB)"); pg.wait_for_timeout(300)
+    gain217 = pg.evaluate("""(() => { const d = window.konium.state.active.value.doc; const plots = d.plots || (d.data && d.data.plots) || []; const p = plots.find((x) => x.analysis === 'ac'); if (!p) return null;
+      const v = p.vectors.find((x) => x.name.toLowerCase() === 'out'); const i = p.x.values.findIndex((f) => f >= 25118 * 0.999); return [p.x.values[i], Math.hypot(v.re[i], v.im[i])]; })()""")
+    check(f"…and the amplifier's gain in the AC analysis is ngspice's: {gain217 and round(gain217[1], 2)} at {gain217 and round(gain217[0])} Hz (ngspice: 156.06; it was 160.92)",
+          gain217 is not None and abs(gain217[1] - 156.064) < 0.05)
+    warn217 = pg.evaluate("window.konium.state.messages.value.map(m => m.message).filter(m => /MOSFET model of level/.test(m))")
+    check(f"…a MOSFET model of another level is said to be taken as level 1, in Messages ({warn217[:1]})", len(warn217) >= 1 and "model MX is a MOSFET model of level 3: this simulator has level 1" in warn217[0])
+    shot(pg, "217-stage-ac.png")
+    # The website's Measured page: written from docs/measurements, and nothing else
+    kept = {n: json.load(open(f"docs/measurements/{n}.json", encoding="utf-8")) for n in ("speed", "trips", "sim")}
+    pg.goto(SITE + "measured/"); pg.wait_for_timeout(800)
+    mtext = re.sub(r"\s+", " ", pg.locator("main").inner_text())
+    newest = kept["speed"]["builds"][-1]
+    big = [x for x in newest["boards"] if x["size"] == 200000][0]
+    secs = lambda v: f"{v / 1000:.1f} s" if v >= 10000 else f"{v / 1000:.2f} s" if v >= 1000 else f"{v:.1f} ms" if v < 100 else f"{round(v)} ms"
+    nsig, ncirc = len(kept["sim"]["scores"]), len(kept["sim"]["circuits"])
+    this = json.load(open("package.json", encoding="utf-8"))["version"].split(".")
+    check(f"Website (26.217): Measured, from the kept measurements: build {newest['build']}'s speed (a board of {big['objects']:,} objects opens in {secs(big['ms']['open'])}), {len(kept['trips']['trips'])} round trips, {nsig} signals of {ncirc} circuits beside {kept['sim']['reference']}, five tables and one more behind a click, how to make the numbers again",
+          pg.locator("h1").inner_text() == "Measured" and newest["build"] == f"{this[0]}.{int(this[1]):03d}" and f"Build {newest['build']}, measured on" in mtext
+          and f"{big['objects']:,} {big['heap']:,} MB {secs(big['ms']['open'])}" in mtext and all(t["design"] in mtext for t in kept["trips"]["trips"])
+          and f"{nsig} signals" in mtext and "every one within its limit" in mtext and "npm run measure" in mtext
+          and pg.locator("main table").count() == 6 and pg.locator("details.more").count() == 1 and pg.locator("details.more table").is_visible() is False)
+    pg.locator("details.more > summary").click(); pg.wait_for_timeout(300)
+    rows217 = pg.locator("details.more tbody tr").count()
+    over217 = pg.evaluate("[...document.querySelectorAll('.table-wrap')].filter(t => t.scrollWidth > t.clientWidth + 1).length")
+    foot217 = pg.locator("footer a", has_text="Measured").count()
+    check(f"…its analyses open in a table of {rows217} rows, no table wider than the page ({over217}), and every page's foot leads to it ({foot217})",
+          rows217 == len({(x['circuit'], x['card']) for x in kept['sim']['scores']}) and over217 == 0 and foot217 == 1)
+    shot(pg, "217-measured.png")
+    pg.goto(SITE); pg.wait_for_timeout(600)
+    check("…and the home page and the FAQ point to it", pg.locator("main a[href='measured/']").count() >= 1 and pg.locator("footer a[href='measured/']").count() == 1)
     c.close()
     b.close()
 

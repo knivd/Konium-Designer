@@ -135,6 +135,22 @@ table.ways td:nth-child(2) { white-space: nowrap; }
 table.formats tbody th, table.conn tbody th { white-space: normal; min-width: 120px; }
 table.conn { font-size: 15px; }
 table.conn td { min-width: 150px; }
+/* Tables of numbers (Measured): figures to the right in even digits, words to the left */
+table.num { font-size: 15px; }
+table.num td, table.num thead th { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 14px; }
+table.num thead tr:first-child th:first-child, table.num tbody th { text-align: left; padding-left: 0; }
+table.num tbody th { white-space: normal; font-weight: 500; min-width: 130px; }
+table.num td.words, table.num thead th.words { text-align: left; white-space: normal; min-width: 200px; }
+table.num td code { white-space: nowrap; }
+table.num td.left, table.num thead th.left { text-align: left; }
+table.num thead tr:first-child th[colspan] { text-align: center; border-bottom: 0; padding-bottom: 2px; }
+table.num thead tr + tr th { padding-top: 2px; }
+.wrap.narrow > details.more { max-width: 980px; margin-top: 18px; }
+details.more > summary { cursor: pointer; color: var(--link); font-weight: 500; padding: 6px 0; }
+details.more[open] > summary { margin-bottom: 6px; }
+details.more ul { margin-top: 18px; max-width: 780px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0 0 16px; }
+pre code { background: none; border: 0; padding: 0; font-size: 14px; }
 
 /* Features */
 .toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; }

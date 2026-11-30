@@ -3,10 +3,11 @@
  * by its exporter, then the two boards and the two sets of schematics compared object by object.
  * What doesn't come back the same is what R9 has to keep.
  *
- *   npx vite-node tests/tools/kicadRoundTrip.ts <project folder> [<out folder>] [--max n] [--derive] [--deep]
+ *   npx vite-node tests/tools/kicadRoundTrip.ts <project folder> [<out folder>] [--max n] [--derive] [--deep] [--json file]
  *
  * --derive drops the net names kept from KiCad, so the board's go out as the schematics name them.
  * --deep compares every setting of the objects that match (their lists one by one), most frequent first.
+ * --json writes the counts to a file as well (npm run measure reads them: tests/tools/measure/tripRun.ts).
  *
  * Boards: footprints (by reference: place, side, angle), pads (by reference and number: place, size,
  * shape, net), tracks, arcs and vias (by geometry and net), zones (by layers and net), board graphics
@@ -31,7 +32,12 @@ import type { PcbDocument } from '../../src/model/pcb';
 const args = process.argv.slice(2);
 const maxAt = args.indexOf('--max');
 const MAX = maxAt >= 0 ? Number(args[maxAt + 1]) : 5;
-const [dir, out] = args.filter((a, i) => !a.startsWith('--') && (maxAt < 0 || i !== maxAt + 1));
+const jsonAt = args.indexOf('--json');
+const JSON_OUT = jsonAt >= 0 ? args[jsonAt + 1] : undefined;
+const [dir, out] = args.filter((a, i) => !a.startsWith('--') && (maxAt < 0 || i !== maxAt + 1) && (jsonAt < 0 || i !== jsonAt + 1));
+/** The counts, for --json. */
+const summary: Record<string, unknown> = {};
+const counts = (rows: Row[]) => rows.map((r) => ({ kind: r.kind, before: r.before, after: r.after, same: r.same, changed: r.changed, lost: r.lost.length, added: r.added.length, examples: [...r.diff.slice(0, 3).map((x) => `changed ${x}`), ...r.lost.slice(0, 3).map((x) => `lost ${x}`), ...r.added.slice(0, 3).map((x) => `added ${x}`)].map((x) => x.slice(0, 200)) }));
 if (!dir) { console.error('usage: kicadRoundTrip.ts <project folder> [<out folder>] [--max n]'); process.exit(2); }
 
 const td = new TextDecoder();
@@ -388,7 +394,9 @@ if (origPcb && backPcb) {
   const renamed = [...toBack].filter(([n, m]) => n !== m);
   report.push(`\nNets: ${toBack.size} on pads; ${kept} keep their names, ${renamed.length} renamed (${renamed.slice(0, MAX).map(([n, m]) => `${n} -> ${m || '(none)'}`).join('; ')})`);
   const backToOrig = new Map([...toBack].filter(([, m]) => m).map(([n, m]) => [m, n]));
-  report.push(table(`\nBoard, nets matched by their pads (Konium's copy shifted by ${dx}, ${dy} mm)`, compare(boardObjects(a, 0, 0), boardObjects(b, dx, dy, backToOrig))));
+  const rows = compare(boardObjects(a, 0, 0), boardObjects(b, dx, dy, backToOrig));
+  report.push(table(`\nBoard, nets matched by their pads (Konium's copy shifted by ${dx}, ${dy} mm)`, rows));
+  Object.assign(summary, { board: counts(rows), shift: [dx, dy], nets: { onPads: toBack.size, kept, renamed: renamed.length } });
 }
 // The project's own sheets: its root and those its sheets name (a folder may hold other projects', or files no sheet uses)
 const schFiles = files.filter((f) => /\.kicad_sch$/i.test(f.path));
@@ -412,7 +420,8 @@ for (const seen = new Set<string>(), queue = rootSch ? [rootSch.path] : []; queu
 }
 const unused = schFiles.length - origSch.length;
 const backSch = back.files.filter((f) => /\.kicad_sch$/i.test(f.path)).map((f) => parseSexpr(td.decode(f.bytes)));
-if (origSch.length) report.push(table(`\nSchematics (${origSch.length} files in${unused ? ` (${unused} more in the folder, not this project's)` : ''}, ${backSch.length} out)`, compare(schematicObjects(origSch, proj.name), schematicObjects(backSch, proj.name))));
+const schRows = origSch.length ? compare(schematicObjects(origSch, proj.name), schematicObjects(backSch, proj.name)) : [];
+if (origSch.length) { report.push(table(`\nSchematics (${origSch.length} files in${unused ? ` (${unused} more in the folder, not this project's)` : ''}, ${backSch.length} out)`, schRows)); summary.schematics = counts(schRows); summary.sheets = [origSch.length, backSch.length]; }
 // The schematics' library symbols (lib_symbols), by name, item by item
 {
   const byName = (trees: SList[]) => { const m = new Map<string, SList>(); for (const t of trees) for (const x of kids(kid(t, 'lib_symbols'), 'symbol')) if (!m.has(str(x) ?? '')) m.set(str(x) ?? '', x); return m; };
@@ -436,6 +445,7 @@ if (origSch.length) report.push(table(`\nSchematics (${origSch.length} files in$
   if (a.size) {
     report.push(`\nLibrary symbols in the schematics: ${a.size}, ${same} the same, ${changed} changed (${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')}), ${lost} lost, ${[...b.keys()].filter((n) => !a.has(n)).length} added`);
     report.push(...ex);
+    summary.symbols = { total: a.size, same, changed, lost, added: [...b.keys()].filter((n) => !a.has(n)).length };
   }
 }
 // The project's settings (.kicad_pro, every value by its path), custom rules and local settings
@@ -452,6 +462,7 @@ if (origSch.length) report.push(table(`\nSchematics (${origSch.length} files in$
     a.delete('meta.filename'); b.delete('meta.filename');
     const changed = [...a].filter(([k, v]) => b.has(k) && b.get(k) !== v), lost = [...a.keys()].filter((k) => !b.has(k)), added = [...b.keys()].filter((k) => !a.has(k));
     report.push(`\nProject settings: ${a.size} values, ${a.size - changed.length - lost.length} the same, ${changed.length} changed, ${lost.length} lost, ${added.length} added`);
+    summary.settings = { total: a.size, same: a.size - changed.length - lost.length, changed: changed.length, lost: lost.length, added: added.length };
     for (const [k, v] of changed.slice(0, MAX)) report.push(`    changed  ${k}: ${v.slice(0, 80)} -> ${b.get(k)!.slice(0, 80)}`);
     for (const k of lost.slice(0, MAX)) report.push(`    lost     ${k}`);
     for (const k of added.slice(0, MAX)) report.push(`    added    ${k}`);
@@ -469,6 +480,7 @@ if (origSch.length) report.push(table(`\nSchematics (${origSch.length} files in$
   const count = (ext: string, orig: string[]) => {
     const a = new Set(orig.flatMap(ids));
     const b = new Set(back.files.filter((f) => f.path.toLowerCase().endsWith(ext)).flatMap((f) => ids(td.decode(f.bytes))));
+    (summary.uuids ??= {} as Record<string, number[]>)[ext] = [[...a].filter((x) => b.has(x)).length, a.size];
     return `${[...a].filter((x) => b.has(x)).length} of ${a.size}`;
   };
   // (the project's own files: its sheets, its board)
@@ -478,4 +490,7 @@ if (origSch.length) report.push(table(`\nSchematics (${origSch.length} files in$
 if (DEEP) report.push(deepReport());
 const warns = [...imported.messages, ...back.messages].filter((m) => m.level !== 'info');
 if (warns.length) report.push(`\nMessages (${warns.length}):\n${warns.slice(0, 12).map((m) => `  ${m.level} ${m.source}: ${m.message}`).join('\n')}`);
+summary.messages = warns.length;
+summary.ms = ms;
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(summary));
 console.log(report.join('\n'));

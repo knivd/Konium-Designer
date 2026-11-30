@@ -71,6 +71,12 @@ export class Simulator {
     }
     this.c.setTemp(this.c.tol.temp);
     for (const e of circuit.errors) this.messages.push({ level: 'warn', text: `line ${e.line}: ${e.message}` });
+    // A MOSFET model of another level is said to be one: this simulator has level 1, and takes the model's level 1 parameters
+    // (until 26.217 a level 3 or a BSIM model was computed as level 1 with nothing said)
+    for (const [, m] of circuit.models) {
+      const level = m.params.level;
+      if ((m.type === 'NMOS' || m.type === 'PMOS') && level !== undefined && level !== 1) this.messages.push({ level: 'warn', text: `model ${m.name.toUpperCase()} is a MOSFET model of level ${level}: this simulator has level 1 (Shichman-Hodges) and takes the model as one, so what it gives for parts of this model is an approximation` });
+    }
     // Devices: the ones others refer to first (sources, inductors), then controlled sources and couplings
     const late = new Set(['F', 'H', 'W', 'K', 'B']);
     const made: Device[] = [];
@@ -165,8 +171,31 @@ export class Simulator {
     return false;
   }
 
-  /** The DC operating point at the present sources, by Newton, then gmin stepping, then source stepping. */
+  /**
+   * The DC operating point at the present sources, with the devices as they are at it.
+   *
+   * An iteration ends when two solutions in a row agree to RELTOL, and the devices are then as the
+   * solution before the last left them: up to a thousandth of a node's voltage away, which across a
+   * junction is a few per cent of its current. So one more step is taken from the solution found,
+   * and the devices are read once more at what it gives: an operating point's device currents, and
+   * the small-signal values the AC, noise, pole-zero and transfer-function analyses work from, are
+   * then the solution's own. (Until 26.217 a transistor amplifier's gain in an AC analysis could be
+   * 3 per cent off, and a transistor's current at an operating point as much: found by measuring
+   * against ngspice, which reads its devices again at the solution as well.)
+   */
   private operatingPoint(initial?: Float64Array): void {
+    this.findOperatingPoint(initial);
+    const c = this.c, settle = c.settle;
+    c.settle = false;
+    this.newton(1);
+    c.settle = settle;
+    c.clear();
+    for (const d of this.devices) d.load(c);
+    c.noncon = false;
+  }
+
+  /** The DC operating point at the present sources, by Newton, then gmin stepping, then source stepping. */
+  private findOperatingPoint(initial?: Float64Array): void {
     const c = this.c;
     c.mode = 'dc';
     c.srcFactor = 1; c.gminExtra = 0;

@@ -1,0 +1,1900 @@
+{
+ "build": "26.217",
+ "date": "2026-11-30",
+ "reference": "ngspice-45.2",
+ "referenceOptions": ".options reltol=1e-6 vntol=1e-9 abstol=1e-13 chgtol=1e-16",
+ "limits": {
+  "op": 0.01,
+  "dc": 0.01,
+  "acDb": 0.01,
+  "acDeg": 0.1,
+  "tran": 1,
+  "oscFreq": 0.5,
+  "oscSwing": 1
+ },
+ "circuits": [
+  {
+   "name": "Divider and the four controlled sources",
+   "what": "A resistor network driving a voltage-controlled voltage source (E), a voltage-controlled current source (G), a current-controlled current source (F) and a current-controlled voltage source (H)",
+   "parts": "R V I E G F H"
+  },
+  {
+   "name": "RC low-pass filter",
+   "what": "One resistor and one capacitor: the corner at 1.59 kHz, and the answer to a pulse",
+   "parts": "R C V"
+  },
+  {
+   "name": "Series RLC, ringing",
+   "what": "An underdamped resonant circuit at 5.03 kHz: its peak in frequency and its ringing after a step",
+   "parts": "R L C V"
+  },
+  {
+   "name": "Coupled inductors",
+   "what": "A transformer of two coupled inductors (K = 0.98) into a load: its ratio over frequency and a sine through it",
+   "parts": "R L K V"
+  },
+  {
+   "name": "Diode: its curve and a rectifier",
+   "what": "A diode swept forward and into breakdown, and the same diode as a half-wave rectifier with a smoothing capacitor",
+   "parts": "D R C V"
+  },
+  {
+   "name": "Bridge rectifier and a Zener regulator",
+   "what": "Four diodes from a floating 50 Hz source, a reservoir capacitor, and a 5.1 V Zener diode fed through a resistor",
+   "parts": "D R C V"
+  },
+  {
+   "name": "Common-emitter amplifier",
+   "what": "One NPN transistor with a bias divider, an emitter resistor bypassed by a capacitor, and coupling capacitors",
+   "parts": "Q R C V"
+  },
+  {
+   "name": "Differential pair with a current mirror",
+   "what": "Two NPN transistors on a tail current, loaded by a PNP mirror: its bias, and its output as one input is swept past the other",
+   "parts": "Q R V I"
+  },
+  {
+   "name": "Push-pull output stage",
+   "what": "An NPN and a PNP emitter follower with two diodes of bias, driving 100 ohms: its transfer curve and a 1 kHz sine",
+   "parts": "Q D R V"
+  },
+  {
+   "name": "MOSFET: its curves and an amplifier",
+   "what": "An N-channel MOSFET (level 1) swept in gate and drain, and the same as a common-source amplifier",
+   "parts": "M R C V"
+  },
+  {
+   "name": "CMOS inverter",
+   "what": "A P-channel and an N-channel MOSFET: the transfer curve, and a pulse into a 100 fF load",
+   "parts": "M C V"
+  },
+  {
+   "name": "JFET source follower",
+   "what": "An N-channel JFET with its gate to ground through a resistor and a source resistor",
+   "parts": "J R C V"
+  },
+  {
+   "name": "Active filter on a subcircuit",
+   "what": "A second-order Sallen-Key low-pass filter at 1 kHz round an amplifier given as a subcircuit (one pole, 1 MHz)",
+   "parts": "X E R C V"
+  },
+  {
+   "name": "Transistor, the fuller model",
+   "what": "An NPN transistor with high-injection roll-off, leakage currents, both Early voltages and a substrate junction: its base and collector currents over five decades, its output curves, and its gain over frequency at 10 mA",
+   "parts": "Q R C V I"
+  },
+  {
+   "name": "MOSFET with its bulk biased",
+   "what": "An N-channel MOSFET with series resistances and junction capacitances, its source lifted off its bulk by a resistor (the body effect): its curves, and its gain over frequency",
+   "parts": "M R C V"
+  },
+  {
+   "name": "At 85 degrees",
+   "what": "A diode, two transistors (the plain model and the fuller one), an N-channel and a P-channel MOSFET and a JFET at 85 degrees Celsius: the temperature laws of their currents, and of their junctions' capacitances",
+   "parts": "D Q M J R V"
+  },
+  {
+   "name": "Behavioural sources",
+   "what": "Sources given by expressions: a product of two voltages, a limiter, and a current that follows a square law",
+   "parts": "B R V"
+  },
+  {
+   "name": "Switched inductor",
+   "what": "A voltage-controlled switch chopping 12 V into an inductor, a diode and a capacitor (a step-down converter, open loop, 100 kHz)",
+   "parts": "S D L C R V"
+  },
+  {
+   "name": "Astable multivibrator",
+   "what": "Two NPN transistors cross-coupled through capacitors: a free-running oscillator of about 700 Hz",
+   "parts": "Q R C V"
+  },
+  {
+   "name": "Colpitts oscillator",
+   "what": "One NPN transistor and a tank of an inductor and two capacitors: a sine of about 500 kHz",
+   "parts": "Q L C R V"
+  },
+  {
+   "name": "CMOS ring oscillator",
+   "what": "Three inverters in a ring, each loaded with 1 pF: an oscillator whose period is the gates' delay",
+   "parts": "M C V"
+  }
+ ],
+ "scores": [
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(a)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(b)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 1.5e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(c)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(e)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000126,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(f)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.88e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "v(g)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "i(v1)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000162,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".op",
+   "signal": "i(vs)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".dc V1 0 12 0.5",
+   "signal": "v(a)",
+   "kind": "dc",
+   "points": 25,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 12
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".dc V1 0 12 0.5",
+   "signal": "v(e)",
+   "kind": "dc",
+   "points": 25,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 4.8e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".dc V1 0 12 0.5",
+   "signal": "v(f)",
+   "kind": "dc",
+   "points": 25,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.88e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 12
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Divider and the four controlled sources",
+   "card": ".dc V1 0 12 0.5",
+   "signal": "v(g)",
+   "kind": "dc",
+   "points": 25,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.2e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 12
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "RC low-pass filter",
+   "card": ".ac dec 20 10 1meg",
+   "signal": "v(out)",
+   "kind": "ac",
+   "points": 101,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 1.74e-8,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 10
+    },
+    {
+     "what": "phase",
+     "worst": 5.73e-8,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 1584.893192461108
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "RC low-pass filter",
+   "card": ".tran 5u 4m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 892,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 2.31e-7,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0021000000000000003
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Series RLC, ringing",
+   "card": ".ac dec 40 100 100k",
+   "signal": "v(out)",
+   "kind": "ac",
+   "points": 121,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 7.85e-8,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 5011.872336272727
+    },
+    {
+     "what": "phase",
+     "worst": 2.47e-7,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 5308.844442309888
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Series RLC, ringing",
+   "card": ".tran 2u 3m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 1838,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0173,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.00039900732438518787
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Series RLC, ringing",
+   "card": ".tran 2u 3m",
+   "signal": "i(v1)",
+   "kind": "tran",
+   "points": 1838,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0128,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.00014906391789417555
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Coupled inductors",
+   "card": ".ac dec 20 10 100k",
+   "signal": "v(s)",
+   "kind": "ac",
+   "points": 81,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 1.71e-9,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 99999.99999999932
+    },
+    {
+     "what": "phase",
+     "worst": 5.72e-9,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 15848.931924611055
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Coupled inductors",
+   "card": ".tran 5u 3m",
+   "signal": "v(s)",
+   "kind": "tran",
+   "points": 741,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0031,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.002259214995550251
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Coupled inductors",
+   "card": ".tran 5u 3m",
+   "signal": "i(v1)",
+   "kind": "tran",
+   "points": 741,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00415,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.002849214995550227
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Diode: its curve and a rectifier",
+   "card": ".dc VD -1 2 0.02",
+   "signal": "v(y)",
+   "kind": "dc",
+   "points": 151,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00002,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.0600000000000012
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Diode: its curve and a rectifier",
+   "card": ".dc VD -1 2 0.02",
+   "signal": "i(vd)",
+   "kind": "dc",
+   "points": 151,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00002,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.0600000000000012
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Diode: its curve and a rectifier",
+   "card": ".tran 50u 60m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 1715,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0173,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.02252876522483599
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Bridge rectifier and a Zener regulator",
+   "card": ".tran 50u 80m",
+   "signal": "v(p)",
+   "kind": "tran",
+   "points": 3195,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00281,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.013717811926463125
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Bridge rectifier and a Zener regulator",
+   "card": ".tran 50u 80m",
+   "signal": "v(z)",
+   "kind": "tran",
+   "points": 3195,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.000103,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.013717811926463125
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Bridge rectifier and a Zener regulator",
+   "card": ".tran 50u 80m",
+   "signal": "v(a,b)",
+   "kind": "tran",
+   "points": 3195,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00125,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.014995667986067971
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".op",
+   "signal": "v(b)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000232,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".op",
+   "signal": "v(c)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000375,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".op",
+   "signal": "v(e)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000365,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".op",
+   "signal": "i(vcc)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000195,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".ac dec 20 10 10meg",
+   "signal": "v(out)",
+   "kind": "ac",
+   "points": 121,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 7.83e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 22387.211385683277
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000241,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 79.43282347242804
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Common-emitter amplifier",
+   "card": ".tran 5u 4m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 808,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00119,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.003736399999999932
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".op",
+   "signal": "v(c1)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 4.81e-9,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".op",
+   "signal": "v(out)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000234,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".op",
+   "signal": "v(t)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.82e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".op",
+   "signal": "i(vcc)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000466,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".dc V1 -0.1 0.1 0.002",
+   "signal": "v(out)",
+   "kind": "dc",
+   "points": 101,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.000236,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.01000000000000007
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Differential pair with a current mirror",
+   "card": ".dc V1 -0.1 0.1 0.002",
+   "signal": "v(t)",
+   "kind": "dc",
+   "points": 101,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000288,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.022000000000000075
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Push-pull output stage",
+   "card": ".dc V1 -8 8 0.1",
+   "signal": "v(out)",
+   "kind": "dc",
+   "points": 161,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000022,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.0999999999999883
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Push-pull output stage",
+   "card": ".tran 5u 2m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 413,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00557,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0012507910445897145
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".dc VDS 0 5 0.1 VG 1 3 0.5",
+   "signal": "i(vds)",
+   "kind": "dc",
+   "points": 255,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 7.83e-8,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 4.999999999999998
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".op",
+   "signal": "v(g2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000166,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".op",
+   "signal": "v(d2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000682,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".op",
+   "signal": "i(vdd)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000835,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".ac dec 20 100 100meg",
+   "signal": "v(d2)",
+   "kind": "ac",
+   "points": 121,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 0.00000316,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 100
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000181,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 100
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET: its curves and an amplifier",
+   "card": ".tran 1u 400u",
+   "signal": "v(d2)",
+   "kind": "tran",
+   "points": 408,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0159,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0003252800000000014
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "CMOS inverter",
+   "card": ".dc V1 0 3.3 0.02",
+   "signal": "v(out)",
+   "kind": "dc",
+   "points": 166,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000702,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.3800000000000008
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "CMOS inverter",
+   "card": ".dc V1 0 3.3 0.02",
+   "signal": "i(vdd)",
+   "kind": "dc",
+   "points": 166,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000298,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.3800000000000008
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "CMOS inverter",
+   "card": ".tran 20p 20n",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 1814,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0307,
+     "unit": "%",
+     "limit": 1,
+     "at": 5.297430936869049e-9
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "JFET source follower",
+   "card": ".op",
+   "signal": "v(s)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 8.02e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "JFET source follower",
+   "card": ".op",
+   "signal": "i(vdd)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000417,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "JFET source follower",
+   "card": ".ac dec 20 10 10meg",
+   "signal": "v(out)",
+   "kind": "ac",
+   "points": 121,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 4.5e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 10
+    },
+    {
+     "what": "phase",
+     "worst": 0.000018,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 10
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "JFET source follower",
+   "card": ".tran 5u 3m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 609,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00348,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0012502681657888702
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Active filter on a subcircuit",
+   "card": ".ac dec 30 10 1meg",
+   "signal": "v(out)",
+   "kind": "ac",
+   "points": 151,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 5.86e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 27.12272579332028
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000274,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 999.9999999999998
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Active filter on a subcircuit",
+   "card": ".tran 5u 4m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 927,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000775,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.001615077887799294
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".dc VB 0.3 0.9 0.01",
+   "signal": "i(vc)",
+   "kind": "dc",
+   "points": 61,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.87e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.6300000000000003
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".dc VB 0.3 0.9 0.01",
+   "signal": "i(vb)",
+   "kind": "dc",
+   "points": 61,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 3.57e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.6300000000000003
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".dc VC 0 5 0.1 VB 0.6 0.8 0.05",
+   "signal": "i(vc)",
+   "kind": "dc",
+   "points": 255,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000057,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.4
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".op",
+   "signal": "v(c2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000644,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".op",
+   "signal": "v(b2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 2.91e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".op",
+   "signal": "i(vcc)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000556,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Transistor, the fuller model",
+   "card": ".ac dec 20 100 1g",
+   "signal": "v(c2)",
+   "kind": "ac",
+   "points": 141,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 5.76e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 100
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000325,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 281.8382931264452
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".dc VG 0 5 0.05",
+   "signal": "v(d)",
+   "kind": "dc",
+   "points": 101,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.000027,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.4000000000000006
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".dc VG 0 5 0.05",
+   "signal": "v(s)",
+   "kind": "dc",
+   "points": 101,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000324,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.4000000000000006
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".op",
+   "signal": "v(d)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000113,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".op",
+   "signal": "v(s)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 6.28e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".op",
+   "signal": "i(vdd)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000162,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".ac dec 20 1k 10g",
+   "signal": "v(d)",
+   "kind": "ac",
+   "points": 141,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 1.34e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 19952.623149688756
+    },
+    {
+     "what": "phase",
+     "worst": 5.25e-7,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 141253754.4622743
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "MOSFET with its bulk biased",
+   "card": ".ac dec 20 1k 10g",
+   "signal": "v(s)",
+   "kind": "ac",
+   "points": 141,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 8.42e-9,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 199526231.49688634
+    },
+    {
+     "what": "phase",
+     "worst": 2.38e-8,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 6309573444.801864
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(d)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 2.55e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(b)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 4.58e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(c)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.000038,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(m)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 1.64e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(n)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 9.14e-7,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(js)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 8.29e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(c2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000701,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".op",
+   "signal": "v(b2)",
+   "kind": "op",
+   "points": 1,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 2.97e-8,
+     "unit": "%",
+     "limit": 0.01
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(d)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000234,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 2.700000000000001
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(c)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.000038,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 4.999999999999998
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(m)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000516,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 3.3000000000000016
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(n)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 9.14e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 4.999999999999998
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(js)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 8.34e-8,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 2.800000000000001
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".dc V1 0 5 0.1",
+   "signal": "v(c2)",
+   "kind": "dc",
+   "points": 51,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000611,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 3.3000000000000016
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(d)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 1.46e-8,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 199526231.4968884
+    },
+    {
+     "what": "phase",
+     "worst": 1.86e-8,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 1000000000.0000025
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(c)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 0.00000315,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 1000
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000703,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 100000.00000000007
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(m)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 4.9e-8,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 19952.623149688803
+    },
+    {
+     "what": "phase",
+     "worst": 1e-7,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 1000000000.0000025
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(n)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 1.51e-7,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 2511.8864315095802
+    },
+    {
+     "what": "phase",
+     "worst": 5.54e-7,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 794328234.7242835
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(js)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 2.79e-8,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 1000000000.0000025
+    },
+    {
+     "what": "phase",
+     "worst": 8.15e-8,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 158489319.2461117
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "At 85 degrees",
+   "card": ".ac dec 10 1k 1g",
+   "signal": "v(c2)",
+   "kind": "ac",
+   "points": 61,
+   "measures": [
+    {
+     "what": "gain",
+     "worst": 0.00000523,
+     "unit": "dB",
+     "limit": 0.01,
+     "at": 1000
+    },
+    {
+     "what": "phase",
+     "worst": 0.00000511,
+     "unit": "°",
+     "limit": 0.1,
+     "at": 316227.76601683826
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".dc V1 -2 2 0.05",
+   "signal": "v(m)",
+   "kind": "dc",
+   "points": 81,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 1.11e-13,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 1.7000000000000022
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".dc V1 -2 2 0.05",
+   "signal": "v(l)",
+   "kind": "dc",
+   "points": 81,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 1.32e-13,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 0.15000000000000122
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".dc V1 -2 2 0.05",
+   "signal": "v(s)",
+   "kind": "dc",
+   "points": 81,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 1e-7,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 2.000000000000002
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".tran 2u 2m",
+   "signal": "v(m)",
+   "kind": "tran",
+   "points": 1008,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.01,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0002505599999999995
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".tran 2u 2m",
+   "signal": "v(l)",
+   "kind": "tran",
+   "points": 1008,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000993,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0002505599999999995
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Behavioural sources",
+   "card": ".tran 2u 2m",
+   "signal": "v(s)",
+   "kind": "tran",
+   "points": 1008,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00271,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0007505600000000053
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Switched inductor",
+   "card": ".tran 50n 1.5m",
+   "signal": "v(out)",
+   "kind": "tran",
+   "points": 75013,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.127,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.0003791524006395213
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Astable multivibrator",
+   "card": ".tran 2u 12m",
+   "signal": "v(c1)",
+   "kind": "osc",
+   "points": 7166,
+   "measures": [
+    {
+     "what": "frequency",
+     "worst": 0.000153,
+     "unit": "%",
+     "limit": 0.5
+    },
+    {
+     "what": "swing",
+     "worst": 0.192,
+     "unit": "%",
+     "limit": 1
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Colpitts oscillator",
+   "card": ".tran 20n 600u",
+   "signal": "v(c)",
+   "kind": "osc",
+   "points": 39200,
+   "measures": [
+    {
+     "what": "frequency",
+     "worst": 0.0512,
+     "unit": "%",
+     "limit": 0.5
+    },
+    {
+     "what": "swing",
+     "worst": 0.0831,
+     "unit": "%",
+     "limit": 1
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "CMOS ring oscillator",
+   "card": ".tran 20p 60n",
+   "signal": "v(a)",
+   "kind": "osc",
+   "points": 2305,
+   "measures": [
+    {
+     "what": "frequency",
+     "worst": 0.0435,
+     "unit": "%",
+     "limit": 0.5
+    },
+    {
+     "what": "swing",
+     "worst": 0.0187,
+     "unit": "%",
+     "limit": 1
+    }
+   ],
+   "ok": true
+  }
+ ],
+ "failed": []
+}

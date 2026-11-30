@@ -1,0 +1,1260 @@
+{
+ "build": "26.217",
+ "date": "2026-11-30",
+ "designs": [
+  {
+   "name": "Demo",
+   "what": "the demo project: three sheets and a two-layer board"
+  },
+  {
+   "name": "Showcase",
+   "what": "the showcase project: four sheets and a routed six-layer board"
+  },
+  {
+   "name": "Measuring board",
+   "what": "the measuring board of about 1,000 objects"
+  }
+ ],
+ "trips": [
+  {
+   "design": "Demo",
+   "trip": "Its own files, read and written anew",
+   "rows": [
+    {
+     "kind": "component",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "rectangle",
+     "before": 5,
+     "after": 5,
+     "same": 5,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "pin",
+     "before": 52,
+     "after": 52,
+     "same": 52,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "designator",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "parameter",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "line",
+     "before": 10,
+     "after": 10,
+     "same": 10,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "wire",
+     "before": 44,
+     "after": 44,
+     "same": 44,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "junction",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "power port",
+     "before": 36,
+     "after": 36,
+     "same": 36,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "net label",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "label",
+     "before": 42,
+     "after": 42,
+     "same": 42,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "port",
+     "before": 19,
+     "after": 19,
+     "same": 19,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "sheet symbol",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "sheet name",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "file name",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "sheet entry",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "no erc",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "text frame",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Components",
+     "before": 4,
+     "after": 4,
+     "same": 4,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Nets",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Regions",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Tracks",
+     "before": 33,
+     "after": 33,
+     "same": 33,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Arcs",
+     "before": 2,
+     "after": 2,
+     "same": 2,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Vias",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pads",
+     "before": 10,
+     "after": 10,
+     "same": 10,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Fills",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Texts",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "3D bodies",
+     "before": 14,
+     "after": 14,
+     "same": 14,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pours",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Rules",
+     "before": 16,
+     "after": 16,
+     "same": 16,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board shape",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "files that come out byte for byte the same when written a second time: 4 of 4"
+   ]
+  },
+  {
+   "design": "Demo",
+   "trip": "KiCad's files, read and written back",
+   "rows": [
+    {
+     "kind": "Board: footprint",
+     "before": 4,
+     "after": 4,
+     "same": 4,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: pad",
+     "before": 10,
+     "after": 10,
+     "same": 10,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp graphic",
+     "before": 17,
+     "after": 17,
+     "same": 17,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp field",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: track",
+     "before": 17,
+     "after": 17,
+     "same": 17,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: arc",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: via",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: zone",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: title",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: graphic",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: sheet",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: symbol",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: power",
+     "before": 34,
+     "after": 34,
+     "same": 34,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: wire",
+     "before": 51,
+     "after": 51,
+     "same": 51,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: junction",
+     "before": 9,
+     "after": 9,
+     "same": 9,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: label",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: text",
+     "before": 42,
+     "after": 42,
+     "same": 42,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: global_label",
+     "before": 2,
+     "after": 2,
+     "same": 2,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: hierarchical_label",
+     "before": 19,
+     "after": 19,
+     "same": 19,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: text_box",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Symbols in the schematics",
+     "before": 33,
+     "after": 33,
+     "same": 33,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Project settings",
+     "before": 21,
+     "after": 21,
+     "same": 21,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "net names kept: 3 of 3",
+    "KiCad's own identifiers (uuids) kept: 299 of 299",
+    "the board comes back where it was on its page"
+   ]
+  },
+  {
+   "design": "Showcase",
+   "trip": "Its own files, read and written anew",
+   "rows": [
+    {
+     "kind": "label",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "component",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "rectangle",
+     "before": 54,
+     "after": 54,
+     "same": 54,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "pin",
+     "before": 600,
+     "after": 600,
+     "same": 600,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "wire",
+     "before": 544,
+     "after": 544,
+     "same": 544,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "net label",
+     "before": 299,
+     "after": 299,
+     "same": 299,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "power port",
+     "before": 245,
+     "after": 245,
+     "same": 245,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "designator",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "parameter",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "no erc",
+     "before": 50,
+     "after": 50,
+     "same": 50,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "line",
+     "before": 281,
+     "after": 281,
+     "same": 281,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "polygon",
+     "before": 11,
+     "after": 11,
+     "same": 11,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "arc",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "ellipse",
+     "before": 16,
+     "after": 16,
+     "same": 16,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Components",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Nets",
+     "before": 139,
+     "after": 139,
+     "same": 139,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Tracks",
+     "before": 1161,
+     "after": 1161,
+     "same": 1161,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Arcs",
+     "before": 119,
+     "after": 119,
+     "same": 119,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Vias",
+     "before": 358,
+     "after": 358,
+     "same": 358,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pads",
+     "before": 603,
+     "after": 603,
+     "same": 603,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Texts",
+     "before": 318,
+     "after": 318,
+     "same": 318,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "3D bodies",
+     "before": 543,
+     "after": 543,
+     "same": 543,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pours",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Rules",
+     "before": 18,
+     "after": 18,
+     "same": 18,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board shape",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "files that come out byte for byte the same when written a second time: 5 of 5"
+   ]
+  },
+  {
+   "design": "Showcase",
+   "trip": "KiCad's files, read and written back",
+   "rows": [
+    {
+     "kind": "Board: footprint",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: pad",
+     "before": 603,
+     "after": 603,
+     "same": 603,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp graphic",
+     "before": 229,
+     "after": 229,
+     "same": 229,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp field",
+     "before": 260,
+     "after": 260,
+     "same": 260,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: track",
+     "before": 1043,
+     "after": 1043,
+     "same": 1043,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: arc",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: via",
+     "before": 358,
+     "after": 358,
+     "same": 358,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: zone",
+     "before": 3,
+     "after": 3,
+     "same": 3,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: title",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: graphic",
+     "before": 66,
+     "after": 66,
+     "same": 66,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: sheet",
+     "before": 4,
+     "after": 4,
+     "same": 4,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: symbol",
+     "before": 130,
+     "after": 130,
+     "same": 130,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: power",
+     "before": 245,
+     "after": 245,
+     "same": 245,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: wire",
+     "before": 544,
+     "after": 544,
+     "same": 544,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: no_connect",
+     "before": 50,
+     "after": 50,
+     "same": 50,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: global_label",
+     "before": 299,
+     "after": 299,
+     "same": 299,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Schematic: text",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Symbols in the schematics",
+     "before": 38,
+     "after": 38,
+     "same": 38,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Project settings",
+     "before": 23,
+     "after": 23,
+     "same": 23,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "net names kept: 139 of 139",
+    "KiCad's own identifiers (uuids) kept: 4,620 of 4,620",
+    "the board comes back where it was on its page"
+   ]
+  },
+  {
+   "design": "Measuring board",
+   "trip": "Its own files, read and written anew",
+   "rows": [
+    {
+     "kind": "Components",
+     "before": 72,
+     "after": 72,
+     "same": 72,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Nets",
+     "before": 66,
+     "after": 66,
+     "same": 66,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Tracks",
+     "before": 240,
+     "after": 240,
+     "same": 240,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Arcs",
+     "before": 72,
+     "after": 72,
+     "same": 72,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Vias",
+     "before": 32,
+     "after": 32,
+     "same": 32,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pads",
+     "before": 192,
+     "after": 192,
+     "same": 192,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Texts",
+     "before": 144,
+     "after": 144,
+     "same": 144,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "3D bodies",
+     "before": 264,
+     "after": 264,
+     "same": 264,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Pours",
+     "before": 2,
+     "after": 2,
+     "same": 2,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Rules",
+     "before": 17,
+     "after": 17,
+     "same": 17,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board shape",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "files that come out byte for byte the same when written a second time: 1 of 1"
+   ]
+  },
+  {
+   "design": "Measuring board",
+   "trip": "KiCad's files, read and written back",
+   "rows": [
+    {
+     "kind": "Board: footprint",
+     "before": 72,
+     "after": 72,
+     "same": 72,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: pad",
+     "before": 192,
+     "after": 192,
+     "same": 192,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp graphic",
+     "before": 88,
+     "after": 88,
+     "same": 88,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: fp field",
+     "before": 144,
+     "after": 144,
+     "same": 144,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: track",
+     "before": 224,
+     "after": 224,
+     "same": 224,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: via",
+     "before": 32,
+     "after": 32,
+     "same": 32,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: zone",
+     "before": 2,
+     "after": 2,
+     "same": 2,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: title",
+     "before": 1,
+     "after": 1,
+     "same": 1,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Board: graphic",
+     "before": 8,
+     "after": 8,
+     "same": 8,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    },
+    {
+     "kind": "Project settings",
+     "before": 21,
+     "after": 21,
+     "same": 21,
+     "changed": 0,
+     "lost": 0,
+     "added": 0,
+     "examples": []
+    }
+   ],
+   "notes": [
+    "net names kept: 66 of 66",
+    "KiCad's own identifiers (uuids) kept: 978 of 978",
+    "the board comes back where it was on its page"
+   ]
+  }
+ ]
+}

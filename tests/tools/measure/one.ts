@@ -7,5 +7,5 @@
 import { measure } from './speed';
 
 const size = Number(process.argv[2]);
-const result = measure(size, (s) => process.stderr.write(`${s}\n`));
+const result = await measure(size, (s) => process.stderr.write(`${s}\n`));
 process.stdout.write(`${JSON.stringify(result)}\n`);

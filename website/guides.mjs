@@ -253,7 +253,7 @@ const kicad = converter({
   lead: 'Konium Designer converts both ways. It writes an Altium Designer project as KiCad 8 files, and it reads KiCad 6 and later projects and saves them as .PrjPcb, .SchDoc and .PcbDoc files.',
   add: 'Click Add Folder... and choose the KiCad project\'s folder, so that its sheets come with it.',
   imports: [['KiCad Design Files and Libraries', 'KiCad 6 and later: projects with their schematics and board, symbol libraries, footprint libraries (.pretty folders).', '.kicad_pro, .kicad_sch, .kicad_pcb, .kicad_sym, .kicad_mod']],
-  exports: [['KiCad Project', 'KiCad 8 files (KiCad 8 and later open them): the project with its net classes and design rules, the schematics, the board, symbol libraries of the symbols placed and of each schematic library, a footprint library (.pretty) of the board\'s and the PCB libraries\' footprints, the library tables and the 3D models the board uses. Harnesses, directives, images, extruded 3D bodies and dimensions are left out.']],
+  exports: [['KiCad Project', 'KiCad 8 files (KiCad 8 and later open them): the project with its net classes and design rules, the schematics, the board, symbol libraries of the symbols placed and of each schematic library, a footprint library (.pretty) of the board\'s and the PCB libraries\' footprints, the library tables and the 3D models the board uses. Harnesses, directives, images, extruded 3D bodies and dimensions are left out. A board that was read from KiCad goes back on the page it had, where it was on it; a board made here is centred on a page that fits it.']],
   more: ['A KiCad project file opened on its own opens the wizard, so that you can add its folder.'],
   related: ['open-pcbdoc', 'eagle-to-altium', 'easyeda-to-altium'],
 });

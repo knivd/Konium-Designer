@@ -28,6 +28,8 @@ export const PAGES = [
   { path: 'whats-new/index.html', nav: "What's New" },
   { path: 'faq/index.html', nav: 'FAQ' },
   { path: 'support/index.html', nav: 'Support' },
+  // The measurements: in the sitemap and the footer, and linked from where they are spoken of
+  { path: 'measured/index.html' },
   // The guides: in the sitemap and the footer, not in the header
   { path: 'guides/index.html' },
   ...GUIDES.map((g) => ({ path: `guides/${g.slug}/index.html` })),
@@ -50,6 +52,9 @@ export const SOURCES = {
   kicadPcb: 'https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html',
   easyedaImport: 'https://prodocs.easyeda.com/en/import-export/import-altium-designer/',
   easyedaExport: 'https://prodocs.easyeda.com/en/import-export/export-altium-designer/',
+  // The reference the simulator is measured against, and the package that carries it (named in that package's own description)
+  ngspice: 'https://ngspice.sourceforge.io/',
+  ngspiceWasm: 'https://github.com/eelab-dev/EEcircuit-engine',
 };
 export const CHECKED = 'November 2026';
 const out = (url, text) => `<a href="${url}" rel="noopener">${text}</a>`;
@@ -155,7 +160,7 @@ ${body}
   <footer class="foot">
     <div class="wrap foot-row">
       <p>Konium Designer is free and made independently. Altium Designer is a trademark of Altium Ltd; Konium Designer is not affiliated with it. KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace are their owners' trademarks.</p>
-      <p><a href="${rel}download/">Install or download</a> <a href="${rel}whats-new/">What's New</a> <a href="${rel}guides/">Guides</a> <a href="${rel}support/">Contact</a> <a href="${rel}app/">Run it in a browser tab</a> <a href="${rel}llms.txt">llms.txt</a></p>
+      <p><a href="${rel}download/">Install or download</a> <a href="${rel}whats-new/">What's New</a> <a href="${rel}measured/">Measured</a> <a href="${rel}guides/">Guides</a> <a href="${rel}support/">Contact</a> <a href="${rel}app/">Run it in a browser tab</a> <a href="${rel}llms.txt">llms.txt</a></p>
     </div>
   </footer>
   <script>
@@ -266,6 +271,7 @@ function home(d) {
               <li>Multi-board and harness design, requirements, diagrams, version control and scripting.</li>
               <li>Import and export for KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace, and Specctra files for Freerouting.</li>
               <li>A User Guide with pictures. F1 opens it at the section for what you are doing.</li>
+              <li><a href="measured/">Measured</a>: its speed on large boards, its round trips and its simulator beside ngspice, in numbers anybody can make again.</li>
             </ul>
             <p><a href="features/">All the features</a> <span class="sep">or</span> <a href="formats/">the file formats</a></p>
           </div>
@@ -328,7 +334,7 @@ export const FEATURES = [
     p: ['ActiveBOM documents with part choices for each line: from the parts\' parameters, by hand, or searched for in a public copy of JLCPCB\'s parts list or at Digi-Key and Mouser. Stock and price breaks where given, the cost for a production quantity, BOM checks and JLCPCB\'s assembly BOM.'] },
   { id: 'simulation', h: 'Simulation and signal integrity', img: 'whats-new/26.184-live.webp', alt: 'A 555 timer flashing an LED in Live Simulation: the wires coloured by voltage with dots moving along them, the LED lit, test points reading out on the sheet, the palette of parts as their symbols on the right, and the scope drawing the output and the timing capacitor along the bottom.',
     p: ['Live Simulation runs the schematic as a circuit while you draw it: the wires take the colour of their voltage, dots move with the current, monitors read out the voltage and current at any point you click, switches are thrown with a click, values are turned with a slider, and scopes side by side draw what you choose against time, as a spectrum or as the circuit\'s frequency response. A palette of 77 parts and sources, shown as their symbols and each set by a few plain values (a diode\'s forward voltage, a transistor\'s beta, a source\'s amplitude, offset and frequency), is there to sketch with, by mouse or by single keys; voltmeters, ammeters, lamps, LEDs and a seven-segment display read out on the sheet, and a speaker is played through the computer\'s sound; and 55 example circuits, from Ohm\'s law to a counter on a display and a 555 timer playing a tone, open ready to run. A part worked beyond its rating is ringed on the sheet, Solve for a value finds the value of a part that gives a reading you ask for, and a selection of a real design runs as a sketch of its own with its supplies given by their names.',
-      'The full analyses are SPICE in the browser, on the same simulator: operating point, transient with Fourier, DC sweep, AC and transfer function analyses of the schematic, with the waveforms in SimView.',
+      'The full analyses are SPICE in the browser, on the same simulator: operating point, transient with Fourier, DC sweep, AC and transfer function analyses of the schematic, with the waveforms in SimView. Its answers are measured against ngspice, analysis by analysis: the numbers are on the Measured page.',
       'Signal integrity screens every net for overshoot, undershoot, flight time and slope from the board\'s copper and layer stack, suggests terminations and tries them, and draws reflections and crosstalk as waveforms.'] },
   { id: 'analysis', h: 'Power, thermal and EMC analysis', img: 'whats-new/26.177-thermal.webp', alt: 'The demo board with the Thermal Analysis panel beside it: the board coloured by temperature, red at the regulator through yellow to blue-green at the far end, a read-out of the temperature beside the cursor, and the hottest place and the part\'s junction temperature under Results.',
     p: ['Power analysis works out a supply net at direct current from the board\'s copper: the voltage each load is left with, the current in every track, copper area and via, tracks and vias against IPC-2221, and the copper coloured by voltage drop or current density. Thermal analysis gives the temperature the board settles at from what each part dissipates, with junction temperatures and the warm-up over time.',
@@ -406,7 +412,7 @@ function formats(d) {
   const body = `
     <section class="page-head"><div class="wrap narrow">
       <h1>Formats and round trips</h1>
-      <p class="lead">Konium Designer works in Altium Designer's file formats. Designs from other tools come in through File › Import Wizard as projects in those formats, and go out through File › Export Wizard.</p>
+      <p class="lead">Konium Designer works in Altium Designer's file formats. Designs from other tools come in through File › Import Wizard as projects in those formats, and go out through File › Export Wizard. What comes back from a round trip is <a href="../measured/#round-trips">measured</a>.</p>
     </div></section>
 
     <section><div class="wrap narrow">
@@ -560,7 +566,7 @@ export const FAQ = [
   // The three that are asked with an edge: answered with one. The rest of the page only informs.
   { id: 'ai-slop', blunt: true, q: 'Is this "AI slop"?',
     a: ['<strong>Yes, AI wrote this code.</strong> If that alone settles your opinion, stop reading here: nothing below will change a mind made up before the evidence. An opinion formed before trying something is not a review, it is a reflex.',
-      `For everyone else, the evidence. An electronics engineer directs the work and decides what ships; the AI writes the code. Every build has to pass more than 1,800 automated tests and more than 800 checks made in a real browser before it goes out. ${out(SOURCE, 'The source is public')}, tests included, so none of this has to be taken on trust. Bug reports are read every day, and their fixes go into the next builds.`,
+      `For everyone else, the evidence. An electronics engineer directs the work and decides what ships; the AI writes the code. Every build has to pass more than 2,000 automated tests and more than 800 checks made in a real browser before it goes out. What it does is <a href="../measured/">measured and published</a>: its speed on boards of up to 200,000 objects, what comes back from a round trip, and its simulator's answers beside ngspice's. ${out(SOURCE, 'The source is public')}, tests and measuring included, so none of this has to be taken on trust. Bug reports are read every day, and their fixes go into the next builds.`,
       'Try it, break it, <a href="../support/">report it</a>.'] },
   { id: 'kicad', blunt: true, q: "What does it do that KiCad doesn't?",
     a: [`It works on Altium Designer's files as they are. It opens a .PrjPcb with its .SchDoc and .PcbDoc files, you edit them with the menus and keys you already know, and it saves them back as the same files. KiCad ${out(SOURCES.kicadProject, 'imports an Altium Designer project')} into its own format, and the ${out(SOURCES.kicadPcb, "outputs its PCB editor's manual lists")} are fabrication and exchange files (Gerber, drill, IPC-2581, ODB++, STEP and the like), with no Altium Designer format among them. If the people you work with send .PcbDoc and expect .PcbDoc back, that is the whole difference.`,
@@ -687,6 +693,168 @@ function support(d) {
 /* ─── Guides ───────────────────────────────────────────────────────────────────────── */
 
 /** A guide's text as HTML: escaped, its [label](path) links made (path from the site's root). */
+/* ─── Measured ─────────────────────────────────────────────────────────────────────── */
+
+const count = (v) => v.toLocaleString('en-GB');
+/** A step's time as it is read: milliseconds under a second, seconds from there. */
+export const spell = (v) => (v >= 10_000 ? `${(v / 1000).toFixed(1)} s` : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${v < 100 ? v.toFixed(1) : Math.round(v)} ms`);
+/** A day as it is read (30 November 2026), from the day as it is kept (2026-11-30). */
+export const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** A difference as it is read: two figures, and nothing under a millionth told apart from nothing. */
+export const slight = (v) => (!Number.isFinite(v) ? 'no answer' : v < 1e-6 ? 'under 0.000001' : v >= 0.001 ? String(Number(v.toPrecision(2))) : v.toFixed(7).replace(/0+$/, ''));
+const STEP_NAMES = [['open', 'Open'], ['redraw', 'Redraw'], ['drc', 'Design rule check'], ['pours', 'Pours'], ['model3d', '3D model'], ['gerber', 'Gerber'], ['save', 'Save']];
+const SIM_KINDS = [['op', 'value', 'Operating point'], ['dc', 'value', 'DC sweep'], ['ac', 'gain', 'AC, gain'], ['ac', 'phase', 'AC, phase'], ['tran', 'value', 'Transient'], ['osc', 'frequency', 'Oscillators, frequency'], ['osc', 'swing', 'Oscillators, swing']];
+const unit = (u) => (u === '%' ? '%' : u === 'dB' ? 'dB' : 'degrees');
+
+/**
+ * The measurements (docs/measurements, made by npm run measure), as a page. Every number is read
+ * from d.measured: the page says nothing the kept files do not.
+ */
+function measured(d) {
+  const m = d.measured;
+  if (!m) throw new Error('the measurements are not given (docs/measurements)');
+  const rel = '../';
+  const now = m.speed.builds[m.speed.builds.length - 1], first = m.speed.builds[0];
+  const done = now.boards.filter((b) => !b.failed);
+  const speedRows = done.map((b) => `          <tr><th scope="row">${count(b.objects)}</th><td>${b.heap ? `${count(b.heap)} MB` : ''}</td>${STEP_NAMES.map(([k]) => `<td>${spell(b.ms[k])}</td>`).join('')}</tr>`).join('\n');
+  // Beside the first build measured, where that is another build: what the work on speed came to
+  const then = first !== now ? done.filter((b) => b.size >= 10_000).map((b) => {
+    const o = first.boards.find((x) => x.size === b.size);
+    if (!o) return '';
+    const was = (k) => (o.failed ? esc(o.failed) : spell(o.ms[k]));
+    return `          <tr><th scope="row">${count(b.objects)}</th><td>${was('open')}</td><td>${spell(b.ms.open)}</td><td>${o.failed ? 'no number' : was('drc')}</td><td>${spell(b.ms.drc)}</td><td>${o.failed ? 'no number' : was('gerber')}</td><td>${spell(b.ms.gerber)}</td></tr>`;
+  }).filter(Boolean).join('\n') : '';
+  const sum = (rows) => rows.reduce((t, r) => ({ before: t.before + r.before, same: t.same + r.same, changed: t.changed + r.changed, lost: t.lost + r.lost, added: t.added + r.added }), { before: 0, same: 0, changed: 0, lost: 0, added: 0 });
+  const tripTable = (trip) => `      <h3>${esc(trip)}</h3>
+      <div class="table-wrap"><table class="num">
+        <thead><tr><th scope="col">Design</th><th scope="col">Objects</th><th scope="col">The same</th><th scope="col">Changed</th><th scope="col">Lost</th><th scope="col">Added</th><th scope="col" class="words">Also</th></tr></thead>
+        <tbody>
+${m.trips.trips.filter((t) => t.trip === trip).map((t) => { const s = sum(t.rows); return `          <tr><th scope="row">${esc(t.design)}</th><td>${count(s.before)}</td><td>${count(s.same)}</td><td>${count(s.changed)}</td><td>${count(s.lost)}</td><td>${count(s.added)}</td><td class="words">${esc(t.notes.join('; '))}</td></tr>`; }).join('\n')}
+        </tbody>
+      </table></div>`;
+  const sim = m.sim;
+  const runs = [];
+  for (const s of sim.scores) { let r = runs.find((x) => x.circuit === s.circuit && x.card === s.card); if (!r) runs.push(r = { circuit: s.circuit, card: s.card, signals: 0, points: 0, ok: true, of: [] }); r.signals++; r.points += s.points; r.ok = r.ok && s.ok; r.of.push(s); }
+  const worstOf = (of) => [...new Set(of.flatMap((s) => s.measures.map((q) => q.what)))].map((k) => { const qs = of.flatMap((s) => s.measures.filter((q) => q.what === k)); return `${k === 'value' ? '' : `${k} `}${slight(Math.max(...qs.map((q) => q.worst)))} ${unit(qs[0].unit)}`; }).join(', ');
+  const worst = SIM_KINDS.flatMap(([kind, what, name]) => {
+    const all = sim.scores.filter((s) => s.kind === kind).flatMap((s) => s.measures.filter((q) => q.what === what).map((q) => ({ q, s })));
+    if (!all.length) return [];
+    const w = all.reduce((a, b) => (b.q.worst > a.q.worst ? b : a));
+    return [`          <tr><th scope="row">${name}</th><td>${slight(w.q.worst)} ${unit(w.q.unit)}</td><td>${w.q.limit} ${unit(w.q.unit)}</td><td class="words">${esc(w.s.circuit)}</td></tr>`];
+  }).join('\n');
+  const within = runs.filter((r) => r.ok).length, whole = within === runs.length && !sim.failed.length;
+  const points = sim.scores.reduce((t, s) => t + s.points, 0);
+  const tight = sim.referenceOptions.replace(/^\.options\s+/, '');
+  const body = `
+    <section class="page-head"><div class="wrap narrow">
+      <h1>Measured</h1>
+      <p class="lead">How long Konium Designer takes on large boards, what comes back when a design goes through a file format, and how its SPICE simulator's answers stand beside ngspice's. Every number on this page is made by one command from the published source, and the page is written from what that command keeps: nothing here is typed in by hand.</p>
+      <nav class="toc" aria-label="On this page"><a href="#speed">Speed</a><a href="#round-trips">Round trips</a><a href="#simulator">The simulator</a><a href="#again">Make the numbers again</a></nav>
+    </div></section>
+
+    <section id="speed"><div class="wrap narrow">
+      <h2>Speed on large boards</h2>
+      <p>Boards made by rule for measuring, from about ${count(Math.min(...done.map((b) => b.size)))} to about ${count(Math.max(...done.map((b) => b.size)))} objects, each heavy step timed by itself. Build ${esc(now.build)}, measured on ${day(now.date)} on a machine with ${now.machine.cores} cores (${esc(now.machine.cpu)}).</p>
+      <div class="table-wrap"><table class="num">
+        <thead><tr><th scope="col">Objects</th><th scope="col">Memory</th>${STEP_NAMES.map(([, h]) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+        <tbody>
+${speedRows}
+        </tbody>
+      </table></div>
+${then ? `      <p>The same boards in build ${esc(first.build)}${first.machine.cpu === now.machine.cpu && first.machine.cores === now.machine.cores ? ', on the same machine' : `, measured on ${esc(first.machine.cpu)}`}, before the work this measuring led to:</p>
+      <div class="table-wrap"><table class="num">
+        <thead>
+          <tr><th scope="col" rowspan="2">Objects</th><th scope="colgroup" colspan="2">Open</th><th scope="colgroup" colspan="2">Design rule check</th><th scope="colgroup" colspan="2">Gerber</th></tr>
+          <tr>${[0, 1, 2].map(() => `<th scope="col">${esc(first.build)}</th><th scope="col">${esc(now.build)}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+${then}
+        </tbody>
+      </table></div>
+` : ''}      <h3>How the numbers are made</h3>
+      <ul class="ticks">
+        <li>A board is rows of one cell: an eight-lead part with a chip part on each lead, every lead routed, the far ends joined to ground through vias and to the supply, a ground pour over the bottom side and a supply pour over the top. Every board passes its own design rule check. An object is a pad, a track segment, a via, a line or an arc of a part's outline, or a text; poured copper is not counted.</li>
+        <li>Open is the file read and the board made ready to draw. Redraw is the picture made again after an edit. Design rule check is every rule over the whole board. Pours is every polygon poured again. Gerber is every layer written. Each is timed as computation alone, the best of up to five runs.</li>
+        <li>Memory is what the open board takes: its objects, its nets and its picture.</li>
+        <li>Each board is measured in a process of its own with 4 GB of memory, about what a browser gives a page.</li>
+      </ul>
+      <h3>What is not measured</h3>
+      <ul class="ticks">
+        <li>Drawing on the screen: a frame's time on a graphics card. The picture's making is measured, its painting is not.</li>
+        <li>Browsers. The steps run as computation in Node, on the JavaScript engine Chrome has; a browser adds its own work, and other browsers have other engines.</li>
+        <li>Designs as people draw them. The measuring boards are regular, and a design of the same size can be faster or slower in a step.</li>
+        <li>The schematic editor, the simulators and the routers.</li>
+      </ul>
+    </div></section>
+
+    <section id="round-trips" class="band"><div class="wrap narrow">
+      <h2>Round trips, object by object</h2>
+      <p>A design taken through a file format and back, and what comes back set beside what went in. Measured with build ${esc(m.trips.build)} on ${day(m.trips.date)}. The designs are Konium Designer's own, made by its own tools: ${m.trips.designs.map((x) => esc(x.what)).join('; ')}.</p>
+${[...new Set(m.trips.trips.map((t) => t.trip))].map(tripTable).join('\n')}
+      <h3>How the numbers are made</h3>
+      <ul class="ticks">
+        <li>Its own files: each .SchDoc and .PcbDoc is read, every part of it is written anew from what was read, and the result is read again. The two readings are compared: on a board its components, pads, tracks, arcs, vias, fills, texts, regions, 3D bodies, pours, nets, rules and shape; on a sheet every record with its place, its geometry, its text and its electrical settings. Lengths are compared to a micrometre.</li>
+        <li>KiCad's files: the design as a KiCad project is read by the program and written back as a KiCad project, and the two projects are compared file with file: the board's footprints, pads, tracks, vias, zones and graphics, the schematics' symbols, wires, junctions, labels and sheets, the symbols kept in them, and every value of the project's settings. The KiCad projects are ones Konium Designer wrote from the designs above.</li>
+      </ul>
+      <h3>What is not measured</h3>
+      <ul class="ticks">
+        <li>Files written by KiCad itself or by Altium Designer. Those are other people's designs, and none is this project's to publish. A file from another program holds kinds of things Konium Designer's own writing does not, so these numbers say nothing of such files.</li>
+        <li>Whether KiCad opens what is written. There is no KiCad on the measuring machine: what is compared is file with file.</li>
+        <li>A design of Konium Designer's own taken into KiCad's files and back into its own. That trip cannot come back whole and is known not to: a 3D body drawn in the program has no place in KiCad's files, which link model files; the board's outline comes back as lines on a mechanical layer beside the board's shape; sheets take KiCad's paper and their objects move with it; and the net labels of a design of flat sheets come back as power ports.</li>
+        <li>The other formats on the <a href="${rel}formats/">Formats</a> page.</li>
+      </ul>
+    </div></section>
+
+    <section id="simulator"><div class="wrap narrow">
+      <h2>The simulator, beside ngspice</h2>
+      <p>The SPICE simulator's answers set beside those of ${out(SOURCES.ngspice, 'ngspice')} (${esc(sim.reference.replace(/^ngspice-/, 'version '))}) for the same netlists, signal by signal. Measured with build ${esc(sim.build)} on ${day(sim.date)}: ${runs.length} analyses of ${sim.circuits.length} circuits, ${count(sim.scores.length)} signals, ${count(points)} points compared, ${whole ? 'every one within its limit' : `${within} analyses within their limits, ${runs.length - within} outside${sim.failed.length ? `, ${sim.failed.length} without an answer` : ''}`}.</p>
+      <div class="table-wrap"><table class="num">
+        <thead><tr><th scope="col">Analysis</th><th scope="col">Largest difference</th><th scope="col">Limit</th><th scope="col" class="words">In the circuit</th></tr></thead>
+        <tbody>
+${worst}
+        </tbody>
+      </table></div>
+      <h3>How the numbers are made</h3>
+      <ul class="ticks">
+        <li>The circuits are Konium Designer's own, written for this and small enough to read: between them they hold every kind of part the simulator takes (resistors, capacitors, inductors and coupled inductors, independent, controlled and behavioural sources, diodes, bipolar transistors, MOSFETs of level 1, JFETs, switches, subcircuits). The models are plain ones with their parameters written out in the netlist, so that both simulators work from the same numbers.</li>
+        <li>The reference is ngspice itself, compiled to WebAssembly (the ${out(SOURCES.ngspiceWasm, 'eecircuit-engine')} package), given the same netlist text. It is the yardstick, so it is run a thousand times tighter than it comes (<code>${esc(tight)}</code>): what is left between the two is then Konium Designer's own error. Konium Designer's simulator is run as it comes.</li>
+        <li>An operating point is compared as a part of each value; a DC sweep point by point as a part of the signal's largest value; an AC analysis in decibels and degrees at each frequency; a transient at the reference's own time points as a part of the signal's swing, a point counting as met when the reference's value lies within what the signal does one printing step either side of that moment. An oscillator starts by itself, so its frequency and its swing are compared and not its phase.</li>
+      </ul>
+      <h3>What is not measured</h3>
+      <ul class="ticks">
+        <li>Makers' models of real parts. None is this project's to publish, and they lean on model kinds beyond the plain ones here.</li>
+        <li>What the simulator does not take: MOSFET models above level 1 (a model of another level is taken as level 1, and the simulator says so), transmission lines and MESFETs.</li>
+        <li>The noise, pole-zero, transfer-function and Fourier analyses. They work from the same operating point and the same device values, but their answers are not set beside the reference's here.</li>
+        <li>Live Simulation as it runs. It works on this same simulator, stepping time as you watch: that stepping is not set beside the reference here.</li>
+        <li>Speed. The two simulators are not timed against each other.</li>
+      </ul>
+      <details class="more">
+        <summary>The ${sim.circuits.length} circuits, analysis by analysis</summary>
+        <div class="table-wrap"><table class="num">
+          <thead><tr><th scope="col">Circuit</th><th scope="col" class="left">Analysis</th><th scope="col">Signals</th><th scope="col">Points</th><th scope="col" class="words">Largest difference</th></tr></thead>
+          <tbody>
+${runs.map((r) => `            <tr><th scope="row">${esc(r.circuit)}</th><td class="left"><code>${esc(r.card)}</code></td><td>${r.signals}</td><td>${count(r.points)}</td><td class="words">${esc(worstOf(r.of))}${r.ok ? '' : ' <strong>(outside its limit)</strong>'}</td></tr>`).join('\n')}
+          </tbody>
+        </table></div>
+        <ul class="ticks">
+${sim.circuits.map((c) => `          <li><strong>${esc(c.name)}.</strong> ${esc(c.what)}.</li>`).join('\n')}
+        </ul>
+      </details>
+    </div></section>
+
+    <section id="again" class="band"><div class="wrap narrow">
+      <h2>Make the numbers again</h2>
+      <p>The measuring is part of ${out(SOURCE, 'the published source')}. With Node installed:</p>
+      <pre><code>git clone ${SOURCE}.git
+cd konium-designer
+npm ci
+npm run measure</code></pre>
+      <p>The command makes the boards and the designs, runs every step, and writes what it finds into ${out(`${SOURCE}/tree/main/docs/measurements`, 'docs/measurements')}, with the same numbers as a page to read. It ends with a status that says so when a step has become slower, a round trip changes or loses something, or the simulator is outside a limit, so that such a build is not released unnoticed. On another machine the times will be other times; the round trips and the simulator's differences should be the same.</p>
+    </div></section>
+`;
+  return layout({ page: PAGES.find((p) => p.path === 'measured/index.html'), depth: 1, body, title: 'Measured: speed, round trips and the simulator beside ngspice, in numbers | Konium Designer', description: `Konium Designer measured: boards of up to ${count(Math.max(...done.map((b) => b.size)))} objects timed step by step, round trips through its own and KiCad's files scored object by object, and its SPICE simulator set beside ngspice on ${sim.circuits.length} circuits. Made by one command from the published source.` });
+}
+
 const guideText = (t, rel) => esc(t).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, path) => `<a href="${rel}${path}">${label}</a>`);
 
 const guideBlock = (b, rel, d) => {
@@ -792,6 +960,7 @@ export function renderSite(d) {
     ['whats-new/index.html', whatsNew(d)],
     ['faq/index.html', faq(d)],
     ['support/index.html', support(d)],
+    ['measured/index.html', measured(d)],
     ['guides/index.html', guides()],
     ...GUIDES.map((g) => [guidePath(g), guide(g, d)]),
   ];

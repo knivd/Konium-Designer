@@ -517,6 +517,26 @@ function isAt(is: number, n: number, xti: number, eg: number, tK: number, tnomK:
   return is * Math.exp(((ratio - 1) * eg) / (n * vt) + (xti / n) * Math.log(ratio));
 }
 
+/*
+ * Junctions away from the temperature their model was measured at, as SPICE moves them: the built-in potential follows
+ * the silicon band gap, and the zero-bias capacitance follows the potential (and rises 0.04 per cent a degree by itself).
+ * At the model's own temperature nothing is moved, to the last digit. (Until 26.217 only the saturation currents and
+ * the thermal voltage followed the temperature; the rest was found by measuring against ngspice.)
+ */
+const REFTEMP = 300.15;
+const egSi = (tK: number) => 1.16 - (7.02e-4 * tK * tK) / (tK + 1108);
+const pbFact = (tK: number) => -2 * tK * (BOLTZ / CHARGE) * (1.5 * Math.log(tK / REFTEMP) + CHARGE * (-egSi(tK) / (2 * BOLTZ * tK) + 1.1150877 / (2 * BOLTZ * REFTEMP)));
+/** A junction's built-in potential at temperature. */
+function potentialAt(v: number, tK: number, tnomK: number): number {
+  return tK === tnomK ? v : (tK / REFTEMP) * ((v - pbFact(tnomK)) / (tnomK / REFTEMP)) + pbFact(tK);
+}
+/** The factor on a junction's zero-bias capacitance at temperature (m: its grading). */
+function capFactorAt(v: number, m: number, tK: number, tnomK: number): number {
+  if (tK === tnomK) return 1;
+  const pbo = (v - pbFact(tnomK)) / (tnomK / REFTEMP), vT = (tK / REFTEMP) * pbo + pbFact(tK);
+  return (1 + m * (4e-4 * (tK - REFTEMP) - (vT - pbo) / pbo)) / (1 + m * (4e-4 * (tnomK - REFTEMP) - (v - pbo) / pbo));
+}
+
 export class Diode implements Device {
   kind = 'D';
   a = -1; k = -1; ai = -1;
@@ -555,7 +575,8 @@ export class Diode implements Device {
     this.id = id; this.gd = gd;
     c.nonlinear(this.ai, this.k, id, [[this.ai, this.k, gd, vd]]);
     // Junction (depletion) and transit-time charge
-    const [qj, cj] = depletion(vd, P(m, 'cjo', P(m, 'cj0', 0)) * area, P(m, 'vj', 1), P(m, 'm', 0.5), P(m, 'fc', 0.5));
+    const vj0 = P(m, 'vj', 1), mj = P(m, 'm', 0.5), tnomK = c.tol.tnom + 273.15;
+    const [qj, cj] = depletion(vd, P(m, 'cjo', P(m, 'cj0', 0)) * area * capFactorAt(vj0, mj, c.tempK, tnomK), potentialAt(vj0, c.tempK, tnomK), mj, P(m, 'fc', 0.5));
     const tt = P(m, 'tt', 0);
     this.cd = cj + tt * gd;
     if (c.mode === 'tran') {
@@ -591,13 +612,16 @@ export class BJT implements Device {
   c = -1; b = -1; e = -1; sub = -1; ci = -1; bi = -1; ei = -1;
   vbe = 0; vbc = 0; type = 1;
   // small-signal at the last point
-  gm = 0; go = 0; gpi = 0; gmu = 0; cbe = 0; cbc = 0; ccs = 0; ic = 0; ib = 0;
+  gm = 0; go = 0; gpi = 0; gmu = 0; cbe = 0; cbc = 0; ccs = 0; cbx = 0; ic = 0; ib = 0;
   sbe = new State(true); sbc = new State(true); scs = new State(true); states = [this.sbe, this.sbc, this.scs];
-  private area = 1;
+  private area = 1; private subs = false;
   constructor(readonly name: string, readonly el: Element, private m: ModelCard | undefined) { this.type = m?.type === 'PNP' ? -1 : 1; }
   setup(al: Alloc): void {
     const [nc, nb, ne, ns] = this.el.nodes;
-    this.c = al.node(nc!); this.b = al.node(nb!); this.e = al.node(ne!); this.sub = ns ? al.node(ns) : -1;
+    this.c = al.node(nc!); this.b = al.node(nb!); this.e = al.node(ne!);
+    // The substrate is ground where no fourth node names it, as SPICE has it, and its junction is there whenever the model gives it a capacitance
+    // (until 26.217 a substrate at ground, the usual place for it, was taken as no substrate at all, and CJS was left out)
+    this.sub = ns ? al.node(ns) : -1; this.subs = P(this.m, 'cjs', P(this.m, 'csub', 0)) > 0;
     this.area = (this.el.params.area ?? 1) * (this.el.params.m ?? 1);
     this.ci = P(this.m, 'rc', 0) > 0 ? al.internal(this.name, 'c') : this.c;
     this.bi = P(this.m, 'rb', 0) > 0 ? al.internal(this.name, 'b') : this.b;
@@ -606,9 +630,14 @@ export class BJT implements Device {
   load(c: Ctx): void {
     const m = this.m, t = this.type, area = this.area, vt = c.vt;
     const nf = P(m, 'nf', 1), nr = P(m, 'nr', 1);
-    const is = isAt(P(m, 'is', 1e-16), 1, P(m, 'xti', 3), P(m, 'eg', 1.11), c.tempK, c.tol.tnom + 273.15) * area;
-    const bf = P(m, 'bf', 100), br = P(m, 'br', 1);
-    const ise = P(m, 'ise', 0) * area, ne = P(m, 'ne', 1.5), isc = P(m, 'isc', 0) * area, nc = P(m, 'nc', 2);
+    const tnomK = c.tol.tnom + 273.15, hot = c.tempK !== tnomK;
+    const is = isAt(P(m, 'is', 1e-16), 1, P(m, 'xti', 3), P(m, 'eg', 1.11), c.tempK, tnomK) * area;
+    // At temperature the gains follow the XTB power law, and the leakage currents the saturation current's law over their own emission coefficients
+    const bfactor = hot ? (c.tempK / tnomK) ** P(m, 'xtb', 0) : 1;
+    const bf = P(m, 'bf', 100) * bfactor, br = P(m, 'br', 1) * bfactor;
+    const ne = P(m, 'ne', 1.5), nc = P(m, 'nc', 2);
+    const ise = (hot ? isAt(P(m, 'ise', 0), ne, P(m, 'xti', 3), P(m, 'eg', 1.11), c.tempK, tnomK) / bfactor : P(m, 'ise', 0)) * area;
+    const isc = (hot ? isAt(P(m, 'isc', 0), nc, P(m, 'xti', 3), P(m, 'eg', 1.11), c.tempK, tnomK) / bfactor : P(m, 'isc', 0)) * area;
     const vaf = P(m, 'vaf', P(m, 'va', 0)), varr = P(m, 'var', P(m, 'vb', 0));
     const ikf = P(m, 'ikf', P(m, 'ik', 0)) * area, ikr = P(m, 'ikr', 0) * area;
     const rc = P(m, 'rc', 0) / area, rb = P(m, 'rb', 0) / area, re = P(m, 're', 0) / area;
@@ -649,18 +678,23 @@ export class BJT implements Device {
     c.nonlinear(this.bi, this.ei, t * cb, [[this.bi, this.ei, gpi, vBE], [this.bi, this.ci, gmu, vBC]]);
     // Charges: B–E depletion and forward transit time, B–C depletion and reverse transit time, C–S depletion
     const fc = P(m, 'fc', 0.5);
-    const [qde, cde] = depletion(vbe, P(m, 'cje', 0) * area, P(m, 'vje', P(m, 'pe', 0.75)), P(m, 'mje', P(m, 'me', 0.33)), fc);
-    const [qdc, cdc] = depletion(vbc, P(m, 'cjc', 0) * area, P(m, 'vjc', P(m, 'pc', 0.75)), P(m, 'mjc', P(m, 'mc', 0.33)), fc);
-    const vsub = this.sub >= 0 ? t * (c.v(this.sub) - c.v(this.ci)) : 0;
-    const [qds, cds] = this.sub >= 0 ? depletion(vsub, P(m, 'cjs', P(m, 'csub', 0)) * area, P(m, 'vjs', P(m, 'ps', 0.75)), P(m, 'mjs', P(m, 'ms', 0)), fc) : [0, 0];
+    const vje = P(m, 'vje', P(m, 'pe', 0.75)), mje = P(m, 'mje', P(m, 'me', 0.33)), vjc = P(m, 'vjc', P(m, 'pc', 0.75)), mjc = P(m, 'mjc', P(m, 'mc', 0.33));
+    const [qde, cde] = depletion(vbe, P(m, 'cje', 0) * area * capFactorAt(vje, mje, c.tempK, tnomK), potentialAt(vje, c.tempK, tnomK), mje, fc);
+    const [qdc, cdc] = depletion(vbc, P(m, 'cjc', 0) * area * capFactorAt(vjc, mjc, c.tempK, tnomK), potentialAt(vjc, c.tempK, tnomK), mjc, fc);
+    const vsub = this.subs ? t * (c.v(this.sub) - c.v(this.ci)) : 0;
+    const vjs = P(m, 'vjs', P(m, 'ps', 0.75)), mjs = P(m, 'mjs', P(m, 'ms', 0));
+    const [qds, cds] = this.subs ? depletion(vsub, P(m, 'cjs', P(m, 'csub', 0)) * area * capFactorAt(vjs, mjs, c.tempK, tnomK), potentialAt(vjs, c.tempK, tnomK), mjs, fc) : [0, 0];
     const tf = P(m, 'tf', 0), tr = P(m, 'tr', 0);
     const qbe = qde + (tf * cbe) / qb, qbc = qdc + tr * cbc;
-    this.cbe = cde + (tf * gbe) / qb; this.cbc = cdc + tr * gbc; this.ccs = cds;
+    // The forward charge TF·Ibe/qb follows both junctions, through the base charge qb: its slope along vbe, and along vbc
+    // (base-width modulation: the capacitance SPICE calls geqcb, from the base to the emitter by the base-collector voltage)
+    this.cbe = cde + (tf * (gbe - (cbe / qb) * dqbdve)) / qb; this.cbc = cdc + tr * gbc; this.ccs = cds;
+    this.cbx = (-tf * (cbe / qb) * dqbdvc) / qb;
     if (c.mode === 'tran') {
       const ibe = this.sbe.integrate(c, qbe), ibc = this.sbc.integrate(c, qbc);
       c.nonlinear(this.bi, this.ei, t * ibe, [[this.bi, this.ei, this.cbe * c.a0j, vBE]]);
       c.nonlinear(this.bi, this.ci, t * ibc, [[this.bi, this.ci, this.cbc * c.a0j, vBC]]);
-      if (this.sub >= 0) {
+      if (this.subs) {
         const ics = this.scs.integrate(c, qds);
         const vS = c.v(this.sub) - c.v(this.ci);
         c.nonlinear(this.sub, this.ci, t * ics, [[this.sub, this.ci, this.ccs * c.a0j, vS]]);
@@ -679,7 +713,8 @@ export class BJT implements Device {
     a.vccs(this.bi, this.ei, this.bi, this.ei, this.gpi);
     a.vccs(this.bi, this.ei, this.bi, this.ci, this.gmu);
     a.c(this.bi, this.ei, this.cbe); a.c(this.bi, this.ci, this.cbc);
-    if (this.sub >= 0) a.c(this.sub, this.ci, this.ccs);
+    if (this.cbx) { const y = a.omega * this.cbx; a.add(this.bi, this.bi, 0, y); a.add(this.bi, this.ci, 0, -y); a.add(this.ei, this.bi, 0, -y); a.add(this.ei, this.ci, 0, y); }
+    if (this.subs) a.c(this.sub, this.ci, this.ccs);
   }
   probe(c: Ctx): [string, number][] {
     const ie = -(this.ic + this.ib);
@@ -698,6 +733,20 @@ export class BJT implements Device {
     if (kf > 0) out.push({ what: 'flicker', a: this.bi, b: this.ei, psd: (kf * Math.abs(this.ib) ** P(m, 'af', 1)) / f });
     return out;
   }
+}
+
+/**
+ * A level 1 MOSFET away from the temperature its model was measured at, as SPICE moves it: the transconductance falls
+ * with the 1.5th power of the temperature, the surface potential and the bulk junctions' potential follow the silicon
+ * band gap, the threshold moves with them, the bulk junctions' saturation current rises steeply and their capacitances
+ * a little. At the model's own temperature nothing is moved. (Until 26.217 only the thermal voltage followed the
+ * temperature: a MOSFET at 85 degrees carried a sixth more current than it should, found by measuring against ngspice.)
+ */
+function mosAtTemperature(tK: number, tnomK: number, phi: number, pb: number, mj: number): { kp: number; phi: number; vbi: number; is: number; pb: number; cj: number } {
+  if (tK === tnomK) return { kp: 1, phi, vbi: 0, is: 1, pb, cj: 1 };
+  const kq = BOLTZ / CHARGE, ratio = tK / tnomK, phiT = potentialAt(phi, tK, tnomK);
+  // (vbi: what is added to the threshold less its body term, for an N-channel part; a P-channel part's band-gap half is of the other sign)
+  return { kp: 1 / (ratio * Math.sqrt(ratio)), phi: phiT, vbi: 0.5 * (phiT - phi), is: Math.exp(-egSi(tK) / (tK * kq) + egSi(tnomK) / (tnomK * kq)), pb: potentialAt(pb, tK, tnomK), cj: capFactorAt(pb, mj, tK, tnomK) };
 }
 
 export class MOSFET implements Device {
@@ -723,10 +772,15 @@ export class MOSFET implements Device {
     const leff = Math.max(this.l - 2 * P(m, 'ld', 0), 1e-9);
     const tox = P(m, 'tox', 0);
     const cox = tox > 0 ? (3.9 * 8.854214871e-12) / tox : 0;
-    const kp = P(m, 'kp', tox > 0 ? P(m, 'uo', P(m, 'u0', 600)) * 1e-4 * cox : 2e-5);
+    const gamma = P(m, 'gamma', 0), phi0 = Math.max(P(m, 'phi', 0.6), 0.1), lambda = P(m, 'lambda', 0);
+    const tnomK = c.tol.tnom + 273.15;
+    const hot = mosAtTemperature(c.tempK, tnomK, phi0, P(m, 'pb', 0.8), P(m, 'mj', 0.5));
+    const kp = P(m, 'kp', tox > 0 ? P(m, 'uo', P(m, 'u0', 600)) * 1e-4 * cox : 2e-5) * hot.kp;
     const beta = (kp * this.w * mult) / leff;
-    const vto = t * P(m, 'vto', P(m, 'vt0', 0));
-    const gamma = P(m, 'gamma', 0), phi = Math.max(P(m, 'phi', 0.6), 0.1), lambda = P(m, 'lambda', 0);
+    const phi = hot.phi;
+    // The threshold at no bulk bias: the model's, moved with the temperature (half the band gap's change, and half the surface potential's)
+    const band = c.tempK === tnomK ? 0 : 0.5 * (egSi(tnomK) - egSi(c.tempK));
+    const vto = t * P(m, 'vto', P(m, 'vt0', 0)) + (c.tempK === tnomK ? 0 : t * band + hot.vbi + gamma * (Math.sqrt(phi) - Math.sqrt(phi0)));
     if (P(m, 'rd', 0) > 0) c.g(this.d, this.di, mult / P(m, 'rd', 0));
     if (P(m, 'rs', 0) > 0) c.g(this.s, this.si, mult / P(m, 'rs', 0));
     const vgs0 = t * (c.v(this.g) - c.v(this.si)), vds0 = t * (c.v(this.di) - c.v(this.si)), vbs0 = t * (c.v(this.bulk) - c.v(this.si));
@@ -744,7 +798,7 @@ export class MOSFET implements Device {
     this.vgs = vgs; this.vds = vds; this.vbs = vbs;
     const vbd = vbs - vds, vgd = vgs - vds;
     // Bulk junctions
-    const isj = P(m, 'is', 1e-14);
+    const isj = P(m, 'is', 1e-14) * hot.is;
     const gmin = c.tol.gmin + c.gminExtra;
     const [cbs, gbs] = junction(vbs, isj, vt, gmin);
     const [cbd, gbd] = junction(vbd, isj, vt, gmin);
@@ -783,9 +837,9 @@ export class MOSFET implements Device {
       if (this.mode < 0) [cgs, cgd] = [cgd, cgs];
     }
     this.cgs = cgs + cgso; this.cgd = cgd + cgdo; this.cgb = cgb + cgbo;
-    const pb = P(m, 'pb', 0.8), mj = P(m, 'mj', 0.5), fc = P(m, 'fc', 0.5);
+    const pb = hot.pb, mj = P(m, 'mj', 0.5), fc = P(m, 'fc', 0.5);
     const ad = this.el.params.ad ?? 0, as = this.el.params.as ?? 0;
-    const cbd0 = P(m, 'cbd', P(m, 'cj', 0) * ad) * mult, cbs0 = P(m, 'cbs', P(m, 'cj', 0) * as) * mult;
+    const cbd0 = P(m, 'cbd', P(m, 'cj', 0) * ad) * mult * hot.cj, cbs0 = P(m, 'cbs', P(m, 'cj', 0) * as) * mult * hot.cj;
     const [qbdj, cbdj] = depletion(vbd, cbd0, pb, mj, fc);
     const [qbsj, cbsj] = depletion(vbs, cbs0, pb, mj, fc);
     this.cbd = cbdj; this.cbs = cbsj;
@@ -860,7 +914,9 @@ export class JFET implements Device {
   }
   load(c: Ctx): void {
     const m = this.m, t = this.type, area = this.area, vt = c.vt;
-    const beta = P(m, 'beta', 1e-4) * area, vto = P(m, 'vto', -2), lambda = P(m, 'lambda', 0), is = P(m, 'is', 1e-14) * area;
+    const tnomK = c.tol.tnom + 273.15;
+    // (the gate junction's saturation current at temperature: SPICE's law for this device, the band gap fixed at 1.11 eV)
+    const beta = P(m, 'beta', 1e-4) * area, vto = P(m, 'vto', -2), lambda = P(m, 'lambda', 0), is = P(m, 'is', 1e-14) * area * (c.tempK === tnomK ? 1 : Math.exp(((c.tempK / tnomK - 1) * 1.11) / vt));
     if (P(m, 'rd', 0) > 0) c.g(this.d, this.di, area / P(m, 'rd', 0));
     if (P(m, 'rs', 0) > 0) c.g(this.s, this.si, area / P(m, 'rs', 0));
     let vgs = t * (c.v(this.g) - c.v(this.si)), vgd = t * (c.v(this.g) - c.v(this.di));
@@ -886,9 +942,9 @@ export class JFET implements Device {
     else c.nonlinear(this.si, this.di, t * id, [[this.g, this.di, gm, t * vgd], [this.si, this.di, gds, -t * vds]]);
     c.nonlinear(this.g, this.si, t * cg, [[this.g, this.si, ggs, t * vgs]]);
     c.nonlinear(this.g, this.di, t * cgdj, [[this.g, this.di, ggd, t * vgd]]);
-    const pb = P(m, 'pb', 1), fc = P(m, 'fc', 0.5);
-    const [qgs, cgs] = depletion(vgs, P(m, 'cgs', 0) * area, pb, 0.5, fc);
-    const [qgd, cgd] = depletion(vgd, P(m, 'cgd', 0) * area, pb, 0.5, fc);
+    const pb0 = P(m, 'pb', 1), fc = P(m, 'fc', 0.5), pb = potentialAt(pb0, c.tempK, tnomK), hotCap = capFactorAt(pb0, 0.5, c.tempK, tnomK);
+    const [qgs, cgs] = depletion(vgs, P(m, 'cgs', 0) * area * hotCap, pb, 0.5, fc);
+    const [qgd, cgd] = depletion(vgd, P(m, 'cgd', 0) * area * hotCap, pb, 0.5, fc);
     this.cgs = cgs; this.cgd = cgd;
     if (c.mode === 'tran') {
       const igs = this.sgs.integrate(c, qgs), igd = this.sgd.integrate(c, qgd);

@@ -742,6 +742,7 @@ export const TOOLS: Chapter = {
           ['Temperature Sweep, Parameter Sweep, Monte Carlo Analysis', 'Every analysis run again for each temperature, value or run.'],
           ['Advanced Options', 'SPICE\'s options, the integration method and the Spice Reference Net Name.'],
         ], head: ['Page', 'What it sets'] },
+        { p: "**What the engine models.** Resistors, capacitors, inductors and coupled inductors; independent, controlled and behavioural sources; diodes, bipolar transistors (the Gummel-Poon model), MOSFETs (level 1), JFETs and switches. Each follows SPICE's laws for temperature: its currents, its gain and its junctions' capacitances. A MOSFET model of another level is taken as level 1, and a warning in the Messages panel says so: what the engine gives for such a part is an approximation. Transmission lines are not taken, and a netlist that holds one is told so. With every build the engine's answers are set beside those of ngspice on a set of circuits, analysis by analysis, and the differences are published at konium.app/measured." },
         { p: "**Netlists and models as text.** **File › New › Mixed-Signal Simulation** starts an AdvancedSim Model (.mdl), Netlist (.nsx) or Sub-Circuit (.ckt). They open in a text editor with SPICE's cards in colour, Find (Ctrl+F) and Replace (Ctrl+H). A netlist runs as written with **Simulate › Run Simulation**, and **Simulate › Analyses Setup...** sets its analyses." },
       ],
     },

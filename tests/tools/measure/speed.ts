@@ -38,10 +38,14 @@ export interface BoardSpeed {
 export interface Machine { cpu: string; cores: number; node: string; /** Milliseconds for a fixed piece of arithmetic: how fast this machine is, to tell machines apart. */ pace: number }
 export interface BuildSpeed { build: string; date: string; machine: Machine; boards: BoardSpeed[] }
 
-/** The best of a step's runs, in milliseconds: run again until about a second and a half is spent (five runs at most, one at least). */
+/**
+ * The best of a step's runs, in milliseconds: run again until about a second and a half is spent (five runs at most), and
+ * a step of under five seconds twice at least: one run alone can be caught by the machine's own pauses (a 3D model of
+ * 1.4 s was once measured as 2.6 s, and named as slower when it was not).
+ */
 function best(run: () => void): number {
   let min = Infinity, spent = 0;
-  for (let i = 0; i < 5 && (i === 0 || spent < 1500); i++) {
+  for (let i = 0; i < 5 && (i === 0 || spent < 1500 || (i === 1 && min < 5000)); i++) {
     const t = performance.now();
     run();
     const d = performance.now() - t;
@@ -73,7 +77,7 @@ function heapNow(): number | undefined {
   return g.process.memoryUsage().heapUsed;
 }
 
-export function measure(size: number, say: (s: string) => void = () => undefined): BoardSpeed {
+export async function measure(size: number, say: (s: string) => void = () => undefined): Promise<BoardSpeed> {
   let made: ReturnType<typeof measureBoard> | null = measureBoard(size);
   let bytes = writePcbDoc(made);
   const ms = {} as Record<Step, number>;
@@ -81,10 +85,17 @@ export function measure(size: number, say: (s: string) => void = () => undefined
   // (a save with every object written anew, as after edits all over the board)
   step('save', () => { for (const k of made!.streams.keys()) made!.dirty.add(k); bytes = writePcbDoc(made!); });
   made = null;
-  const empty = heapNow();
   let ed: PcbEditor | null = null;
   step('open', () => { ed = null; ed = new PcbEditor(readPcbDoc(bytes, 'Measure.PcbDoc')); ed.scene(); });
-  const doc = ed!.doc;
+  // Memory: of the board opened once. An editor just made is held by the timers it set (its online check), so the ones
+  // the timing made are let go first, by letting those timers run. (Until 26.217 the memory was read straight after the
+  // timing: a board that opened fast enough to be timed several times was counted that many times over.)
+  ed = null;
+  await new Promise((r) => setTimeout(r, 400));
+  const empty = heapNow();
+  ed = new PcbEditor(readPcbDoc(bytes, 'Measure.PcbDoc'));
+  (ed as PcbEditor).scene();
+  const doc = (ed as PcbEditor).doc;
   const full = heapNow();
   const mem = empty !== undefined && full !== undefined ? full - empty : undefined;
   step('redraw', () => { ed!.invalidate(); ed!.scene(); });

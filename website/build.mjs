@@ -47,7 +47,10 @@ const size = (path) => { const f = join(dist, path); return existsSync(f) ? webp
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 // A file's fingerprint, for its address (?v=…): a changed style sheet or picture is a new address
 const ver = (path) => { const f = join(dist, path); return existsSync(f) ? sha(readFileSync(f)).slice(0, 8) : ''; };
-const d = { version, sha256: sha(bytes), mb: (bytes.length / 1e6).toFixed(1), releases, size, ver };
+// The measurements, as npm run measure keeps them (the Measured page is written from these and from nothing else)
+const kept = (name) => JSON.parse(readFileSync(join('docs', 'measurements', name), 'utf8'));
+const measured = { speed: kept('speed.json'), trips: kept('trips.json'), sim: kept('sim.json') };
+const d = { version, sha256: sha(bytes), mb: (bytes.length / 1e6).toFixed(1), releases, size, ver, measured };
 const pages = renderSite(d);
 for (const [path, html] of [...pages, ['404.html', notFound(d)]]) {
   mkdirSync(dirname(join(dist, path)), { recursive: true });

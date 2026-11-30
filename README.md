@@ -24,8 +24,13 @@ An electronics engineer directs the work and decides what ships. An AI (Claude, 
 writes the code, the tests and most of this text, one build at a time; every commit says so. A
 build goes out only when all of this passes:
 
-- the type check and the unit tests (`npm test`: over 1,800 tests of the file formats, the
+- the type check and the unit tests (`npm test`: over 2,000 tests of the file formats, the
   model, the analyses and the services);
+- the measuring (`npm run measure`: the time of every heavy step on boards of up to 200,000
+  objects, round trips scored object by object, and the simulator set beside ngspice; the
+  numbers, how they are made and what is not measured are in
+  [docs/measurements](docs/measurements/README.md), and the command fails when a step got
+  slower, a round trip lost something or the simulator left its limits);
 - a run in a real browser (`tests/tools/smoke.py`: over 800 checks that open, edit, save and
   read back documents through the interface);
 - for a public release, a sweep of every dialog for fields out of line (`tests/tools/uiAudit.py`).

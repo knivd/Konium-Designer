@@ -1,10 +1,18 @@
-# Speed, measured
+# Measurements
 
-What Konium Designer takes for its heavy steps on boards made for measuring, build by build. The numbers are made by one command, `npm run measure`, which also writes this page from `speed.json` beside it. Nothing here is written by hand.
+What Konium Designer does, measured: how long its heavy steps take, what comes back when a design is taken through a file format, and how its SPICE simulator's answers stand beside ngspice's. Every number here is made by one command, `npm run measure`, which also writes this page from the files beside it (`speed.json`, `trips.json`, `sim.json`). Nothing here is written by hand but how the numbers are made, and what is not measured.
 
-## How the numbers are made
+- [Speed](#speed)
+- [Round trips](#round-trips)
+- [The simulator, against ngspice](#the-simulator-against-ngspice)
 
-- **The boards** are made by rule (tests/tools/measure/board.ts), the same for every build, so that builds can be set side by side. A board is rows of one cell: an eight-lead part with a chip part on each lead, every lead routed to its chip part in three segments, the chip parts' other ends joined to ground through vias and to the supply, a ground pour over the bottom side and a supply pour over the top. Every net is joined and no design rule is broken. A board's objects are all its primitives: pads, tracks, vias, arcs, texts, the parts' 3D bodies and the poured copper.
+## Speed
+
+What the program takes for its heavy steps on boards made for measuring, build by build.
+
+### How the numbers are made
+
+- **The boards** are made by rule (tests/tools/measure/board.ts), the same for every build, so that builds can be set side by side. A board is rows of one cell: an eight-lead part with a chip part on each lead, every lead routed to its chip part in three segments, the chip parts' other ends joined to ground through vias and to the supply, a ground pour over the bottom side and a supply pour over the top. Every board passes its own design rule check with no violation. An object is a pad, a track segment, a via, a line or an arc of a part's outline, or a text; poured copper is not counted.
 - **The steps** are timed one by one, as computation alone, each the best of up to five runs:
   - Save: the board written as a .PcbDoc file.
   - Open: the file read, and the board made ready to draw (its objects, its nets, its first picture).
@@ -13,51 +21,208 @@ What Konium Designer takes for its heavy steps on boards made for measuring, bui
   - Pours: every polygon poured again.
   - 3D model: the board and its parts as a 3D model.
   - Gerber: every layer written as a Gerber file.
-- **Memory** is what the open board takes: its objects, its nets and its picture, the file's own bytes apart.
+- **Memory** is what the board takes once it is open: its objects, its nets and its picture, the file's own bytes apart. Before 26.217 a board that opened fast enough to be timed more than once was counted that many times over; those numbers were wrong and are left out.
 - **Each board is measured in a process of its own**, with 4 GB of memory to work in (about what a browser gives a page) and 20 minutes at most. A board that runs out of either has no numbers, and the table says which it ran out of.
 - **The machine** is named with each build's numbers. Numbers from two machines are not set side by side; on a shared machine the same build measured twice differs by up to a third.
 
-## What is not measured here
+### What is not measured
 
 - Drawing on the screen: a frame's time on a graphics card. The picture's making is measured (Open, Redraw), its painting is not.
 - The schematic editor, the simulators and the routers.
 - Designs as people draw them. The measuring boards are regular, and a design of the same size can be faster or slower in a step.
+- Browsers. The steps are run as computation in Node, on the same engine Chrome has; a browser adds its own work, and other browsers have other engines.
 
-## The numbers
+### The numbers
 
-### A board of about 1,000 objects
-
-| Build | Objects | Memory | Save | Open | Redraw | Design rule check | Pours | 3D model | Gerber |
-|---|---|---|---|---|---|---|---|---|---|
-| 26.215 | 946 | 31 MB | 2.0 ms | 51.4 ms | 6.2 ms | 133 ms | 47.9 ms | 6.0 ms | 77.4 ms |
-| 26.216 | 946 | 34 MB | 2.7 ms | 53.4 ms | 4.9 ms | 34.4 ms | 55.2 ms | 4.5 ms | 57.7 ms |
-
-### A board of about 10,000 objects
+#### A board of about 1,000 objects
 
 | Build | Objects | Memory | Save | Open | Redraw | Design rule check | Pours | 3D model | Gerber |
 |---|---|---|---|---|---|---|---|---|---|
-| 26.215 | 10,032 | 61 MB | 13.4 ms | 3393 ms | 68.6 ms | 14.5 s | 989 ms | 44.1 ms | 1199 ms |
-| 26.216 | 10,032 | 119 MB | 16.1 ms | 669 ms | 53.3 ms | 383 ms | 690 ms | 42.9 ms | 1086 ms |
+| 26.215 | 946 |  | 2.0 ms | 51.4 ms | 6.2 ms | 133 ms | 47.9 ms | 6.0 ms | 77.4 ms |
+| 26.216 | 946 |  | 2.7 ms | 53.4 ms | 4.9 ms | 34.4 ms | 55.2 ms | 4.5 ms | 57.7 ms |
+| 26.217 | 946 | 7 MB | 1.9 ms | 60.8 ms | 7.0 ms | 26.7 ms | 45.2 ms | 4.3 ms | 51.6 ms |
 
-### A board of about 50,000 objects
+#### A board of about 10,000 objects
+
+| Build | Objects | Memory | Save | Open | Redraw | Design rule check | Pours | 3D model | Gerber |
+|---|---|---|---|---|---|---|---|---|---|
+| 26.215 | 10,032 | 61 MB | 13.4 ms | 3.39 s | 68.6 ms | 14.5 s | 989 ms | 44.1 ms | 1.20 s |
+| 26.216 | 10,032 |  | 16.1 ms | 669 ms | 53.3 ms | 383 ms | 690 ms | 42.9 ms | 1.09 s |
+| 26.217 | 10,032 | 59 MB | 15.3 ms | 593 ms | 60.5 ms | 409 ms | 808 ms | 53.3 ms | 1.06 s |
+
+#### A board of about 50,000 objects
 
 | Build | Objects | Memory | Save | Open | Redraw | Design rule check | Pours | 3D model | Gerber |
 |---|---|---|---|---|---|---|---|---|---|
 | 26.215 | 50,978 | 298 MB | 91.1 ms | 126.3 s | 311 ms | 428.9 s | 15.3 s | 252 ms | 27.6 s |
-| 26.216 | 50,978 | 293 MB | 72.8 ms | 3798 ms | 277 ms | 4555 ms | 4764 ms | 261 ms | 8470 ms |
+| 26.216 | 50,978 | 293 MB | 72.8 ms | 3.80 s | 277 ms | 4.56 s | 4.76 s | 261 ms | 8.47 s |
+| 26.217 | 50,978 | 292 MB | 96.0 ms | 3.04 s | 319 ms | 4.49 s | 4.70 s | 211 ms | 8.66 s |
 
-### A board of about 200,000 objects
+#### A board of about 200,000 objects
 
 | Build | Objects | Memory | Save | Open | Redraw | Design rule check | Pours | 3D model | Gerber |
 |---|---|---|---|---|---|---|---|---|---|
 | 26.215 | | | not done in 20 minutes | | | | | | |
-| 26.216 | 201,074 | 1,150 MB | 909 ms | 15.7 s | 1200 ms | 32.4 s | 25.1 s | 1383 ms | 53.2 s |
+| 26.216 | 201,074 | 1,150 MB | 909 ms | 15.7 s | 1.20 s | 32.4 s | 25.1 s | 1.38 s | 53.2 s |
+| 26.217 | 201,074 | 1,149 MB | 907 ms | 17.0 s | 1.35 s | 32.0 s | 24.4 s | 942 ms | 51.5 s |
 
-## The machines
+### The machines
 
 | Build | Measured | Processor | Cores | Node | Pace |
 |---|---|---|---|---|---|
 | 26.215 | 2026-11-30 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.23.5 | 46.5 ms |
 | 26.216 | 2026-11-30 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.23.5 | 47.2 ms |
+| 26.217 | 2026-11-30 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.23.5 | 45 ms |
 
 Pace is the time the machine takes for a fixed piece of arithmetic (sorting 400,000 numbers and four million square roots): it tells machines apart, and a machine that is busy.
+
+## Round trips
+
+A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.217 on 2026-11-30.
+
+### How the numbers are made
+
+- **The designs** are Konium Designer's own, made by the program's own tools, so that anybody can make them again:
+  - Demo: the demo project: three sheets and a two-layer board.
+  - Showcase: the showcase project: four sheets and a routed six-layer board.
+  - Measuring board: the measuring board of about 1,000 objects.
+- **Its own files, read and written anew.** Each document (.SchDoc, .PcbDoc) is read, every part of it is written anew from what was read, and the result is read again. What was read the first time is set beside what was read the second: on a board its components, pads, tracks, arcs, vias, fills, texts, regions, 3D bodies, pours, nets, rules and shape; on a sheet every record with its place, its geometry, its text and its electrical settings. Lengths are compared to a micrometre. The file written is also written a second time and the two are compared byte by byte.
+- **KiCad's files, read and written back.** The design as a KiCad project is read by the program and written back as a KiCad project, and the two projects are set side by side (tests/tools/kicadRoundTrip.ts): on the board its footprints, pads, footprint graphics and fields, tracks, arcs, vias, zones and graphics; in the schematics their symbols, wires, junctions, labels, texts and sheets; the symbols kept in the schematics; every value of the project's settings; and KiCad's own identifiers of its objects. The KiCad projects are ones this program wrote from the designs above.
+- **A row** counts the objects that went in, and of those the ones that came back the same, came back changed, or did not come back; and the ones that came back without having gone in.
+
+### What is not measured
+
+- Files written by KiCad itself or by the desktop software. Those are other people's designs, and none is this project's to publish. A file from another program holds kinds of things this program's own writing does not, so these numbers say nothing of such files.
+- Whether KiCad opens what is written. There is no KiCad on the measuring machine: what is compared is file with file.
+- A design of the program's own taken into KiCad's files and back into the program's own. That trip cannot come back whole and is known not to: a 3D body drawn in the program has no place in KiCad's files (which link model files), the board's outline comes back as lines on a mechanical layer beside the board's shape, sheets take KiCad's paper and their objects move with it, and the net labels of a design of flat sheets come back as power ports. The nets and what they join are held by the program's own tests.
+- The other formats the program reads and writes.
+
+### The numbers
+
+#### Its own files, read and written anew
+
+| Design | Objects | The same | Changed | Lost | Added | |
+|---|---|---|---|---|---|---|
+| Demo | 353 | 353 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 4 of 4 |
+| Showcase | 5,899 | 5,899 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 5 of 5 |
+| Measuring board | 1,102 | 1,102 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 1 of 1 |
+
+#### KiCad's files, read and written back
+
+| Design | Objects | The same | Changed | Lost | Added | |
+|---|---|---|---|---|---|---|
+| Demo | 296 | 296 | 0 | 0 | 0 | net names kept: 3 of 3; KiCad's own identifiers (uuids) kept: 299 of 299; the board comes back where it was on its page |
+| Showcase | 4,042 | 4,042 | 0 | 0 | 0 | net names kept: 139 of 139; KiCad's own identifiers (uuids) kept: 4,620 of 4,620; the board comes back where it was on its page |
+| Measuring board | 784 | 784 | 0 | 0 | 0 | net names kept: 66 of 66; KiCad's own identifiers (uuids) kept: 978 of 978; the board comes back where it was on its page |
+
+## The simulator, against ngspice
+
+The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.217 on 2026-11-30.
+
+### How the numbers are made
+
+- **The circuits** are Konium Designer's own, written for this (tests/tools/measure/simCircuits.ts): 21 of them, small enough to read, and between them of every kind of part the simulator takes (resistors, capacitors, inductors and coupled inductors, independent sources, the four controlled sources, behavioural sources, diodes, bipolar transistors, MOSFETs of level 1, JFETs, switches, subcircuits). The models are plain ones with their parameters written out in the netlist, so that both simulators work from the same numbers.
+- **The reference** is ngspice itself, compiled to WebAssembly (the eecircuit-engine package), given the same netlist text. It is the yardstick, so it is run a thousand times tighter than it comes (`reltol=1e-6 vntol=1e-9 abstol=1e-13 chgtol=1e-16`): what is left between the two is then this simulator's own error. Konium Designer's simulator is run as it comes.
+- **What is compared** in each kind of analysis, and the limit a difference is held to:
+  - Operating point: each value, as a part of that value. Limit 0.01 %.
+  - DC sweep: point by point, as a part of the largest value the signal takes in the sweep. Limit 0.01 %.
+  - AC: at each frequency the gain in decibels and the phase in degrees. Limits 0.01 dB and 0.1 degrees.
+  - Transient: the signal read at the reference's own time points, as a part of the signal's swing. A point counts as met when the reference's value lies within what the signal does one printing step either side of that moment: two simulators choose their own time steps, and an edge a few nanoseconds apart is not a difference in the answer. Limit 1 %.
+  - An oscillator starts by itself, so its phase is its own: its frequency and its swing are compared, after it has settled. Limits 0.5 % and 1 %.
+- **A build whose simulator moves past a limit** ends the command with a status that says so, so that it is not delivered unnoticed.
+
+### What is not measured
+
+- Makers' models of real parts. None is this project's to publish, and they lean on model kinds beyond the plain ones here.
+- What the simulator does not take: MOSFET models above level 1 (a model of another level is taken as level 1, and the simulator says so), transmission lines, MESFETs. A netlist that holds one is told so line by line.
+- The noise, pole-zero, transfer-function and Fourier analyses: they are run from the same operating point and the same device values, but their answers are not set beside the reference's here.
+- Live Simulation as it runs. It works on this same simulator, stepping time as you watch: that stepping is not set beside the reference here.
+- Speed. The two are not timed against each other: the reference runs here as WebAssembly at tolerances far tighter than it comes with.
+
+### The numbers
+
+45 analyses of 21 circuits, 99 signals, 153,158 points compared: every one within its limit.
+
+| | Largest difference | In | Limit |
+|---|---|---|---|
+| Operating point | 0.0000835 % | MOSFET: its curves and an amplifier | 0.01 % |
+| DC sweep | 0.000236 % | Differential pair with a current mirror | 0.01 % |
+| AC, gain | 0.0000052 dB | At 85 degrees | 0.01 dB |
+| AC, phase | 0.000018 degrees | JFET source follower | 0.1 degrees |
+| Transient | 0.13 % | Switched inductor | 1 % |
+| Oscillators, frequency | 0.051 % | Colpitts oscillator | 0.5 % |
+| Oscillators, swing | 0.19 % | Astable multivibrator | 1 % |
+
+#### The circuits
+
+- **Divider and the four controlled sources.** A resistor network driving a voltage-controlled voltage source (E), a voltage-controlled current source (G), a current-controlled current source (F) and a current-controlled voltage source (H).
+- **RC low-pass filter.** One resistor and one capacitor: the corner at 1.59 kHz, and the answer to a pulse.
+- **Series RLC, ringing.** An underdamped resonant circuit at 5.03 kHz: its peak in frequency and its ringing after a step.
+- **Coupled inductors.** A transformer of two coupled inductors (K = 0.98) into a load: its ratio over frequency and a sine through it.
+- **Diode: its curve and a rectifier.** A diode swept forward and into breakdown, and the same diode as a half-wave rectifier with a smoothing capacitor.
+- **Bridge rectifier and a Zener regulator.** Four diodes from a floating 50 Hz source, a reservoir capacitor, and a 5.1 V Zener diode fed through a resistor.
+- **Common-emitter amplifier.** One NPN transistor with a bias divider, an emitter resistor bypassed by a capacitor, and coupling capacitors.
+- **Differential pair with a current mirror.** Two NPN transistors on a tail current, loaded by a PNP mirror: its bias, and its output as one input is swept past the other.
+- **Push-pull output stage.** An NPN and a PNP emitter follower with two diodes of bias, driving 100 ohms: its transfer curve and a 1 kHz sine.
+- **MOSFET: its curves and an amplifier.** An N-channel MOSFET (level 1) swept in gate and drain, and the same as a common-source amplifier.
+- **CMOS inverter.** A P-channel and an N-channel MOSFET: the transfer curve, and a pulse into a 100 fF load.
+- **JFET source follower.** An N-channel JFET with its gate to ground through a resistor and a source resistor.
+- **Active filter on a subcircuit.** A second-order Sallen-Key low-pass filter at 1 kHz round an amplifier given as a subcircuit (one pole, 1 MHz).
+- **Transistor, the fuller model.** An NPN transistor with high-injection roll-off, leakage currents, both Early voltages and a substrate junction: its base and collector currents over five decades, its output curves, and its gain over frequency at 10 mA.
+- **MOSFET with its bulk biased.** An N-channel MOSFET with series resistances and junction capacitances, its source lifted off its bulk by a resistor (the body effect): its curves, and its gain over frequency.
+- **At 85 degrees.** A diode, two transistors (the plain model and the fuller one), an N-channel and a P-channel MOSFET and a JFET at 85 degrees Celsius: the temperature laws of their currents, and of their junctions' capacitances.
+- **Behavioural sources.** Sources given by expressions: a product of two voltages, a limiter, and a current that follows a square law.
+- **Switched inductor.** A voltage-controlled switch chopping 12 V into an inductor, a diode and a capacitor (a step-down converter, open loop, 100 kHz).
+- **Astable multivibrator.** Two NPN transistors cross-coupled through capacitors: a free-running oscillator of about 700 Hz.
+- **Colpitts oscillator.** One NPN transistor and a tank of an inductor and two capacitors: a sine of about 500 kHz.
+- **CMOS ring oscillator.** Three inverters in a ring, each loaded with 1 pF: an oscillator whose period is the gates' delay.
+
+#### Analysis by analysis
+
+| Circuit | Analysis | Signals | Points | Largest difference | |
+|---|---|---|---|---|---|
+| Divider and the four controlled sources | `.op` | 8 | 8 | 0.0000016 % | within |
+| Divider and the four controlled sources | `.dc V1 0 12 0.5` | 4 | 100 | under 0.000001 % | within |
+| RC low-pass filter | `.ac dec 20 10 1meg` | 1 | 101 | gain under 0.000001 dB, phase under 0.000001 degrees | within |
+| RC low-pass filter | `.tran 5u 4m` | 1 | 892 | under 0.000001 % | within |
+| Series RLC, ringing | `.ac dec 40 100 100k` | 1 | 121 | gain under 0.000001 dB, phase under 0.000001 degrees | within |
+| Series RLC, ringing | `.tran 2u 3m` | 2 | 3,676 | 0.017 % | within |
+| Coupled inductors | `.ac dec 20 10 100k` | 1 | 81 | gain under 0.000001 dB, phase under 0.000001 degrees | within |
+| Coupled inductors | `.tran 5u 3m` | 2 | 1,482 | 0.0042 % | within |
+| Diode: its curve and a rectifier | `.dc VD -1 2 0.02` | 2 | 302 | 0.00002 % | within |
+| Diode: its curve and a rectifier | `.tran 50u 60m` | 1 | 1,715 | 0.017 % | within |
+| Bridge rectifier and a Zener regulator | `.tran 50u 80m` | 3 | 9,585 | 0.0028 % | within |
+| Common-emitter amplifier | `.op` | 4 | 4 | 0.0000038 % | within |
+| Common-emitter amplifier | `.ac dec 20 10 10meg` | 1 | 121 | gain under 0.000001 dB, phase 0.0000024 degrees | within |
+| Common-emitter amplifier | `.tran 5u 4m` | 1 | 808 | 0.0012 % | within |
+| Differential pair with a current mirror | `.op` | 4 | 4 | 0.0000047 % | within |
+| Differential pair with a current mirror | `.dc V1 -0.1 0.1 0.002` | 2 | 202 | 0.000236 % | within |
+| Push-pull output stage | `.dc V1 -8 8 0.1` | 1 | 161 | 0.0000022 % | within |
+| Push-pull output stage | `.tran 5u 2m` | 1 | 413 | 0.0056 % | within |
+| MOSFET: its curves and an amplifier | `.dc VDS 0 5 0.1 VG 1 3 0.5` | 1 | 255 | under 0.000001 % | within |
+| MOSFET: its curves and an amplifier | `.op` | 3 | 3 | 0.0000835 % | within |
+| MOSFET: its curves and an amplifier | `.ac dec 20 100 100meg` | 1 | 121 | gain 0.0000032 dB, phase 0.0000018 degrees | within |
+| MOSFET: its curves and an amplifier | `.tran 1u 400u` | 1 | 408 | 0.016 % | within |
+| CMOS inverter | `.dc V1 0 3.3 0.02` | 2 | 332 | 0.0000702 % | within |
+| CMOS inverter | `.tran 20p 20n` | 1 | 1,814 | 0.031 % | within |
+| JFET source follower | `.op` | 2 | 2 | 0.0000042 % | within |
+| JFET source follower | `.ac dec 20 10 10meg` | 1 | 121 | gain under 0.000001 dB, phase 0.000018 degrees | within |
+| JFET source follower | `.tran 5u 3m` | 1 | 609 | 0.0035 % | within |
+| Active filter on a subcircuit | `.ac dec 30 10 1meg` | 1 | 151 | gain under 0.000001 dB, phase 0.0000027 degrees | within |
+| Active filter on a subcircuit | `.tran 5u 4m` | 1 | 927 | 0.0000078 % | within |
+| Transistor, the fuller model | `.dc VB 0.3 0.9 0.01` | 2 | 122 | under 0.000001 % | within |
+| Transistor, the fuller model | `.dc VC 0 5 0.1 VB 0.6 0.8 0.05` | 1 | 255 | 0.0000057 % | within |
+| Transistor, the fuller model | `.op` | 3 | 3 | 0.0000064 % | within |
+| Transistor, the fuller model | `.ac dec 20 100 1g` | 1 | 141 | gain under 0.000001 dB, phase 0.0000032 degrees | within |
+| MOSFET with its bulk biased | `.dc VG 0 5 0.05` | 2 | 202 | 0.0000324 % | within |
+| MOSFET with its bulk biased | `.op` | 3 | 3 | 0.0000016 % | within |
+| MOSFET with its bulk biased | `.ac dec 20 1k 10g` | 2 | 282 | gain under 0.000001 dB, phase under 0.000001 degrees | within |
+| At 85 degrees | `.op` | 8 | 8 | 0.000038 % | within |
+| At 85 degrees | `.dc V1 0 5 0.1` | 6 | 306 | 0.0000611 % | within |
+| At 85 degrees | `.ac dec 10 1k 1g` | 6 | 366 | gain 0.0000052 dB, phase 0.000007 degrees | within |
+| Behavioural sources | `.dc V1 -2 2 0.05` | 3 | 243 | under 0.000001 % | within |
+| Behavioural sources | `.tran 2u 2m` | 3 | 3,024 | 0.01 % | within |
+| Switched inductor | `.tran 50n 1.5m` | 1 | 75,013 | 0.13 % | within |
+| Astable multivibrator | `.tran 2u 12m` | 1 | 7,166 | frequency 0.000153 %, swing 0.19 % | within |
+| Colpitts oscillator | `.tran 20n 600u` | 1 | 39,200 | frequency 0.051 %, swing 0.083 % | within |
+| CMOS ring oscillator | `.tran 20p 60n` | 1 | 2,305 | frequency 0.043 %, swing 0.019 % | within |

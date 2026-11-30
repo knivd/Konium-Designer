@@ -27,7 +27,10 @@ const nodeMod = (n: string) => import(/* @vite-ignore */ n) as Promise<any>; // 
 const { readdirSync, readFileSync } = await nodeMod('node:fs');
 const SHA = 'ab'.repeat(32);
 const news = JSON.parse(readFileSync('public/whats-new.json', 'utf8')) as { releases: { version: string; items: { image?: string }[] }[] };
-const site = renderSite({ version: '26.169', sha256: SHA, mb: '11.1', releases: news.releases, size: () => ({ w: 1180, h: 760 }) }) as [string, string][];
+// (the measurements as npm run measure keeps them: the Measured page is written from these)
+const kept = (name: string) => JSON.parse(readFileSync(`docs/measurements/${name}`, 'utf8'));
+const measured = { speed: kept('speed.json'), trips: kept('trips.json'), sim: kept('sim.json') };
+const site = renderSite({ version: '26.169', sha256: SHA, mb: '11.1', releases: news.releases, size: () => ({ w: 1180, h: 760 }), measured }) as [string, string][];
 const page = (p: string) => site.find(([f]) => f === p)![1];
 const text = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 type Row = { head?: string[]; table?: string[][] };
@@ -230,7 +233,7 @@ describe('the guides: the pages for what people search for (26.169)', () => {
 });
 
 describe('the website, after its review (26.169)', () => {
-  const data = { version: '26.169', sha256: SHA, mb: '11.1', releases: news.releases, size: () => ({ w: 1180, h: 760 }) };
+  const data = { version: '26.169', sha256: SHA, mb: '11.1', releases: news.releases, size: () => ({ w: 1180, h: 760 }), measured };
 
   it('a browser tab in fullscreen is not an installed app: the home page tells one as the app does', () => {
     const modes = "['standalone', 'window-controls-overlay', 'minimal-ui']";

@@ -697,6 +697,8 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
     [[MECH(13), MECH(14)], [MECH(15), MECH(16)], [MECH(9), MECH(10)]]);
   // Where KiCad's millimetres were put, for its graphics kept whole (kept.ts)
   board.set('KICADORIGIN', `${OX},${OY}`);
+  // Its page as the file names it, for the way back: the board goes where it was on it (exportPcb)
+  { const p = kid(root, 'paper'); if (p) board.set('KICADPAPER', [str(p) ?? 'A4', num(p, 1, 0), num(p, 2, 0), flag(p, 'portrait') ? 1 : 0].join(',')); }
   if (passed.length) board.set('KICADPASS', keepJson(passed));
   // Groups and generated objects (tuning patterns), for the way back: written again with the items they name that are there (exportPcb)
   const grouped = root.items.filter((n): n is SList => isList(n) && GROUPS.has(n.k)).map((n) => (n.id || n.k !== 'group' ? n : { ...n, id: val(n, 'id') }));

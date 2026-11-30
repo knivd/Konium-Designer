@@ -217,11 +217,15 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   const fit = papers.find(([, w, h]) => w >= bw + 40 && h >= bh + 40);
   const [paperName, pw, ph] = fit ?? ['User', Math.ceil(bw + 40), Math.ceil(bh + 40)];
   const org = doc.board.origin;
-  const ox = Math.round(pw / 2 - ((bx0 + bx1) / 2 - org.x) * UMM), oy = Math.round(ph / 2 + ((by0 + by1) / 2 - org.y) * UMM);
-  const K = (p: Vec2): P2 => [r5(ox + (p.x - org.x) * UMM), r5(oy - (p.y - org.y) * UMM)];
   // A place in KiCad's millimetres as the import read them, in Konium's (a board read from KiCad)
   const kOrig = (doc.board.bag?.get('KICADORIGIN') ?? '').split(',').map(Number);
   const fromK = kOrig.length === 2 && kOrig.every(Number.isFinite) ? (x: number, y: number): Vec2 => ({ x: kOrig[0]! + x / UMM, y: kOrig[1]! - y / UMM }) : null;
+  // ...and such a board goes back where it was on its page, and on the page it had (until 26.217 it was centred anew, which could move it by a millimetre)
+  const kPaper = (doc.board.bag?.get('KICADPAPER') ?? '').split(',');
+  const page = fromK && kPaper.length === 4 && kPaper[0] ? L('paper', kPaper[0], ...(kPaper[0] === 'User' ? [Number(kPaper[1]) || pw, Number(kPaper[2]) || ph] : []), kPaper[3] === '1' ? bare('portrait') : null)
+    : paperName === 'User' ? L('paper', 'User', pw, ph) : L('paper', paperName);
+  const ox = fromK ? (org.x - kOrig[0]!) * UMM : Math.round(pw / 2 - ((bx0 + bx1) / 2 - org.x) * UMM), oy = fromK ? (kOrig[1]! - org.y) * UMM : Math.round(ph / 2 + ((by0 + by1) / 2 - org.y) * UMM);
+  const K = (p: Vec2): P2 => [r5(ox + (p.x - org.x) * UMM), r5(oy - (p.y - org.y) * UMM)];
   const boardFrame: Frame = { pt: K, ang: (a) => norm(a), lay: (l) => l, mir: (m) => m };
 
   /* ── items, in a frame ── */
@@ -989,13 +993,13 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
 
   const tree = L('kicad_pcb', L('version', PCB_VERSION), L('generator', GENERATOR), L('generator_version', generatorVersion()),
     L('general', L('thickness', r6(boardThickness(doc))), L('legacy_teardrops', bare('no'))),
-    paperName === 'User' ? L('paper', 'User', pw, ph) : L('paper', paperName),
+    page,
     // A board from KiCad with no title block goes back with none
     titleBlock ?? (kOrigin.length === 2 && kOrigin.every(Number.isFinite) ? null : L('title_block', L('title', o.title ?? o.name))),
     L('layers', ...layerDefs),
     L('setup', rows.length ? L('stackup', ...stack) : null, L('pad_to_mask_clearance', mask ? mm(ruleLength(mask, 'EXPANSION', '4mil')) : 0.1016),
       paste ? L('pad_to_paste_clearance', mm(ruleLength(paste, 'EXPANSION', '0mil'))) : null, L('allow_soldermask_bridges_in_footprints', bare('no')),
-      L('aux_axis_origin', ox, oy), L('grid_origin', ox, oy)),
+      L('aux_axis_origin', r5(ox), r5(oy)), L('grid_origin', r5(ox), r5(oy))),
     L('net', 0, ''), ...doc.nets.map((_, i) => L('net', i + 1, netName[i]!)),
     ...fpNodes, ...edge, ...items, ...zones, ...grouped);
   void nTracks; void nVias;

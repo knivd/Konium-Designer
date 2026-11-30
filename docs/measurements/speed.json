@@ -26,7 +26,6 @@
      "nets": 66,
      "bytes": 513024,
      "violations": 0,
-     "heap": 31,
      "ms": {
       "save": 2,
       "open": 51.4,
@@ -110,7 +109,6 @@
      "nets": 66,
      "bytes": 513024,
      "violations": 0,
-     "heap": 34,
      "ms": {
       "save": 2.7,
       "open": 53.4,
@@ -128,7 +126,6 @@
      "nets": 682,
      "bytes": 4529152,
      "violations": 0,
-     "heap": 119,
      "ms": {
       "save": 16.1,
       "open": 669.1,
@@ -173,6 +170,90 @@
       "pours": 25105.6,
       "model3d": 1382.6,
       "gerber": 53159.2
+     }
+    }
+   ]
+  },
+  {
+   "build": "26.217",
+   "date": "2026-11-30",
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 2,
+    "node": "v22.23.5",
+    "pace": 45
+   },
+   "boards": [
+    {
+     "size": 1000,
+     "objects": 946,
+     "components": 72,
+     "nets": 66,
+     "bytes": 513024,
+     "violations": 0,
+     "heap": 7,
+     "ms": {
+      "save": 1.9,
+      "open": 60.8,
+      "redraw": 7,
+      "drc": 26.7,
+      "pours": 45.2,
+      "model3d": 4.3,
+      "gerber": 51.6
+     }
+    },
+    {
+     "size": 10000,
+     "objects": 10032,
+     "components": 765,
+     "nets": 682,
+     "bytes": 4529152,
+     "violations": 0,
+     "heap": 59,
+     "ms": {
+      "save": 15.3,
+      "open": 593.3,
+      "redraw": 60.5,
+      "drc": 409,
+      "pours": 808.3,
+      "model3d": 53.3,
+      "gerber": 1056.6
+     }
+    },
+    {
+     "size": 50000,
+     "objects": 50978,
+     "components": 3888,
+     "nets": 3458,
+     "bytes": 22647808,
+     "violations": 0,
+     "heap": 292,
+     "ms": {
+      "save": 96,
+      "open": 3044,
+      "redraw": 319.4,
+      "drc": 4486.1,
+      "pours": 4697.9,
+      "model3d": 210.9,
+      "gerber": 8657.2
+     }
+    },
+    {
+     "size": 200000,
+     "objects": 201074,
+     "components": 15336,
+     "nets": 13634,
+     "bytes": 89138688,
+     "violations": 0,
+     "heap": 1149,
+     "ms": {
+      "save": 906.5,
+      "open": 16980.6,
+      "redraw": 1348.9,
+      "drc": 32028.7,
+      "pours": 24436.6,
+      "model3d": 941.8,
+      "gerber": 51473.8
      }
     }
    ]
