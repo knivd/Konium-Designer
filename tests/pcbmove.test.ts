@@ -3,7 +3,7 @@ import { readPcbDoc, writePcbDoc } from '../src/formats/altium/pcbdoc';
 import { bytesEqual } from '../src/formats/bin';
 import { demoPcbDoc } from '../src/formats/synthetic/demo';
 import { PcbEditor } from '../src/editors/pcb/PcbEditor';
-import { PcbGripTool, EDGE_GRIP, moveVertex, tidyVertices } from '../src/editors/pcb/PcbGripTool';
+import { PcbGripTool, EDGE_GRIP, EDGE_SLIDE, moveVertex, slideEdge, tidyVertices } from '../src/editors/pcb/PcbGripTool';
 import { PlacePolygonTool } from '../src/editors/pcb/PlacePolygonTool';
 import { PcbPasteTool } from '../src/editors/pcb/PcbPasteTool';
 import { newPolygonBag } from '../src/app/dialogs/Polygon';
@@ -125,6 +125,55 @@ describe('polygon editing', () => {
     expect(added.map((v) => v.p)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 14, y: 5 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
     expect(tidyVertices(moveVertex(sq, EDGE_GRIP + 1, { x: 10, y: 5 }))).toHaveLength(4);
     expect(tidyVertices(moveVertex(sq, 1, { x: 10, y: 10 }))).toHaveLength(3);
+  });
+
+  it('an edge slides parallel to itself, its ends keeping to the edges beside it (26.216)', () => {
+    // A 40 x 20 rectangle with a 45-degree chamfer of 4 at its first corner: edge 0 is the chamfer
+    const vs = [{ p: { x: 0, y: 4 } }, { p: { x: 4, y: 0 } }, { p: { x: 40, y: 0 } }, { p: { x: 40, y: 20 } }, { p: { x: 0, y: 20 } }];
+    // The chamfer dragged inwards through (6, 6): still at 45 degrees, its ends on the two sides it joins, which are shorter by as much
+    const slid = slideEdge(vs, 0, { x: 6, y: 6 }).map((v) => v.p);
+    expect(slid).toEqual([{ x: 0, y: 12 }, { x: 12, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 0, y: 20 }]);
+    // A side dragged outwards: the rectangle is wider, and the edges beside it are longer (the chamfer's end goes with the bottom side)
+    expect(slideEdge(vs, 2, { x: 47, y: 13 }).map((v) => v.p)).toEqual([{ x: 0, y: 4 }, { x: 4, y: 0 }, { x: 47, y: 0 }, { x: 47, y: 20 }, { x: 0, y: 20 }]);
+    // Outwards the chamfer shrinks until the corner is whole again, and no further: its ends meet there, and one of them is tidied away
+    const whole = slideEdge(vs, 0, { x: -30, y: -30 });
+    expect(whole.map((v) => v.p).slice(0, 2)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+    expect(tidyVertices(whole).map((v) => v.p)).toEqual([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 0, y: 20 }]);
+    // Inwards it stops where a side beside it is used up (the left side, 16 long, goes first)
+    const far = slideEdge(vs, 0, { x: 100, y: 100 }).map((v) => v.p);
+    expect(far[0]).toEqual({ x: 0, y: 20 });
+    expect(far[1]).toEqual({ x: 20, y: 0 });
+    // Beside an edge that runs the same way the end moves straight across (a step: the middle tread lifted)
+    const step = [{ p: { x: 0, y: 0 } }, { p: { x: 10, y: 0 } }, { p: { x: 20, y: 0 } }, { p: { x: 20, y: 10 } }, { p: { x: 0, y: 10 } }];
+    expect(slideEdge(step, 0, { x: 5, y: -3 }).map((v) => v.p).slice(0, 3)).toEqual([{ x: 0, y: -3 }, { x: 10, y: -3 }, { x: 20, y: 0 }]);
+  });
+
+  it('a drag from an edge of the selected pour, between its handles, slides the edge and repours (26.216)', () => {
+    const { ed } = setup();
+    ed.select(['poly:0']);
+    const before = ed.doc.polygons[0]!.vertices.map((v) => v.p);
+    // A quarter of the way along the first edge: not on a handle
+    const a = before[0]!, b = before[1]!, at = { x: Math.round(a.x + (b.x - a.x) / 4), y: Math.round(a.y + (b.y - a.y) / 4) };
+    const ev = (q: { x: number; y: number }) => ({ world: q, raw: q, button: 0, shift: false, ctrl: false, alt: false });
+    ed.pointerDown(ev(at));
+    // (a press alone moves nothing: a click on an edge is still a click)
+    expect(ed.tool).not.toBeInstanceOf(PcbGripTool);
+    const horizontal = a.y === b.y, by = P(3, 3).x - P(0, 0).x;
+    const inside = (q: { x: number; y: number }) => { const c = before.reduce((s, v) => ({ x: s.x + v.x / before.length, y: s.y + v.y / before.length }), { x: 0, y: 0 }); return horizontal ? { x: q.x, y: q.y + Math.sign(c.y - q.y) * by } : { x: q.x + Math.sign(c.x - q.x) * by, y: q.y }; };
+    const to = inside(at);
+    ed.pointerMove(ev(to));
+    expect(ed.tool).toBeInstanceOf(PcbGripTool);
+    expect((ed.tool as unknown as { k: number }).k).toBe(EDGE_SLIDE);
+    ed.pointerUp(ev(to), true);
+    const after = ed.doc.polygons[0]!.vertices.map((v) => v.p);
+    expect(after).toHaveLength(before.length);
+    const snapped = ed.snap(to);
+    // Both ends of the edge are on the line through the cursor, and the other two corners are where they were
+    if (horizontal) { expect([after[0]!.y, after[1]!.y]).toEqual([snapped.y, snapped.y]); expect([after[0]!.x, after[1]!.x]).toEqual([a.x, b.x]); }
+    else { expect([after[0]!.x, after[1]!.x]).toEqual([snapped.x, snapped.x]); expect([after[0]!.y, after[1]!.y]).toEqual([a.y, b.y]); }
+    expect(after.slice(2)).toEqual(before.slice(2));
+    ed.undo.undo();
+    expect(ed.doc.polygons[0]!.vertices.map((v) => v.p)).toEqual(before);
   });
 
   it('dragging a corner grip of the selected pour reshapes and repours it', () => {

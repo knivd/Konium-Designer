@@ -38,7 +38,8 @@ export interface PropRow {
   options?: [string, string][];
 }
 /** An editing handle of the selected object (vertex, corner). */
-export interface Grip { at: Vec2; key: string; index: number }
+/** A handle of the selected object (hollow: one that adds to its shape, such as an edge's midpoint, where a filled one moves what is there). */
+export interface Grip { at: Vec2; key: string; index: number; hollow?: boolean }
 
 /** Mask Level (the strip at the bottom right): how faded filtered-out objects are, 0 clear … 1 invisible; every editor's. */
 export const maskLevel = { dim: 0.75 };
@@ -256,7 +257,7 @@ export abstract class Editor implements ViewportClient {
       const c = rgba(hexToRgb(settings.selectionColour), 1);
       for (const gr of grips) {
         s.rect(gg, gr.at, 8 * px, 8 * px, 0, 0, c);
-        s.rect(gg, gr.at, 5 * px, 5 * px, 0, 0, rgba(0xffffff, 1));
+        s.rect(gg, gr.at, 5 * px, 5 * px, 0, 0, gr.hollow ? rgba(0x10181a, 1) : rgba(0xffffff, 1));
       }
     }
     if (toolOv) {

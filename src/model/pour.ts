@@ -12,7 +12,7 @@ import * as ClipperNS from 'clipper-lib';
 import type { Vec2 } from '../core/geom';
 import { L, type LayerId } from './layers';
 import { NO_NET, type PcbDocument, type PcbPolygon, type PcbPrim } from './pcb';
-import { boardIndex, clearanceGap, ruleFor, type Shape } from './drc';
+import { boardIndex, clearanceGap, ruleBetween, ruleFor, type Shape } from './drc';
 import { parseLength } from '../core/units';
 import { connectLength, connectValue, ruleLength } from '../formats/altium/rules';
 import { strokeCapHeight, strokeText } from '../formats/gerber/stroke';
@@ -31,30 +31,59 @@ const overlaps = (a: ReturnType<typeof bboxOf>, b: ReturnType<typeof bboxOf>) =>
  * far from AD's origin, so each pour is worked out about its own centre (OX, OY), moved back after.
  */
 let OX = 0, OY = 0;
-const toPath = (pts: Vec2[]): Path => pts.map((p) => ({ X: Math.round(p.x - OX), Y: Math.round(p.y - OY) }));
-const fromPath = (p: Path): Vec2[] => p.map((q) => ({ x: q.X + OX, y: q.Y + OY }));
+/**
+ * A pour wider than that range is worked out coarser by a power of two (S units to one of Clipper's:
+ * 2 for a board up to 17 inches across, 4 up to 34), so that its far corners stay in plain doubles
+ * too. A pour that fits is worked out as it always was, unit for unit.
+ */
+let S = 1;
+const RANGE = 47_453_132;
+const toPath = (pts: Vec2[]): Path => pts.map((p) => ({ X: Math.round((p.x - OX) / S), Y: Math.round((p.y - OY) / S) }));
+const fromPath = (p: Path): Vec2[] => p.map((q) => ({ x: q.X * S + OX, y: q.Y * S + OY }));
+
+/**
+ * Clipper keeps the local minima of what it is given in one list, which it walks for each one added.
+ * A pour over a large board gives it tens of thousands of paths, and the walks were most of the
+ * pour's time. Given lowest first, each goes straight to the list's head. Few paths are left in
+ * their order (the answer's pieces come out in the same order as before).
+ */
+const MANY_PATHS = 256;
+const topOf = (p: Path): number => { let y = -Infinity; for (const q of p) if (q.Y > y) y = q.Y; return y; };
+function lowestFirst(paths: Paths): Paths {
+  if (paths.length < MANY_PATHS) return paths;
+  const keyed = paths.map((p) => ({ p, y: topOf(p) }));
+  keyed.sort((a, b) => a.y - b.y);
+  return keyed.map((k) => k.p);
+}
 
 function grow(paths: Paths, delta: number, closed: boolean): Paths {
-  const co = new C.ClipperOffset(2, ARC_TOL);
-  co.AddPaths(paths, C.JoinType.jtRound, closed ? C.EndType.etClosedPolygon : C.EndType.etOpenRound);
+  const co = new C.ClipperOffset(2, ARC_TOL / S);
+  co.AddPaths(lowestFirst(paths), C.JoinType.jtRound, closed ? C.EndType.etClosedPolygon : C.EndType.etOpenRound);
   const out: Paths = [];
-  co.Execute(out, delta);
+  co.Execute(out, delta / S);
   return out;
 }
 
 /** Grown (or shrunk) with corners kept sharp, as an opening wants. */
 function sharpGrow(paths: Paths, delta: number): Paths {
-  const co = new C.ClipperOffset(2, ARC_TOL);
-  co.AddPaths(paths, C.JoinType.jtMiter, C.EndType.etClosedPolygon);
+  const co = new C.ClipperOffset(2, ARC_TOL / S);
+  co.AddPaths(lowestFirst(paths), C.JoinType.jtMiter, C.EndType.etClosedPolygon);
   const out: Paths = [];
-  co.Execute(out, delta);
+  co.Execute(out, delta / S);
   return out;
 }
 
 function clip(subject: Paths, clipPaths: Paths, type: ClipperNS.ClipType): Paths {
   const c = new C.Clipper();
-  c.AddPaths(subject, C.PolyType.ptSubject, true);
-  c.AddPaths(clipPaths, C.PolyType.ptClip, true);
+  if (subject.length + clipPaths.length < MANY_PATHS) {
+    c.AddPaths(subject, C.PolyType.ptSubject, true);
+    c.AddPaths(clipPaths, C.PolyType.ptClip, true);
+  } else {
+    // (both kinds in one order, lowest first)
+    const all = [...subject.map((p) => ({ p, y: topOf(p), t: C.PolyType.ptSubject })), ...clipPaths.map((p) => ({ p, y: topOf(p), t: C.PolyType.ptClip }))];
+    all.sort((a, b) => a.y - b.y);
+    for (const a of all) c.AddPath(a.p, a.t, true);
+  }
   const out: Paths = [];
   c.Execute(type, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   return out;
@@ -67,24 +96,34 @@ const union = (a: Paths, b: Paths = []) => clip(a, b, C.ClipType.ctUnion);
  */
 export function insetOutline(outline: Vec2[], by: number): Vec2[] {
   if (outline.length < 3 || !(by > 0)) return outline;
-  const was = [OX, OY];
+  const was = [OX, OY, S];
   const xs = outline.map((p) => p.x), ys = outline.map((p) => p.y);
   OX = Math.round((Math.min(...xs) + Math.max(...xs)) / 2); OY = Math.round((Math.min(...ys) + Math.max(...ys)) / 2);
+  S = scaleFor([outline]);
   try {
     const path = toPath(outline);
     const out = sharpGrow([C.Clipper.Orientation(path) ? path : path.slice().reverse()], -by);
     let best: Path | null = null, area = 0;
     for (const q of out) { const a = Math.abs(C.Clipper.Area(q)); if (a > area) { best = q; area = a; } }
     return best && best.length >= 3 ? fromPath(best) : outline;
-  } finally { [OX, OY] = was as [number, number]; }
+  } finally { [OX, OY, S] = was as [number, number, number]; }
+}
+
+/** The scale at which these outlines, about (OX, OY), stay within Clipper's plain numbers (with room for what is grown round them). */
+function scaleFor(outlines: Vec2[][]): number {
+  let far = 0;
+  for (const o of outlines) for (const p of o) far = Math.max(far, Math.abs(p.x - OX), Math.abs(p.y - OY));
+  let s = 1;
+  while ((far + 4_000_000) / s > RANGE) s *= 2;
+  return s;
 }
 
 /** A regular polygon whose edges lie outside the circle by at most the arc tolerance. */
 function circleAround(c: Vec2, r: number): Path {
   if (r <= 0) return [];
   const n = Math.max(8, Math.ceil(Math.PI / Math.acos(Math.max(-1, 1 - ARC_TOL / r))));
-  const R = (r + 1) / Math.cos(Math.PI / n); // + 1: the vertices are rounded to whole units
-  return Array.from({ length: n }, (_, k) => ({ X: Math.round(c.x - OX + R * Math.cos((2 * Math.PI * k) / n)), Y: Math.round(c.y - OY + R * Math.sin((2 * Math.PI * k) / n)) }));
+  const R = (r + S) / Math.cos(Math.PI / n); // + S: the vertices are rounded to whole units of Clipper's
+  return Array.from({ length: n }, (_, k) => ({ X: Math.round((c.x - OX + R * Math.cos((2 * Math.PI * k) / n)) / S), Y: Math.round((c.y - OY + R * Math.sin((2 * Math.PI * k) / n)) / S) }));
 }
 
 /** A shape (from the DRC model) grown by `d`, as Clipper paths. Arcs are approximated by chords
@@ -120,10 +159,11 @@ export function pourPrim(poly: PcbPolygon): PcbPrim {
 
 export function computePour(doc: PcbDocument, poly: PcbPolygon): PourResult {
   if (poly.outline.length < 3) return pourAbout(doc, poly);
-  const was = [OX, OY];
+  const was = [OX, OY, S];
   const xs = poly.outline.map((p) => p.x), ys = poly.outline.map((p) => p.y);
   OX = Math.round((Math.min(...xs) + Math.max(...xs)) / 2); OY = Math.round((Math.min(...ys) + Math.max(...ys)) / 2);
-  try { return pourAbout(doc, poly); } finally { [OX, OY] = was as [number, number]; }
+  S = scaleFor([poly.outline, doc.board.outline]);
+  try { return pourAbout(doc, poly); } finally { [OX, OY, S] = was as [number, number, number]; }
 }
 
 function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
@@ -170,7 +210,8 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
     }
     // Same net: pads and vias connect by the Polygon Connect Style; other copper is poured over
     if (p.kind === 'pad' || p.kind === 'via') {
-      const r = ruleFor(doc, 'PolygonConnect', p);
+      // (a rule of two scopes: the pad or via under one, this pour under the other, as InPolygonClass('…') or InNamedPolygon('…') ask)
+      const r = ruleBetween(doc, 'PolygonConnect', p, self);
       const style = ((r && connectValue(r, 'CONNECTSTYLE', p)) ?? 'Relief').toLowerCase();
       anchors.push(p.at);
       if (style === 'direct' || doneRelief.has(s.prim)) continue;
@@ -237,7 +278,7 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
 
   // Islands: keep those that touch the net (Remove Dead Copper) and are big enough
   const t = new C.Clipper();
-  t.AddPaths(copper, C.PolyType.ptSubject, true);
+  t.AddPaths(lowestFirst(copper), C.PolyType.ptSubject, true);
   const poly2 = new C.PolyTree();
   t.Execute(C.ClipType.ctUnion, poly2, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   const removeDead = b.has('REMOVEDEAD') ? b.bool('REMOVEDEAD') : true;
@@ -252,8 +293,8 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
   };
   walk(poly2);
   for (const isl of islands) {
-    const inside = (v: Vec2) => { const q = { X: Math.round(v.x - OX), Y: Math.round(v.y - OY) }; return C.Clipper.PointInPolygon(q, isl.outer) !== 0 && !isl.holes.some((h) => C.Clipper.PointInPolygon(q, h) === 1); };
-    const area = Math.abs(C.Clipper.Area(isl.outer)) - isl.holes.reduce((a, h) => a + Math.abs(C.Clipper.Area(h)), 0);
+    const inside = (v: Vec2) => { const q = { X: Math.round((v.x - OX) / S), Y: Math.round((v.y - OY) / S) }; return C.Clipper.PointInPolygon(q, isl.outer) !== 0 && !isl.holes.some((h) => C.Clipper.PointInPolygon(q, h) === 1); };
+    const area = (Math.abs(C.Clipper.Area(isl.outer)) - isl.holes.reduce((a, h) => a + Math.abs(C.Clipper.Area(h)), 0)) * S * S;
     if ((removeDead && net !== NO_NET && !anchors.some(inside)) || (minArea && area < minArea)) { out.removed++; continue; }
     out.regions.push({ outline: fromPath(isl.outer), holes: isl.holes.map(fromPath) });
   }

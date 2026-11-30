@@ -5,7 +5,7 @@
  */
 import { ipcDefaults, ipcFootprint, type IpcSpec } from '../../../src/model/ipcFootprint';
 
-export interface FpPad { name: string; x: number; y: number; w: number; h: number; shape: 'rect' | 'round'; hole?: number }
+export interface FpPad { name: string; x: number; y: number; w: number; h: number; shape: 'rect' | 'round' | 'roundrect'; hole?: number }
 export interface FpBody { box?: [number, number, number, number]; circle?: [number, number, number]; z0: number; z1: number; colour: number }
 export interface Fp {
   name: string; description: string; pads: FpPad[];

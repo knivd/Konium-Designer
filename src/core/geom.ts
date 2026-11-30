@@ -1,4 +1,5 @@
 import earcut from 'earcut';
+import { MANY_HOLES, triangulateTiled } from './tiles';
 
 export interface Vec2 { x: number; y: number }
 export interface BBox { minX: number; minY: number; maxX: number; maxY: number }
@@ -158,8 +159,14 @@ export function triangulate(poly: Vec2[]): number[] {
 }
 
 
-/** Triangulate an outline with holes. Returns the merged point list and triangle indices into it. */
+/**
+ * Triangulate an outline with holes. Returns a point list and triangle indices into it: the
+ * outline's points and then the holes', or, for a polygon of many holes (a pour over a large
+ * board), the corners of the pieces it is cut into first (core/tiles: the time would otherwise
+ * grow with the square of the board).
+ */
 export function triangulateWithHoles(outline: Vec2[], holes: Vec2[][] = []): { pts: Vec2[]; idx: number[] } {
+  if (holes.length > MANY_HOLES && outline.length >= 3) return triangulateTiled(outline, holes);
   const pts = [...outline];
   const holeStarts: number[] = [];
   for (const h of holes) { if (h.length < 3) continue; holeStarts.push(pts.length); pts.push(...h); }

@@ -103,6 +103,18 @@ function segSeg(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
 interface EdgeIndex { minY: number; h: number; k: number; es: [Vec2, Vec2][]; strips: number[][]; seen: Uint32Array; stamp: number }
 const edgeIndex = new WeakMap<object, EdgeIndex>();
 const INDEXED = 24;
+/**
+ * A polygon's corners, its holes' with its outline's. Kept, because it is asked at every measurement
+ * and a pour's holes are thousands; and it is what tells the larger of two polygons (a pour whose
+ * outline is four corners has all its corners in its holes).
+ */
+const cornerCount = new WeakMap<object, number>();
+function corners(g: { pts: Vec2[]; holes: Vec2[][] }): number {
+  if (!g.holes.length) return g.pts.length;
+  let n = cornerCount.get(g);
+  if (n === undefined) { n = g.pts.length; for (const h of g.holes) n += h.length; cornerCount.set(g, n); }
+  return n;
+}
 function indexOf(g: { pts: Vec2[]; holes: Vec2[][] }): EdgeIndex {
   let ix = edgeIndex.get(g);
   if (ix) return ix;
@@ -121,7 +133,7 @@ function indexOf(g: { pts: Vec2[]; holes: Vec2[][] }): EdgeIndex {
 
 /** Inside a polygon with holes. */
 function insidePoly(p: Vec2, g: { pts: Vec2[]; holes: Vec2[][] }): boolean {
-  if (g.pts.length + g.holes.reduce((n, h) => n + h.length, 0) < INDEXED) return pointInPoly(p, g.pts) && !g.holes.some((h) => pointInPoly(p, h));
+  if (corners(g) < INDEXED) return pointInPoly(p, g.pts) && !g.holes.some((h) => pointInPoly(p, h));
   // Crossings to the right over the outline and its holes (even-odd, as the outline less its holes)
   const ix = indexOf(g);
   const j = Math.floor((p.y - ix.minY) / ix.h);
@@ -147,7 +159,7 @@ export function edges(g: { pts: Vec2[]; holes: Vec2[][] }): [Vec2, Vec2][] {
  */
 function edgeMin(g: { pts: Vec2[]; holes: Vec2[][] }, q: BBox, fn: (p: Vec2, r: Vec2) => number, start = Infinity): number {
   let best = start;
-  if (g.pts.length + g.holes.reduce((n, h) => n + h.length, 0) < INDEXED) { for (const [p, r] of edges(g)) best = Math.min(best, fn(p, r)); return best; }
+  if (corners(g) < INDEXED) { for (const [p, r] of edges(g)) best = Math.min(best, fn(p, r)); return best; }
   const ix = indexOf(g);
   if (++ix.stamp === 0xffffffff) { ix.seen.fill(0); ix.stamp = 1; }
   const at = (y: number) => Math.max(0, Math.min(ix.k - 1, Math.floor((y - ix.minY) / ix.h)));
@@ -178,7 +190,7 @@ function edgeMin(g: { pts: Vec2[]; holes: Vec2[][] }, q: BBox, fn: (p: Vec2, r: 
 /** Whether any corner of a polygon (outline or holes) in the box `q` passes `test`: a big polygon's read from its edge strips. */
 function cornersIn(g: { pts: Vec2[]; holes: Vec2[][] }, q: BBox, test: (p: Vec2) => boolean): boolean {
   const inq = (p: Vec2) => p.x >= q.minX && p.x <= q.maxX && p.y >= q.minY && p.y <= q.maxY;
-  if (g.pts.length + g.holes.reduce((n, h) => n + h.length, 0) < INDEXED) return g.pts.some((p) => inq(p) && test(p)) || g.holes.some((h) => h.some((p) => inq(p) && test(p)));
+  if (corners(g) < INDEXED) return g.pts.some((p) => inq(p) && test(p)) || g.holes.some((h) => h.some((p) => inq(p) && test(p)));
   const ix = indexOf(g);
   const at = (y: number) => Math.floor((y - ix.minY) / ix.h);
   for (let j = Math.max(0, at(q.minY)), e = Math.min(ix.k - 1, at(q.maxY)); j <= e; j++) {
@@ -210,7 +222,7 @@ export function distance(a: Geom, b: Geom, cap = Infinity): number {
     }
     // poly–poly, from the one with fewer corners: boxes no nearer than the cap need nothing more;
     // only corners in the other's box can be inside it (a big pour's found through its edge strips)
-    const [sm, lg] = a.pts.length <= b.pts.length ? [a, b] : [b, a];
+    const [sm, lg] = corners(a) <= corners(b) ? [a, b] : [b, a];
     const bs = polyBox(sm), bl = polyBox(lg);
     if (Math.max(bs.minX - bl.maxX, bl.minX - bs.maxX, bs.minY - bl.maxY, bl.minY - bs.maxY) >= cap) return cap;
     const inBox = (p: Vec2, q: BBox) => p.x >= q.minX && p.x <= q.maxX && p.y >= q.minY && p.y <= q.maxY;
@@ -994,6 +1006,15 @@ export function representatives(doc: PcbDocument, idx: number[]): number[] {
 /** The highest-priority enabled rule of a kind whose first scope matches (unsupported scopes are skipped). */
 export function ruleFor(doc: PcbDocument, kind: string, prim: PcbPrim): PcbRule | undefined {
   return scoped(doc, kind, []).find((r) => r.s1(prim) === true)?.rule;
+}
+
+/**
+ * The highest-priority enabled rule of a two-object kind that takes a pair: one of the two matching
+ * each scope, either way round (a scope that can't be decided is passed over, as ruleFor passes it).
+ * The Polygon Connect Style is such a rule, between a pad or a via and the pour that meets it.
+ */
+export function ruleBetween(doc: PcbDocument, kind: string, a: PcbPrim, b: PcbPrim): PcbRule | undefined {
+  return scoped(doc, kind, []).find((r) => or3(and3(r.s1(a), r.s2(b)), and3(r.s1(b), r.s2(a))) === true)?.rule;
 }
 
 export interface CopperCheckOptions {

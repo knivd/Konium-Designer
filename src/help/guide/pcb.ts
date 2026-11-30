@@ -304,7 +304,7 @@ export const PCB: Chapter = {
           ['Width', 'Min, Preferred and Max Width. Routing uses them (see [widths](#pcb-routing-options)).'],
           ['Routing Via Style', 'Via diameter and hole size, minimum, preferred and maximum.'],
           ['Solder Mask Expansion, Paste Mask Expansion', 'How far mask openings grow round pads.'],
-          ['Power Plane Clearance, Polygon Connect Style', 'Plane clearance; how pours join pads (Relief Connect, Direct Connect or No Connect, Conductor Width, Air-Gap Width).'],
+          ['Power Plane Clearance, Polygon Connect Style', 'Plane clearance; how pours join pads (Relief Connect, Direct Connect or No Connect, Conductor Width, Air-Gap Width). The Polygon Connect Style has two scopes, one for the pad or via and one for the pour, in either order: `InPolygonClass(\'Solid\')` and `All` joins directly every pad that the pours of that class meet, and `IsVia` and `All` does it for vias only.'],
           ['Minimum Annular Ring, Hole Size, Hole To Hole Clearance', 'Drilling limits.'],
           ['Minimum Solder Mask Sliver, Silk To Solder Mask Clearance, Silk To Silk Clearance, Board Outline Clearance', 'Manufacturing limits.'],
           ['Height, Creepage Distance, Return Path, Max Via Stub Length (Back Drilling)', 'Component height, creepage, return paths and via stubs.'],
@@ -593,7 +593,13 @@ export const PCB: Chapter = {
           ['Net Options', 'Connect to Net; Pour Over Same Net Polygons Only, Pour Over All Same Net Objects or Don\'t Pour Over Same Net Objects; Remove Dead Copper (islands that touch nothing of the pour\'s net).'],
           ['Outline Vertices tab', 'The corners as numbers you can edit.'],
         ], head: ['Setting', 'Choices'] },
-        { p: "Click a pour's copper or outline to select it. Drag it to move it; drag its corner handles, or the handle in the middle of an edge, to reshape it; Ctrl+drag on an edge adds a corner. Double-click it for the dialog, or edit Name, Layer, Net, Fill Mode and more in the [PCB Inspector](#pcb-inspector)." },
+        { p: "Click a pour's copper or outline to select it, and drag its copper to move it. Double-click it for the dialog, or edit Name, Layer, Net, Fill Mode and more in the [PCB Inspector](#pcb-inspector). A selected pour is reshaped by its outline:" },
+        { table: [
+          ['A corner handle (filled)', 'Moves the corner.'],
+          ['An edge, between its handles', 'Slides the edge: it keeps its direction, and the edges beside it grow or shrink with it. A chamfer dragged this way stays a chamfer, larger or smaller.'],
+          ['The handle in the middle of an edge (hollow)', 'Breaks the edge in two: a new corner is added and dragged. It is shown on an edge long enough on the screen to be taken beside it too; zoom in for a short edge\'s.'],
+          ['Ctrl+drag on an edge', 'Adds a corner where you press, on an edge of any length.'],
+        ], head: ['Drag', 'What it does'] },
         { p: 'A pour is poured again after it is edited or moved, as long as Preferences › PCB Editor › General › Polygon Rebuild › Repour Polygons After Modification is on (it is at first). Repour all dependent polygons after modification also repours pours round objects you moved.' },
         { table: [
           ['**Tools › Polygon Pours › Polygon Manager**', 'Every pour with its layer, net, fill mode and state: Repour Selected, Repour All, Shelve, Restore, Properties..., Delete, Zoom Selected.'],

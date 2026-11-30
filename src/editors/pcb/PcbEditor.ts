@@ -20,7 +20,8 @@ import { PcbDragTool, drags } from './PcbDragTool';
 import { PcbMoveTool, commitMove, type PcbMoveMode, type PcbMoveSet } from './PcbMoveTool';
 import { alignDeltas, type AlignKind } from '../align';
 import { emptyBox, union } from '../../core/geom';
-import { EDGE_GRIP, PcbGripTool } from './PcbGripTool';
+import { EDGE_GRIP, EDGE_SLIDE, PcbGripTool } from './PcbGripTool';
+
 import { LineEndTool, RegionVertexTool } from './RigidFlexTools';
 import { notify } from '../../app/state';
 import { PlacePolygonTool } from './PlacePolygonTool';
@@ -62,7 +63,7 @@ import { wireLinks } from '../../model/wireLink';
  * every redraw, nor after every edit elsewhere).
  */
 const trisByOutline = new WeakMap<object, { pts: Vec2[]; idx: number[] }>();
-const trisByRecord = new WeakMap<object, { h: number; tri: { pts: Vec2[]; idx: number[] } }>();
+const trisByRecord = new WeakMap<object, { h: number; n: number; tri: { pts: Vec2[]; idx: number[] } }>();
 function regionTris(doc: { streams: Map<string, { records: object[] }> }, p: { src: { storage: string; index: number }; outline: Vec2[]; holes: Vec2[][] }): { pts: Vec2[]; idx: number[] } {
   const hit = trisByOutline.get(p.outline);
   if (hit) return hit;
@@ -71,9 +72,10 @@ function regionTris(doc: { streams: Map<string, { records: object[] }> }, p: { s
   const rec = doc.streams.get(p.src.storage)?.records[p.src.index];
   const old = rec ? trisByRecord.get(rec) : undefined;
   const n = p.outline.length + p.holes.reduce((t, x) => t + (x.length >= 3 ? x.length : 0), 0);
-  const same = old && old.h === h && old.tri.pts.length === n && [0, n >> 1, n - 1].every((k) => { const a = old.tri.pts[k], q = k < p.outline.length ? p.outline[k] : undefined; return !q || (a?.x === q.x && a?.y === q.y); });
+  // (a region of many holes is triangulated in pieces, on corners of its own: there the count and the hash tell it)
+  const same = old && old.h === h && old.n === n && (old.tri.pts.length !== n || [0, n >> 1, n - 1].every((k) => { const a = old.tri.pts[k], q = k < p.outline.length ? p.outline[k] : undefined; return !q || (a?.x === q.x && a?.y === q.y); }));
   const tri = same ? old.tri : triangulateWithHoles(p.outline, p.holes);
-  if (rec) trisByRecord.set(rec, { h, tri });
+  if (rec) trisByRecord.set(rec, { h, n, tri });
   trisByOutline.set(p.outline, tri);
   return tri;
 }
@@ -121,6 +123,9 @@ function planeTris(r: { outline: Vec2[]; holes: Vec2[][] }): { pts: Vec2[]; idx:
 }
 
 export type SingleLayerMode = 'off' | 'hide' | 'grey' | 'mono';
+
+/** The shortest edge of a selected polygon, in pixels on the screen, that shows a handle at its midpoint. */
+const MID_GRIP_MIN_PX = 100;
 
 export class PcbEditor extends Editor {
   readonly scope: Scope = 'pcb';
@@ -1391,7 +1396,8 @@ export class PcbEditor extends Editor {
 
   /* ── selection: a click selects a whole component (its designator or comment alone),
      a pour by its copper or outline, anything else by itself; dragging moves the selection ── */
-  private press: { keys: string[]; at: Vec2; raw: Vec2; wasSelected: boolean } | null = null;
+  /** (edge: the press is on that edge of the selected polygon, between its handles, and a drag from it slides the edge) */
+  private press: { keys: string[]; at: Vec2; raw: Vec2; wasSelected: boolean; edge?: number } | null = null;
 
   /** The component owning the topmost primitive under p, if any. */
   componentAt(raw: Vec2): number | null {
@@ -1557,6 +1563,9 @@ export class PcbEditor extends Editor {
       if (!p.shift) {
         const grip = this.gripAt(p.raw);
         if (grip) { this.startGrip(grip, p.world); return; }
+        // An edge of the selected polygon taken between its handles: dragged, it slides, keeping its direction (as in the desktop software)
+        const edge = this.edgeAt(p.raw), s = edge === null ? null : this.soleSelection();
+        if (edge !== null && s && 'polygon' in s) { this.press = { keys: [`poly:${s.polygon}`], at: p.world, raw: p.raw, wasSelected: true, edge }; return; }
       }
       // What is selected already stays the one, where the press is on it (an object chosen from the popup of overlapping objects is the one dragged)
       const units = this.unitsAt(p.raw, p.shift);
@@ -1595,6 +1604,12 @@ export class PcbEditor extends Editor {
       const px = Math.hypot(p.raw.x - pr.raw.x, p.raw.y - pr.raw.y) * (this.viewport?.cam.scale ?? 1);
       if (px > 4) {
         this.press = null;
+        const sole = pr.edge === undefined ? null : this.soleSelection();
+        if (pr.edge !== undefined && sole && 'polygon' in sole) {
+          this.setTool(new PcbGripTool(this, sole, EDGE_SLIDE + pr.edge, pr.at));
+          super.pointerMove(p);
+          return;
+        }
         // A lone via or free track drags (Preferences › Interactive Routing › Dragging), keeping its connections
         const one = pr.keys.length === 1 ? this.primByKey(pr.keys[0]!) : undefined;
         if (one && (this.selection.size === 1 || !pr.wasSelected) && drags(one, pr.wasSelected)) {
@@ -1814,7 +1829,15 @@ export class PcbEditor extends Editor {
     if ('polygon' in s) {
       const vs = this.doc.polygons[s.polygon]!.vertices, key = `poly:${s.polygon}`;
       const g: Grip[] = vs.map((v, index) => ({ at: v.p, key, index }));
-      vs.forEach((v, i) => { if (!v.arc) { const n = vs[(i + 1) % vs.length]!.p; g.push({ at: { x: Math.round((v.p.x + n.x) / 2), y: Math.round((v.p.y + n.y) / 2) }, key, index: EDGE_GRIP + i }); } });
+      // An edge's midpoint (hollow: dragged, it adds a vertex) is shown where the edge is long enough on the screen to be taken
+      // beside it too, to slide it: a short edge, such as a chamfer, has none (Ctrl with a press on an edge adds a vertex anywhere)
+      const scale = this.viewport?.cam.scale;
+      vs.forEach((v, i) => {
+        if (v.arc) return;
+        const n = vs[(i + 1) % vs.length]!.p;
+        if (scale !== undefined && Math.hypot(n.x - v.p.x, n.y - v.p.y) * scale < MID_GRIP_MIN_PX) return;
+        g.push({ at: { x: Math.round((v.p.x + n.x) / 2), y: Math.round((v.p.y + n.y) / 2) }, key, index: EDGE_GRIP + i, hollow: true });
+      });
       return g;
     }
     return [{ at: s.track.a, key: primKey(s.track), index: 0 }, { at: s.track.b, key: primKey(s.track), index: 1 }];

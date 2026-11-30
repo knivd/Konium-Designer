@@ -169,7 +169,7 @@ export function kindCategory(kind: string): string {
 }
 /** Rules that compare two objects ("Where The First / Second Object Matches"). */
 export const BINARY_KINDS = new Set(['Clearance', 'ShortCircuit', 'HoleToHoleClearance', 'MinimumSolderMaskSliver', 'SilkToSolderMaskClearance',
-  'SilkToSilkClearance', 'ComponentClearance', 'ParallelSegment', 'Creepage']);
+  'SilkToSilkClearance', 'ComponentClearance', 'ParallelSegment', 'Creepage', 'PolygonConnect']);
 
 /** Altium-style length: 7.874mil, 10mil. */
 export const mils = (c: Coord) => `${(c / 10_000).toFixed(3).replace(/\.?0+$/, '')}mil`;

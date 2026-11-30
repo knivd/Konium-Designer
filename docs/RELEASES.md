@@ -395,6 +395,22 @@ Found by words (26.214): the Libraries panel's mask is words unless it has a sta
 
 Their standing (26.214): the starter library's footprints stand in the parts library as any part does. Each is published there by Konium Designer under the number KONIUM-<footprint>, with the sheet it was read from linked, and is Unverified until somebody has checked it against that sheet (two who say it is right make it Confirmed; a board built with it makes it Proven). The Libraries panel says a starter footprint's standing where it is chosen, with Review it and Its page.
 
+
+## R23 (STAGE = 23): proof, measured and published (in work from 26.216)
+
+What the program is said to do is to be shown by numbers that anybody can make again: how long its heavy steps take on boards of a stated size, what comes back from a round trip through another program's files, and how close its simulators are to a reference. The numbers are made by one command and kept build by build, so that a build that got slower is seen before it is delivered, and the faults the numbers show are put right as part of the stage.
+
+As built so far (26.216): the command and its first numbers, speed. `npm run measure` makes boards of about 1,000, 10,000, 50,000 and 200,000 objects by rule (rows of one cell: an eight-lead part, eight chip parts, every lead routed, vias to a ground pour and a supply pour; every net joined, no rule broken) and times Save, Open, Redraw, the design rule check, the pours, the 3D model and the Gerber output on each, each board in a process of its own with 4 GB of memory and 20 minutes. The numbers are kept in docs/measurements/speed.json and written out as docs/measurements/README.md; a step that takes half as long again as in the build before is named, and the command fails.
+
+The first numbers showed four faults, all of them times that grew with the square of the board, and all four are put right in 26.216 (the tables in docs/measurements/README.md have the released 26.215 beside it):
+
+- **The design rule check beside a large pour.** Of two polygons the smaller was told by its outline's corners alone, and a pour over a board has an outline of a few corners and all its corners in its holes: every pad measured against it walked every edge of the pour.
+- **A pour drawn for the first time.** Ear clipping joins each hole of a polygon to its outline by a walk round everything joined so far. A polygon of more than 32 holes is now cut into strips first, each with few holes, and triangulated strip by strip.
+- **Pours and Gerber output on a board wider than 9.4 inches.** The clipping library works in plain numbers only within 4.7 inches of its origin and in much slower big-number arithmetic past it. A larger pour is now worked out coarser by a power of two (2 units, which is 5 nanometres, up to 17 inches across), and so is the cutting of a region for Gerber.
+- **Thousands of shapes given to the clipping library at once.** It keeps their lowest points in a list that it walks for each shape added, unless the shape belongs at the list's head. They are now given lowest first.
+
+Not yet built: the round trips' scores, the simulators against a reference, the page on the website. With the four put right, a board of 50,000 objects opens in 4 seconds where it took two minutes and is checked in 5 seconds where it took seven minutes, and a board of 200,000 objects, which the released build did not get through in twenty minutes, opens in 16 seconds. At that size the open board still takes about 1.2 GB, the design rule check half a minute and the Gerber output nearly a minute: the numbers are there to be brought down.
+
 ### The public release 26.215: the starter library
 
 **26.215 is public, with STAGE = 22**: the starter library (R22) is switched on. What went with it:

@@ -8609,6 +8609,70 @@ with sync_playwright() as p:
     check(f"…in the release from 26.215 (R22): with no features=all the starter libraries are among the installed ones ({in_rel}), a starter footprint has its standing note ({rel_note}), and Preferences has the Starter Library page ({rel_page})",
           len(in_rel) == 8 and "Konium Passives.SchLib" in in_rel and "Konium Footprints.PcbLib" in in_rel and rel_note == 1 and rel_page == 1)
     c.close()
+
+    # 26.216: a pour's edge slides when dragged between its handles; the Polygon Connect Style has two scopes, and a rule that names the pour's class is kept on a repour
+    c, pg = site_page("26.216-polygon")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1500)
+    pg.evaluate(f"{ED}.select(['poly:0'])"); pg.wait_for_timeout(500)
+    pv = pg.evaluate(f"(() => {{ const ed = {ED}; const g = ed.grips(); return {{ vs: ed.doc.polygons[0].vertices.map((v) => [v.p.x, v.p.y]), grips: g.length, hollow: g.filter((x) => x.hollow).map((x) => x.index >= 10000) }}; }})()")
+    va, vb = pv["vs"][0], pv["vs"][1]
+    ex, ey = pg.evaluate(TO_SCREEN, [va[0] + (vb[0] - va[0]) / 4, va[1] + (vb[1] - va[1]) / 4])
+    pg.mouse.move(ex, ey); pg.mouse.down(); pg.wait_for_timeout(100)
+    for k in range(1, 7): pg.mouse.move(ex, ey - 10 * k); pg.wait_for_timeout(40)
+    slide_hint = pg.evaluate(f"{ED}.tool.hint ? {ED}.tool.hint() : ''")
+    shot(pg, "216-edge-slide.png")
+    pg.mouse.up(); pg.wait_for_timeout(1500)
+    slid = pg.evaluate(f"{ED}.doc.polygons[0].vertices.map((v) => [v.p.x, v.p.y])")
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(1200)
+    unslid = pg.evaluate(f"{ED}.doc.polygons[0].vertices.map((v) => [v.p.x, v.p.y])")
+    check(f"Board (26.216): a selected pour has filled handles at its corners and hollow ones at its edges' midpoints ({pv['grips']}, {len(pv['hollow'])} hollow); an edge dragged between them slides, keeping its direction ('{slide_hint[:40]}…': {pv['vs'][:2]} → {slid[:2]}), the other corners where they were, and Undo puts it back",
+          pv["grips"] == 8 and pv["hollow"] == [True] * 4 and slide_hint.startswith("Sliding the edge") and len(slid) == 4 and slid[0][1] == slid[1][1] and slid[0][1] > va[1] and [slid[0][0], slid[1][0]] == [va[0], vb[0]] and slid[2:] == pv["vs"][2:] and unslid == pv["vs"])
+    # The pour's copper with reliefs (the board's own rule), and with a rule above it that joins directly what the pours of a class meet
+    AREA = f"""(() => {{ const ed = {ED}; const of = (o) => Math.abs(o.reduce((a, p, i) => {{ const q = o[(i + 1) % o.length]; return a + p.x * q.y - q.x * p.y; }}, 0) / 2);
+      return ed.doc.prims.filter((p) => p.kind === 'region' && p.polygon === 0).reduce((s, r) => s + of(r.outline) - r.holes.reduce((h, o) => h + of(o), 0), 0); }})()"""
+    pg.evaluate("window.konium.run('tools.repour')"); pg.wait_for_timeout(1500)
+    a_relief = pg.evaluate(AREA)
+    pg.evaluate(f"""(() => {{ const ed = {ED}, doc = ed.doc, own = doc.rules.find((r) => r.bag.get('RULEKIND') === 'PolygonConnect');
+      const bag = own.bag.clone(); bag.set('NAME', 'PolygonConnect_Solid'); bag.set('SCOPE1EXPRESSION', "InPolygonClass('Solid')"); bag.set('SCOPE2EXPRESSION', 'All'); bag.set('CONNECTSTYLE', 'Direct'); bag.set('PRIORITY', '1'); bag.set('UNIQUEID', 'SOLIDAAA');
+      own.bag.set('PRIORITY', '2');
+      doc.rules = [...doc.rules, {{ ...own, bag }}];
+      const c0 = doc.classes[0], cb = c0.bag.clone(); cb.set('NAME', 'Solid'); cb.set('KIND', '7'); cb.set('M0', doc.polygons[0].name);
+      doc.classes = [...doc.classes, {{ ...c0, name: 'Solid', kind: 7, members: [doc.polygons[0].name], superClass: false, bag: cb }}]; }})()""")
+    pg.evaluate("window.konium.run('tools.repour')"); pg.wait_for_timeout(1500)
+    a_direct = pg.evaluate(AREA)
+    pg.evaluate("window.konium.run('design.rules')"); pg.wait_for_timeout(600)
+    pg.locator(".rules-tree").get_by_text("PolygonConnect_Solid", exact=True).first.click(); pg.wait_for_timeout(400)
+    scopes = [t for t in pg.locator(".dlg legend").all_inner_texts() if "Match" in t]
+    queries = pg.locator(".dlg textarea").evaluate_all("(a) => a.map((x) => x.value)")
+    shot(pg, "216-polygon-connect.png")
+    pg.keyboard.press("Escape")
+    check(f"…the Polygon Connect Style is a rule of two scopes ({scopes}: {queries}), and a rule that names the pour's class joins its pads directly on a repour: the pour's copper is {a_relief / 1e10:.1f} with reliefs and {a_direct / 1e10:.1f} joined directly",
+          scopes == ["Where The First Object Matches", "Where The Second Object Matches"] and queries[:2] == ["InPolygonClass('Solid')", "All"] and a_direct > a_relief * 1.0005)
+    # R23 (26.216): a pour of many holes is triangulated in pieces. Forty-eight vias of no net put through the demo board's pour, and the pour drawn
+    pg.evaluate(f"{ED}.clearSelection()"); pg.wait_for_timeout(200)
+    faults_before = len(errors)
+    px0, py0, px1, py1 = va[0], va[1], pv["vs"][2][0], pv["vs"][2][1]
+    for i in range(12):
+        for j in range(4):
+            wx, wy = px0 + (px1 - px0) * (i + 0.5) / 12, py0 + (py1 - py0) * (j + 0.5) / 4
+            sx, sy = pg.evaluate(TO_SCREEN, [wx, wy])
+            pg.evaluate("window.konium.run('place.via')"); pg.mouse.move(sx, sy); pg.wait_for_timeout(30); pg.mouse.click(sx, sy); pg.wait_for_timeout(40)
+            pg.mouse.click(sx, sy, button="right"); pg.keyboard.press("Escape"); pg.wait_for_timeout(20)
+    # (the rule of the check above is switched off again: the vias, which take the pour's net, are joined by reliefs, four openings round each)
+    pg.evaluate(f"(() => {{ const doc = {ED}.doc; doc.rules.find((r) => r.bag.get('NAME') === 'PolygonConnect_Solid').bag.set('ENABLED', 'FALSE'); doc.rules = [...doc.rules]; }})()")
+    pg.evaluate("window.konium.run('tools.repour')"); pg.wait_for_timeout(2000)
+    holes = pg.evaluate(f"{ED}.doc.prims.filter((p) => p.kind === 'region' && p.polygon === 0).map((r) => r.holes.length)")
+    n_vias = pg.evaluate(f"{ED}.doc.prims.filter((p) => p.kind === 'via').length")
+    pg.evaluate(f"{ED}.setCurrentLayer(32)"); pg.keyboard.press("Shift+s"); pg.wait_for_timeout(900)
+    shot(pg, "216-pour-many-holes.png")
+    pg.keyboard.press("Shift+s"); pg.wait_for_timeout(300)
+    drawn = pg.evaluate(f"(() => {{ const ed = {ED}; ed.invalidate(); const t = performance.now(); const s = ed.scene(); return [!!s, Math.round(performance.now() - t)]; }})()")
+    check(f"R23 (26.216): the demo board's pour with {n_vias} vias through it has {holes} holes, more than a polygon is triangulated whole with, and is drawn (in pieces) without a fault ({drawn}); the picture is kept",
+          max(holes) > 32 and drawn[0] is True and len(errors) == faults_before)
+    c.close()
     b.close()
 
     # 26.179: the steps on the graphics card (here one drawn in software, let in by gpu=software): the same as the processor's
