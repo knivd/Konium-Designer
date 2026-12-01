@@ -352,7 +352,9 @@ export function readVertices(bag: PropertyBag): PolyVertex[] {
 
 /** Write vertices as Altium does: KINDn, VXn, VYn, CXn, CYn, SAn, EAn, Rn, then the closing copy of vertex 0. */
 export function writeVertices(bag: PropertyBag, verts: PolyVertex[]): void {
-  const all = [...verts, verts[0]!];
+  // (the closing copy is the first vertex's point alone: an arc that starts there is the first edge's, written once.
+  // Until 26.217 it was written a second time, and a shape whose first vertex starts an arc read back with a vertex too many)
+  const all = [...verts, { p: verts[0]!.p }];
   const entries: [string, string][] = [];
   all.forEach((v, i) => {
     entries.push([`KIND${i}`, v.arc ? '1' : '0'], [`VX${i}`, formatAltiumLength(v.p.x)], [`VY${i}`, formatAltiumLength(v.p.y)],
@@ -366,7 +368,12 @@ export function writeVertices(bag: PropertyBag, verts: PolyVertex[]): void {
 export function polygonFromBag(bag: PropertyBag, index: number): PcbPolygon {
   let vertices = readVertices(bag);
   // The last vertex repeats the first to close the shape
-  if (vertices.length > 2) { const a = vertices[0]!.p, b = vertices.at(-1)!.p; if (a.x === b.x && a.y === b.y && !vertices.at(-1)!.arc) vertices = vertices.slice(0, -1); }
+  // (with or without the first vertex's own arc written on it again, as files saved before 26.217 could have it)
+  if (vertices.length > 2) {
+    const first = vertices[0]!, last = vertices.at(-1)!, a = first.p, b = last.p;
+    const sameArc = !!last.arc && !!first.arc && last.arc.c.x === first.arc.c.x && last.arc.c.y === first.arc.c.y && last.arc.r === first.arc.r && last.arc.sa === first.arc.sa && last.arc.ea === first.arc.ea;
+    if (a.x === b.x && a.y === b.y && (!last.arc || sameArc)) vertices = vertices.slice(0, -1);
+  }
   return {
     index, bag, name: polygonName(bag), layer: layerFromName(bag.get('LAYER') ?? 'TOP') ?? L.TOP,
     net: bag.int('NET', NO_NET_ID), vertices, outline: flattenVertices(vertices), hatch: bag.get('HATCHSTYLE') ?? 'Solid',

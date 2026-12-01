@@ -495,6 +495,11 @@ export interface Settings {
   pcbTeardrops: TeardropSettings;
   /** Tools › Cross Select Mode: components selected in a schematic hang from the cursor in the PCB to be put down. */
   pcbCrossSelectReposition: boolean;
+  /** Edit › Fillet Corners, Chamfer Corners (Tab while cutting corners): the cut as last used. A size of 0 has not been set yet: 1 mm, or 50 mil on a board in mils. */
+  pcbCornerStyle: 'fillet' | 'chamfer';
+  pcbCornerRadius: number;
+  pcbCornerFirst: number;
+  pcbCornerSecond: number;
   /** Preferences › PCB Editor › General › Polygon Repour: repour a pour after it is edited (Always) or never. */
   pcbRepourAfterModification: boolean;
   /** Repour pours whose copper touches what was moved (Altium's "Repour dependent polygons after modification"). */
@@ -764,6 +769,10 @@ export const DEFAULTS: Settings = {
   pcbTuneFromNet: '',
   pcbTeardrops: structuredClone(TEARDROP_DEFAULTS),
   pcbCrossSelectReposition: false,
+  pcbCornerStyle: 'fillet',
+  pcbCornerRadius: 0,
+  pcbCornerFirst: 0,
+  pcbCornerSecond: 0,
   pcbRepourAfterModification: true,
   pcbRepourDependent: false,
   pcbRotationStep: 90,

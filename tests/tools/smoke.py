@@ -2633,7 +2633,7 @@ with sync_playwright() as p:
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
     check(f"Help › What's New: the Home page's feature log — 26.217 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.217" in first and more == "Earlier releases (35)" and rels_all == 38 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 79
+          wn.count() == 1 and rels == 3 and "26.217" in first and more == "Earlier releases (35)" and rels_all == 38 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 80
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -8741,6 +8741,51 @@ RD vcc d 10k
     shot(pg, "217-measured.png")
     pg.goto(SITE); pg.wait_for_timeout(600)
     check("…and the home page and the FAQ point to it", pg.locator("main a[href='measured/']").count() >= 1 and pg.locator("footer a[href='measured/']").count() == 1)
+    # Edit › Fillet Corners, Chamfer Corners (26.217): a corner of a pour at a click, Tab for the sizes
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false, pcbCornerStyle: 'fillet', pcbCornerRadius: 1500000, pcbCornerFirst: 0, pcbCornerSecond: 0 })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1500)
+    faults_before = len(errors)
+    pg.locator(".menubar-item", has_text="Edit").first.click(); pg.wait_for_timeout(300)
+    items217 = [t.strip().split("\n")[0].strip() for t in pg.locator(".menu-popup .menu-item").all_inner_texts()]
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.evaluate("window.konium.run('edit.filletCorners')"); pg.wait_for_timeout(300)
+    CORNER = f"(() => {{ const vs = {ED}.doc.polygons[0].vertices; const i = vs.findIndex((v, j) => !v.arc && !vs[(j + vs.length - 1) % vs.length].arc); return [vs[i].p.x, vs[i].p.y]; }})()"
+    n0 = pg.evaluate(f"{ED}.doc.polygons[0].vertices.length")
+    x, y = pg.evaluate(TO_SCREEN, pg.evaluate(CORNER))
+    pg.mouse.move(x, y); pg.wait_for_timeout(250)
+    hint217 = pg.evaluate(f"{ED}.tool.hint()")
+    seen217 = pg.evaluate(f"({ED}.tool.overlay()?.segments ?? []).length")
+    pg.mouse.click(x, y); pg.wait_for_timeout(1200)
+    after217 = pg.evaluate(f"(() => {{ const p = {ED}.doc.polygons[0]; return [p.vertices.length, p.vertices.filter((v) => v.arc).map((v) => v.arc.r), {ED}.tool.id, {ED}.doc.prims.filter((q) => q.polygon === 0).length]; }})()")
+    check(f"Edit › Fillet Corners (26.217): in the Edit menu after Slice Tracks with Chamfer Corners; over a corner of the pour the status bar says '{hint217[:62]}…' and the cut is drawn ({seen217} pieces); a click rounds it ({n0} → {after217[0]} vertices, an arc of {after217[1]}), pours again ({after217[3]} pieces of copper) and the tool stays ('{after217[2]}')",
+          [t for t in items217 if "Corners" in t][:2] == ["Fillet Corners", "Chamfer Corners"] and items217.index("Fillet Corners") == items217.index("Slice Tracks") + 1
+          and hint217.startswith("Fillet Corners, radius 150mil: click to round this corner") and seen217 > 10
+          and after217[0] == n0 + 1 and after217[1] == [1500000] and after217[2] == "corner" and after217[3] > 0 and len(errors) == faults_before)
+    pg.keyboard.press("Tab"); pg.wait_for_timeout(500)
+    dlg = pg.locator(".dlg.toolprops")
+    lefts = lambda sel: sorted({round(b["x"]) for b in [e.bounding_box() for e in dlg.locator(sel).all()] if b})
+    f_fillet = [dlg.locator(".dlg-caption").inner_text().strip(), dlg.locator(".ex-seg button.on").inner_text(), dlg.locator(".prop dt").all_inner_texts(), lefts(".prop dt"), lefts(".prop dd > *"), dlg.locator(".corner-sketch").count()]
+    dlg.locator(".ex-seg button", has_text="Chamfer").click(); pg.wait_for_timeout(300)
+    f_chamfer = [dlg.locator(".prop dt").all_inner_texts(), lefts(".prop dt"), lefts(".prop dd > *")]
+    dlg.locator("#corner-first").fill("40"); dlg.locator("#corner-first").press("Tab"); pg.wait_for_timeout(150)
+    dlg.locator("#corner-second").fill("120"); dlg.locator("#corner-second").press("Tab"); pg.wait_for_timeout(150)
+    shot(pg, "217-corners.png")
+    dlg.get_by_role("button", name="OK").click(); pg.wait_for_timeout(300)
+    x, y = pg.evaluate(TO_SCREEN, pg.evaluate(CORNER))
+    pg.mouse.move(x, y); pg.wait_for_timeout(250)
+    hint217c = pg.evaluate(f"{ED}.tool.hint()")
+    pg.mouse.click(x, y); pg.wait_for_timeout(1200)
+    cham217 = pg.evaluate(f"(() => {{ const p = {ED}.doc.polygons[0]; return [p.vertices.length, p.vertices.filter((v) => v.arc).length]; }})()")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(700); pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(700)
+    back217 = pg.evaluate(f"[{ED}.doc.polygons[0].vertices.length, {ED}.tool.id]")
+    check(f"…Tab opens Corners: Style Fillet with its Radius ({f_fillet[2]}), labels in one column and fields in another ({f_fillet[3]}, {f_fillet[4]}), a sketch of the cut; Chamfer has two distances ({f_chamfer[0]}, {f_chamfer[1]}, {f_chamfer[2]}); set to 40 and 120 mil the next corner is cut straight ('{hint217c[:40]}…', {cham217[0]} vertices, {cham217[1]} arc); Esc ends the tool and two undos put the outline back ({back217})",
+          f_fillet[0] == "Corners" and f_fillet[1] == "Fillet" and f_fillet[2] == ["Style", "Radius (mil)"] and len(f_fillet[3]) == 1 and len(f_fillet[4]) == 1 and f_fillet[5] == 1
+          and f_chamfer[0] == ["Style", "First distance (mil)", "Second distance (mil)"] and len(f_chamfer[1]) == 1 and len(f_chamfer[2]) == 1
+          and hint217c.startswith("Chamfer Corners, 40mil and 120mil: click to cut this corner") and cham217 == [n0 + 2, 1] and back217[0] == n0 and back217[1] != "corner" and len(errors) == faults_before)
+    pg.evaluate("window.konium.prefs.set({ pcbCornerStyle: 'fillet', pcbCornerRadius: 0, pcbCornerFirst: 0, pcbCornerSecond: 0 })")
     c.close()
     b.close()
 

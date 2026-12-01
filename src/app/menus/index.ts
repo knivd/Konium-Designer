@@ -40,6 +40,15 @@ for (const bar of Object.values(MENUBAR)) {
   if (netlist && !netlist[1].some((s) => Array.isArray(s) && s[1] === 'pcb.loadNetlist')) netlist[1].unshift(['&Load a Netlist...', 'pcb.loadNetlist'] as MenuSpec, 0);
 }
 
+/** Edit › Fillet Corners, Chamfer Corners (Konium's own): after Slice Tracks, in the board editor. */
+{
+  const edit = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Edit' && Array.isArray(s[1]));
+  if (edit && !edit[1].some((s) => Array.isArray(s) && s[1] === 'edit.filletCorners')) {
+    const at = edit[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:PCB:SliceTracks');
+    edit[1].splice(at < 0 ? edit[1].length : at + 1, 0, ['&Fillet Corners', 'edit.filletCorners'] as MenuSpec, ['Chamfer Corners', 'edit.chamferCorners'] as MenuSpec);
+  }
+}
+
 /** Route › ActiveRoute (AD 18 and later): after Interactive Multi-Routing. */
 {
   const route = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === 'Ro&ute' && Array.isArray(s[1]));

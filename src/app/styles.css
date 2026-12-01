@@ -255,6 +255,18 @@ body.dock-dragging, body.dock-dragging * { cursor: move !important; user-select:
 .prop { display: grid; grid-template-columns: 104px 1fr; gap: 6px; padding: 2px 0; align-items: center; }
 .prop dt { color: var(--text-dim); }
 .prop dd { margin: 0; overflow-wrap: anywhere; }
+/* Tab while cutting corners: the form beside a sketch of what its sizes measure */
+.corner-props .corner-form { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; align-items: start; padding-right: 8px; }
+.corner-props .prop { grid-template-columns: 136px 1fr; }
+.corner-props .prop dd > * { width: 100%; box-sizing: border-box; }
+.corner-props .ex-seg button { height: 20px; }
+.corner-sketch { width: 96px; height: 80px; margin-top: 2px; }
+.corner-sketch path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.corner-sketch .was { stroke: var(--text-faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.corner-sketch .now { stroke: var(--accent); stroke-width: 2; }
+.corner-sketch .dim { stroke: var(--text-dim); stroke-width: 1; }
+.corner-sketch text { fill: var(--text-dim); font-size: 10px; }
+.corner-note { margin: 8px 8px 0; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
 .prop input:not([type='checkbox']), .prop select, .prop textarea { width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--input-line); padding: 1px 4px; }
 .prop textarea { resize: vertical; font: inherit; }
 .prop input[type='checkbox'] { accent-color: var(--accent); margin: 0; }

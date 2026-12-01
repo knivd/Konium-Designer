@@ -3,7 +3,7 @@
   {
    "version": "26.217",
    "title": "Measured and published: large boards many times faster, round trips scored, the simulator set beside ngspice",
-   "sha256": "4daf6c9b21864ede5dd17323f342f96e3a6be5c02cf5ceca11548154696d85ed",
+   "sha256": "1ba530b14084d66df83fabb66a1ba120e44304aae09a66139cd7e45cc66c3219",
    "items": [
     {
      "text": "Large boards are many times faster. A board of 50,000 objects opens in 3 seconds where it took two minutes, and its design rule check takes under 5 seconds where it took seven minutes; a board of 200,000 objects, which did not open in twenty minutes, opens in 17 seconds and is checked in half a minute. Pours and Gerber files of a 50,000-object board are about three times faster. Measuring found four faults, each a time that grew with the square of the board: the design rule check beside a large pour, a pour's first drawing, pours and Gerber output on boards wider than 9.4 inches, and thousands of shapes clipped at once. The times are of boards made for measuring, on one machine.",
@@ -28,6 +28,11 @@
      "text": "An edge of a polygon pour slides. Drag an edge between its handles and it moves keeping its direction, as in the desktop software, the edges beside it growing or shrinking: a chamfer stays a chamfer. The handle in the middle of an edge, now hollow, still breaks the edge in two; it is shown on an edge long enough on the screen to be taken beside it.",
      "image": "whats-new/26.217-edge-slide.webp",
      "alt": "The demo board with its pour selected and one corner cut off by a chamfer: the chamfer's edge is being dragged into the board, its new place drawn as a thin line parallel to where it was, and the status bar reads Sliding the edge: it keeps its direction, and the edges beside it grow or shrink."
+    },
+    {
+     "text": "Corners are rounded or cut at a click. Edit › Fillet Corners and Edit › Chamfer Corners take a corner of a polygon's outline, or the corner where two tracks or lines meet (a board outline drawn in lines, a bend in a route): a fillet puts an arc of a set radius there, a chamfer a straight piece at two set distances. The corner under the pointer is drawn as it would be cut before the click, Tab sets the style and the sizes, and the tool stays for the next corner. A corner too short for the size is left as it is, and the status bar says the largest radius that fits.",
+     "image": "whats-new/26.217-corners.webp",
+     "alt": "The demo board with Fillet Corners running: two corners of the pour are already rounded, and the Corners dialog is open with Style set to Fillet beside Chamfer, a Radius of 150 mil, and a small sketch of a corner with the arc that replaces it marked R."
     }
    ]
   },

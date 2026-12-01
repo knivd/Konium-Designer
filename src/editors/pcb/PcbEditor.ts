@@ -520,7 +520,7 @@ export class PcbEditor extends Editor {
   protected override cursorMarker(): Vec2 | null { return this.placing() ? this.hotSpot : null; }
 
   /* ── scene ── */
-  private layerVisible(l: LayerId): boolean {
+  layerVisible(l: LayerId): boolean {
     if (this.hidden.has(l)) return false;
     if (this.singleLayer === 'hide' && l !== this.currentLayer && l !== L.MULTI && !this.mechInSingle(l)) return false;
     // Linked To Sheet: shown with the sheet

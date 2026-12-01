@@ -414,6 +414,7 @@ export const PCB: Chapter = {
           ['**Edit › Move › Break Track**', 'Click on tracks to split them where you click.'],
           ['**Edit › Move › Drag Track End**', 'Move one end of a track.'],
           ['**Edit › Slice Tracks**', 'Click the two ends of a cutting line; the tracks it crosses are cut.'],
+          ['**Edit › Fillet Corners**, **Edit › Chamfer Corners**', 'Click the corner where two tracks or lines meet: it is rounded to a radius, or cut straight across. See [Fillets and chamfers](#pcb-corners).'],
           ['**Route › Gloss Selected** (Ctrl+Alt+G)', 'The selected routes pulled tight, kept clear.'],
           ['**Route › Retrace Selected**', 'Widths and vias set back to their rules where there is room.'],
           ['**Tools › Convert › Convert Selected Tracks to Chamfered Path**', 'Tracks become a region with the outside corners cut.'],
@@ -600,6 +601,7 @@ export const PCB: Chapter = {
           ['The handle in the middle of an edge (hollow)', 'Breaks the edge in two: a new corner is added and dragged. It is shown on an edge long enough on the screen to be taken beside it too; zoom in for a short edge\'s.'],
           ['Ctrl+drag on an edge', 'Adds a corner where you press, on an edge of any length.'],
         ], head: ['Drag', 'What it does'] },
+        { p: 'A corner of the outline is rounded to a radius, or cut straight across, at a click: see [Fillets and chamfers](#pcb-corners).' },
         { p: 'A pour is poured again after it is edited or moved, as long as Preferences › PCB Editor › General › Polygon Rebuild › Repour Polygons After Modification is on (it is at first). Repour all dependent polygons after modification also repours pours round objects you moved.' },
         { table: [
           ['**Tools › Polygon Pours › Polygon Manager**', 'Every pour with its layer, net, fill mode and state: Repour Selected, Repour All, Shelve, Restore, Properties..., Delete, Zoom Selected.'],
@@ -610,6 +612,28 @@ export const PCB: Chapter = {
           ['**Place › Slice Polygon Pour**', 'Click a line across a pour, edge to edge, to cut it in two.'],
         ], head: ['Command', 'What it does'] },
         { p: "Right-click a pour › Polygon Actions also has Move Polygon, Edit Polygon Shape, Resize Polygon, Explode Polygon to Free Primitives, Combine Selected Polygons (overlapping pours on one layer), Subtract Polygons From Selected, Modify Polygon Border, and Bring to front / Send to back (which pour fills first where they overlap). **Tools › Convert › Create Polygon from Selected Primitives** makes a pour from a loop of tracks and arcs." },
+      ],
+    },
+    {
+      id: 'pcb-corners',
+      title: 'Fillets and chamfers',
+      blocks: [
+        { p: '**Edit › Fillet Corners** rounds a corner to a radius, and **Edit › Chamfer Corners** cuts it straight across. A corner is a vertex of a polygon\'s outline between two straight edges (a pour, a cutout), or the point where two tracks or lines of one layer end: the corner of a board outline drawn in lines on a mechanical layer or the Keep-Out layer, or a bend in a route.' },
+        { steps: [
+          'Choose **Edit › Fillet Corners** or **Edit › Chamfer Corners**.',
+          'Press Tab to set the size: a fillet\'s Radius, or a chamfer\'s First distance and Second distance. The same dialog changes between the two styles. What is set is kept, for the next corner and the next time.',
+          'Move the pointer over a corner. The corner is drawn as it would be cut, and the status bar says what a click will do.',
+          'Click. The corner is cut, and the tool stays for the next one. Right-click or Esc ends.',
+        ] },
+        { img: 'pcb-corners', alt: 'The demo board with Fillet Corners running and the Corners dialog open over it: Style set to Fillet beside Chamfer, a Radius field, and a small sketch of a square corner with the arc that replaces it marked R. Behind the dialog two corners of the board\'s pour are already rounded, and the status bar reads Fillet Corners with the radius.' },
+        { table: [
+          ['A fillet', 'An arc of the radius that touches both sides of the corner. Between two tracks it is an arc of their layer, net and width, and the tracks are shortened to where it starts and ends; on a polygon it is an arc edge of the outline.'],
+          ['A chamfer', 'A straight piece from the first distance along one side to the second distance along the other. The first distance goes along the side the pointer is nearer when you click, so one setting cuts a corner either way round.'],
+          ['A size that does not fit', 'A corner whose sides are too short for the radius or the distances is left as it is; for a fillet the status bar gives the largest radius that fits.'],
+          ['What is not a corner', 'A point where three tracks meet, or where a pad or a via sits (the cut would leave one of them off); a corner beside an arc; the tracks of a component, and locked tracks.'],
+          ['A pour', 'Is poured again after its corner is cut, as after any edit of its outline (Preferences › PCB Editor › General › Repour Polygons After Modification).'],
+          ['Undo', 'Each cut is one step.'],
+        ], head: ['', 'What it is'] },
       ],
     },
     {

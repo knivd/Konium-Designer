@@ -25,6 +25,8 @@ import type { Message, Project } from '../state';
 import { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { viaSize } from '../../editors/pcb/PcbPlaceTools';
 import { ROUTE_MODES } from '../../editors/pcb/RouteTool';
+import { cornerSpec } from '../../editors/pcb/CornerTool';
+import { Seg } from '../EnclosureProps';
 
 /* ─── Projects ───────────────────────────────────────────────────────────────────────── */
 
@@ -287,7 +289,7 @@ function hierRows<R extends TreeRow>(nodes: readonly HierNode[], rows: R[], row:
 
 /* ─── Tab while placing on a board: the tool's settings in Altium's dialog ──────────── */
 
-const TOOL_TITLES: Record<string, string> = { 'place-track': 'Line Constraints', route: 'Interactive Routing', 'place-pad': 'Pad', 'place-via': 'Via', 'place-string': 'String' };
+const TOOL_TITLES: Record<string, string> = { 'place-track': 'Line Constraints', route: 'Interactive Routing', 'place-pad': 'Pad', 'place-via': 'Via', 'place-string': 'String', corner: 'Corners' };
 export const hasToolProps = (toolId: string) => toolId in TOOL_TITLES;
 
 export function ToolPropsDialog({ toolId }: { toolId: string }) {
@@ -295,12 +297,13 @@ export function ToolPropsDialog({ toolId }: { toolId: string }) {
   const ed = active.value?.editor as unknown as { tool: { netLabel?: string; active?: boolean } } | undefined;
   const title = toolId === 'route' && ed?.tool.active && ed.tool.netLabel ? `Interactive Routing For Net [${ed.tool.netLabel}]` : TOOL_TITLES[toolId] ?? 'Properties';
   return (
-    <Dialog title={title} width={toolId === 'route' ? 380 : 340} onClose={close} onAccept={() => { (document.activeElement as HTMLElement | null)?.blur(); close(); return false; }} class="toolprops"
+    <Dialog title={title} width={toolId === 'route' ? 380 : toolId === 'corner' ? 450 : 340} onClose={close} onAccept={() => { (document.activeElement as HTMLElement | null)?.blur(); close(); return false; }} class="toolprops"
       footer={<><span class="spacer" /><button class="btn default" onClick={close}>OK</button><button class="btn" onClick={close}>Cancel</button></>}>
       {(toolId === 'place-track' || toolId === 'route') && <TrackToolProps />}
       {toolId === 'place-pad' && <PadToolProps />}
       {toolId === 'place-via' && <ViaToolProps />}
       {toolId === 'place-string' && <StringToolProps />}
+      {toolId === 'corner' && <CornerToolProps />}
     </Dialog>
   );
 }
@@ -431,6 +434,49 @@ function StringToolProps() {
         {num('Stroke Width', 'width')}
         <div class="prop"><dt>Layer</dt><dd>{ed.layerLabel(ed.currentLayer)}</dd></div>
       </dl>
+    </div>
+  );
+}
+
+/**
+ * Tab while cutting corners (Edit › Fillet Corners, Chamfer Corners): the style, and its sizes. A fillet has a radius;
+ * a chamfer a distance along each of the corner's two sides, the first along the side the pointer is nearer. What is
+ * set here is kept for the next corner, and the next time.
+ */
+function CornerToolProps() {
+  void tick.value;
+  const ed = active.value?.editor as PcbEditor;
+  const u = ed.units(), k = u === 'mil' ? 10_000 : 10_000_000 / 25.4;
+  const spec = cornerSpec(u), fillet = spec.style === 'fillet';
+  const set = (patch: Parameters<typeof updateSettings>[0]) => { updateSettings(patch); ed.invalidateOverlay(); tick.value++; };
+  const num = (label: string, id: string, value: number, key: 'pcbCornerRadius' | 'pcbCornerFirst' | 'pcbCornerSecond') => (
+    <div class="prop"><dt>{label} ({u})</dt><dd>
+      <input id={id} type="number" step="any" min={0} value={+(value / k).toFixed(4)}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        onChange={(e) => { const n = parseFloat((e.target as HTMLInputElement).value); if (n > 0) set({ [key]: Math.round(n * k) }); }} />
+    </dd></div>
+  );
+  return (
+    <div class="props corner-props">
+      <h3>Cutting corners</h3>
+      <div class="corner-form">
+        <dl>
+          <div class="prop"><dt>Style</dt><dd><Seg label="Style" value={spec.style} options={[['fillet', 'Fillet'], ['chamfer', 'Chamfer']]} onChange={(v) => set({ pcbCornerStyle: v })} /></dd></div>
+          {fillet && num('Radius', 'corner-radius', spec.radius, 'pcbCornerRadius')}
+          {!fillet && num('First distance', 'corner-first', spec.first, 'pcbCornerFirst')}
+          {!fillet && num('Second distance', 'corner-second', spec.second, 'pcbCornerSecond')}
+        </dl>
+        {/* The corner as it is cut: what each size measures */}
+        <svg class="corner-sketch" viewBox="0 0 96 80" role="img" aria-label={fillet ? 'A corner rounded by an arc of the radius' : 'A corner cut straight across, the first distance along one side and the second along the other'}>
+          <path class="was" d="M20 8v52h68" />
+          {fillet
+            ? <><path class="now" d="M20 8v28a24 24 0 0 0 24 24h44" /><path class="dim" d="M44 36L27 53" /><text x="39" y="49">R</text></>
+            : <><path class="now" d="M20 8v22l30 30h38" /><path class="dim" d="M11 30v30M8 30h6M8 60h6M20 69h30M20 66v6M50 66v6" /><text x="1" y="49">1</text><text x="32" y="79">2</text></>}
+        </svg>
+      </div>
+      <p class="corner-note">{fillet
+        ? 'The arc touches both sides of the corner. A corner whose sides are too short for the radius is left as it is.'
+        : 'The first distance is along the side the pointer is nearer when the corner is clicked. A corner whose sides are shorter than the distances is left as it is.'}</p>
     </div>
   );
 }

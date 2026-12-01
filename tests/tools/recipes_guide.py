@@ -303,6 +303,25 @@ def _(pg):
     return ".dlg.polydlg"
 
 
+@recipe("pcb-corners")
+def _(pg):
+    demo_pcb(pg)
+    ed = f"{K}.state.active.value.editor"
+    ev(pg, f"{K}.prefs.set({{ pcbCornerStyle: 'fillet', pcbCornerRadius: 1500000, pcbCornerFirst: 0, pcbCornerSecond: 0 }})", 100)
+    run(pg, "edit.filletCorners", 400)
+    to_screen = "([x, y]) => { const ed = window.konium.state.active.value.editor; const r = ed.viewport.host.getBoundingClientRect(); const s = ed.viewport.cam.toScreen({ x, y }); return [r.left + s.x, r.top + s.y]; }"
+    # Two corners of the pour rounded, the pointer on a third (drawn as it would be cut), and Tab for the sizes
+    for k in (0, 0):
+        v = pg.evaluate(f"(() => {{ const vs = {ed}.doc.polygons[0].vertices; const i = vs.findIndex((v, j) => !v.arc && !vs[(j + vs.length - 1) % vs.length].arc); return [vs[i].p.x, vs[i].p.y]; }})()")
+        x, y = pg.evaluate(to_screen, v)
+        pg.mouse.move(x, y); pg.wait_for_timeout(150); pg.mouse.click(x, y); pg.wait_for_timeout(900)
+    v = pg.evaluate(f"(() => {{ const vs = {ed}.doc.polygons[0].vertices; const i = vs.findIndex((v, j) => !v.arc && !vs[(j + vs.length - 1) % vs.length].arc); return [vs[i].p.x, vs[i].p.y]; }})()")
+    x, y = pg.evaluate(to_screen, v)
+    pg.mouse.move(x, y); pg.wait_for_timeout(200)
+    pg.keyboard.press("Tab"); pg.wait_for_timeout(500)
+    return None
+
+
 @recipe("pcb-polygon-pad")
 def _(pg):
     run(pg, "file.newPcbLib", 1500)

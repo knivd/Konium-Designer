@@ -20,6 +20,7 @@ import { PcbEditor } from '../editors/pcb/PcbEditor';
 import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
 import { BusRouteTool } from '../editors/pcb/BusRouteTool';
 import { LengthTuneTool } from '../editors/pcb/LengthTuneTool';
+import { CornerTool } from '../editors/pcb/CornerTool';
 import { ModifyBorderTool, MoveTracksTool, ReRouteTool, TwoPadTool } from '../editors/pcb/RouteEditTools';
 import { TwoPointTool } from '../editors/pcb/PcbEditTools';
 import { PickTool } from '../editors/Editor';
@@ -355,6 +356,10 @@ export function pcbRouteCommands(): Command[] {
     { id: 'ad:PCB:SetShoveDepth', label: 'Set Shove Depth...', scopes: PCB, enabled: () => !!board(), run: () => showDialog(NumberDialog, { title: 'Shove Depth', label: 'Shove Depth', value: shoveDepth, onOk: (v: number) => { shoveDepth = Math.max(1, Math.min(1000, Math.round(v))); } }) },
 
     /* ── polygons ── */
+    // Edit › Fillet Corners, Chamfer Corners (Konium's own): each starts the corner tool in its style; Tab while it runs sets the sizes
+    ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}Corners`, label: style === 'fillet' ? 'Fillet Corners' : 'Chamfer Corners', scopes: PCB,
+      checked: () => board()?.tool.id === 'corner' && settings.pcbCornerStyle === style,
+      run: on((e) => { updateSettings({ pcbCornerStyle: style }); if (e.tool.id !== 'corner') e.setTool(new CornerTool(e)); else e.invalidateOverlay(); }) })),
     sliceCmd('ad:PCB:CutPolygonPlane'),
     sliceCmd('ad:PCB:CutSinglePolygonPlane'),
     { id: 'ad:PCB:CombinePolygons', label: 'Combine Selected Polygons', scopes: PCB, enabled: () => (board()?.selectedPolygons().length ?? 0) > 1, run: on((e) => {
