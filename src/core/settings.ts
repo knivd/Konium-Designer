@@ -494,6 +494,14 @@ export interface Settings {
   /** The target as a time: Manual in picoseconds (pcbTuneManualPs), From Net by that net's delay. From Rules follows the rule's own units. */
   pcbTuneUnits: 'length' | 'delay';
   pcbTuneManualPs: number;
+  /**
+   * Tools › Copper Balance: how far two partner layers may differ (points of a hundred), the balancing hatch's track
+   * width, and its clearance to other copper and to the board's edge (board units; 0: 8 mil, 20 mil and 20 mil).
+   */
+  pcbBalanceLimit: number;
+  pcbBalanceWidth: number;
+  pcbBalanceClearance: number;
+  pcbBalanceEdge: number;
   /** Accordion patterns kept for single layers (by layer id; Max Amplitude and Space in mil): a layer with none takes the common one above. */
   pcbTuneLayers: Record<string, { style: 'mitered' | 'arcs' | 'rounded'; amplitude: number; space: number; miter: number }>;
   /** Tools › Teardrops: the style, the options and each scope's sizes, as last used. */
@@ -774,6 +782,10 @@ export const DEFAULTS: Settings = {
   pcbTuneFromNet: '',
   pcbTuneUnits: 'length',
   pcbTuneManualPs: 500,
+  pcbBalanceLimit: 10,
+  pcbBalanceWidth: 0,
+  pcbBalanceClearance: 0,
+  pcbBalanceEdge: 0,
   pcbTuneLayers: {},
   pcbTeardrops: structuredClone(TEARDROP_DEFAULTS),
   pcbCrossSelectReposition: false,

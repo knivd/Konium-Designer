@@ -579,7 +579,8 @@ export const LIBRARIES: Chapter = {
         { table: [
           ['Read the Datasheet', 'The text of the pages (all of them, or those about ordering, packages and pins for a long datasheet) and pictures of drawing pages that have little text.'],
           ['Create Footprint', 'Pictures of the drawing pages, to find the drawings; then the drawings found, enlarged, with the text of their pages. Each checking round sends the datasheet’s land pattern and a drawing of the footprint made.'],
-          ['Create Symbol', 'The text of the pin table’s pages, and pictures of them. A variant with the same pinout as one already read takes its pins with no new job.'],
+          ['Create Symbol', 'The text of the pin table’s pages, and pictures of them. A variant with the same pinout as one already read takes its pins with no new job. A long table (a package of hundreds of balls) is read in steps of four pages; an answer that stops at the model’s length is gone on from, and the pins are counted against the package, so a large part comes back whole or the checks say how many pins are missing.'],
+          ['Instructions', 'Optional, beside Create Symbol and Read Again: what the symbol should be, in your own words (“four parts by bank and two power parts”, “name the pins as in table 3”). It goes to the model with the pin table.'],
         ], head: ['Job', 'What is sent'] },
         { note: 'Only pages of the datasheet are sent: nothing from your designs. With a local model nothing leaves your network. The **Model** list at the top changes the model for the next job (it is locked while a job is under way), and **Read Again** reads a variant again on it: another model may do better on a hard drawing.' },
         { p: 'On Konium Designer’s own service, with sharing on, a datasheet someone has already read and accepted comes back at once, marked as read before by others, and uses none of your allowance; **Read it again with AI** reads it afresh.' },
@@ -607,8 +608,10 @@ export const LIBRARIES: Chapter = {
           ['Pins', 'Pin, Name, Low (active low, drawn with a bar), Type, Side, Group and Function of every pin. Types are Input, Output, I/O, Passive, Power, Ground, Open Collector, Open Emitter, HiZ and Not connected.'],
           ['Sides by Function', 'Supplies on top, grounds below, inputs left, outputs right, the rest by group.'],
           ['Sides by Number', 'Pins in number order down the sides, as for a connector.'],
+          ['Parts by Function, One Part', 'A symbol in several parts: supplies and grounds in parts of their own, the other pins by their groups; or all of it in one part again. A package of more than 150 pins is divided so when it is read, unless the model was asked for parts and gave them. With several parts the letters A, B, C above the drawing choose the part shown, and each pin has a **Part**.'],
+          ['Add Pin, the cross', 'A row for a pin the reading missed, to fill in; the cross at the end of a row removes that pin.'],
         ], head: ['Part of the form', 'What it does'] },
-        { p: 'The checks flag pin numbers used twice, a pin count that doesn’t match the package, pins with no pad in the footprint and pads with no pin. Pins are laid out on a 100 mil grid, as long as **Preferences › Schematic › Default Primitives › Pin › Length** says. Under **Into**, pick an open schematic library or **New schematic library**, and click **Add to Library**; a name already in the library is renamed with a number (the message says so).' },
+        { p: 'The checks flag pin numbers used twice, a pin count that doesn’t match the package (fewer pins than the package has is said in numbers: so many of so many read, so many missing), pins with no pad in the footprint and pads with no pin. Pins are laid out on a 100 mil grid, as long as **Preferences › Schematic › Default Primitives › Pin › Length** says. Under **Into**, pick an open schematic library or **New schematic library**, and click **Add to Library**; a name already in the library is renamed with a number (the message says so).' },
       ],
     },
     {

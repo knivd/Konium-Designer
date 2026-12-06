@@ -21,6 +21,7 @@ import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
 import { BusRouteTool } from '../editors/pcb/BusRouteTool';
 import { LengthTuneTool } from '../editors/pcb/LengthTuneTool';
 import { CornerTool } from '../editors/pcb/CornerTool';
+import { CopperBalanceDialog } from './dialogs/CopperBalance';
 import { cornerSpec, cutFound, cutOf, cutSelected, findCorner } from '../editors/pcb/cornerOps';
 import { ModifyBorderTool, MoveTracksTool, ReRouteTool, TwoPadTool } from '../editors/pcb/RouteEditTools';
 import { TwoPointTool } from '../editors/pcb/PcbEditTools';
@@ -386,6 +387,8 @@ export function pcbRouteCommands(): Command[] {
             : `This corner's sides are ${formatCoord(cut.sides?.[0] ?? 0, u)} and ${formatCoord(cut.sides?.[1] ?? 0, u)} long, too short for the chamfer. Edit › Chamfer Corners and Tab set its distances`)
           : cut.why === 'arc' ? 'A corner of an outline beside an arc is left as it is' : 'No corner here to cut: the two sides run on in one line', 'error');
       }) })),
+    // Tools › Copper Balance (Konium's own): each layer's copper beside its partner's, and the balancing pours
+    { id: 'pcb.copperBalance', label: 'Copper Balance...', scopes: PCB, enabled: () => !!board(), run: on((e) => showDialog(CopperBalanceDialog, { ed: e })) },
     sliceCmd('ad:PCB:CutPolygonPlane'),
     sliceCmd('ad:PCB:CutSinglePolygonPlane'),
     { id: 'ad:PCB:CombinePolygons', label: 'Combine Selected Polygons', scopes: PCB, enabled: () => (board()?.selectedPolygons().length ?? 0) > 1, run: on((e) => {

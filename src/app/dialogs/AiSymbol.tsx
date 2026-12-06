@@ -1,6 +1,8 @@
-import { useMemo } from 'preact/hooks';
-import { PIN_TYPES, type PinType, type PinsRead, type SymbolPin, type Variant } from '../../ai/jobs';
-import { SIDES, buildSymbol, byNumber, sidesOf, type MadeSymbol, type Side } from '../../ai/symbol';
+import { useMemo, useState } from 'preact/hooks';
+import { LARGE_PART, PIN_TYPES, type PinType, type PinsRead, type SymbolPin, type Variant } from '../../ai/jobs';
+import { SIDES, autoParts, buildSymbol, byNumber, partsOf, sidesOf, type MadeSymbol, type Side } from '../../ai/symbol';
+import { countedPins } from '../../ai/pinsRead';
+import { partLetter } from '../../model/sch';
 import { SymbolPreview } from './PlacePart';
 import { settings } from '../../core/settings';
 
@@ -11,7 +13,10 @@ import { settings } from '../../core/settings';
 export interface SymbolDraft { read: PinsRead; sides: Side[]; name: string; description: string; footprint: string }
 
 export function newSymbolDraft(read: PinsRead, name: string, description: string, footprint = ''): SymbolDraft {
-  return { read, sides: sidesOf(read), name, description, footprint };
+  // A large package the model put in no parts is divided here (the designer can undo it: One Part)
+  const large = read.pins.length > LARGE_PART && read.kind !== 'connector' && !read.pins.some((p) => p.part);
+  const r = large ? { ...read, pins: autoParts(read.pins) } : read;
+  return { read: r, sides: sidesOf(r), name, description, footprint };
 }
 
 /** The symbol a draft makes, its pins as long as Preferences › Schematic › Default Primitives says. */
@@ -26,8 +31,12 @@ export function symbolChecks(d: SymbolDraft, v: Pick<Variant, 'pins'>, pads: str
   const nums = d.read.pins.map((p) => p.number);
   const twice = [...new Set(nums.filter((n, i) => nums.indexOf(n) !== i))];
   if (twice.length) out.push({ level: 'error', text: `Pin numbers used twice: ${twice.slice(0, 8).join(', ')}` });
-  const counted = d.read.pins.filter((p) => !/^(EP|SH|SHIELD|MH|MP)\d*$/i.test(p.number)).length;
-  if (v.pins && counted !== v.pins && counted !== v.pins + 1) out.push({ level: 'warning', text: `${counted} pins read for a ${v.pins}-pin package` });
+  const counted = countedPins(d.read.pins);
+  // Short of the package's count: said in numbers, not handed over as if whole
+  if (v.pins && counted < v.pins) out.push({ level: 'warning', text: `${counted} of the package's ${v.pins} pins were read: ${v.pins - counted} ${v.pins - counted === 1 ? 'is' : 'are'} missing. Read Again may find ${v.pins - counted === 1 ? 'it' : 'them'} (another model, or the pin table's pages given in Instructions); a pin can also be added by hand below the table` });
+  else if (v.pins && counted !== v.pins && counted !== v.pins + 1) out.push({ level: 'warning', text: `${counted} pins read for a ${v.pins}-pin package` });
+  const parts = partsOf(d.read.pins);
+  if (parts.names.length > 1) out.push({ level: 'note', text: `A symbol in ${parts.names.length} parts: ${parts.names.map((n, k) => `${partLetter(k + 1)} ${n} (${parts.of.filter((x) => x === k).length})`).join(', ')}` });
   if (pads) {
     const have = new Set(pads.map((p) => p.toUpperCase()));
     const noPad = nums.filter((n) => !have.has(n.toUpperCase()));
@@ -49,7 +58,16 @@ export function symbolChecks(d: SymbolDraft, v: Pick<Variant, 'pins'>, pads: str
 export function SymbolReview({ draft, onChange, checks }: { draft: SymbolDraft; onChange: (d: SymbolDraft) => void; checks: { level: string; text: string }[] }) {
   const made = useMemo(() => draftSymbol(draft), [draft]);
   const r = draft.read;
+  const parts = useMemo(() => partsOf(r.pins), [r.pins]);
+  const several = parts.names.length > 1;
+  // The part shown in the preview (A, B …)
+  const [shownPart, setShownPart] = useState(1);
+  const part = Math.min(shownPart, parts.names.length);
   const setPin = (i: number, patch: Partial<SymbolPin>) => onChange({ ...draft, read: { ...r, pins: r.pins.map((p, j) => (j === i ? { ...p, ...patch } : p)) } });
+  /** The pins put in parts another way: every side worked out again, as the parts decide them. */
+  const withPins = (pins: SymbolPin[]) => { const read = { ...r, pins }; onChange({ ...draft, read, sides: sidesOf(read) }); };
+  const addPin = () => onChange({ ...draft, read: { ...r, pins: [...r.pins, { number: '', name: '', activeLow: false, type: 'passive', group: '', description: '', ...(several ? { part: parts.names[part - 1] } : {}) }] }, sides: [...draft.sides, 'left'] });
+  const removePin = (i: number) => onChange({ ...draft, read: { ...r, pins: r.pins.filter((_, j) => j !== i) }, sides: draft.sides.filter((_, j) => j !== i) });
   const setSide = (i: number, s: Side) => onChange({ ...draft, sides: draft.sides.map((x, j) => (j === i ? s : x)) });
   const field = (label: string, value: string, put: (v: string) => void) => (
     <label class="do-row"><span>{label}</span><input type="text" aria-label={label} value={value} onInput={(e) => put((e.target as HTMLInputElement).value)} /></label>
@@ -66,7 +84,13 @@ export function SymbolReview({ draft, onChange, checks }: { draft: SymbolDraft; 
           </fieldset>
         </div>
         <div class="ai-review-side">
-          <div class="ai-symbol-preview"><SymbolPreview bags={made.bags} part={1} /></div>
+          {several && (
+            <div class="ai-symbol-parts" role="tablist" aria-label="Symbol part">
+              {parts.names.map((n, k) => <button key={k} role="tab" aria-selected={part === k + 1} class={`btn${part === k + 1 ? ' on' : ''}`} title={`Part ${partLetter(k + 1)}: ${n}`} onClick={() => setShownPart(k + 1)}>{partLetter(k + 1)}</button>)}
+              <span class="small muted">{parts.names[part - 1]}: {parts.of.filter((x) => x === part - 1).length} pins</span>
+            </div>
+          )}
+          <div class="ai-symbol-preview"><SymbolPreview bags={made.bags} part={part} /></div>
           <ul class="ai-checks">{checks.map((c, i) => <li key={i} class={c.level}>{c.level === 'error' ? '✖ ' : c.level === 'warning' ? '⚠ ' : 'ℹ '}{c.text}</li>)}</ul>
         </div>
       </div>
@@ -74,9 +98,11 @@ export function SymbolReview({ draft, onChange, checks }: { draft: SymbolDraft; 
         <div class="sync-buttons">
           <button class="btn" title="Supplies on top, grounds below, inputs left, outputs right, the rest by group (a diode's anodes left, cathodes right)" onClick={() => onChange({ ...draft, sides: sidesOf({ ...r, kind: r.kind === 'connector' || r.kind === 'passive' ? 'ic' : r.kind }) })}>Sides by Function</button>
           <button class="btn" title="Pins in number order down the sides" onClick={() => onChange({ ...draft, sides: sidesOf({ ...r, kind: 'connector' }) })}>Sides by Number</button>
+          <button class="btn" title="The symbol in several parts: supplies and grounds in parts of their own, the other pins by their groups" disabled={r.pins.length < 8} onClick={() => { setShownPart(1); withPins(autoParts(r.pins)); }}>Parts by Function</button>
+          <button class="btn" title="The whole symbol in one part" disabled={!several} onClick={() => { setShownPart(1); withPins(r.pins.map(({ part: _gone, ...p }) => p)); }}>One Part</button>
         </div>
         <div class="ai-pads ai-pins"><table class="ai-variants">
-          <thead><tr><th>Pin</th><th>Name</th><th title="Active low: drawn with an overbar">Low</th><th>Type</th><th>Side</th><th>Group</th><th>Function</th></tr></thead>
+          <thead><tr><th>Pin</th><th>Name</th><th title="Active low: drawn with an overbar">Low</th><th>Type</th><th>Side</th>{several && <th title="The part of the symbol the pin is drawn in">Part</th>}<th>Group</th><th>Function</th><th /></tr></thead>
           <tbody>{r.pins.map((p, i) => (
             <tr key={i}>
               <td><input type="text" aria-label={`Pin ${i + 1} number`} value={p.number} onInput={(e) => setPin(i, { number: (e.target as HTMLInputElement).value.trim() })} /></td>
@@ -86,10 +112,14 @@ export function SymbolReview({ draft, onChange, checks }: { draft: SymbolDraft; 
                 {PIN_TYPES.map((t) => <option key={t} value={t}>{TYPE_NAMES[t]}</option>)}</select></td>
               <td><select aria-label={`Pin ${i + 1} side`} value={draft.sides[i]} onChange={(e) => setSide(i, (e.target as HTMLSelectElement).value as Side)}>
                 {SIDES.map((s) => <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>)}</select></td>
+              {several && <td><select aria-label={`Pin ${i + 1} part`} value={p.part && parts.names.includes(p.part) ? p.part : parts.names[0]} onChange={(e) => setPin(i, { part: (e.target as HTMLSelectElement).value })}>
+                {parts.names.map((n, k) => <option key={n} value={n}>{partLetter(k + 1)} {n}</option>)}</select></td>}
               <td>{p.group}</td>
               <td class="small">{p.description}</td>
+              <td><button class="btn ai-pin-remove" aria-label={`Remove pin ${p.number || i + 1}`} title="Remove this pin" onClick={() => removePin(i)}>×</button></td>
             </tr>))}</tbody>
         </table></div>
+        <div class="sync-buttons"><button class="btn" title="A pin the reading missed: a row at the foot of the table, to fill in" onClick={addPin}>Add Pin</button></div>
       </fieldset>
     </div>
   );

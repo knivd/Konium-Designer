@@ -9040,6 +9040,122 @@ E1 out 0 in 0 1
     errs220 = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Clearance', 'ShortCircuit'])).violations.length")
     check(f"…and the board with its shape rounded checks as before ({errs220} clearance or short-circuit violations)", errs220 == 0)
     c.close()
+
+    # 26.221 (R24): copper balance (each layer's copper beside its partner's, the short one brought up by a hatched pour),
+    # and the Component Builder with a large part (the pins read step by step from a stand-in service, a symbol in parts)
+    c, pg = site_page("26.221-balance")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("() => { const f = window.konium.demoFiles().find(x => x.name === 'Demo.PcbDoc'); window.konium.openBatch([{ name: 'Balance.PcbDoc', bytes: f.bytes }]); }"); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('pcb.copperBalance')"); pg.wait_for_timeout(600)
+    cb = pg.locator(".dlg.copper-balance")
+    rows221 = [r.locator("td").all_inner_texts() for r in cb.locator(".cb-table tbody tr").all()]
+    pc = lambda t: float(re.search(r"([\d.]+) %", t).group(1))
+    check(f"Tools › Copper Balance: each copper layer's share of the board beside its partner's, the one that falls short said, a map of where each is bare ({[r[:5] for r in rows221]})",
+          len(rows221) == 2 and rows221[0][0] == "Top Layer" and rows221[0][2] == "Bottom Layer" and pc(rows221[0][1]) < 25 and pc(rows221[1][1]) > 60
+          and rows221[0][4] == "No: short of its partner" and rows221[1][4] == "No: its partner is short" and cb.locator("svg.cb-map").count() == 2 and cb.locator("svg.cb-map rect").count() > 100)
+    shot(pg, "221-copper-balance.png")
+    cb.locator(".dlg-foot .btn", has_text="Balance").first.click()
+    pg.wait_for_function("document.querySelector('.dlg.copper-balance .cb-said').textContent.length > 10", timeout=60000); pg.wait_for_timeout(400)
+    rows221b = [r.locator("td").all_inner_texts() for r in cb.locator(".cb-table tbody tr").all()]
+    said221 = cb.locator(".cb-said").inner_text()
+    polys221 = pg.evaluate(f"{ED}.doc.polygons.map((p) => [p.name, p.hatch])")
+    check(f"…Balance: the top layer gets a hatched pour of its own and comes within the limit of the bottom's share, as near as a hatch that can be made brings it ({rows221b[0][1]} beside {rows221b[1][1]}; {said221[:150]})",
+          abs(pc(rows221b[0][1]) - pc(rows221b[1][1])) < 10 and rows221b[0][4] == "Yes" and "balancing" in rows221b[0][1] and "Top Layer:" in said221 and "hatch of 8mil tracks every 16mil" in said221 and "its gaps as wide as its tracks" in said221
+          and ["Balance_L1", "90Degree"] in polys221)
+    shot(pg, "221-copper-balanced.png")
+    cb.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(300)
+    errs221 = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Clearance', 'ShortCircuit', 'UnRoutedNet'])).violations.map((x) => x.message)")
+    shot(pg, "221-board-balanced.png")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(500)
+    undone221 = pg.evaluate(f"[{ED}.doc.polygons.length, {ED}.doc.rules.some((r) => r.bag.get('NAME') === 'Balance_Clearance')]")
+    check(f"…the balanced board breaks no clearance and shorts nothing ({errs221[:1]}), and one undo takes the balancing copper and its rule off ({undone221})",
+          errs221 == [] and undone221 == [1, False])
+    c.close()
+
+    c, pg = site_page("26.221-builder")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    # A package of 484 balls: its table over six pages of a datasheet, 81 balls a page
+    ROWS221 = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "R", "T", "U", "V", "W", "Y", "AA", "AB"]
+    def ball221(k):
+        num = f"{ROWS221[k // 22]}{k % 22 + 1}"
+        if k % 4 == 0:
+            return {"number": num, "name": "GND" if k % 8 == 0 else "VCCINT" if k % 16 == 4 else f"VCCIO{(k >> 4) % 8}", "type": "ground" if k % 8 == 0 else "power", "group": "Ground" if k % 8 == 0 else "Supply"}
+        return {"number": num, "name": f"IO_B{(k >> 6) % 8}_{k}", "type": "io", "group": f"Bank {(k >> 6) % 8}"}
+    BALLS221 = [ball221(k) for k in range(484)]
+    by221 = {b["number"]: b for b in BALLS221}
+    pins_jobs = []
+    def big_route(route):
+        url = route.request.url
+        if url.endswith("/config"):
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"models": [{"id": "m/vision", "name": "Vision", "vision": True, "roles": ["text", "vision"]}],
+                                 "defaults": {"text": "m/vision", "vision": "m/vision"}, "allowance": {"jobs": 20, "left": 20}, "shareCache": True}))
+        if url.endswith("/accept"):
+            return route.fulfill(status=200, content_type="application/json", body='{"ok": true}')
+        body = json.loads(route.request.post_data)
+        if body["job"] == "survey":
+            answer = {"maker": "Acme", "device": "XQ7", "description": "Test array", "variants": [
+                {"partNumbers": ["XQ7-484"], "package": "FBGA-484", "pins": 484, "leadForm": "ball", "body": {"length": 23, "width": 23, "height": 2.2}, "pitch": 1.0,
+                 "thermalPad": False, "pinout": "A", "drawingPages": [], "landPatternPages": [], "pinTablePages": [2, 3], "orderingPage": 1}]}
+        else:
+            # A model as models are: the pins on the pages it is given that are not read already, 180 to an answer
+            inp = body["input"]
+            pins_jobs.append(inp)
+            have = set(inp.get("have") or [])
+            seen = [m for pgx in inp["pages"] for m in re.findall(r"\b([A-Y]{1,2}\d{1,2}) (?:IO_|GND|VCC)", pgx["text"])]
+            left = [by221[n] for n in seen if n in by221 and n not in have]
+            answer = {"kind": "ic", "prefix": "U", "pages": [pgx["page"] for pgx in inp["pages"]], "notes": "", "pins": left[:180], **({"cut": True} if len(left) > 180 else {})}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": answer, "usage": {"in": 3000, "out": 500, "cost": 0.001}, "model": "m/vision", "allowance": {"jobs": 20, "left": 19}}))
+    pg.route("https://konium.app/api/ai/**", big_route)
+    pg.evaluate("window.konium.prefs.set({ aiMode: 'konium' })")
+    def page221(lines):
+        return "BT /F1 8 Tf 40 770 Td 9 TL " + " ".join(f"({t}) Tj T*" for t in lines) + " ET"
+    streams221 = [page221(["Ordering information XQ7-484 FBGA-484 484 balls"])] + [page221([f"Table 4. Ball assignment{' (continued)' if i else ''}"] + [f"{b['number']} {b['name']}" for b in BALLS221[i * 81:(i + 1) * 81]]) for i in range(6)]
+    n221 = len(streams221)
+    objs221 = ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] + [f"<< /Length {len(t)} >>\nstream\n{t}\nendstream" for t in streams221]
+    objs221 += [f"<< /Type /Page /Parent {2 * n221 + 2} 0 R /MediaBox [0 0 612 792] /Contents {k + 2} 0 R /Resources << /Font << /F1 1 0 R >> >> >>" for k in range(n221)]
+    objs221 += [f"<< /Type /Pages /Kids [{' '.join(f'{n221 + 2 + k} 0 R' for k in range(n221))}] /Count {n221} >>", f"<< /Type /Catalog /Pages {2 * n221 + 2} 0 R >>"]
+    pdf221, at221 = "%PDF-1.4\n", []
+    for i, o in enumerate(objs221):
+        at221.append(len(pdf221)); pdf221 += f"{i + 1} 0 obj\n{o}\nendobj\n"
+    xref221 = len(pdf221)
+    pdf221 += f"xref\n0 {len(objs221) + 1}\n0000000000 65535 f \n" + "".join(f"{a:010d} 00000 n \n" for a in at221) + f"trailer\n<< /Size {len(objs221) + 1} /Root {2 * n221 + 3} 0 R >>\nstartxref\n{xref221}\n%%EOF"
+    os.makedirs(OUT, exist_ok=True)
+    pdf221_path = os.path.join(OUT, "xq7.pdf")
+    open(pdf221_path, "w", encoding="latin-1").write(pdf221)
+    pg.evaluate("window.konium.run('file.newSchLib')"); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.run('ai.componentBuilder')"); pg.wait_for_timeout(400)
+    aib = pg.locator(".dlg.ai-builder")
+    aib.locator("input[type=file]").set_input_files(pdf221_path)
+    aib.locator(".ai-send").wait_for(timeout=20000)
+    aib.locator(".btn", has_text="Read the Datasheet").click()
+    aib.locator("table.ai-variants").first.wait_for(timeout=10000)
+    aib.locator("table.ai-variants tbody tr").first.locator("a", has_text="create").last.click(); pg.wait_for_timeout(300)
+    if aib.get_by_role("tab", name="Symbol").count(): aib.get_by_role("tab", name="Symbol").click(); pg.wait_for_timeout(200)
+    plan221 = aib.locator(".ai-package .ai-send").inner_text()
+    check(f"Component Builder, a package of 484 balls: the pin table is followed past the two pages named for it and read in steps ({plan221[:150]}…)",
+          "pages 2, 3, 4, 5, 6, 7" in plan221 and "A long pin table: read in 2 steps of up to 4 pages" in plan221 and aib.locator("input[aria-label='Instructions to the builder']").count() == 1)
+    aib.locator("input[aria-label='Instructions to the builder']").fill("power pins in parts of their own"); pg.wait_for_timeout(150)
+    aib.get_by_role("button", name="Create Symbol", exact=True).click()
+    aib.locator(".ai-symbol").wait_for(timeout=30000); pg.wait_for_timeout(500)
+    legend221 = aib.locator(".ai-symbol fieldset legend", has_text="Pins").inner_text()
+    how221 = " ".join(aib.locator(".ai-how").evaluate_all("(els) => els.map((e) => e.textContent)"))
+    checks221 = aib.locator(".ai-symbol .ai-checks").inner_text()
+    tabs221 = aib.locator(".ai-symbol-parts [role=tab]").all_inner_texts()
+    check(f"…Create Symbol: every ball is read, the answers that were cut off gone on from ({[len(j.get('have') or []) for j in pins_jobs]} read already at each of {len(pins_jobs)} answers; {legend221}); what was asked went with each, and the part is marked large",
+          legend221 == "Pins (484)" and [len(j.get("have") or []) for j in pins_jobs] == [0, 180, 324] and all(j.get("instructions") == "power pins in parts of their own" and j.get("brief") is True for j in pins_jobs)
+          and [p["page"] for p in pins_jobs[0]["pages"]] == [2, 3, 4, 5] and [p["page"] for p in pins_jobs[2]["pages"]] == [6, 7]
+          and "484 pins in 3 answers (1 cut off at its length and gone on from)" in how221 and "missing" not in checks221)
+    check(f"…the symbol is in several parts (a large package divided: {tabs221}), each drawn by itself: {checks221[:110]}",
+          len(tabs221) >= 5 and tabs221[:2] == ["A", "B"] and "A symbol in" in checks221 and "Power" in checks221 and aib.locator(".ai-symbol th", has_text="Part").count() == 1)
+    aib.locator(".ai-symbol-parts [role=tab]").last.click(); pg.wait_for_timeout(300)
+    shot(pg, "221-builder-parts.png")
+    aib.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(600)
+    made221 = pg.evaluate("""(() => { const d = window.konium.state.docs.value.find((x) => /\\.SchLib$/i.test(x.name)); if (!d) return null; const s = d.editor.lib.symbols.find((y) => y.libRef === 'XQ7-484'); if (!s) return null;
+      const pins = s.bags.filter((b) => b.get('RECORD') === '2'); return { parts: s.bags[0].int('PARTCOUNT') - 1, pins: pins.length, owners: new Set(pins.map((b) => b.get('OWNERPARTID'))).size }; })()""")
+    check(f"…and goes into the library as a symbol of that many parts with all its pins ({made221})", made221 is not None and made221["pins"] == 484 and made221["parts"] == len(tabs221) and made221["owners"] == len(tabs221))
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

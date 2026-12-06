@@ -126,7 +126,11 @@ describe('AI symbol builder (26.083)', () => {
     expect(symbolChecks(d, v, ['1', '2', '3', '4', '5', '6', '7', '8', '9'])).toEqual([{ level: 'note', text: 'Every pin has its pad in the footprint, and every pad its pin' }]);
     expect(symbolChecks(d, v, ['1', '2', '3', '4', '5', '6', '7', '8'])).toEqual([{ level: 'warning', text: 'Pins with no pad in the footprint: 9' }]);
     expect(symbolChecks(d, v, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'MH1'])).toEqual([{ level: 'warning', text: 'Pads with no pin in the symbol: 10, MH1' }]);
-    expect(symbolChecks(d, { pins: 14 }, null)).toEqual([{ level: 'warning', text: '9 pins read for a 14-pin package' }]);
+    // (26.221: fewer pins than the package has is said in numbers, with what to do about it)
+    const short = symbolChecks(d, { pins: 14 }, null);
+    expect(short).toHaveLength(1);
+    expect(short[0]).toMatchObject({ level: 'warning' });
+    expect(short[0]!.text).toMatch(/^9 of the package's 14 pins were read: 5 are missing\. Read Again may find them/);
     const twice = { ...d, name: ' ', read: { ...FLASH, notes: 'Check pin 7', pins: [...FLASH.pins, pin('8', 'VCC', 'power')] } };
     expect(symbolChecks(twice, v, null)).toEqual([
       { level: 'error', text: 'Pin numbers used twice: 8' }, { level: 'warning', text: '10 pins read for a 8-pin package' },

@@ -6,6 +6,12 @@
  * active-low mark get AD's overbar (a backslash after each letter); not-connected pins stay
  * (they are pads of the footprint) at the foot of the right side. The designator prefix is the
  * part's (U, J, Q …), the comment the device, and the footprint, given, linked as AD links it.
+ *
+ * A symbol in several parts (26.221): a pin may name the part it is drawn in (`part`), as the
+ * model gave it or as `autoParts` divides a large package (supplies and grounds in parts of their
+ * own, the signal pins by their groups). Each part is a rectangle of its own with its pins round
+ * it, laid out as a one-part symbol is; a part of supplies and grounds alone has the supplies
+ * down its left and the grounds down its right.
  */
 import type { PinsRead, PinType, SymbolPin } from './jobs';
 import { SymbolBuilder } from '../formats/synthetic/demoLib';
@@ -21,8 +27,15 @@ const ELECTRICAL: Record<PinType, number> = { input: 0, io: 1, output: 2, oc: 3,
 /** A name with AD's overbar (each letter followed by a backslash). */
 export const overbar = (name: string) => [...name].map((c) => `${c}\\`).join('');
 
-/** Pin numbers in their natural order (2 before 10, A2 before A10, B1 after A12). */
-export const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+/**
+ * Pin numbers in their natural order (2 before 10, A2 before A10, B1 after A12). A grid of balls
+ * counts its rows A to Y and then AA, AB …: a row of one letter comes before a row of two.
+ */
+export const byNumber = (a: string, b: string) => {
+  const x = /^([A-Za-z]+)(\d+)$/.exec(a), y = /^([A-Za-z]+)(\d+)$/.exec(b);
+  if (x && y && x[1]!.length !== y[1]!.length) return x[1]!.length - y[1]!.length;
+  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+};
 
 /** A diode's cathode by its name (K, CATHODE, YG_K, LED-K …); a transistor's terminals by theirs. */
 const CATHODE = /(^|[_\-\s.])(K|KA|CATH|CATHODE)\d*$/i;
@@ -36,6 +49,20 @@ const CONTROL = /^(B|G|BASE|GATE)\d*$/i, MAIN = /^(C|D|COLLECTOR|DRAIN)\d*$/i, C
  * left, collector or drain right, emitter or source below.
  */
 export function sidesOf(read: Pick<PinsRead, 'kind' | 'pins'>): Side[] {
+  // In several parts: each part by itself
+  const parts = partsOf(read.pins);
+  if (parts.names.length > 1) {
+    const out: Side[] = read.pins.map(() => 'left');
+    parts.names.forEach((_, k) => {
+      const idx = read.pins.map((__, i) => i).filter((i) => parts.of[i] === k);
+      const own = idx.map((i) => ({ ...read.pins[i]!, part: undefined }));
+      // A part of supplies and grounds alone: supplies down the left, grounds down the right
+      const supply = own.every((p) => p.type === 'power' || p.type === 'ground' || p.type === 'nc');
+      const sides = supply ? own.map((p): Side => (p.type === 'power' ? 'left' : 'right')) : sidesOf({ kind: read.kind, pins: own });
+      idx.forEach((i, j) => { out[i] = sides[j]!; });
+    });
+    return out;
+  }
   const pins = read.pins;
   if (read.kind === 'diode') return pins.map((p) => (CATHODE.test(p.name) || (/cathode/i.test(p.description) && !/anode/i.test(p.description)) ? 'right' : 'left'));
   if (read.kind === 'transistor') {
@@ -78,6 +105,75 @@ function slots(pins: SymbolPin[], idx: number[], grouped: boolean): (number | nu
   return out;
 }
 
+/**
+ * The parts a symbol is drawn in, by its pins' `part`: their names in the order they first come
+ * (parts of supplies and grounds alone after the others), and each pin's part. No pin names a
+ * part: one part. A pin that names none, among pins that do, goes with the first part.
+ */
+export function partsOf(pins: SymbolPin[]): { names: string[]; of: number[] } {
+  const named = pins.map((p) => (p.part ?? '').trim());
+  if (!named.some(Boolean)) return { names: [''], of: pins.map(() => 0) };
+  const order: string[] = [];
+  for (const n of named) if (n && !order.includes(n)) order.push(n);
+  const supply = (name: string) => pins.every((p, i) => named[i] !== name || p.type === 'power' || p.type === 'ground' || p.type === 'nc');
+  const names = [...order.filter((n) => !supply(n)), ...order.filter(supply)];
+  return { names, of: named.map((n) => Math.max(0, names.indexOf(n))) };
+}
+
+/** Pins a part of a large symbol holds at most, and a part of supplies and grounds. */
+const PART_PINS = 64, SUPPLY_PINS = 80;
+
+/**
+ * A large package divided into parts when nothing else says how: supplies and grounds in parts of
+ * their own ("Power", "Power 2" …), each supply or ground group kept whole where it fits; the
+ * signal pins by their groups in the order they come, neighbouring groups together while a part
+ * stays small, a group too large for one part in several ("Bank 1 (1)", "Bank 1 (2)" …).
+ */
+export function autoParts(pins: SymbolPin[]): SymbolPin[] {
+  const out = pins.map((p) => ({ ...p }));
+  const groupsOf = (idx: number[]) => {
+    const g = new Map<string, number[]>();
+    for (const i of idx) { const k = pins[i]!.group || 'Other'; g.set(k, [...(g.get(k) ?? []), i]); }
+    for (const list of g.values()) list.sort((a, b) => byNumber(pins[a]!.number, pins[b]!.number));
+    return [...g];
+  };
+  const all = pins.map((_, i) => i);
+  const isSupply = (i: number) => pins[i]!.type === 'power' || pins[i]!.type === 'ground';
+  // Supplies and grounds
+  let n = 1, room = SUPPLY_PINS;
+  const powerName = () => (n === 1 ? 'Power' : `Power ${n}`);
+  for (const [, list] of groupsOf(all.filter(isSupply))) {
+    let rest = list;
+    while (rest.length) {
+      if (rest.length > room && room < SUPPLY_PINS) { n++; room = SUPPLY_PINS; }
+      const take = rest.slice(0, room);
+      for (const i of take) out[i]!.part = powerName();
+      room -= take.length; rest = rest.slice(take.length);
+      if (!room) { n++; room = SUPPLY_PINS; }
+    }
+  }
+  // Signals: groups together while they fit
+  const parts: { names: string[]; pins: number[] }[] = [];
+  for (const [name, list] of groupsOf(all.filter((i) => !isSupply(i)))) {
+    if (list.length > PART_PINS) {
+      const count = Math.ceil(list.length / PART_PINS), size = Math.ceil(list.length / count);
+      for (let k = 0; k < count; k++) parts.push({ names: [`${name} (${k + 1})`], pins: list.slice(k * size, (k + 1) * size) });
+      continue;
+    }
+    const last = parts.at(-1);
+    if (last && last.pins.length + list.length <= PART_PINS && !/\(\d+\)$/.test(last.names[0]!)) { last.names.push(name); last.pins.push(...list); }
+    else parts.push({ names: [name], pins: list });
+  }
+  const used = new Set<string>();
+  for (const part of parts) {
+    let name = part.names.join(', ').slice(0, 24);
+    for (let k = 2; used.has(name); k++) name = `${part.names[0]!.slice(0, 20)} ${k}`;
+    used.add(name);
+    for (const i of part.pins) out[i]!.part = name;
+  }
+  return out;
+}
+
 export interface MadeSymbol { libRef: string; description: string; parts: number; bags: PropertyBag[] }
 
 /** The text's width in 10 mil units, about (AD's default pin font). */
@@ -89,35 +185,49 @@ export function buildSymbol(read: Pick<PinsRead, 'kind' | 'prefix' | 'pins'>, o:
   const pins = read.pins;
   const sides = o.sides && o.sides.length === pins.length ? o.sides : sidesOf(read);
   const grouped = read.kind !== 'connector' && read.kind !== 'passive';
-  const at = (s: Side) => slots(pins, pins.map((_, i) => i).filter((i) => sides[i] === s), grouped);
-  const L = at('left'), R = at('right'), T = at('top'), B = at('bottom');
   const len = Math.max(0, Math.round(o.pinLength ?? 30));
   const shown = (p: SymbolPin) => (p.activeLow ? overbar(p.name) : p.name);
-  // Names inside the body: left and right side by side, top and bottom (turned) above each other
-  const maxName = (list: (number | null)[]) => Math.max(0, ...list.filter((i): i is number => i !== null).map((i) => wide(shown(pins[i]!))));
-  const named = (list: (number | null)[]) => list.some((i) => i !== null && pins[i]!.name !== pins[i]!.number);
-  const w = up10(Math.max(40, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, (Math.max(T.length, B.length) + 1) * 10));
-  const rows = Math.max(L.length, R.length, 1);
-  const h = up10(Math.max((rows + 1) * 10, (named(T) ? maxName(T) : 0) + (named(B) ? maxName(B) : 0) + 30));
-  const s = new SymbolBuilder(o.name, o.description ?? '');
-  s.rect([0, 0], [w, h]);
-  const showName = (p: SymbolPin) => p.name !== p.number;
-  const pin = (i: number, xy: [number, number], orient: number) => {
-    const p = pins[i]!;
-    s.pin(p.number, shown(p), xy, orient, len, { electrical: ELECTRICAL[p.type], showName: showName(p) });
+  const parts = partsOf(pins), several = parts.names.length > 1;
+  const s = new SymbolBuilder(o.name, o.description ?? '', parts.names.length);
+  /** One part: its rectangle with its pins round it. Its top is at `top` (a one-part symbol stands on y = 0, as it always has). */
+  const draw = (k: number, top: number | null): { h: number; hasTop: boolean; hasBottom: boolean } => {
+    const at = (side: Side) => slots(pins, pins.map((_, i) => i).filter((i) => parts.of[i] === k && sides[i] === side), grouped);
+    const L = at('left'), R = at('right'), T = at('top'), B = at('bottom');
+    // Names inside the body: left and right side by side, top and bottom (turned) above each other
+    const maxName = (list: (number | null)[]) => Math.max(0, ...list.filter((i): i is number => i !== null).map((i) => wide(shown(pins[i]!))));
+    const named = (list: (number | null)[]) => list.some((i) => i !== null && pins[i]!.name !== pins[i]!.number);
+    const w = up10(Math.max(40, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, (Math.max(T.length, B.length) + 1) * 10));
+    const rows = Math.max(L.length, R.length, 1);
+    const h = up10(Math.max((rows + 1) * 10, (named(T) ? maxName(T) : 0) + (named(B) ? maxName(B) : 0) + 30));
+    const y0 = top === null ? 0 : top - h;
+    s.rect([0, y0], [w, y0 + h], k + 1);
+    const pin = (i: number, xy: [number, number], orient: number) => {
+      const p = pins[i]!;
+      s.pin(p.number, shown(p), xy, orient, len, { part: k + 1, electrical: ELECTRICAL[p.type], showName: p.name !== p.number });
+    };
+    // Left and right from the top down; top and bottom from the left, centred
+    L.forEach((i, j) => { if (i !== null) pin(i, [0, y0 + h - (j + 1) * 10], 2); });
+    R.forEach((i, j) => { if (i !== null) pin(i, [w, y0 + h - (j + 1) * 10], 0); });
+    const across = (list: (number | null)[], y: number, orient: number) => {
+      const x0 = Math.round((w - (list.length - 1) * 10) / 20) * 10;
+      list.forEach((i, j) => { if (i !== null) pin(i, [x0 + j * 10, y], orient); });
+    };
+    across(T, y0 + h, 1);
+    across(B, y0, 3);
+    return { h, hasTop: T.length > 0, hasBottom: B.length > 0 };
   };
-  // Left and right from the top down; top and bottom from the left, centred
-  L.forEach((i, k) => { if (i !== null) pin(i, [0, h - (k + 1) * 10], 2); });
-  R.forEach((i, k) => { if (i !== null) pin(i, [w, h - (k + 1) * 10], 0); });
-  const across = (list: (number | null)[], y: number, orient: number) => {
-    const x0 = Math.round((w - (list.length - 1) * 10) / 20) * 10;
-    list.forEach((i, k) => { if (i !== null) pin(i, [x0 + k * 10, y], orient); });
-  };
-  across(T, h, 1);
-  across(B, 0, 3);
-  s.designator(`${read.prefix || 'U'}?`, [0, h + (T.length ? len : 0) + 4]);
-  s.comment(o.comment ?? o.name, [0, -(B.length ? len : 0) - 12]);
+  if (!several) {
+    const one = draw(0, null);
+    s.designator(`${read.prefix || 'U'}?`, [0, one.h + (one.hasTop ? len : 0) + 4]);
+    s.comment(o.comment ?? o.name, [0, -(one.hasBottom ? len : 0) - 12]);
+  } else {
+    // Every part hangs from one line, so that the designator and the comment stand above each of them alike
+    const drawn = parts.names.map((_, k) => draw(k, 0));
+    const above = drawn.some((d) => d.hasTop) ? len : 0;
+    s.designator(`${read.prefix || 'U'}?`, [0, above + 14]);
+    s.comment(o.comment ?? o.name, [0, above + 4]);
+  }
   if (o.footprint) s.footprint(o.footprint, o.description ?? '');
   else s.add({ RECORD: SR.IMPLEMENTATION_LIST, OWNERPARTID: -1 });
-  return { libRef: o.name, description: o.description ?? '', parts: 1, bags: s.bags };
+  return { libRef: o.name, description: o.description ?? '', parts: parts.names.length, bags: s.bags };
 }

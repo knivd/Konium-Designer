@@ -667,6 +667,27 @@ export const PCB: Chapter = {
       ],
     },
     {
+      id: 'pcb-copper-balance',
+      title: 'Copper balance',
+      blocks: [
+        { p: 'A board stays flat when the copper is spread alike on the layers that face each other across the middle of its stack: the top with the bottom, the second layer with the last but one. A layer with much more copper than its partner pulls the board into a bow as it cools after pressing or soldering, and a layer with large bare patches plates unevenly. **Tools › Copper Balance...** measures this and, where a layer falls short, adds copper to it.' },
+        { table: [
+          ['Copper', 'The layer\'s copper as a share of the board\'s area: its tracks, pads, vias, fills, regions and pours together (on a plane layer, the plane\'s copper).'],
+          ['Partner, Difference', 'The layer it faces across the middle of the stack, and how many points of a hundred the two differ by. The middle layer of a stack with an odd number of copper layers has no partner.'],
+          ['Within The Limit', 'Whether the pair differs by no more than **Limit Between Partners**, and if not, which of the two is short.'],
+          ['Where It Is Bare', 'A map of the layer: each tile from the board\'s colour (no copper there) to copper (all copper).'],
+          ['Report...', 'The table as text, to save or print.'],
+        ], head: ['In the dialog', 'What it is'] },
+        { steps: [
+          'Choose **Tools › Copper Balance...**. The table shows where the board stands.',
+          'Set the limit, and the balancing copper\'s **Hatch Track Width**, its **Clearance To Other Copper** and its **Clearance To The Board\'s Edge**. Leave **Net** at No Net for copper that floats, or choose the ground net.',
+          'Press **Balance**. Each layer that falls short of its partner by more than the limit gets a hatched pour over the whole board, as open as it takes to bring the layer up to its partner. The table is measured again, and a line under it says what each layer went from and to.',
+        ] },
+        { p: 'The balancing copper is a polygon pour of the board, named Balance_L1, Balance_L2 and so on by its layer, with a Clearance rule of its own (Balance_Clearance) that comes first among the Clearance rules. Being a pour it is one object: select it, shelve it, change its hatch in its properties or pour it again as any other; it is written to Gerber as its tracks, and the desktop software reads it as the hatched polygon it is. **Balance** pressed again takes off what it made before and measures afresh, so it can be repeated as the layout changes. **Remove Balancing Copper** takes the pours and their rule off. Each is one step of undo.' },
+        { p: 'A hatch\'s gaps are never made narrower than its tracks, so that it can be manufactured: such a hatch covers at most three quarters of the room it has. Where that falls short of the partner, the pour is that hatch or a solid one, whichever comes nearer, and the line says what it reached. Floating copper beside a track whose impedance matters changes that impedance a little: give the balancing copper a clearance of several track widths, or join it to ground and stitch it.' },
+      ],
+    },
+    {
       id: 'pcb-polygon-pads',
       title: 'Pads of any shape',
       blocks: [

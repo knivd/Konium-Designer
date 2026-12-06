@@ -2081,6 +2081,19 @@ input.ir-val { width: 110px; }
 .ai-head .out-tabs { margin: 0; }
 .ai-symbol-preview { height: 300px; background: #fff; border: 1px solid var(--bar-line); }
 .ai-symbol-preview .symbol-preview { width: 100%; height: 100%; }
+/* ─── Copper Balance ─── */
+.cb-table td { vertical-align: middle; }
+.cb-table .cb-over { color: var(--err); font-weight: 600; }
+.cb-map { display: block; border: 1px solid var(--line); }
+.copper-balance .pd-label { width: 220px; }
+.cb-said { min-height: 32px; margin: 0; }
+.ai-ask { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 0 0 6px; }
+.ai-ask input { min-width: 0; width: 100%; }
+.ai-symbol-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
+.ai-symbol-parts .btn { min-width: 26px; padding: 0 6px; }
+/* (the part shown: its border in the selection's line colour, which the dark theme tells from the rest by) */
+.ai-symbol-parts .btn.on { background: var(--sel-strong); color: var(--sel-strong-text); border-color: var(--sel-line); box-shadow: inset 0 0 0 1px var(--sel-line); }
+.ai-pin-remove { min-width: 22px; padding: 0 4px; }
 .ai-pins { max-height: 300px; }
 .ai-pins input[type=text] { width: 52px; }
 .ai-pins input.ai-pin-name { width: 130px; }

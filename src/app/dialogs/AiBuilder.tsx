@@ -5,7 +5,7 @@ import { closeDialog } from './index';
 import { active, docs, notify, prefsPage, showPrefs, tick } from '../state';
 import { settings, updateSettings } from '../../core/settings';
 import { followSuccessors, shownId } from '../../ai/models';
-import { LOCATE, PACKAGE, PINS, REVIEW, SURVEY, packageKey, variantFor, type PackageInput, type PinsInput, type PinsRead, type Region, type PackageRead, type PageText, type Picture, type Survey, type SurveyInput, type Variant } from '../../ai/jobs';
+import { LARGE_PART, LOCATE, PACKAGE, PINS, REVIEW, SURVEY, packageKey, variantFor, type PackageInput, type PinsInput, type PinsRead, type Region, type PackageRead, type PageText, type Picture, type Survey, type SurveyInput, type Variant } from '../../ai/jobs';
 import { TEXT_BUDGET, allText, hasText, openDatasheet, packagePages, pickPages, surveyPictures, type Crop, type Datasheet } from '../../ai/datasheet';
 import { measureLand, type Grey, type Measured } from '../../ai/snap';
 import { answerOf, footprintPicture, overlayPicture } from '../../ai/review';
@@ -27,6 +27,7 @@ import { featureOn } from '../../core/release';
 import { APP_VERSION } from '../../platform/distribution';
 import { canSearch, findSheet } from '../../ai/partSheets';
 import { buildSymbol } from '../../ai/symbol';
+import { PAGES_PER_STEP, countedPins, pinSteps, readAllPins, tableRunsOn } from '../../ai/pinsRead';
 import { makePart, partName } from '../../model/partPackage';
 import { keepPart } from '../partShelf';
 
@@ -108,6 +109,8 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const putSym = (k: number, d: SymbolDraft) => setSymDrafts((m) => new Map(m).set(k, d));
   // The pin tables read so far (a variant with the same pinout takes its twin's)
   const pinsRead = useRef(new Map<number, JobResult<PinsRead>>());
+  // What the designer asks of the symbol, in their words (the pins job gets it with the pin table)
+  const [pinAsk, setPinAsk] = useState('');
   const schLibs = docs.value.filter((d) => d.editor instanceof SchLibEditor);
   const [schTarget, setSchTarget] = useState<string>(() => (active.value?.editor instanceof SchLibEditor ? active.value.id : schLibs[0]?.id ?? 'new'));
   /** Everything read from the datasheet before, gone (another datasheet, or read again). */
@@ -364,14 +367,28 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     const x = v!.variants[k]!;
     let list = x.pinTablePages.filter((n) => byPage.has(n));
     if (!list.length) list = (pages ?? []).filter((q) => PIN_WORDS.test(q.text)).map((q) => q.page).slice(0, 3);
-    list = list.slice(0, 6);
-    return { pages: list, pictures: canSee ? list.slice(0, 3) : [] };
+    // A long table runs on past the pages named for it (a grid of balls over many pages): those pages too
+    list = tableRunsOn(list, pages ?? [], x.pins).filter((n) => byPage.has(n));
+    // Read a few pages at a time: one answer cannot hold a long table (ai/pinsRead.ts)
+    const steps = pinSteps(list, canSee ? list.slice(0, 3) : []);
+    return { pages: steps.flatMap((st) => st.pages), pictures: steps[0]!.pictures, steps };
   };
-  const pinsInput = (k: number, pictures: Picture[]): PinsInput => {
+  /** What every answer of a variant's pins job is asked with: the part, what the designer asks, brevity for a large part. */
+  const pinsBase = (k: number) => {
     const x = v!.variants[k]!;
-    return { device: v!.device, variant: { partNumbers: x.partNumbers, package: x.package, pins: x.pins, pinout: x.pinout, leadForm: x.leadForm }, pages: pinPlan(k).pages.map((n) => clip(byPage.get(n)!)), pictures, pageCount: sheet!.pageCount };
+    return { device: v!.device, variant: { partNumbers: x.partNumbers, package: x.package, pins: x.pins, pinout: x.pinout, leadForm: x.leadForm }, pageCount: sheet!.pageCount,
+      ...(pinAsk.trim() ? { instructions: pinAsk.trim().slice(0, 600) } : {}), ...(x.pins > LARGE_PART ? { brief: true } : {}) };
   };
-  const pinTokens = (k: number) => estimateTokens(PINS.messages(pinsInput(k, []))) + pinPlan(k).pictures.length * 1600;
+  const pinsInput = (k: number, list: number[], pictures: Picture[]): PinsInput => ({ ...pinsBase(k), pages: list.map((n) => clip(byPage.get(n)!)), pictures });
+  /** The tokens of a variant's pins job: every step's pages, the first step's pictures. */
+  const pinTokens = (k: number) => { const p = pinPlan(k); return p.steps.reduce((sum, st) => sum + estimateTokens(PINS.messages(pinsInput(k, st.pages, []))), 0) + p.pictures.length * 1600; };
+  /** The shared reading's key for a variant's pins: what is asked of the symbol is part of it (another division is another reading). */
+  const pinsKey = (k: number) => {
+    const x = v!.variants[k]!, ask = pinAsk.trim().toLowerCase();
+    let h = 0;
+    for (let i = 0; i < ask.length; i++) h = (Math.imul(h, 31) + ask.charCodeAt(i)) >>> 0;
+    return `${sheet!.fingerprint}:${packageKey(x)}-${x.pinout}${ask ? `-i${h.toString(16)}` : ''}`.slice(0, 64 + 1 + 80);
+  };
   /** The variant read already whose pins this one shares (the same pinout, pin count and thermal pad), else −1. */
   const twinOf = (k: number) => {
     const x = v!.variants[k]!;
@@ -394,12 +411,18 @@ export function AiBuilderDialog({ part }: { part?: string }) {
         r = pinsRead.current.get(twin)!;
         done.push({ text: `The same pinout as ${variantName(twin)}: its pins`, ms: 0 });
       } else {
-        const p = pinPlan(k);
-        step(`Reading the pin table${p.pages.length ? ` on page${p.pages.length === 1 ? '' : 's'} ${p.pages.join(', ')}` : ''}${who ? ` with ${who}` : ''}…`, 'reading the pins');
+        const p = pinPlan(k), first = p.steps[0]!;
+        step(`Reading the pin table${first.pages.length ? ` on page${first.pages.length === 1 ? '' : 's'} ${first.pages.join(', ')}` : ''}${who ? ` with ${who}` : ''}…`, 'reading the pins');
         const pictures: Picture[] = [];
         for (const n of p.pictures) pictures.push({ page: n, url: await sheet.picture(n, DRAWING_PX, 'image/jpeg') });
-        r = await runJob(PINS, pinsInput(k, pictures), { cacheKey: `${sheet.fingerprint}:${packageKey(x)}-${x.pinout}`, fresh });
-        finish(r.cached ? 'Read before, by others (accepted)' : `Read by ${nameOf(r.model) || 'the model'}: ${r.value.pins.length} pin${r.value.pins.length === 1 ? '' : 's'}`);
+        // Step by step, each answer asked only for what the ones before left (the first may come from the shared readings)
+        const got = await readAllPins(pinsBase(k), p.steps.map((st, j) => ({ pages: st.pages.map((n) => clip(byPage.get(n)!)), pictures: j === 0 ? pictures : [] })),
+          (input, isFirst) => runJob(PINS, input, isFirst ? { cacheKey: pinsKey(k), fresh } : {}),
+          (text) => step(text, 'reading the pins'));
+        r = { value: got.read, usage: got.usage, model: got.model, ...(got.cached ? { cached: got.cached } : {}) };
+        const n = got.read.pins.length, counted = countedPins(got.read.pins);
+        finish(got.cached ? 'Read before, by others (accepted)'
+          : `Read by ${nameOf(got.model) || 'the model'}: ${n} pin${n === 1 ? '' : 's'}${got.answers > 1 ? ` in ${got.answers} answers${got.cut ? ` (${got.cut} cut off at ${got.cut === 1 ? 'its' : 'their'} length and gone on from)` : ''}` : ''}${x.pins && counted < x.pins ? `; ${x.pins - counted} of the package's ${x.pins} still missing` : ''}`);
       }
       // Another datasheet opened meanwhile: this one's answer is no longer wanted
       if (current.current !== sheet) return;
@@ -477,13 +500,12 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     // What the designer used, for the next reader of this datasheet (as Add to Library and Add Symbol share it)
     if (!surveyShared.current && result) { surveyShared.current = true; share('survey', sheet.fingerprint, result.value); }
     share('package', `${sheet.fingerprint}:${packageKey(x)}`, draft.read);
-    share('pins', `${sheet.fingerprint}:${packageKey(x)}-${x.pinout}`, symDraft.read);
+    share('pins', pinsKey(open), symDraft.read);
     notify(had ? `${mpn} was on your shelf: replaced (Tools › Parts)` : `${mpn} kept on your shelf (Tools › Parts)`);
   };
 
   const addSymbol = () => {
     if (open === null || !symDraft || !symMade || !v || !sheet) return;
-    const x = v.variants[open]!;
     const lib = schLibs.find((d) => d.id === schTarget);
     let libName = '', name = symMade.libRef;
     if (lib?.editor instanceof SchLibEditor) {
@@ -497,7 +519,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     }
     setSymAdded((m) => new Map(m).set(open, libName));
     if (!surveyShared.current && result) { surveyShared.current = true; share('survey', sheet.fingerprint, result.value); }
-    share('pins', `${sheet.fingerprint}:${packageKey(x)}-${x.pinout}`, symDraft.read);
+    share('pins', pinsKey(open), symDraft.read);
     notify(`${name} added to ${libName}${name === symMade.libRef ? '' : ` (${symMade.libRef} was taken)`}`);
   };
 
@@ -572,6 +594,13 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const symPlan = open !== null && v && !symState ? pinPlan(open) : null;
   const symTwin = symPlan && open !== null ? twinOf(open) : -1;
   const symChecks = symDraft && open !== null && v ? symbolChecks(symDraft, v.variants[open]!, fpPads) : [];
+  /** What the designer asks of the symbol: goes to the model with the pin table (and again with Read Again). */
+  const askRow = (
+    <label class="ai-ask" title="In your own words, what the symbol should be: how many parts and what goes in each, how pins are grouped or named. A large package is put in several parts without being asked">
+      <span>Instructions</span>
+      <input type="text" aria-label="Instructions to the builder" value={pinAsk} maxLength={600} placeholder="Optional: for example, four parts by bank and two power parts" onInput={(e) => setPinAsk((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} />
+    </label>
+  );
   /** How a job went: its steps, under way, failed or done. */
   const progress = (st: ReadState<unknown> | undefined) => (<>
     {st?.state === 'queued' && <p class="ai-busy">Waiting its turn: the variants ticked are made one after another.</p>}
@@ -715,8 +744,10 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                           ? <>Sends the text of page{symPlan.pages.length === 1 ? '' : 's'} {symPlan.pages.join(', ')}{symPlan.pictures.length ? `, and pictures of ${symPlan.pictures.length === symPlan.pages.length ? (symPlan.pages.length === 1 ? 'it' : 'them') : `page${symPlan.pictures.length === 1 ? '' : 's'} ${symPlan.pictures.join(', ')}`}` : ''} (the pin table)</>
                           : <>No pin table was found for this variant: sends its package and pin count, for the pins its kind of part has</>}
                           {' '}— about {pinTokens(open).toLocaleString(locale())} tokens — to {destination()}.</p>
-                        <p class="small muted">{cost(pinTokens(open), PINS.maxTokens)}</p>
+                        {symPlan.steps.length > 1 && <p>A long pin table: read in {symPlan.steps.length} steps of up to {PAGES_PER_STEP} pages, until the package's {v!.variants[open]!.pins || ''} pins are all there. An answer that is cut off at its length is gone on from, so nothing is lost at the end of one.</p>}
+                        <p class="small muted">{cost(pinTokens(open), PINS.maxTokens * symPlan.steps.length)}</p>
                       </>}
+                    {symTwin < 0 && askRow}
                     {pinsOk ? <button class="btn default" onClick={() => void readPins(open)}>Create Symbol</button> : <p class="ai-error">{NOT_YET}.</p>}
                   </div>
                 )}
@@ -724,6 +755,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                 {symState?.state === 'error' && retry(() => void readPins(open, true), 'Another model may do better: choose it above.')}
                 {symState?.state === 'ready' && symDraft && (
                   <>
+                    {askRow}
                     {retry(() => void readPins(open, true), <span class="muted">{usage(symState.result)} Pages read: {pageLinks(symDraft.read.pages)}.</span>)}
                     {how(symState)}
                     <SymbolReview draft={symDraft} onChange={(d) => putSym(open, d)} checks={symChecks} />

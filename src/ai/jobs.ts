@@ -177,8 +177,30 @@ export function parseJsonAnswer(text: string): unknown {
   if (fenced) { try { return JSON.parse(fenced[1]!.trim()); } catch { /* go on */ } }
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* fall through */ } }
-  if (a >= 0) { const cut = closeJson(t.slice(a)); if (cut) { try { return JSON.parse(cut); } catch { /* not JSON */ } } }
+  if (a >= 0) {
+    const cut = closeJson(t.slice(a));
+    if (cut) {
+      try {
+        const v = JSON.parse(cut) as unknown;
+        // An answer that stopped part way (its length ran out) says so, to a job that can ask for the rest (not seen by the others)
+        if (v && typeof v === 'object' && !isWhole(t.slice(a))) Object.defineProperty(v, '__cut', { value: true, enumerable: false });
+        return v;
+      } catch { /* not JSON */ }
+    }
+  }
   throw new Error('The model\'s answer isn\'t JSON');
+}
+
+/** Whether the text holds a JSON value closed to its end (brackets all closed, outside strings): not one cut off part way. */
+function isWhole(t: string): boolean {
+  let depth = 0, inString = false, escaped = false;
+  for (const c of t) {
+    if (inString) { if (escaped) escaped = false; else if (c === '\\') escaped = true; else if (c === '"') inString = false; continue; }
+    if (c === '"') inString = true;
+    else if (c === '{' || c === '[') depth++;
+    else if (c === '}' || c === ']') { if (--depth === 0) return true; }
+  }
+  return false;
 }
 
 /** JSON cut off part way: kept up to its last closed object or array, the brackets still open closed. */
@@ -563,11 +585,11 @@ export const REVIEW: JobSpec<ReviewInput, Reviewed> = {
 export type PinType = 'input' | 'output' | 'io' | 'passive' | 'power' | 'ground' | 'oc' | 'oe' | 'hiz' | 'nc';
 export const PIN_TYPES: PinType[] = ['input', 'output', 'io', 'passive', 'power', 'ground', 'oc', 'oe', 'hiz', 'nc'];
 /** A pin as read: its number on the package (as the footprint's pads are named), name (active-low marks taken off and said), type, function group, what it does. */
-export interface SymbolPin { number: string; name: string; activeLow: boolean; type: PinType; group: string; description: string }
+export interface SymbolPin { number: string; name: string; activeLow: boolean; type: PinType; group: string; description: string; /** The part of the symbol it is drawn in, when the symbol is in several parts (absent or '': it has one). */ part?: string }
 export type PartKind = 'ic' | 'connector' | 'transistor' | 'diode' | 'passive' | 'module' | 'other';
 export const PART_KINDS: PartKind[] = ['ic', 'connector', 'transistor', 'diode', 'passive', 'module', 'other'];
 /** A variant's pins, the kind of part and its designator prefix (U, J, Q …). */
-export interface PinsRead { kind: PartKind; prefix: string; pins: SymbolPin[]; pages: number[]; notes: string }
+export interface PinsRead { kind: PartKind; prefix: string; pins: SymbolPin[]; pages: number[]; notes: string; /** The answer stopped part way (its length ran out): there may be more pins than these, to be asked for. */ cut?: boolean }
 
 export interface PinsInput {
   device: string;
@@ -577,7 +599,18 @@ export interface PinsInput {
   /** Pictures of those pages (a pin diagram reads better drawn). */
   pictures: Picture[];
   pageCount: number;
+  /** What the designer asks of the symbol, in their words ("four parts by bank and two power parts"). */
+  instructions?: string;
+  /** Pins read already (their numbers), by an answer before this one: only the others are wanted now. */
+  have?: string[];
+  /** The symbol parts in use so far, to be kept to. */
+  parts?: string[];
+  /** A large part: descriptions left out, so that more pins fit an answer. */
+  brief?: boolean;
 }
+
+/** A package of more pins than this is read with descriptions left out and drawn as a symbol in several parts. */
+export const LARGE_PART = 150;
 
 const PINS_SYSTEM = `You read pin tables in electronic component datasheets for a PCB design tool, to make the part's schematic symbol. You get the variant (its package, pin count and pinout letter: variants with the same letter share their pin numbering), the text of its pages (each starts "=== Page N ===") and pictures of them.
 
@@ -593,6 +626,9 @@ Rules:
 - type: input; output; io (bidirectional); passive (resistors, capacitors, crystals, connectors' contacts, analogue pins with no direction); power (a supply the part takes or gives: VCC, VDD, VIN, VBUS, VREF); ground (GND, VSS, AGND, PGND; an exposed pad tied to ground); oc (open collector or open drain); oe (open emitter or open source); hiz (three-state output); nc (not connected, do not connect).
 - group: the function group the datasheet puts it in (Power, SPI, I2C, USB, GPIO, Clock, Control, Analogue, Shield …), else a short one of your own; description: a few words.
 - kind: ic, connector, transistor, diode, passive, module or other; prefix: the usual designator prefix for it (U, J, Q, D, R, C, L, Y, SW, K …).
+- part: only when the designer asks for the symbol in several parts (see "The designer asks"), or the package has more than 150 pins: the part of the symbol the pin is drawn in, a short name, the same on every pin of one part. Signal pins by the datasheet's own division (its banks, ports or interfaces: "Bank 1", "Port A", "DDR", "Configuration" …); supply and ground pins in parts of their own ("Power", and "Power 2" … when one would hold more than 80 pins). What the designer asks comes first: as many parts as asked for, named as asked. Otherwise leave part out.
+- When the message lists pins read already, give only the pins of this variant that are not among them (an empty list when there are none left on these pages), and keep to the part names in use.
+- When the message asks for it, leave every description empty.
 - pages: the pages read. notes: what the designer should check (pins the table leaves unclear, functions shared on a pin).`;
 
 const TYPE_WORDS: [RegExp, PinType][] = [
@@ -614,7 +650,8 @@ function pinType(v: unknown): PinType {
 
 export const PINS: JobSpec<PinsInput, PinsRead> = {
   kind: 'pins',
-  version: 1,
+  // (2: an answer cut off at its length is said to be, and the rest asked for; readings kept before that may be short)
+  version: 2,
   role: 'text',
   roleOf: (i) => (i.pictures?.length ? 'vision' : 'text'),
   maxTokens: 16000,
@@ -627,7 +664,15 @@ export const PINS: JobSpec<PinsInput, PinsRead> = {
     const parts = (v?.partNumbers ?? []).slice(0, 6).map((p) => str(p, 60)).join(', ');
     const head = `Device: ${str(i.device, 80) || 'unknown'}\n${known}${parts ? `\nPart numbers: ${parts}` : ''}`;
     const text = (i.pages ?? []).length ? `\n\n${pageBlock(i.pages)}` : '\n\n(The datasheet has no pin table for this variant: give the pins its package and part type imply, and say so in notes.)';
-    return [{ role: 'system', content: PINS_SYSTEM }, { role: 'user', content: withPictures(`${head}${text}`, i.pictures) }];
+    const asks = str(i.instructions, 600);
+    const have = (Array.isArray(i.have) ? i.have : []).slice(0, 4000).map((n) => str(n, 12)).filter(Boolean);
+    const inUse = (Array.isArray(i.parts) ? i.parts : []).slice(0, 40).map((n) => str(n, 24)).filter(Boolean);
+    const more = [
+      asks ? `The designer asks: ${asks}` : '',
+      i.brief ? 'This is a large part: leave every description empty.' : '',
+      have.length ? `Pins read already (${have.length}): ${have.join(' ')}\nGive only the pins not among these.${inUse.length ? ` Symbol parts in use: ${inUse.join(', ')}.` : ''}` : '',
+    ].filter(Boolean).join('\n');
+    return [{ role: 'system', content: PINS_SYSTEM }, { role: 'user', content: withPictures(`${head}${more ? `\n${more}` : ''}${text}`, i.pictures) }];
   },
   check(answer, i) {
     const a = obj(answer);
@@ -644,13 +689,16 @@ export const PINS: JobSpec<PinsInput, PinsRead> = {
       // An active-low mark left on the name: taken off and said
       const m = /^[#/~!](.+)$|^(.+?)(#|\/|_N)$/.exec(name);
       if (m && name.length > 1) { name = (m[1] ?? m[2])!; activeLow = true; }
-      pins.push({ number, name: name || number, activeLow, type: pinType(p.type), group: str(p.group, 24), description: str(p.description, 120) });
+      const part = str(p.part, 24);
+      pins.push({ number, name: name || number, activeLow, type: pinType(p.type), group: str(p.group, 24), description: str(p.description, 120), ...(part ? { part } : {}) });
     }
-    if (!pins.length) throw new Error('No pins were read');
+    // (asked for the pins left after some were read: none left is an answer too)
+    if (!pins.length && !(Array.isArray(i.have) && i.have.length)) throw new Error('No pins were read');
+    const cut = (answer as { __cut?: boolean } | null)?.__cut === true || a.cut === true;
     return {
       kind: PART_KINDS.includes(kind) ? kind : 'other',
       prefix: str(a.prefix, 4).toUpperCase().replace(/[^A-Z]/g, '') || 'U',
-      pins, pages: pages(a.pages, i.pageCount || 5000), notes: str(a.notes, 600),
+      pins, pages: pages(a.pages, i.pageCount || 5000), notes: str(a.notes, 600), ...(cut ? { cut: true } : {}),
     };
   },
 };
