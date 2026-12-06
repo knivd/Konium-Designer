@@ -1,7 +1,7 @@
 import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import type { Vec2 } from '../../core/geom';
 import { formatCoord } from '../../core/units';
-import { addTracks, addVias, type ViaFields } from '../../model/pcbEdit';
+import { addTracks, addVias, removePrims, replaceRecords, type ViaFields } from '../../model/pcbEdit';
 import type { TrackFields } from '../../formats/altium/pcbdoc';
 import { L, isSignal, layerColour, type LayerId } from '../../model/layers';
 import { NO_NET, netName, type PcbPad, type PcbPrim, type PcbTrack, type PcbVia } from '../../model/pcb';
@@ -9,7 +9,9 @@ import { checkCopper, clearanceGap, ruleFor, type DrcViolation } from '../../mod
 import { ruleLength } from '../../formats/altium/rules';
 import { hexToRgb, settings, updateSettings } from '../../core/settings';
 import { CORNER_MODES, baseMode, cornerLabel, cornerPath, type CornerMode } from '../corner';
-import { RouteWorld, pull, walkaround, type Dirs, type RItem } from '../../model/router';
+import { RouteWorld, clonePending, noPending, pull, walkaround, type Dirs, type Pending, type RItem } from '../../model/router';
+import { shove } from '../../model/shove';
+import { NO_PUSH, givesWay, pendingToBoard, pushedKeys, pushedOverlay, takePushes, type Pushed } from './pushState';
 import { pairOfNet, pairRule } from '../../model/diffPairs';
 import { laneOffsets, laneOrder, lanePath } from '../../model/busRoute';
 import { DRC_GREEN, ROUTE_MODES } from './RouteTool';
@@ -28,7 +30,7 @@ const probe = (net: number, layer: LayerId, width: number, a: Vec2 = { x: 0, y: 
 export interface BusLane { net: number; width: number; start: Vec2; startKey?: string }
 /** A stretch on one layer: the centre line and where each lane joins it (pads, or the vias it came through). */
 interface Run { layer: LayerId; centre: Vec2[]; starts: Vec2[]; order: number[] | null }
-interface Snapshot { runs: Run[]; vias: ViaFields[]; layer: LayerId }
+interface Snapshot { runs: Run[]; vias: ViaFields[]; layer: LayerId; pending: Pending }
 
 /**
  * Route › Interactive Differential Pair Routing and Route › Interactive Multi-Routing: several
@@ -39,8 +41,10 @@ interface Snapshot { runs: Run[]; vias: ViaFields[]; layer: LayerId }
  * and the gap the Clearance rule asks between them.
  *
  * The centre line goes where the cursor goes, walked round obstacles as one wide track (the
- * conflict mode decides, Shift+R; Push and Hug walk round [est]); each net's track keeps its
- * offset, joining from its start and leaving for its end at 45°. Click commits, a click on a pad
+ * conflict mode decides, Shift+R); each net's track keeps its offset, joining from its start and
+ * leaving for its end at 45°. In Push Obstacles and Hug And Push Obstacles the tracks push what
+ * gives way, all of them at once (model/shove.ts): Push goes straight and stops at fixed copper,
+ * Hug And Push goes round it; the pushes are held with the route and go into the board with it. Click commits, a click on a pad
  * of one of the nets ends the route there; * (pair only) places a pair of vias and changes
  * layer; Backspace takes back the last click, Space / Shift+Space corner direction / style,
  * Tab the routing properties, right-click or Esc finishes, a second time leaves the tool.
@@ -61,6 +65,10 @@ export class BusRouteTool implements Tool {
   private endAt: Map<number, Vec2> | null = null;
   private startSkip = new Set<number>();
   private world: { key: string; w: RouteWorld } | null = null;
+  /** What the route has pushed so far (held until it is finished), and what the stretch being shown pushes. */
+  private pending: Pending = noPending();
+  private pushed: Pushed = NO_PUSH;
+  private ghostKey = '';
   /** User values from the Tab dialog (else the rules'). */
   userWidth: number | null = null;
   userGap: number | null = null;
@@ -167,7 +175,8 @@ export class BusRouteTool implements Tool {
     this.vias = []; this.steps = []; this.world = null;
     // What the route starts among (neighbouring pins, its own pads' clearance) is not in its way while it leaves
     const w = this.worldNow(), r = this.totalWidth() / 2 + w.maxGap;
-    this.startSkip = new Set(w.near(this.lanes[0]!.net, { minX: c0.x - r, minY: c0.y - r, maxX: c0.x + r, maxY: c0.y + r }).filter((it) => it.kind !== 'edge').map((it) => it.id));
+    // (by the board's own objects, not by the obstacles' numbers: those are given afresh each time the route's pushes change what stands)
+    this.startSkip = new Set(w.near(this.lanes[0]!.net, { minX: c0.x - r, minY: c0.y - r, maxX: c0.x + r, maxY: c0.y + r }).filter((it) => it.kind !== 'edge' && it.prim >= 0).map((it) => it.prim));
     return true;
   }
   /** Multi-Routing: the selected pads and free track ends, one per net. */
@@ -186,11 +195,11 @@ export class BusRouteTool implements Tool {
   private worldNow(): RouteWorld {
     const ed = this.ed, key = `${ed.currentLayer}|${this.steps.length}`;
     if (this.world && this.world.key === key && this.world.w.doc === ed.doc) return this.world.w;
-    const w = new RouteWorld(ed.doc, ed.currentLayer);
+    const w = new RouteWorld(ed.doc, ed.currentLayer, this.pending);
     this.world = { key, w };
     return w;
   }
-  private skip = (it: RItem) => this.nets.includes(it.net) || (this.runs.length === 1 && this.startSkip.has(it.id));
+  private skip = (it: RItem) => this.nets.includes(it.net) || (this.runs.length === 1 && it.prim >= 0 && this.startSkip.has(it.prim));
 
   /* ── geometry ── */
   /** A run's tracks, one list per lane; with `look` the look-ahead centre points are added. */
@@ -214,28 +223,69 @@ export class BusRouteTool implements Tool {
   private head(): Vec2 { return this.run.centre.at(-1)!; }
 
   private updateLook(): void {
-    this.violations = []; this.blocked = false; this.endAt = null;
-    if (!this.active || !this.hover) { this.look = []; return; }
+    this.violations = []; this.blocked = false; this.endAt = null; this.pushed = NO_PUSH;
+    if (!this.active || !this.hover) { this.look = []; this.syncGhost(); return; }
     const head = this.head(), hover = this.hover;
     let pts = cornerPath(head, hover, this.corner, this.flip).map(round);
+    const pushes = this.conflict === 'push' || this.conflict === 'hug';
+    let pushedOk = false;
     if (this.conflict !== 'ignore') {
       const w = this.worldNow(), net = this.lanes[0]!.net, width = this.totalWidth();
-      const all = [head, ...pts];
-      if (!w.clear(net, width, all, { skip: this.skip })) {
-        const f = this.conflict === 'stop' ? null : walkaround(w, net, width, head, hover, { dirs: this.dirs(), skip: this.skip });
-        if (f) { pts = (settings.pcbGlossRouted === 'off' ? pull(w, net, width, f.pts, this.dirs(), { skip: this.skip }) : f.pts).slice(1).map(round); this.blocked = !f.reached; }
-        else {
-          // As far as it goes clear
-          const keep: Vec2[] = [];
-          for (const q of pts) { if (w.clear(net, width, [keep.at(-1) ?? head, q], { skip: this.skip })) keep.push(q); else break; }
-          pts = keep; this.blocked = true;
+      // The centre line's own way, as one wide track: round or up to what stands (in the pushing modes, what gives way does not count)
+      const way = (skip: (it: RItem) => boolean, round_: boolean): { pts: Vec2[]; blocked: boolean } => {
+        const direct = cornerPath(head, hover, this.corner, this.flip).map(round);
+        if (w.clear(net, width, [head, ...direct], { skip })) return { pts: direct, blocked: false };
+        const f = round_ ? walkaround(w, net, width, head, hover, { dirs: this.dirs(), skip }) : null;
+        if (f) return { pts: (settings.pcbGlossRouted === 'off' ? pull(w, net, width, f.pts, this.dirs(), { skip }) : f.pts).slice(1).map(round), blocked: !f.reached };
+        // As far as it goes clear
+        const keep: Vec2[] = [];
+        for (const q of direct) { if (w.clear(net, width, [keep.at(-1) ?? head, q], { skip })) keep.push(q); else break; }
+        return { pts: keep, blocked: true };
+      };
+      if (pushes) {
+        const gives = givesWay(this.ed.doc);
+        const mine = way((it) => this.skip(it) || gives(it), this.conflict === 'hug');
+        pts = mine.pts; this.blocked = mine.blocked;
+        if (pts.length) {
+          const items = this.runTracks(this.run, pts).flat().map((t) => w.virtual({ layer: t.layer, a: t.a, b: t.b, width: t.width, net: t.net ?? NO_NET }));
+          const r = shove(w, items, { dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing, skip: this.skip, worldOf: (l) => this.worldOf(l) });
+          if (r.ok) { this.pushed = { shoved: r.shoved, vias: r.vias }; pushedOk = true; }
+          else {
+            // Nothing would move: Hug And Push goes round everything, Push stops short of it
+            const all = way(this.skip, this.conflict === 'hug');
+            pts = all.pts; this.blocked = all.blocked || this.conflict === 'push';
+            if (r.why) this.note = r.why;
+          }
         }
+      } else {
+        const all = way(this.skip, this.conflict !== 'stop');
+        pts = all.pts; this.blocked = all.blocked;
       }
     }
     this.look = pts;
     this.endAt = this.targetEnds(hover);
+    this.syncGhost();
+    // (what the push engine has just made room for is clear by its own working; the board as it stands does not show that yet)
+    if (pushedOk || this.pending.removed.size || this.pending.tracks.length || this.pending.vias.size) return;
     const tracks = this.runTracks(this.run, this.look, this.endAt ?? undefined).flat().map((t) => probe(t.net ?? NO_NET, t.layer, t.width, t.a, t.b));
     this.violations = tracks.length ? checkCopper(this.ed.doc, tracks, { ignorePours: true, clearanceOnly: true }) : [];
+  }
+  /** Another layer's obstacles, as the route's pushes have left them (a pushed via takes its tracks there with it). */
+  private otherWorlds = new Map<string, RouteWorld>();
+  private worldOf(layer: LayerId): RouteWorld | null {
+    if (layer === this.ed.currentLayer) return this.worldNow();
+    const k = `${layer}|${this.steps.length}`;
+    let w = this.otherWorlds.get(k);
+    if (!w || w.doc !== this.ed.doc) { this.otherWorlds.clear(); w = new RouteWorld(this.ed.doc, layer, this.pending); this.otherWorlds.set(k, w); }
+    return w;
+  }
+  /** The board's copper that the route has moved is hidden; the tool draws it where it now lies. */
+  private syncGhost(): void {
+    const keys = pushedKeys(this.ed.doc, this.pending, this.pushed);
+    const sig = [...keys].sort().join('|');
+    if (sig === this.ghostKey) return;
+    this.ghostKey = sig;
+    this.ed.setGhost(keys.size ? { keys, comps: new Set(), points: new Set() } : null);
   }
   /** With the cursor on a pad of one of the nets: each lane's end, its nearest pad of its net there. */
   private targetEnds(hover: Vec2): Map<number, Vec2> | null {
@@ -280,6 +330,7 @@ export class BusRouteTool implements Tool {
     if (!this.look.length) { this.note = this.blocked ? 'blocked by an obstacle' : ''; return; }
     const ends = this.endAt;
     this.steps.push(this.snapshot());
+    this.pending = takePushes(this.pending, this.pushed, this.ed.currentLayer);
     const run = this.run;
     if (!run.order) run.order = laneOrder(run.starts, run.centre[0]!, { x: this.look[0]!.x - run.centre[0]!.x, y: this.look[0]!.y - run.centre[0]!.y });
     run.centre.push(...this.look);
@@ -289,7 +340,7 @@ export class BusRouteTool implements Tool {
   }
 
   private snapshot(): Snapshot {
-    return { runs: this.runs.map((r) => ({ ...r, centre: [...r.centre], starts: [...r.starts], order: r.order ? [...r.order] : null })), vias: [...this.vias], layer: this.ed.currentLayer };
+    return { runs: this.runs.map((r) => ({ ...r, centre: [...r.centre], starts: [...r.starts], order: r.order ? [...r.order] : null })), vias: [...this.vias], layer: this.ed.currentLayer, pending: clonePending(this.pending) };
   }
 
   cancel(): boolean {
@@ -330,7 +381,7 @@ export class BusRouteTool implements Tool {
   private back(): void {
     const s = this.steps.pop();
     if (!s) { this.reset(); return; }
-    this.runs = s.runs; this.vias = s.vias;
+    this.runs = s.runs; this.vias = s.vias; this.pending = s.pending;
     if (s.layer !== this.ed.currentLayer) this.ed.setCurrentLayer(s.layer);
     this.refreshWidths();
     this.world = null;
@@ -351,11 +402,23 @@ export class BusRouteTool implements Tool {
     const scale = Math.max(1, (dia + this.gap()) / pitch);
     const stack = ed.doc.board.copperStack.filter(isSignal);
     const vias: ViaFields[] = this.lanes.map((lane, i) => ({ at: round({ x: head.x + n.x * offs[i]! * scale, y: head.y + n.y * offs[i]! * scale }), diameter: dia, hole, net: lane.net, layerStart: stack[0] ?? L.TOP, layerEnd: stack.at(-1) ?? L.BOTTOM }));
-    if (this.conflict !== 'ignore') {
+    // Push and Hug And Push: the vias make room for themselves, on every layer they stand on
+    let made: Pushed | null = null;
+    if (this.conflict === 'push' || this.conflict === 'hug') {
+      const w = this.worldNow(), layers = stack.filter((l) => l !== ed.currentLayer);
+      const as = (wl: RouteWorld, v: ViaFields): RItem => ({ ...wl.virtual({ layer: wl.layer, a: v.at, b: v.at, width: v.diameter, net: v.net ?? NO_NET }), kind: 'via' });
+      const r = shove(w, vias.map((v) => as(w, v)), {
+        dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing, skip: this.skip, worldOf: (l) => this.worldOf(l),
+        also: layers.map((l) => ({ layer: l, items: vias.map((v) => as(this.worldOf(l)!, v)) })),
+      });
+      if (!r.ok) { this.note = 'no room for the vias here'; return; }
+      made = { shoved: r.shoved, vias: r.vias };
+    } else if (this.conflict !== 'ignore') {
       const asVia = (v: ViaFields): PcbVia => ({ kind: 'via', src: { storage: 'Vias6', index: -1 }, at: v.at, diameter: v.diameter, hole: v.hole, layerStart: v.layerStart!, layerEnd: v.layerEnd!, net: v.net!, locked: false });
       if (checkCopper(ed.doc, vias.map(asVia), { ignorePours: true, clearanceOnly: true }).length) { this.note = 'no room for the vias here'; return; }
     }
     this.steps.push(this.snapshot());
+    if (made) this.pending = takePushes(this.pending, made, ed.currentLayer);
     this.vias.push(...vias);
     if (dir > 0) ed.nextSignalLayer(); else ed.prevSignalLayer();
     this.refreshWidths();
@@ -366,6 +429,8 @@ export class BusRouteTool implements Tool {
 
   private reset(): void {
     this.runs = []; this.vias = []; this.steps = []; this.look = []; this.endAt = null; this.violations = []; this.note = ''; this.world = null; this.lanes = [];
+    this.pending = noPending(); this.pushed = NO_PUSH; this.otherWorlds.clear();
+    this.syncGhost();
   }
 
   private finish(): void {
@@ -380,10 +445,14 @@ export class BusRouteTool implements Tool {
     });
     const vias = this.vias;
     const label = this.kind === 'pair' ? 'Interactive Differential Pair Routing' : 'Interactive Multi-Routing';
+    const board = pendingToBoard(ed.doc, this.pending);
     this.reset();
     if (!tracks.length && !vias.length) return;
     ed.undo.transact(label, (tx) => {
-      if (tracks.length) tx.add(addTracks(ed.doc, tracks));
+      // What the route pushed goes with it, in the one step
+      if (board.records.length) tx.add(replaceRecords(ed.doc, board.records));
+      if (board.removed.length) tx.add(removePrims(ed.doc, board.removed));
+      if (tracks.length || board.tracks.length) tx.add(addTracks(ed.doc, [...board.tracks, ...tracks]));
       if (vias.length) tx.add(addVias(ed.doc, vias));
     });
   }
@@ -393,6 +462,9 @@ export class BusRouteTool implements Tool {
     const segments: NonNullable<ToolOverlay['segments']> = [];
     const circles: NonNullable<ToolOverlay['circles']> = [];
     const bad = this.violations.length > 0;
+    const moved = pushedOverlay(this.ed.doc, this.pending, this.pushed, this.ed.currentLayer);
+    segments.push(...moved.segments);
+    circles.push(...moved.circles);
     this.runs.forEach((r, i) => {
       const last = i === this.runs.length - 1;
       const lanes = this.runTracks(r, last ? this.look : [], last ? this.endAt ?? undefined : this.viaEndsOf(i));

@@ -53,7 +53,9 @@ describe('the website\'s Measured page (R23, 26.217)', () => {
     }
     const first = builds[0]!;
     expect(first.build).toBe('26.215');
-    expect(text).toContain(`The same boards in build ${first.build}, on the same machine, before the work this measuring led to:`);
+    // (said to be on the same machine only when it was: the first build's processor is named when the newest was measured on another)
+    const same = first.machine.cpu === now.machine.cpu && first.machine.cores === now.machine.cores;
+    expect(text).toContain(`The same boards in build ${first.build}, ${same ? 'on the same machine' : `measured on ${first.machine.cpu}`}, before the work this measuring led to:`);
     const big = first.boards.find((b) => b.size === 50_000)!, bigNow = now.boards.find((b) => b.size === 50_000)!;
     expect(text).toContain(`${n(bigNow.objects)} ${spell(big.ms.open)} ${spell(bigNow.ms.open)} ${spell(big.ms.drc)} ${spell(bigNow.ms.drc)} ${spell(big.ms.gerber)} ${spell(bigNow.ms.gerber)}`);
     // (a board the first build had no numbers for says why, and claims no numbers)

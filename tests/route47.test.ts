@@ -3,7 +3,8 @@ import { readPcbDoc } from '../src/formats/altium/pcbdoc';
 import { demoPcbDoc } from '../src/formats/synthetic/demo';
 import { L } from '../src/model/layers';
 import { NO_NET, type PcbPrim } from '../src/model/pcb';
-import { RouteWorld, noPending, shove } from '../src/model/router';
+import { RouteWorld, noPending } from '../src/model/router';
+import { shove } from '../src/model/shove';
 import { distance } from '../src/model/drc';
 import type { Vec2 } from '../src/core/geom';
 
@@ -31,8 +32,13 @@ describe('via pushing', () => {
     const d = distance({ t: 'seg', a: P(8, 10), b: P(22, 10), r: mil(5) }, { t: 'circle', c: pv.to, r: mil(12) });
     expect(d).toBeGreaterThanOrEqual(w.gap(0, route[0]!) - 200);
     expect(d).toBeLessThan(w.gap(0, route[0]!) + mil(4));
-    expect(pv.dragged.map((t) => t.layer).sort()).toEqual([L.TOP, L.BOTTOM].sort());
-    expect(pv.dragged.every((t) => (t.a.x === pv.to.x && t.a.y === pv.to.y) || (t.b.x === pv.to.x && t.b.y === pv.to.y))).toBe(true);
+    // Its tracks come with it, as lines, each on its own layer: one end on the via's new place, the other where it was
+    expect(r.shoved.map((s) => s.layer).sort()).toEqual([L.TOP, L.BOTTOM].sort());
+    for (const s of r.shoved) {
+      const ends = [s.pts[0]!, s.pts.at(-1)!];
+      expect(ends.some((e) => e.x === pv.to.x && e.y === pv.to.y)).toBe(true);
+      expect(ends.some((e) => (e.x === P(15, 14).x && e.y === P(15, 14).y) || (e.x === P(19, 10.2).x && e.y === P(19, 10.2).y))).toBe(true);
+    }
   });
 
   it('a locked via stays: the push fails at it', () => {

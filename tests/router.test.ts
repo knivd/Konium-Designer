@@ -3,7 +3,8 @@ import { readPcbDoc } from '../src/formats/altium/pcbdoc';
 import { demoPcbDoc } from '../src/formats/synthetic/demo';
 import { L } from '../src/model/layers';
 import { NO_NET, type PcbPrim } from '../src/model/pcb';
-import { RouteWorld, clearanceBoundaries, lineOf, multiLayerRoute, shove, walkaround, type RItem } from '../src/model/router';
+import { RouteWorld, clearanceBoundaries, lineOf, multiLayerRoute, walkaround, type RItem } from '../src/model/router';
+import { shove } from '../src/model/shove';
 import { distance } from '../src/model/drc';
 import type { Vec2 } from '../src/core/geom';
 
@@ -87,9 +88,13 @@ describe('interactive router', () => {
     expect(pts[0]).toEqual(P(3, 11));
     expect(pts.at(-1)).toEqual(P(30, 11));
     expect(octilinear(pts)).toBe(true);
-    // Clear of the route and of everything else
+    // Clear of the route (at its gap, as moved copper is put) and of everything else
     const moved = new Set(r.shoved[0]!.line.items.map((x) => x.id));
-    expect(w.clear(2, W, pts, { extra: route, skip: (it: RItem) => moved.has(it.id) })).toBe(true);
+    const gap = w.gap(2, route[0]!);
+    const d = Math.min(...pts.slice(1).map((q, i) => distance({ t: 'seg', a: pts[i]!, b: q, r: W / 2 }, route[0]!.g)));
+    expect(d).toBeGreaterThanOrEqual(gap - 2);
+    expect(d).toBeLessThan(gap + 2);
+    expect(w.items.some((it: RItem) => !moved.has(it.id) && w.blocks(2, it) && pts.slice(1).some((q, i) => distance({ t: 'seg', a: pts[i]!, b: q, r: W / 2 }, it.g) < w.gap(2, it) - 2))).toBe(false);
   });
   it('push: a line pushed into another pushes that one too', () => {
     const doc = board([

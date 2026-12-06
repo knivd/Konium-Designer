@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 394" width="900" height="394" font-family="sans-serif" font-size="11">
+<rect width="900" height="394" fill="#101418"/>
+<polygon points="-1462.5,2475 5287.5,2475 5287.5,-2025 -1462.5,-2025" fill="#161c22" stroke="#4a5562" stroke-width="1"/>
+<line x1="450" y1="202.5" x2="1125" y2="202.5" stroke="#2f5fd0" stroke-opacity="0.7" stroke-width="11.25" stroke-linecap="round"/>
+<line x1="112.5" y1="168.75" x2="1350" y2="168.75" stroke="#2f5fd0" stroke-opacity="0.7" stroke-width="11.25" stroke-linecap="round"/>
+<circle cx="450" cy="202.5" r="15.75" fill="#8a8f98" fill-opacity="0.7"/>
+<circle cx="112.5" cy="168.75" r="22.5" fill="#2f5fd0" fill-opacity="0.7"/>
+<line x1="450" y1="202.5" x2="450" y2="-112.5" stroke="#c8382e" stroke-opacity="0.95" stroke-width="11.25" stroke-linecap="round"/>
+<circle cx="450" cy="202.5" r="15.75" fill="#8a8f98" fill-opacity="0.95"/>
+<polyline points="-450,225 1350,225" fill="none" stroke="#ffe066" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="8" y="16" fill="#d7dde4" font-size="13">A free via in the way moves aside with its tracks, on both layers; on the bottom it pushes the track beside it: before</text>
+</svg>

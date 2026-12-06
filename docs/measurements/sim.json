@@ -1,6 +1,6 @@
 {
- "build": "26.217",
- "date": "2026-11-30",
+ "build": "26.218",
+ "date": "2026-12-06",
  "reference": "ngspice-45.2",
  "referenceOptions": ".options reltol=1e-6 vntol=1e-9 abstol=1e-13 chgtol=1e-16",
  "limits": {

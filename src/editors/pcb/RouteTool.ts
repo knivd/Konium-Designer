@@ -6,9 +6,6 @@ import { styleCorners } from '../../model/hugStyle';
 import { flowSegments } from '../../model/reflow';
 import { featureOn } from '../../core/release';
 import { encodeArc } from '../../formats/altium/pcbdoc';
-import { TRACK, VIA, put } from '../../formats/altium/pcbLayouts';
-import { carryPrimInfo } from '../../formats/altium/primInfo';
-import type { PcbRawRecord } from '../../formats/altium/framing';
 import type { TrackFields } from '../../formats/altium/pcbdoc';
 import { L, isSignal, layerColour, type LayerId } from '../../model/layers';
 import { NO_NET, netName, type PcbPrim, type PcbTrack, type PcbVia } from '../../model/pcb';
@@ -17,11 +14,13 @@ import { ruleLength } from '../../formats/altium/rules';
 import { hexToRgb, settings, updateSettings, type Settings } from '../../core/settings';
 import { PCB_CORNER_MODES, arcKey, arcRadius, arcSegments, baseMode, cornerLabel, cornerPath, isArcMode, type CornerMode } from '../corner';
 import {
-  RouteWorld, clearanceBoundaries, clonePending, multiLayerRoute, noPending, pull, shove, simplify, tighten, walkaround,
+  RouteWorld, clearanceBoundaries, clonePending, multiLayerRoute, noPending, pull, simplify, tighten, walkaround,
   type Dirs, type Pending, type PushedVia, type RItem, type Shoved, type VTrack,
 } from '../../model/router';
+import { shove } from '../../model/shove';
+import { givesWay, pendingToBoard, pushedKeys, pushedOverlay, takePushes, type Pushed } from './pushState';
 import { antennasLeft, loopToRemove } from '../../model/routeLoops';
-import { primKey, type PcbEditor } from './PcbEditor';
+import type { PcbEditor } from './PcbEditor';
 
 export const DRC_GREEN = 0x00ff00;
 
@@ -368,9 +367,18 @@ export class RouteTool implements Tool {
     return pts.length > 1 ? { pts: simplify(pts), reached } : null;
   }
 
-  /** Movable copper the route may push (free tracks of other nets). */
+  /** The route's copper, as what pushes. */
   private pushers(w: RouteWorld, segs: TrackFields[]): RItem[] {
     return segs.map((t) => w.virtual({ layer: t.layer, a: t.a, b: t.b, width: t.width, net: t.net ?? NO_NET }));
+  }
+  /** What gives way to the route in Push and Hug And Push: the free tracks, and with Allow Via Pushing the free vias. */
+  private gives = (it: RItem): boolean => givesWay(this.ed.doc)(it);
+  /** Push what a stretch of the route lies on (model/shove.ts): on its own layer, and on the others where a pushed via takes its tracks. */
+  private push(w: RouteWorld, segs: TrackFields[]) {
+    return shove(w, this.pushers(w, segs), {
+      dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing,
+      worldOf: (l) => (l === w.layer ? w : this.allWorlds().find((x) => x.layer === l) ?? null),
+    });
   }
 
   private updateLook(): void {
@@ -381,7 +389,7 @@ export class RouteTool implements Tool {
     if (mode === 'ignore') { this.look = { ...EMPTY, segs: full, violations: this.conflicts(full) }; this.syncGhost(); return; }
     const w = this.worldNow(), net = this.routeNet(), width = this.ed.trackWidth;
     const clearAll = (pts: Vec2[]) => w.clear(net, width, pts);
-    const fixedOnly = (it: RItem) => it.movable;
+    const fixedOnly = this.gives;
     const stop = (): Look => {
       if (clearAll(direct)) return { ...EMPTY, segs: full };
       return { ...EMPTY, segs: this.trackFields(this.prefixClear(direct, clearAll)), blocked: true };
@@ -416,7 +424,7 @@ export class RouteTool implements Tool {
         }
         const segs = this.trackFields(pts);
         if (clearAll(pts)) { look = { ...EMPTY, segs, blocked }; break; }
-        const r = shove(w, this.pushers(w, segs), { dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing });
+        const r = this.push(w, segs);
         if (r.ok) { look = { ...EMPTY, segs, blocked, shoved: r.shoved, pushedVias: r.vias }; break; }
         // Nothing would move: Hug walks round everything, Push stops where it can't push
         if (mode === 'hug') {
@@ -434,13 +442,7 @@ export class RouteTool implements Tool {
 
   /** Board tracks moved by the route (or by its preview) are hidden; their new places are drawn by the tool. */
   private syncGhost(): void {
-    const keys = new Set<string>();
-    const prims = this.ed.doc.prims;
-    for (const i of this.pending.removed) { const p = prims[i]; if (p) keys.add(primKey(p)); }
-    for (const s of this.look.shoved) for (const it of s.line.items) if (it.prim >= 0) { const p = prims[it.prim]; if (p) keys.add(primKey(p)); }
-    // Pushed vias and the tracks they drag: drawn by the tool at their new places
-    const moved = [...this.pending.vias.keys(), ...this.pending.ends.keys(), ...(this.look.pushedVias ?? []).flatMap((v) => [v.prim, ...v.dragged.map((d) => d.prim)])];
-    for (const i of moved) { const p = prims[i]; if (p) keys.add(primKey(p)); }
+    const keys = pushedKeys(this.ed.doc, this.pending, { shoved: this.look.shoved, vias: this.look.pushedVias ?? [] });
     const sig = [...keys].sort().join('|');
     if (sig === this.ghostKey) return;
     this.ghostKey = sig;
@@ -449,20 +451,7 @@ export class RouteTool implements Tool {
 
   /** The pushes of a committed stretch become pending: the board tracks go, their new places come. */
   private takePushes(shoved: Shoved[], vias: PushedVia[] = []): void {
-    if (!shoved.length && !vias.length) return;
-    const p = clonePending(this.pending);
-    // Pushed vias go to their new places, the tracks ending on them (any layer) with them
-    for (const v of vias) {
-      p.vias.set(v.prim, v.to);
-      for (const d of v.dragged) p.ends.set(d.prim, { a: d.a, b: d.b });
-    }
-    const dropV = new Set<number>();
-    for (const s of shoved) {
-      for (const it of s.line.items) { if (it.prim >= 0) p.removed.add(it.prim); else if (it.vid !== undefined) dropV.add(it.vid); }
-    }
-    p.tracks = p.tracks.filter((_, i) => !dropV.has(i));
-    for (const s of shoved) for (let i = 1; i < s.pts.length; i++) p.tracks.push({ layer: this.ed.currentLayer, a: s.pts[i - 1]!, b: s.pts[i]!, width: s.line.width, net: s.line.net });
-    this.pending = p;
+    this.pending = takePushes(this.pending, { shoved, vias }, this.ed.currentLayer);
   }
 
   /* ── events ── */
@@ -507,7 +496,7 @@ export class RouteTool implements Tool {
     let shoved = this.look.shoved, pushedVias = this.look.pushedVias ?? [];
     if ((shoved.length || pushedVias.length) && keepLast) {
       const w = this.worldNow();
-      const r = shove(w, this.pushers(w, add), { dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing });
+      const r = this.push(w, add);
       shoved = r.ok ? r.shoved : [];
       pushedVias = r.ok ? r.vias : [];
     }
@@ -625,16 +614,35 @@ export class RouteTool implements Tool {
   private addVia(change: boolean, dir: 1 | -1 = 1): boolean {
     if (!this.head) return false;
     const via = this.viaFromRule(this.head);
-    if (this.conflict !== 'ignore' && checkCopper(this.ed.doc, [asVia(via)], { ignorePours: true, clearanceOnly: true }).length) {
+    // Push and Hug And Push: the via makes room for itself, on every layer it stands on, as a stretch of track does
+    const pushes = this.conflict === 'push' || this.conflict === 'hug';
+    const made = pushes ? this.pushForVia(via) : null;
+    if (pushes ? !made : this.conflict !== 'ignore' && checkCopper(this.ed.doc, [asVia(via)], { ignorePours: true, clearanceOnly: true }).length) {
       this.note = 'no room for a via here';
       return false;
     }
     this.steps.push({ kind: 'via', head: this.head, layer: this.ed.currentLayer, pending: clonePending(this.pending) });
+    if (made) this.pending = takePushes(this.pending, made, this.ed.currentLayer);
     this.vias.push(via);
     if (change) { if (dir > 0) this.ed.nextSignalLayer(); else this.ed.prevSignalLayer(); }
     this.note = '';
     this.world = null;
     return true;
+  }
+
+  /** What a via of the route's has to push to stand where it is put (null: it cannot stand there). */
+  private pushForVia(via: ViaFields): Pushed | null {
+    const worlds = this.allWorlds(), here = worlds.find((w) => w.layer === this.ed.currentLayer);
+    if (!here) return null;
+    const stack = this.ed.doc.board.copperStack, i0 = stack.indexOf(via.layerStart ?? L.TOP), i1 = stack.indexOf(via.layerEnd ?? L.BOTTOM);
+    const spans = (l: LayerId) => { const i = stack.indexOf(l); return i0 < 0 || i1 < 0 || (i >= Math.min(i0, i1) && i <= Math.max(i0, i1)); };
+    const as = (w: RouteWorld): RItem => ({ ...w.virtual({ layer: w.layer, a: via.at, b: via.at, width: via.diameter, net: via.net ?? NO_NET }), kind: 'via' });
+    const r = shove(here, [as(here)], {
+      dirs: this.dirs() === 0 ? 8 : this.dirs(), vias: settings.pcbAllowViaPushing,
+      worldOf: (l) => worlds.find((x) => x.layer === l) ?? null,
+      also: worlds.filter((w) => w !== here && spans(w.layer)).map((w) => ({ layer: w.layer, items: [as(w)] })),
+    });
+    return r.ok ? { shoved: r.shoved, vias: r.vias } : null;
   }
 
   private reset(): void {
@@ -677,19 +685,7 @@ export class RouteTool implements Tool {
     this.reset();
     if (ed.currentLayer > 82) return; // extended mech layers need V7 encoding
     if (!segs.length && !vias.length) return;
-    const pushedAway = [...pending.removed].map((i) => ed.doc.prims[i]!).filter(Boolean);
-    // Pushed vias and the tracks they dragged: their records moved in place (sizes, layers and masks kept)
-    const movedRecs = [
-      ...[...pending.vias].map(([i, at]) => ({ p: ed.doc.prims[i], fn: (s: Uint8Array) => { put(s, VIA.x, Math.round(at.x)); put(s, VIA.y, Math.round(at.y)); } })),
-      ...[...pending.ends].map(([i, e]) => ({ p: ed.doc.prims[i], fn: (s: Uint8Array) => { put(s, TRACK.x1, Math.round(e.a.x)); put(s, TRACK.y1, Math.round(e.a.y)); put(s, TRACK.x2, Math.round(e.b.x)); put(s, TRACK.y2, Math.round(e.b.y)); } })),
-    ].filter((m) => m.p && !pending.removed.has(ed.doc.prims.indexOf(m.p))).map(({ p, fn }) => {
-      const rec = ed.doc.streams.get(p!.src.storage)!.records[p!.src.index]!;
-      const subs = rec.subs.map((x) => x.slice());
-      fn(subs[0]!);
-      const after: PcbRawRecord = { tag: rec.tag, subs };
-      carryPrimInfo(rec, after);
-      return { storage: p!.src.storage, index: p!.src.index, after };
-    });
+    const board = pendingToBoard(ed.doc, pending);
     // Hugging Style: the corners as Preferences asks (arcs round what the route hugs)
     // (an arc corner mode: each corner an arc of the radius asked for, smaller where that isn't clear)
     const arcMode = isArcMode(this.corner) ? { radius: arcRadius(ed.trackWidth) } : undefined;
@@ -697,10 +693,9 @@ export class RouteTool implements Tool {
     const worldOf = (l: LayerId) => new RouteWorld(ed.doc, l, pending, { vias: vias.map((v) => ({ at: v.at, diameter: v.diameter, hole: v.hole, net: v.net ?? NO_NET })) });
     const styled = !arcMode && settings.pcbRouteStyle === 'flowing' && featureOn('aiLayout') ? flowSegments(segs, worldOf) : styleCorners(segs, arcMode ? 'arcs' : settings.pcbHugStyle, worldOf, arcMode);
     ed.undo.transact('Interactive Routing', (tx) => {
-      if (movedRecs.length) tx.add(replaceRecords(ed.doc, movedRecs));
-      if (pushedAway.length) tx.add(removePrims(ed.doc, pushedAway));
-      const moved: TrackFields[] = pending.tracks.map((t) => ({ layer: t.layer, a: t.a, b: t.b, width: t.width, net: t.net === NO_NET ? undefined : t.net }));
-      if (segs.length || moved.length) tx.add(addTracks(ed.doc, [...moved, ...styled.tracks]));
+      if (board.records.length) tx.add(replaceRecords(ed.doc, board.records));
+      if (board.removed.length) tx.add(removePrims(ed.doc, board.removed));
+      if (segs.length || board.tracks.length) tx.add(addTracks(ed.doc, [...board.tracks, ...styled.tracks]));
       if (styled.arcs.length) tx.add(addPrimRecords(ed.doc, styled.arcs.map((a) => ({ storage: 'Arcs6', rec: encodeArc(a, ed.doc.streams.get('Arcs6')?.records[0]) }))));
       if (vias.length) tx.add(addVias(ed.doc, vias));
       // Automatically Remove Loops: the old way between the route's ends goes
@@ -731,19 +726,9 @@ export class RouteTool implements Tool {
       for (const b of clearanceBoundaries(w, this.routeNet(), this.ed.trackWidth, { minX: c.x - r, minY: c.y - r, maxX: c.x + r, maxY: c.y + r })) polys.push({ ...b, color: 0x808080, alpha: 0.28 });
     }
     // Pushed copper: what the route has moved, and what the look-ahead moves
-    const movedNow = new Set<number>();
-    for (const s of this.look.shoved) for (const it of s.line.items) if (it.vid !== undefined) movedNow.add(it.vid);
-    this.pending.tracks.forEach((t, i) => { if (!movedNow.has(i)) segments.push({ a: t.a, b: t.b, width: t.width, color: layerColour(t.layer) }); });
-    for (const s of this.look.shoved) for (let i = 1; i < s.pts.length; i++) segments.push({ a: s.pts[i - 1]!, b: s.pts[i]!, width: s.line.width, color: layerColour(this.ed.currentLayer) });
-    // Pushed vias and what they drag: the look-ahead's places over the session's
-    const lookVias = new Map((this.look.pushedVias ?? []).map((v) => [v.prim, v]));
-    const lookEnds = new Map((this.look.pushedVias ?? []).flatMap((v) => v.dragged.map((d) => [d.prim, d] as const)));
-    const prims = this.ed.doc.prims;
-    for (const [i, e] of new Map([...this.pending.ends, ...lookEnds])) { const t = prims[i]; if (t?.kind === 'track') segments.push({ a: e.a, b: e.b, width: t.width, color: layerColour(t.layer) }); }
-    for (const [i, at] of new Map([...this.pending.vias, ...[...lookVias].map(([k, v]) => [k, v.to] as const)])) {
-      const v = prims[i];
-      if (v?.kind === 'via') circles.push({ c: at, r: v.diameter / 2, color: hexToRgb(settings.pcbViaColour) }, { c: at, r: v.hole / 2, color: hexToRgb(settings.pcbHoleColour) });
-    }
+    const moved = pushedOverlay(this.ed.doc, this.pending, { shoved: this.look.shoved, vias: this.look.pushedVias ?? [] }, this.ed.currentLayer);
+    segments.push(...moved.segments);
+    circles.push(...moved.circles);
     if (isArcMode(this.corner)) {
       // The arc corner modes: the route drawn with its arcs, as it will be placed
       const styled = styleCorners([...this.segs, ...this.look.segs], 'arcs', (l) => (l === this.ed.currentLayer ? this.worldNow() : null), { radius: arcRadius(this.ed.trackWidth) });

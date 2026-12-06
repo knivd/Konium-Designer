@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" width="900" height="506" font-family="sans-serif" font-size="11">
+<rect width="900" height="506" fill="#101418"/>
+<polygon points="-1462.5,2475 5287.5,2475 5287.5,-2025 -1462.5,-2025" fill="#161c22" stroke="#4a5562" stroke-width="1"/>
+<line x1="-562.5" y1="213.75" x2="1462.5" y2="213.75" stroke="#2f5fd0" stroke-opacity="0.7" stroke-width="11.25" stroke-linecap="round"/>
+<line x1="-562.5" y1="191.25" x2="1462.5" y2="191.25" stroke="#2f5fd0" stroke-opacity="0.7" stroke-width="11.25" stroke-linecap="round"/>
+<line x1="-562.5" y1="168.75" x2="1462.5" y2="168.75" stroke="#2f5fd0" stroke-opacity="0.7" stroke-width="11.25" stroke-linecap="round"/>
+<polyline points="-337.5,225 450,225 675,450 1237.5,450" fill="none" stroke="#ffe066" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="8" y="16" fill="#d7dde4" font-size="13">The route changes layer beside tracks on the other side: its via makes room for itself there: before</text>
+</svg>

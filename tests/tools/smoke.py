@@ -8800,6 +8800,45 @@ RD vcc d 10k
     check(f"The antenna's steps on the graphics card (26.179): against the processor's on a dipole, the port's voltage differs by {gc and gc['port']:.2e} of its largest and the field by {gc and gc['field']:.2e} over {gc and gc['steps']} steps ({gc and gc['adapter']}); the panel offers the card ({tick_gpu}), and not where there is none ({tick_soft})",
           gc is not None and gc["port"] < 2e-4 and gc["field"] < 2e-3 and tick_gpu == 1 and tick_soft == 0)
     c.close()
+    # 26.218 (R24): push-and-shove in full, in the program itself. One of the routing situations kept as tests
+    # (tests/tools/push/situations.ts: six tracks at the least pitch) is written to a file, opened, and the route
+    # made with the mouse in Push Obstacles: all six give way, nothing is broken, one undo takes it all back
+    import subprocess
+    c, pg = site_page("26.218-push")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    os.makedirs(OUT, exist_ok=True)
+    board = os.path.join(OUT, "push-bundle.PcbDoc")
+    made = subprocess.run(["npx", "vite-node", "tests/tools/push/main.ts", "--", "--board", "bundle", board], capture_output=True, timeout=180)
+    check("the routing situation's board is written to a file", made.returncode == 0 and os.path.getsize(board) > 10000)
+    pg.evaluate("(b) => window.konium.openBatch([{ name: 'Push Bundle.PcbDoc', bytes: new Uint8Array(b) }])", list(open(board, "rb").read())); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ pcbRoutingMode: 'push', pcbAllowViaPushing: true })")
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+    MIL = lambda x, y: pg.evaluate(TO_SCREEN, [x * 10000, y * 10000])
+    lines = f"[1, 2, 3, 4, 5, 6].map(n => {ED}.doc.prims.filter(p => p.kind === 'track' && p.net === n).length)"
+    check("the board opens: six tracks of six nets side by side", pg.evaluate(lines) == [1, 1, 1, 1, 1, 1])
+    way = [(1800, 2700), (2300, 2960), (3000, 3000), (3700, 3040), (4200, 2700)]
+    x, y = MIL(*way[0]); pg.mouse.move(x, y)
+    pg.evaluate("window.konium.run('route.interactive')")
+    pg.mouse.click(x, y); pg.keyboard.press("1")
+    held = []
+    for (ax, ay), (bx, by) in zip(way, way[1:]):
+        for k in range(1, 9):
+            x, y = MIL(ax + (bx - ax) * k / 8, ay + (by - ay) * k / 8); pg.mouse.move(x, y)
+            note = pg.evaluate(f"{ED}.tool.hint()")
+            if any(w in note for w in ["no room", "fixed object", "too much", "in the way"]): held.append(note[:60])
+        if (bx, by) == way[3]: shot(pg, "218-push-bundle.png")
+        pg.mouse.click(x, y)
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    after = pg.evaluate(lines)
+    drc = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Clearance', 'ShortCircuit'])).violations.length")
+    routed = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && p.net === 0).length")
+    check(f"Push Obstacles through a bundle at the least pitch: the route is laid ({routed} tracks) without being held ({held[:1]}), each of the six gives way ({after}), no clearance broken ({drc})",
+          routed >= 4 and not held and all(n > 1 for n in after) and drc == 0)
+    shot(pg, "218-push-bundle-done.png")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
+    check("one undo step takes the route and all it pushed back", pg.evaluate(lines) == [1, 1, 1, 1, 1, 1] and pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && p.net === 0).length") == 0)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

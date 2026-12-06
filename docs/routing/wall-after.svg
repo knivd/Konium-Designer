@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 286" width="900" height="286" font-family="sans-serif" font-size="11">
+<rect width="900" height="286" fill="#101418"/>
+<polygon points="-981.82,1800 3927.27,1800 3927.27,-1472.73 -981.82,-1472.73" fill="#161c22" stroke="#4a5562" stroke-width="1"/>
+<line x1="-327.27" y1="163.64" x2="70.95" y2="163.64" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="70.95" y1="163.64" x2="75.04" y2="159.55" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="75.04" y1="159.55" x2="919.05" y2="159.55" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="-327.27" y1="147.27" x2="64.17" y2="147.27" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="64.17" y1="147.27" x2="68.26" y2="143.18" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="68.26" y1="143.18" x2="925.83" y2="143.18" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="-327.27" y1="130.91" x2="57.39" y2="130.91" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="57.39" y1="130.91" x2="61.48" y2="126.82" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="61.48" y1="126.82" x2="932.61" y2="126.82" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="-69.55" y1="327.27" x2="81.82" y2="175.91" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="81.82" y1="175.91" x2="409.09" y2="175.91" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<line x1="409.09" y1="175.91" x2="912.27" y2="175.91" stroke="#c8382e" stroke-opacity="0.95" stroke-width="8.18" stroke-linecap="round"/>
+<circle cx="-16.36" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="130.91" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="278.18" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="425.45" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="572.73" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="720" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="867.27" cy="81.82" r="20.45" fill="#c8382e" fill-opacity="0.95"/>
+<polyline points="-245.45,327.27 81.82,175.91 409.09,175.91 441.82,143.18 736.36,143.18 1063.64,327.27" fill="none" stroke="#ffe066" stroke-width="1.2" stroke-dasharray="5 4"/>
+<circle cx="422.73" cy="162.27" r="4" fill="none" stroke="#ff6b6b" stroke-width="1.5"/>
+<text x="429.73" y="155.27" fill="#ff6b6b">no room to push</text>
+<circle cx="519.55" cy="143.18" r="4" fill="none" stroke="#ff6b6b" stroke-width="1.5"/>
+<text x="526.55" y="136.18" fill="#ff6b6b">no room to push</text>
+<circle cx="666.82" cy="143.18" r="4" fill="none" stroke="#ff6b6b" stroke-width="1.5"/>
+<text x="673.82" y="136.18" fill="#ff6b6b">no room to push</text>
+<text x="8" y="16" fill="#d7dde4" font-size="13">Tracks with fixed pads behind them: the route pushes while there is room and is held when there is none: after</text>
+</svg>

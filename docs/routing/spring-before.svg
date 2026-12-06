@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 197" width="900" height="197" font-family="sans-serif" font-size="11">
+<rect width="900" height="197" fill="#101418"/>
+<polygon points="-112.5,646.88 1575,646.88 1575,-478.12 -112.5,-478.12" fill="#161c22" stroke="#4a5562" stroke-width="1"/>
+<line x1="28.13" y1="84.38" x2="871.88" y2="84.38" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<line x1="28.13" y1="78.75" x2="871.88" y2="78.75" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<line x1="28.13" y1="73.13" x2="871.88" y2="73.13" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<line x1="28.13" y1="67.5" x2="871.88" y2="67.5" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<line x1="28.13" y1="61.88" x2="871.88" y2="61.88" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<line x1="28.13" y1="56.25" x2="871.88" y2="56.25" stroke="#c8382e" stroke-opacity="0.95" stroke-width="2.81" stroke-linecap="round"/>
+<circle cx="112.5" cy="168.75" r="5.63" fill="#c8382e" fill-opacity="0.95"/>
+<circle cx="787.5" cy="168.75" r="5.63" fill="#c8382e" fill-opacity="0.95"/>
+<polyline points="112.5,168.75 253.13,95.63 450,84.38 646.88,73.13" fill="none" stroke="#ffe066" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="8" y="16" fill="#d7dde4" font-size="13">The same route abandoned: every track is back where it was: before</text>
+</svg>

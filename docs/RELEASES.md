@@ -463,3 +463,8 @@ The world library's second step follows after it.
 - With it, from comments on a forum and a report: the parts of a multi-part component share its comment, description, parameters and footprint; the wheel held down zooms, with the desktop software's two other ways; the 3D view lights the bottom side as the top.
 - The library starts with no parts: it holds what is published to it.
 
+## R24 (STAGE = 24): the router
+
+Routing by hand is to go through a dense board without stopping at what could have moved, and a group of nets is to be tuned to a time, not only to a length.
+
+As built in 26.218: push-and-shove in full. The push of Push Obstacles and Hug And Push Obstacles is worked out anew. A track in the way is led round what pushes it, a stretch at a time, at the clearance the rules ask, and pushes the tracks beside it in turn, so a whole bundle at the least spacing gives way; a free via is pushed by a pushed track as well as by the route, on every layer it stands on, and takes its tracks with it; the two tracks of a differential pair keep the gap they ran at; a via placed while routing makes room for itself; Interactive Multi-Routing and Interactive Differential Pair Routing push as a single track does. Fixed copper is not moved and a pushed track is not sent round its far side: where there is no room the route stops and says why. Nothing moves on the board until the route is finished, and a route stepped back leaves every track where it was. Ten dense situations are kept as tests with their pictures (docs/routing), among them the routing example, where a pad the autorouter left shut in is brought out by hand through the densest corner without a stop.

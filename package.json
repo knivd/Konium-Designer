@@ -1,6 +1,6 @@
 {
   "name": "konium-designer",
-  "version": "26.217.0",
+  "version": "26.218.0",
   "private": true,
   "description": "Offline PCB design PWA with Altium Designer file compatibility",
   "type": "module",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "samples": "vite-node tests/tools/write-samples.ts",
-    "measure": "vite-node tests/tools/measure/main.ts --"
+    "measure": "vite-node tests/tools/measure/main.ts --",
+    "routing-pictures": "vite-node tests/tools/push/main.ts --"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
