@@ -40,7 +40,7 @@ export function RouteSetupDialog({ ed, setup, onOk, routeAll }: { ed: PcbEditor;
           {STRATEGIES.map((k) => <option key={k}>{k}</option>)}</select></Row>
         <Check label="Lock All Pre-routes" checked={s.lockPreRoutes} onChange={(v) => setS({ ...s, lockPreRoutes: v })} />
         <Check label="Rip-up Violations After Routing" checked={s.ripUpViolations} onChange={(v) => setS({ ...s, ripUpViolations: v })} />
-        <p class="muted small">Existing copper is always kept; connections that can't be completed are listed in Messages [est].</p>
+        <p class="muted small">Existing copper is always kept; connections that can't be completed are listed in Messages.</p>
       </fieldset>
     </Dialog>
   );

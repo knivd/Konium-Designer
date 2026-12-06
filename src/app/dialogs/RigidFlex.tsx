@@ -78,7 +78,7 @@ export function BendingLineDialog({ ed, region, index }: { ed: PcbEditor; region
       <Row label="Affected Area Width"><LenInput ed={ed} label="Affected Area Width" value={Math.round(width)} min={0}
         onChange={(c) => { if (Number.isFinite(angle) && angle !== 0) setV({ ...v, radius: Math.round(c / (Math.abs(angle) * Math.PI / 180)) }); }} /></Row>
       <Row label="Fold Index"><input type="text" aria-label="Fold Index" value={v.fold} onInput={(e) => setV({ ...v, fold: (e.target as HTMLInputElement).value })} onKeyDown={(e) => e.stopPropagation()} /></Row>
-      <p class="small muted">Any two of Radius, Bending Angle and Affected Area Width set the third. Lower Fold Indexes fold first; a positive angle folds the far side up [est].</p>
+      <p class="small muted">Any two of Radius, Bending Angle and Affected Area Width set the third. Lower Fold Indexes fold first; a positive angle folds the far side up.</p>
     </Dialog>
   );
 }

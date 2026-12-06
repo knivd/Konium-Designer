@@ -1,6 +1,42 @@
 {
  "releases": [
   {
+   "version": "26.222",
+   "title": "The router: push-and-shove in full, lengths tuned in time, impedance from the stack into the rules; makers' simulation models; large parts in the Component Builder; copper balance",
+   "sha256": "465549461bf0b7a3da8d433914ec80ffaa24829aaef59e66129fbd3a5d635d96",
+   "items": [
+    {
+     "text": "Push Obstacles and Hug And Push Obstacles push in full. A route laid through a bundle of tracks at the least pitch moves every one of them, each pushing the next; before, two tracks standing at exactly their clearance could not be pushed, and the route stopped there with no room to push. Vias are pushed too, by the route and by a pushed track, with their tracks on every layer they stand on, so a push on the top layer can go on on the bottom. The two tracks of a differential pair keep their gap as they are pushed, and the route's own via makes room for itself. Interactive Multi-Routing and Interactive Differential Pair Routing push as well. All that a route pushed goes back with it in one step of undo. Ten routing situations are kept with the source as tests, each with a picture of the board before and after (docs/routing).",
+     "image": "whats-new/26.222-push.webp",
+     "alt": "A board of six parallel tracks at the least pitch in the PCB editor, with a route being laid in Push Obstacles mode: the route has come up into the bundle from below, and all six tracks bend up and round its end, one behind another, and come back to their lines beyond it."
+    },
+    {
+     "text": "Lengths are tuned in time. A net's delay is worked out from the layer stack: each layer's cross-section is solved by the field solver for the track's own width, and each via is timed through the dielectrics it crosses. The Length and Matched Lengths rules have fields of their own in Design › Rules and can be measured in Delay Units, in picoseconds. Interactive Length Tuning takes its target as a time, From Rules, Manual or From Net, and Tools › Equalise Net Lengths works each rule in its own units and brings a net under its Length rule's minimum up to it. The accordion's pattern can be kept layer by layer. The PCB panel's Nets list has a Delay (ps) column, and Reports › Netlist Status lists the delay too."
+    },
+    {
+     "text": "Impedance comes from the stack into the rules. In the Layer Stack Manager, Impedance Calculation has By The Field Solver: for each signal layer a track's impedance at a width, the width for an impedance, a pair's differential impedance at a gap, the width that gives a differential impedance, and the layer's delay. The Width rule (For An Impedance) and the Differential Pair Rule Wizard take Widths From The Stack and keep each layer's width for the impedance as that layer's own preferred width. Routing uses it, so a route changes width as it changes layer.",
+     "image": "whats-new/26.222-impedance.webp",
+     "alt": "The Impedance Formula Editor over the Layer Stack Manager of a six-layer board. Under On This Stack a table of the four signal layers as the formulas give them; under By The Field Solver, with a pair gap of 8 mil and a differential impedance of 100 Ω, a table of the same layers: impedance at 8 mil, width for 50 Ω, the pair's impedance, the pair's width for 100 Ω and the delay, 148.2 ps/in on the outer layers and 173.6 ps/in on the inner ones."
+    },
+    {
+     "text": "Makers' simulation models work as they come. A VDMOS model, the kind makers of power MOSFETs publish, is computed as one: its soft threshold, its gate-drain capacitance falling as the drain rises, its body diode, its gate and shunt resistances and its temperature laws, N-channel and P-channel. It had been taken as a plain level 1 MOSFET with nothing said. Sources written with POLY, refused before, are worked. A part's SIM model can name a model inside a library file of many (.lib, .inc, .sub, .mod or .cir): the Sim Model dialog has Model File, Browse lists the library's models, and the netlist carries that model alone with what it calls. Such files open as model text and are taken with a project's folder. The VDMOS model is measured beside ngspice with the other devices (konium.app/measured). Quasi-saturation (Rq, Vq) is not computed, and a model that has it is told so.",
+     "image": "whats-new/26.222-models.webp",
+     "alt": "The Sim Model dialog of a transistor in the simulation demo: Model Kind Transistor, sub-kind BJT, Model Name QFAST with a Browse button, Model File set to maker.lib, the line Found In: maker.lib, and on the Model File tab the two lines of that one model out of the library."
+    },
+    {
+     "text": "The Component Builder reads a large part whole. A pin table was read in one answer from its first six pages, and an answer cut off at its length was kept with nothing said: a part of 484 balls came back some twenty pins short. The table is now read a few pages at a time, an answer that was cut off is asked to go on from where it stopped, and the symbol's checks say in numbers what is still missing; a pin can be added or removed by hand. An Instructions field beside Create Symbol takes what you want in words, four parts and two for the supplies, say. A symbol can be in several parts: the review shows them as tabs, with Parts by Function and One Part, and a large package the model left whole is divided when its draft is made."
+    },
+    {
+     "text": "Tools › Copper Balance shows each copper layer's copper as a share of the board's area beside the layer it faces across the middle of the stack, the difference against a limit, and a map of where each layer is bare. Balance brings the layer that falls short up to its partner with a hatched polygon pour over the whole board, on No Net or on a net you choose, with a Clearance rule of its own and a clearance to the board's edge. A hatch's gaps are never narrower than its tracks; where that falls short, the dialog says what was reached. The balancing copper is one pour: poured again, shelved, removed or undone as one, and written to Gerber as its tracks. Remove Balancing Copper takes it off again.",
+     "image": "whats-new/26.222-balance.webp",
+     "alt": "The Copper Balance dialog over the demo board after Balance: the Top Layer at 67.2 % of copper, 59.4 % of it balancing copper, beside the Bottom Layer at 73.8 %, both within the limit, each with a map of where it is bare; the balancing copper's settings; and the line Top Layer: 7.8 % to 67.2 % of the 73.8 % its partner has, by a hatch of 8mil tracks every 16mil. Behind the dialog the board's top layer is covered by the hatch."
+    },
+    {
+     "text": "Fillet Corners and Chamfer Corners take the rest: the corners of the board's own shape, a corner between a track and an arc or between two arcs, and every corner at once, by Shift+click on a polygon or the board's shape or by Edit › Fillet Selected Corners and Chamfer Selected Corners. Right-click on a corner offers Fillet This Corner and Chamfer This Corner, and the two tools have keys, Alt+Shift+F and Alt+Shift+C."
+    }
+   ]
+  },
+  {
    "version": "26.217",
    "title": "Measured and published: large boards many times faster, round trips scored, the simulator set beside ngspice",
    "sha256": "1ba530b14084d66df83fabb66a1ba120e44304aae09a66139cd7e45cc66c3219",

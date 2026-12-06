@@ -128,7 +128,7 @@ export function ImpedanceDialog({ ed, rows, metric }: { ed: PcbEditor; rows: Sta
             {!geo.length && <tr><td colSpan={8} class="muted">The stack has no signal layer with a dielectric beside it.</td></tr>}
           </tbody>
         </table>
-        <p class="small muted">As this dialog's formulas give them, for the stack as it stands in the Layer Stack Manager [est: lengths in metres in the formulas].</p>
+        <p class="small muted">As this dialog's formulas give them, for the stack as it stands in the Layer Stack Manager (lengths go into the formulas in metres).</p>
       </fieldset>
       <fieldset class="imp-check">
         <legend>By The Field Solver</legend>

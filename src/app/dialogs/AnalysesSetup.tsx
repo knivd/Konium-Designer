@@ -260,7 +260,7 @@ export function AnalysesSetupDialog({ settings, signals, sources, parts = [], on
               <Row label="Secondary Step Value" value={q.step2} disabled={!q.secondary} onChange={set('step2')} />
               <Row label="Secondary Sweep Type" value={q.type2} choices={PARAM_SWEEP_TYPES} disabled={!q.secondary} onChange={set('type2')} />
             </tbody></table>
-            <p class="as-note small">Relative Values are added to the part's own value [est]. Runs, with the other sweeps: {sweepRunCount(s)}.</p>
+            <p class="as-note small">Relative Values are added to the part's own value. Runs, with the other sweeps: {sweepRunCount(s)}.</p>
           </>
         );
       }

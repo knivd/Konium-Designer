@@ -55,8 +55,17 @@ export const SOURCES = {
   // The reference the simulator is measured against, and the package that carries it (named in that package's own description)
   ngspice: 'https://ngspice.sourceforge.io/',
   ngspiceWasm: 'https://github.com/eelab-dev/EEcircuit-engine',
+  // What the home page says of Altium Designer, item by item (read on the date in CHECKED_ALTIUM)
+  altiumSystem: 'https://www.altium.com/documentation/altium-designer/installation-management/system-requirements',
+  altiumMac: 'https://www.altium.com/documentation/knowledge-base/altium-designer/run-altium-on-non-windows-platform',
+  altiumAnalysis: 'https://www.altium.com/documentation/altium-designer/analyzing-pcb',
+  altiumAnsys: 'https://www.altium.com/documentation/altium-designer/analyzing-pcb/ansys-codesigner',
+  altiumSim: 'https://www.altium.com/documentation/altium-designer/circuit-simulation/configuring-running',
+  altiumTools: 'https://www.altium.com/documentation/altium-designer/design-tools-interfacing',
+  altiumMcad: 'https://www.altium.com/documentation/altium-codesigner/direct-ecad-mcad-design',
 };
 export const CHECKED = 'November 2026';
+export const CHECKED_ALTIUM = 'December 2026';
 const out = (url, text) => `<a href="${url}" rel="noopener">${text}</a>`;
 
 /** Text for HTML. */
@@ -192,20 +201,55 @@ const shot = (rel, src, alt, caption, size, cls = '', first = false) => {
 
 /* ─── Home ─────────────────────────────────────────────────────────────────────────── */
 
+/**
+ * What the headline's "more" is: five things the program does, each with what Altium Designer's
+ * documentation says on the same matter and the page that says it. Nothing is said of Altium
+ * Designer beyond the page linked.
+ */
+export const MORE = [
+  { h: 'Windows, macOS and Linux',
+    k: 'It runs in Chrome or Edge on all three, and nothing is installed.',
+    a: `Altium Designer's ${out(SOURCES.altiumSystem, 'system requirements')} list Windows 11 and Windows 10, 64-bit only. For a Mac, ${out(SOURCES.altiumMac, 'its knowledge base')} advises running Windows on it, by dual boot or in a virtual machine.` },
+  { h: 'Thermal, EMC and antenna analysis',
+    k: 'The board\'s temperature, EMC checks and a printed antenna\'s match, gain and pattern are worked out in the program, beside power and signal integrity.',
+    a: `The part of Altium Designer's documentation on ${out(SOURCES.altiumAnalysis, 'analysing a board')} has three chapters: power networks, signal integrity, and ${out(SOURCES.altiumAnsys, 'Ansys CoDesigner')}, an interface that passes the board on to simulation tools.` },
+  { h: 'Simulation that runs as you draw',
+    k: 'Live Simulation shows the voltages and currents on the sheet while the circuit is drawn and changed. The full SPICE analyses are there as well.',
+    a: `In Altium Designer ${out(SOURCES.altiumSim, 'an analysis is set up and then run')}, by its Run button or Simulate » Run Simulation (F9); after an operating point analysis has run, the computed values are shown as labels.` },
+  { h: 'KiCad, both ways',
+    k: 'It reads KiCad projects from version 6 on, and writes a design out as a KiCad project.',
+    a: `Altium Designer's ${out(SOURCES.altiumTools, 'list of the design tools it works with')} gives KiCad as an import, up to KiCad version 8.x.` },
+  { h: 'An enclosure round the board',
+    k: 'The enclosure designer makes the box for the board in the same program, and exports it as STL, 3MF or STEP.',
+    a: `Altium's ${out(SOURCES.altiumMcad, 'CoDesigner')} is an interface that passes the board to mechanical CAD, where the enclosure is taken to exist already.` },
+];
+
 function home(d) {
   const rel = '';
   const body = `
     <section class="hero">
       <div class="wrap">
         <div class="hero-text">
-          <h1>Konium Designer</h1>
+          <p class="hero-name">Konium Designer</p>
+          <h1><span>Your Altium projects,</span> <span>and more than Altium.</span> <span class="hero-no">No licence. No install.</span></h1>
           <p class="hero-free"><strong>Free</strong> The whole program, for any use, work included. No account, no licence key, no adverts. <a href="#free">What free covers</a></p>
-          <p class="lead">Schematic capture and PCB layout for engineers who work in Altium Designer. It opens, edits and saves your projects, schematics, boards and libraries in their own formats, with the menus, panels, dialogs and shortcut keys you already use.</p>
-          <p class="actions"><a class="btn primary install" href="app/?install">Install Konium Designer</a><a class="btn" href="download/#file">Download as one file</a></p>
-          <p class="fine">Version ${esc(d.version)}. Chrome or Edge on Windows, macOS or Linux. No account. Installed, it has a window of its own and works offline.</p>
-          <p class="fine"><a href="download/">More on installing</a>, or <a href="app/">try it in a browser tab</a>.</p>
+          <p class="lead">Open-source, multimodal EDA for PCB design: the schematic, the board, 3D, the enclosure, simulation and analysis are modes of one program. It opens, edits and saves your Altium Designer projects, schematics, boards and libraries in their own formats, with the menus, panels, dialogs and shortcut keys you already use. It feels like home.</p>
+          <p class="actions"><a class="btn primary" href="app/">Open Konium Designer</a><a class="btn install" href="app/?install">Install it as an app</a><a class="btn" href="download/#file">Download as one file</a></p>
+          <p class="fine">Version ${esc(d.version)}. Chrome or Edge on Windows, macOS or Linux. No account. It opens in a browser tab with nothing installed; installed as an app, it has a window of its own. Either way it works offline once it has been opened.</p>
+          <p class="fine"><a href="download/">More on installing</a>, or see <a href="#more">what the "more" is</a>.</p>
         </div>
         ${shot(rel, 'assets/img/pcb-editor.webp', 'The PCB editor with Konium\'s six-layer showcase board: the Projects panel on the left listing the showcase project\'s four schematic sheets and its board, the routed board in the middle, and the layer tabs along the bottom.', 'Konium\'s showcase board, six layers, in the PCB editor.', d.size, 'hero-shot', true)}
+      </div>
+    </section>
+
+    <section id="more">
+      <div class="wrap">
+        <h2>More than Altium, item by item</h2>
+        <p class="lead">Five things Konium Designer does, each beside what Altium Designer's own documentation says.</p>
+        <div class="more-grid">
+${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}</p><p class="more-src">${m.a}</p></article>`).join('\n')}
+          <article class="more-item more-note"><h3>How this was checked</h3><p>Each statement about Altium Designer is made from the page of its maker's documentation linked in it, and from nothing else. The pages were read in ${CHECKED_ALTIUM}.</p><p class="more-src">"More" is this list. Altium Designer in turn has what Konium Designer has not: its cloud workspace, Altium 365, for one.</p></article>
+        </div>
       </div>
     </section>
 
@@ -257,13 +301,13 @@ function home(d) {
           <div>
             <h2>What is in it</h2>
             <ul class="ticks">
-              <li>Interactive routing that walks round or pushes obstacles, differential pairs, length tuning and ActiveRoute.</li>
+              <li>Interactive routing that walks round obstacles or pushes whole bundles out of the way, differential pairs, length tuning by length or by time, and ActiveRoute.</li>
               <li>AI layout planning: a model plans placement and routing; a placer, the autorouter and the design rule check carry the plans out and measure them.</li>
               <li>Free-flowing routes: tracks at any angle that curve round what they pass, as well as 45° and 90° corners.</li>
               <li>Polygon pours, rooms, design rules and the design rule check.</li>
               <li>Gerber, Gerber X2, ODB++, IPC-2581, NC drill, pick and place, BOM, Smart PDF and Draftsman drawings.</li>
-              <li>SPICE simulation, live on the sheet as you draw or as full analyses, and signal integrity.</li>
-              <li>Power, thermal and EMC analysis of the board, supply impedance and a field solver for track impedance.</li>
+              <li>SPICE simulation, live on the sheet as you draw or as full analyses, with makers' models as they come, and signal integrity.</li>
+              <li>Power, thermal and EMC analysis of the board, supply impedance, copper balance, and a field solver that gives each layer's track width for an impedance.</li>
               <li>Antenna analysis: a printed antenna's match, efficiency, gain and pattern, from the board's copper.</li>
               <li>3D with STEP models and STEP export, and an enclosure designer for 3D printing.</li>
               <li>A starter library, there from the first start: generic parts found by words such as "10k 0603", and 224 footprints of the standard packages.</li>
@@ -283,8 +327,8 @@ function home(d) {
 `;
   return layout({
     page: PAGES[0], depth: 0, home: true, body,
-    title: 'Konium Designer: free schematic and PCB design that opens Altium files',
-    description: 'Free schematic capture and PCB layout that opens, edits and saves .PrjPcb projects, .SchDoc schematics, .PcbDoc boards and their libraries, with familiar menus and shortcut keys. Runs in your browser on your own computer, installs as an app, works offline.',
+    title: 'Konium Designer: Open-source multimodal advanced EDA for PCB design. Feels like home',
+    description: 'Open-source multimodal advanced EDA for PCB design. Feels like home: it opens, edits and saves Altium Designer projects, schematics, boards and libraries with the menus and shortcut keys you know, and adds live simulation, thermal, EMC and antenna analysis and an enclosure designer. Free, with no licence and nothing to install.',
     extraHead: `\n  <script type="application/ld+json">${JSON.stringify(jsonLd(d))}</script>`,
   });
 }
@@ -305,7 +349,7 @@ function jsonLd(d) {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
     downloadUrl: `${ORIGIN}download/`,
     screenshot: `${ORIGIN}assets/img/pcb-editor.webp`,
-    description: 'Free schematic and PCB design software for engineers who work in Altium Designer, with the same menus, panels and shortcut keys. Opens, edits and saves Altium projects, schematics, boards and libraries. Runs in the browser on the user\'s own computer, installs as an app and works offline. Independent and not affiliated with Altium Ltd.',
+    description: 'Open-source multimodal advanced EDA for PCB design: schematic, board, 3D, enclosure, simulation and analysis in one program. Free software for engineers who work in Altium Designer, with the same menus, panels and shortcut keys. Opens, edits and saves Altium projects, schematics, boards and libraries. Runs in the browser on the user\'s own computer, installs as an app and works offline. Independent and not affiliated with Altium Ltd.',
     fileFormat: ['.PrjPcb', '.SchDoc', '.PcbDoc', '.SchLib', '.PcbLib', '.IntLib', '.DbLib', '.OutJob', '.PCBDwf', '.BomDoc', '.PrjMbd', '.MbsDoc', '.MbaDoc'],
   };
 }
@@ -319,6 +363,8 @@ export const FEATURES = [
       'Update the PCB from the schematic, and the schematic from the PCB, through engineering change orders.'] },
   { id: 'pcb', h: 'PCB layout', img: 'assets/img/pcb-editor.webp', alt: 'The showcase board in the PCB editor.',
     p: ['Interactive routing that walks round obstacles or pushes them, differential pairs, length tuning, polygon pours, rooms, unions, design rules and the design rule check. The Layer Stack Manager, rigid-flex boards and Board Planning Mode.',
+      'Push Obstacles pushes in full: tracks at the least pitch give way one behind another, vias move with their tracks on every layer they stand on, a differential pair is pushed as a pair, and multi-routing and pair routing push too. Lengths are tuned to a length or to a time in picoseconds: a net\'s delay is worked out from the layer stack by the field solver, through its vias as well. The same solver gives each layer\'s track width for an impedance, and the Width and Differential Pairs Routing rules keep it layer by layer, so a route changes width as it changes layer.',
+      'Edit › Fillet Corners and Chamfer Corners round or cut the corners of tracks, arcs, polygons and the board\'s own shape, one at a click or all at once. Tools › Copper Balance sets each copper layer\'s share of copper beside the layer it faces across the stack, and brings the one that falls short up to its partner with a hatched pour.',
       'ActiveRoute routes the selected connections in one go on the layers you choose, optionally along a route guide you draw. For a whole board, Route › Auto Route › Export Specctra Design... writes it for Freerouting, and Import Specctra Session... brings its routes back.',
       'Design › Netlist › Load a Netlist brings a board to a netlist file from another tool, as an engineering change order. Tools › Calculators has the everyday sums (dividers, LED resistors, RC and LC, standard values) and the board\'s own: a track\'s width for a current by IPC-2221, a via, the spacing for a voltage and a track\'s impedance.'] },
   { id: '3d', h: '3D and enclosures', img: 'whats-new/26.135-enclosure.webp', alt: 'The demo board\'s enclosure in the enclosure designer: a box with a lid, the board inside, the tools down the left and the box\'s settings on the right.',
@@ -326,7 +372,7 @@ export const FEATURES = [
       'The enclosure designer makes a box for the board to be 3D printed: base and lid or two shells, press fit, snap catches or screws, standoffs, and openings found for the parts at the board\'s edge. It writes STL, 3MF and STEP.'] },
   { id: 'libraries', h: 'Libraries and the Component Builder', img: 'whats-new/26.082-ai-builder.webp', alt: 'The Component Builder on a USB-C receptacle\'s datasheet: the variants it found, the land pattern read from the drawing, and the footprint made from it.',
     p: ['Schematic symbols and PCB footprints, the Component Wizard and library reports. Database libraries read their Excel, CSV, Access or SQLite database in the browser. The IPC footprint wizard gives a footprint its package in 3D: the body, each lead, the balls of a BGA.',
-      'The Component Builder makes a footprint and a symbol from a datasheet PDF: it reads the land pattern, measures it on the drawing and checks it against it, and lays out the pin table as a symbol. It uses AI, which is off until you switch it on.'] },
+      'The Component Builder makes a footprint and a symbol from a datasheet PDF: it reads the land pattern, measures it on the drawing and checks it against it, and lays out the pin table as a symbol. A long pin table is read a few pages at a time and what is still missing is said in numbers; a large part is drawn as a symbol in several parts, by function or as you ask in the Instructions field. It uses AI, which is off until you switch it on.'] },
   { id: 'outputs', h: 'Outputs and manufacturing', img: 'whats-new/26.089-draftsman.webp', alt: 'A Draftsman document for the demo board: assembly views, the fabrication view and the tables beside them.',
     p: ['Gerber, Gerber X2, ODB++ and IPC-2581, NC drill, pick and place, bills of materials, test points (IPC-D-356A), Smart PDF and Output Jobs. Gerber and drill files open in the CAM editor to be looked at and checked, and Tools › Panelize PCB puts copies of the board in a panel.',
       'Draftsman documents (.PCBDwf): fabrication and assembly drawings with board views, drill, layer stack and BOM tables and title blocks, opened, edited, printed and saved.'] },
@@ -334,7 +380,7 @@ export const FEATURES = [
     p: ['ActiveBOM documents with part choices for each line: from the parts\' parameters, by hand, or searched for in a public copy of JLCPCB\'s parts list or at Digi-Key and Mouser. Stock and price breaks where given, the cost for a production quantity, BOM checks and JLCPCB\'s assembly BOM.'] },
   { id: 'simulation', h: 'Simulation and signal integrity', img: 'whats-new/26.184-live.webp', alt: 'A 555 timer flashing an LED in Live Simulation: the wires coloured by voltage with dots moving along them, the LED lit, test points reading out on the sheet, the palette of parts as their symbols on the right, and the scope drawing the output and the timing capacitor along the bottom.',
     p: ['Live Simulation runs the schematic as a circuit while you draw it: the wires take the colour of their voltage, dots move with the current, monitors read out the voltage and current at any point you click, switches are thrown with a click, values are turned with a slider, and scopes side by side draw what you choose against time, as a spectrum or as the circuit\'s frequency response. A palette of 77 parts and sources, shown as their symbols and each set by a few plain values (a diode\'s forward voltage, a transistor\'s beta, a source\'s amplitude, offset and frequency), is there to sketch with, by mouse or by single keys; voltmeters, ammeters, lamps, LEDs and a seven-segment display read out on the sheet, and a speaker is played through the computer\'s sound; and 55 example circuits, from Ohm\'s law to a counter on a display and a 555 timer playing a tone, open ready to run. A part worked beyond its rating is ringed on the sheet, Solve for a value finds the value of a part that gives a reading you ask for, and a selection of a real design runs as a sketch of its own with its supplies given by their names.',
-      'The full analyses are SPICE in the browser, on the same simulator: operating point, transient with Fourier, DC sweep, AC and transfer function analyses of the schematic, with the waveforms in SimView. Its answers are measured against ngspice, analysis by analysis: the numbers are on the Measured page.',
+      'The full analyses are SPICE in the browser, on the same simulator: operating point, transient with Fourier, DC sweep, AC and transfer function analyses of the schematic, with the waveforms in SimView. A maker\'s model is taken as it comes: a model picked out of a library file of many (.lib), a power MOSFET as a VDMOS model with its gate charge and its body diode, and sources written with POLY. Its answers are measured against ngspice, analysis by analysis: the numbers are on the Measured page.',
       'Signal integrity screens every net for overshoot, undershoot, flight time and slope from the board\'s copper and layer stack, suggests terminations and tries them, and draws reflections and crosstalk as waveforms.'] },
   { id: 'analysis', h: 'Power, thermal and EMC analysis', img: 'whats-new/26.177-thermal.webp', alt: 'The demo board with the Thermal Analysis panel beside it: the board coloured by temperature, red at the regulator through yellow to blue-green at the far end, a read-out of the temperature beside the cursor, and the hottest place and the part\'s junction temperature under Results.',
     p: ['Power analysis works out a supply net at direct current from the board\'s copper: the voltage each load is left with, the current in every track, copper area and via, tracks and vias against IPC-2221, and the copper coloured by voltage drop or current density. Thermal analysis gives the temperature the board settles at from what each part dissipates, with junction temperatures and the warm-up over time.',

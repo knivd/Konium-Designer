@@ -348,10 +348,11 @@ describe('free, said first and said exactly (26.205)', () => {
   const home = page('index.html');
   it('the home page says it is free beside its name, and what that covers in the section right under the first', () => {
     const hero = home.slice(home.indexOf('<section class="hero">'), home.indexOf('</section>'));
-    expect(text(hero)).toMatch(/Konium Designer\s+Free\s+The whole program, for any use, work included\. No account, no licence key, no adverts\./);
+    // (26.222) the headline under the program's name, and Free straight after it
+    expect(text(hero)).toMatch(/Konium Designer\s+Your Altium projects,\s+and more than Altium\.\s+No licence\. No install\.\s+Free\s+The whole program, for any use, work included\. No account, no licence key, no adverts\./);
     expect(hero).toContain('<a href="#free">');
-    const sections = [...home.matchAll(/<section[^>]*>[\s\S]*?<h[12][^>]*>([^<]*)<\/h[12]>/g)].map((m) => m[1]);
-    expect(sections.slice(0, 3)).toEqual(['Konium Designer', 'Free', 'It runs on your computer']);
+    const sections = [...home.matchAll(/<section[^>]*>[\s\S]*?<h[12][^>]*>([\s\S]*?)<\/h[12]>/g)].map((m) => text(m[1]!).replace(/\s+/g, ' ').trim());
+    expect(sections.slice(0, 4)).toEqual(['Your Altium projects, and more than Altium. No licence. No install.', 'More than Altium, item by item', 'Free', 'It runs on your computer']);
     expect(home).toContain('<section class="band" id="free">');
   });
   it('what free does not cover is said: the AI service\'s allowance, as the service is set, and what is ordered from others', () => {

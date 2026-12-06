@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Konium Designer",
   "short_name": "Konium",
-  "description": "Schematic capture and PCB layout for .PrjPcb projects and their .SchDoc, .PcbDoc and library files",
+  "description": "Open-source multimodal advanced EDA for PCB design. Feels like home: schematic capture and PCB layout for .PrjPcb projects and their .SchDoc, .PcbDoc and library files",
   "start_url": "app/",
   "scope": "app/",
   "display": "standalone",

@@ -1255,3 +1255,27 @@ def _(pg):
     pg.keyboard.up("Control")
     pg.wait_for_timeout(1200)
     return None
+
+
+@recipe("pcb-copper-balance")
+def _(pg):
+    # Tools › Copper Balance on the demo board, balanced: the top layer brought up towards the bottom's share by a hatched pour
+    demo(pg, "Demo.PcbDoc")
+    run(pg, "pcb.copperBalance", 1200)
+    pg.locator(".dlg.copper-balance .dlg-foot .btn", has_text="Balance").first.click()
+    pg.wait_for_function("document.querySelector('.dlg.copper-balance .cb-said').textContent.length > 10", timeout=60000)
+    pg.wait_for_timeout(500)
+    return ".dlg.copper-balance"
+
+
+@recipe("pcb-stack-impedance")
+def _(pg):
+    # Layer Stack Manager › Impedance Calculation, By The Field Solver, solved for the demo board's two layers
+    demo(pg, "Demo.PcbDoc")
+    run(pg, "pcb.layerStackManager", 500)
+    pg.locator(".lsm .btn", has_text="Impedance Calculation").click()
+    pg.wait_for_timeout(400)
+    pg.locator(".dlg.impedance .btn", has_text="Solve").click()
+    pg.wait_for_function("(() => { const t = document.querySelector('.dlg.impedance .imp-solved tbody'); const s = document.querySelector('.dlg.impedance [role=status]'); return t && t.querySelectorAll('tr').length >= 2 && s && !s.textContent; })()", timeout=120000)
+    ev(pg, "(() => { let e = document.querySelector('.dlg.impedance .imp-solved'); while (e && e.scrollHeight <= e.clientHeight + 2) e = e.parentElement; if (e) e.scrollTop = e.scrollHeight; })()", 300)
+    return ".dlg.impedance .imp-check:has(.imp-solved)"

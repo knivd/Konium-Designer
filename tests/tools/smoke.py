@@ -57,7 +57,7 @@ with sync_playwright() as p:
     extra = {f: urllib.request.urlopen(SITE + f).status for f in ("robots.txt", "sitemap.xml", "llms.txt")}
     check(f"the website is indexable: title, description, JSON-LD, the program at the top; robots.txt, sitemap.xml, llms.txt served ({extra}); the app's page not indexed",
           page.title().startswith("Konium Designer") and 'name="description"' in served and '"@type":"SoftwareApplication"' in served
-          and "<h1>Konium Designer</h1>" in served and "It runs on your computer" in served and all(v == 200 for v in extra.values())
+          and '<p class="hero-name">Konium Designer</p>' in served and "<h1><span>Your Altium projects,</span>" in served and "It runs on your computer" in served and all(v == 200 for v in extra.values())
           and '<meta name="robots" content="noindex" />' in app_page and page.locator("#boot").count() == 0)
     ht = page.locator(".home").inner_text()
     check("Home page says what Konium is: for Altium Designer users, on real Altium projects and libraries, with the trademark line",
@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.217 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.217" in first and more == "Earlier releases (35)" and rels_all == 38 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 80
+    check(f"Help › What's New: the Home page's feature log — 26.222 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.222" in first and more == "Earlier releases (36)" and rels_all == 39 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 84
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -5192,7 +5192,7 @@ with sync_playwright() as p:
     pg.evaluate("caches.open('konium-flags').then((c) => c.delete(location.origin + '/__pinned'))")
     pg.goto(SITE); back = pg.locator("h1").inner_text() if pg.locator("h1").count() else ""
     check(f"a copy kept on its version at the old address: still served there by the website's worker, its old cache gone ({keys}); updates back on, the website ({back!r})",
-          kept == 1 and "konium-v26.168" not in keys and back == "Konium Designer")
+          kept == 1 and "konium-v26.168" not in keys and "Your Altium projects" in back)
     c.close()
     # …and not kept on its version: the app at app/ kept for offline from the start
     c, pg = site_page("moved")
@@ -9155,6 +9155,26 @@ E1 out 0 in 0 1
     made221 = pg.evaluate("""(() => { const d = window.konium.state.docs.value.find((x) => /\\.SchLib$/i.test(x.name)); if (!d) return null; const s = d.editor.lib.symbols.find((y) => y.libRef === 'XQ7-484'); if (!s) return null;
       const pins = s.bags.filter((b) => b.get('RECORD') === '2'); return { parts: s.bags[0].int('PARTCOUNT') - 1, pins: pins.length, owners: new Set(pins.map((b) => b.get('OWNERPARTID'))).size }; })()""")
     check(f"…and goes into the library as a symbol of that many parts with all its pins ({made221})", made221 is not None and made221["pins"] == 484 and made221["parts"] == len(tabs221) and made221["owners"] == len(tabs221))
+    c.close()
+    # 26.222 (R24, public): the website's home page. The headline under the program's name, the page's title, the first
+    # button opening the program, and under the hero five things each beside the page of the other maker's documentation
+    # it was read from, with how it was checked
+    c, pg = site_page("26.222-home")
+    pg.goto(SITE); pg.wait_for_timeout(600)
+    h222 = " ".join(pg.locator("h1").inner_text().split())
+    first222 = pg.locator(".hero .actions a").evaluate_all("(l) => l.map((a) => [a.textContent, a.getAttribute('href'), a.classList.contains('primary')])")
+    check(f"Website (26.222): the home page's headline ({h222!r}) under the program's name, the title ({pg.title()!r}), and the first button opens the program ({first222[0]})",
+          h222 == "Your Altium projects, and more than Altium. No licence. No install." and pg.locator(".hero-name").inner_text().strip().lower() == "konium designer"
+          and pg.title() == "Konium Designer: Open-source multimodal advanced EDA for PCB design. Feels like home" and first222[0] == ["Open Konium Designer", "app/", True]
+          and [a[1] for a in first222[1:]] == ["app/?install", "download/#file"])
+    more222 = pg.locator("#more .more-item")
+    cited222 = pg.locator("#more .more-item a[href^='https://www.altium.com/documentation/']").evaluate_all("(l) => l.map((a) => a.href)")
+    bare222 = [i for i in range(5) if more222.nth(i).locator("a[href^='https://www.altium.com/documentation/']").count() == 0]
+    pg.locator("#more").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    shot(pg, "222-home-more.png")
+    wide222 = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    check(f"…under the hero, More than Altium, item by item: five things, each with the page of Altium Designer's documentation it rests on ({len(cited222)} links, none without: {bare222}), and how it was checked; no sideways scroll ({wide222})",
+          more222.count() == 6 and len(cited222) == 7 and len(set(cited222)) == 7 and bare222 == [] and "December 2026" in more222.nth(5).inner_text() and wide222)
     c.close()
     b.close()
 

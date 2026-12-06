@@ -1,13 +1,21 @@
 # Konium Designer
 
-> **Yes, AI wrote this code.** If that alone settles your opinion, stop reading here: nothing below will change a mind made up before the evidence. An opinion formed before trying something is not a review, it is a reflex. Everyone else: try it, break it, report it.
+![Konium Designer's PCB editor with a six-layer board of its own: the Projects panel on the left, the routed board in the middle, the layer tabs along the bottom.](website/img/pcb-editor.webp)
 
-Schematic capture and PCB layout that reads and writes Altium Designer's files, following its
-look, menus, shortcuts and workflow: schematic → Compile → Update PCB Document (ECO) → place →
-Interactive Routing with design rules → DRC → Gerber, NC Drill and Pick and Place outputs, with
-library editors, 3D, simulation, board analyses and an enclosure designer. It runs in a browser,
-on your own computer, offline, as one self-contained HTML file. Nothing is installed and no file
-of yours is uploaded.
+![Ten seconds of Konium Designer at work: the demo project's schematic and its board, a route pushed through a bundle of tracks, the board turned round in 3D, and Live Simulation running a timer circuit.](docs/readme/clip.webp)
+
+**The problem:** you have Altium Designer projects, your own archive or the files a client sends, and a computer
+without Altium Designer on it. **Konium Designer** opens, edits and saves those projects as the files they are, in a
+browser, with no licence and nothing installed.
+
+- Works on .PrjPcb, .SchDoc, .PcbDoc, .SchLib and .PcbLib files as they are, with the look, menus, panels and shortcut keys you know.
+- The whole flow: schematic → Compile → Update PCB Document (ECO) → place → interactive routing with push-and-shove and design rules → DRC → Gerber, NC Drill and Pick and Place outputs, with library editors.
+- Simulation: SPICE analyses whose answers are measured beside ngspice's, and Live Simulation, which runs the sheet as a circuit while you draw it.
+- Analysis of the board: power, thermal, EMC, signal integrity, impedance and delay from the layer stack, a printed antenna.
+- 3D with STEP models, an enclosure designer for the board, and import and export of KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace designs.
+- One self-contained HTML file: it runs in Chrome or Edge on Windows, macOS and Linux, on your own computer, offline, and no file of yours is uploaded.
+
+> **Yes, AI wrote this code.** If that alone settles your opinion, stop reading here: nothing below will change a mind made up before the evidence. An opinion formed before trying something is not a review, it is a reflex. Everyone else: try it, break it, report it.
 
 - **Run it:** [konium.app/app](https://konium.app/app/) in Chrome or Edge, or [download the one file](https://konium.app/download/).
 - **What it does:** [features](https://konium.app/features/), [formats and round trips](https://konium.app/formats/), [questions](https://konium.app/faq/).
