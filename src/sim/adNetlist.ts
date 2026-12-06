@@ -12,6 +12,7 @@ import type { CompiledComponent, CompiledProject, SheetInput } from '../model/co
 import { ownedBy, partLetter, type SchDocument, type SchObject } from '../model/sch';
 import { DEFAULT_TEMPLATES, defaultPrefix, expandTemplate, simModelOf, type SimModel } from '../model/simModels';
 import { builtinModel } from './library';
+import { extractModel, isLibraryFile } from './modelFile';
 import { isSpiceNumber, spiceNumber } from './num';
 import { analysisCards, collectFor, type SimSettings } from './settings';
 import { readNetlist } from './netlist';
@@ -32,7 +33,7 @@ export interface SimNetlist {
   sourceFrequencies: number[];
 }
 
-/** A model file's text by its name and kind (MDL, CKT): the project's files, then its libraries. */
+/** A model file's text, by the model's name and the file's kind (MDL, CKT: the file <name>.<kind>), or by a whole file name (kind ''). */
 export type ModelFinder = (entity: string, kind: string) => { text: string; from: string } | null;
 
 /** A node name SPICE takes: spaces and separators as underscores. */
@@ -105,6 +106,17 @@ export function projectNetlist(compiled: CompiledProject, sheetList: SheetInput[
   const sourceFrequencies: number[] = [];
 
   const useModel = (m: SimModel, des: string) => {
+    // A model kept in a library file of many (a maker's .lib): that model alone is taken out of it, with what it calls
+    if (isLibraryFile(m.fileName)) {
+      const key = `${m.fileName}#${m.name}`.toLowerCase();
+      if (modelFiles.has(key)) return;
+      const lib = findModel(m.fileName, '');
+      if (!lib) { messages.push({ level: 'error', designator: des, text: `${des}: model file ${m.fileName} not found in the project` }); return; }
+      const text = extractModel(lib.text, m.name);
+      if (text === null) { messages.push({ level: 'error', designator: des, text: `${des}: ${m.fileName} has no model or subcircuit called ${m.name}` }); return; }
+      modelFiles.set(key, { text, from: lib.from });
+      return;
+    }
     const kind = m.fileKind || (/subcircuit/i.test(`${m.kind} ${m.subKind}`) || /^X$/i.test(m.prefix) ? 'CKT' : 'MDL');
     const entity = (m.fileName || m.name).replace(/\.(mdl|ckt)$/i, '');
     if (!entity) return;

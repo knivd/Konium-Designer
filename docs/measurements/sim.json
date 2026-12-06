@@ -1,5 +1,5 @@
 {
- "build": "26.219",
+ "build": "26.220",
  "date": "2026-12-06",
  "reference": "ngspice-45.2",
  "referenceOptions": ".options reltol=1e-6 vntol=1e-9 abstol=1e-13 chgtol=1e-16",
@@ -102,6 +102,11 @@
    "name": "Switched inductor",
    "what": "A voltage-controlled switch chopping 12 V into an inductor, a diode and a capacitor (a step-down converter, open loop, 100 kHz)",
    "parts": "S D L C R V"
+  },
+  {
+   "name": "Power MOSFET (VDMOS): its curves and a switched load",
+   "what": "An N-channel power MOSFET given as a VDMOS model, swept in drain (through its body diode into forward conduction) and in gate; a P-channel one as a high-side switch; and the N-channel one switching 2 A into a resistor through a gate resistor (the gate's plateau is its gate-drain capacitance at work)",
+   "parts": "M (VDMOS) R V"
   },
   {
    "name": "Astable multivibrator",
@@ -1825,6 +1830,91 @@
      "unit": "%",
      "limit": 1,
      "at": 0.0003791524006395213
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Power MOSFET (VDMOS): its curves and a switched load",
+   "card": ".dc VDS -1 10 0.1 VG 3 6 1",
+   "signal": "i(vds)",
+   "kind": "dc",
+   "points": 444,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000919,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 4.100000000000001
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Power MOSFET (VDMOS): its curves and a switched load",
+   "card": ".dc VG 0 6 0.05",
+   "signal": "i(vds)",
+   "kind": "dc",
+   "points": 121,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00000323,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 3.2999999999999963
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Power MOSFET (VDMOS): its curves and a switched load",
+   "card": ".dc VGP 24 16 -0.1",
+   "signal": "v(dp)",
+   "kind": "dc",
+   "points": 81,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000455,
+     "unit": "%",
+     "limit": 0.01,
+     "at": 20.299999999999947
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Power MOSFET (VDMOS): its curves and a switched load",
+   "card": ".tran 5n 6u",
+   "signal": "v(d2)",
+   "kind": "tran",
+   "points": 2152,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.00131,
+     "unit": "%",
+     "limit": 1,
+     "at": 2.2177928882978328e-7
+    }
+   ],
+   "ok": true
+  },
+  {
+   "circuit": "Power MOSFET (VDMOS): its curves and a switched load",
+   "card": ".tran 5n 6u",
+   "signal": "v(g2)",
+   "kind": "tran",
+   "points": 2152,
+   "measures": [
+    {
+     "what": "value",
+     "worst": 0.0000748,
+     "unit": "%",
+     "limit": 1,
+     "at": 0.000006
     }
    ],
    "ok": true

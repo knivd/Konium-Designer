@@ -21,6 +21,7 @@ import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
 import { BusRouteTool } from '../editors/pcb/BusRouteTool';
 import { LengthTuneTool } from '../editors/pcb/LengthTuneTool';
 import { CornerTool } from '../editors/pcb/CornerTool';
+import { cornerSpec, cutFound, cutOf, cutSelected, findCorner } from '../editors/pcb/cornerOps';
 import { ModifyBorderTool, MoveTracksTool, ReRouteTool, TwoPadTool } from '../editors/pcb/RouteEditTools';
 import { TwoPointTool } from '../editors/pcb/PcbEditTools';
 import { PickTool } from '../editors/Editor';
@@ -361,6 +362,30 @@ export function pcbRouteCommands(): Command[] {
     ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}Corners`, label: style === 'fillet' ? 'Fillet Corners' : 'Chamfer Corners', scopes: PCB,
       checked: () => board()?.tool.id === 'corner' && settings.pcbCornerStyle === style,
       run: on((e) => { updateSettings({ pcbCornerStyle: style }); if (e.tool.id !== 'corner') e.setTool(new CornerTool(e)); else e.invalidateOverlay(); }) })),
+    // Fillet Selected Corners, Chamfer Selected Corners: every corner of the selected polygons, and every corner where two of the selected tracks, lines and arcs meet, at the sizes last set
+    ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}SelectedCorners`, label: style === 'fillet' ? 'Fillet Selected Corners' : 'Chamfer Selected Corners', scopes: PCB,
+      enabled: () => { const e = board(); if (!e) return false; const m = e.moveSet(); return m.polygons.length > 0 || m.prims.filter((q) => q.kind === 'track' || q.kind === 'arc').length > 1; },
+      run: on((e) => {
+        const r = cutSelected(e, { ...cornerSpec(e.units()), style });
+        const n = (k: number) => `${k} corner${k === 1 ? '' : 's'}`;
+        if (!r.cut && !r.left) { notify('The selection has no corner to cut: select a polygon, or tracks, lines or arcs that meet end to end', 'error'); return; }
+        notify(r.cut ? `${n(r.cut)} ${style === 'fillet' ? 'rounded' : 'cut'}${r.left ? `, ${n(r.left)} left as ${r.left === 1 ? 'it is' : 'they are'}: the sides there are too short for it` : ''}`
+          : `None of the selection's ${n(r.left)} has room for it: the sides are too short. Edit › ${style === 'fillet' ? 'Fillet' : 'Chamfer'} Corners and Tab set a smaller size`, r.cut ? 'ok' : 'error');
+      }) })),
+    // Right-click on a corner: Fillet This Corner, Chamfer This Corner (shown only there), at the sizes last set
+    ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}CornerWithContext`, label: style === 'fillet' ? 'Fillet This Corner' : 'Chamfer This Corner', scopes: PCB,
+      enabled: () => { const e = board(); return !!e && !!findCorner(e, e.contextAt, 10 / (e.viewport?.cam.scale ?? 1)); },
+      run: on((e) => {
+        const f = findCorner(e, e.contextAt, 10 / (e.viewport?.cam.scale ?? 1));
+        if (!f) return;
+        const spec = { ...cornerSpec(e.units()), style }, u = e.units();
+        if (cutFound(e, f, spec)) return;
+        const { cut } = cutOf(e, f, spec);
+        notify(cut.ok ? 'The corner could not be cut' : cut.why === 'short'
+          ? (style === 'fillet' ? `This corner's sides are too short for a radius of ${formatCoord(spec.radius, u)}: the largest that fits is ${formatCoord(cut.most ?? 0, u)}. Edit › Fillet Corners and Tab set the radius`
+            : `This corner's sides are ${formatCoord(cut.sides?.[0] ?? 0, u)} and ${formatCoord(cut.sides?.[1] ?? 0, u)} long, too short for the chamfer. Edit › Chamfer Corners and Tab set its distances`)
+          : cut.why === 'arc' ? 'A corner of an outline beside an arc is left as it is' : 'No corner here to cut: the two sides run on in one line', 'error');
+      }) })),
     sliceCmd('ad:PCB:CutPolygonPlane'),
     sliceCmd('ad:PCB:CutSinglePolygonPlane'),
     { id: 'ad:PCB:CombinePolygons', label: 'Combine Selected Polygons', scopes: PCB, enabled: () => (board()?.selectedPolygons().length ?? 0) > 1, run: on((e) => {

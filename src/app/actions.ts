@@ -9,6 +9,7 @@ import { FEATURES, featureOn, type Feature } from '../core/release';
 import { readDsnWrk, resolvePath } from '../model/designWorkspace';
 import { dbSource } from '../formats/altium/dblib';
 import { bytesToBin } from '../formats/text';
+import { SIM_LIB_EXT, looksLikeSpice } from '../sim/simText';
 import { newPcbDocBytes } from '../formats/altium/newBoard';
 import { SchLibEditor } from '../editors/sch/SchLibEditor';
 import { SchEditor } from '../editors/sch/SchEditor';
@@ -388,6 +389,8 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
       continue;
     }
     if (projectsOnly) continue;
+    // A folder's .lib, .inc, .sub or .mod that is not SPICE text (a compiler's library, another tool's) is not this program's to open
+    if (folder !== undefined && SIM_LIB_EXT.test(f.name) && !looksLikeSpice(bytesToBin(f.bytes.subarray(0, 262144)))) continue;
     // Another file with the name of a document that is open (two revisions' Board.PcbDoc): the open one is not this file,
     // and bringing it forward without a word would pass it off as the one asked for
     const open = docs.value.find((d) => !d.projectId && d.name.toLowerCase() === f.name.toLowerCase());

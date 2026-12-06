@@ -20,7 +20,7 @@ import { footprintModelBag, withModelLibrary } from '../../model/libModels';
 import { SimModelDialog, newSimModel, type SimModelValue } from './SimModel';
 import { simModelAt, simModelBags } from '../../model/simModels';
 import { MODEL_KINDS } from '../../model/simKinds';
-import { modelFinder } from '../simRun';
+import { includeFiles, modelFinder } from '../simRun';
 import { activeProject, projectSheets } from '../project';
 import { OWN_KEY, partsOf } from '../../model/schParts';
 import { settings } from '../../core/settings';
@@ -271,7 +271,7 @@ export function SchComponentDialog({ ed, index, docName, template, onDone }: Sch
   // The Sim Model dialog: the part's pins, its own parameters (for Component parameter values), the project's model files
   const partParam = (n: string) => { const q = params.find((x) => x.name.toLowerCase() === n.toLowerCase()); return q ? q.value : n.toLowerCase() === 'comment' ? f.comment : undefined; };
   const simDialog = (value: SimModelValue, onOk: (v: SimModelValue) => void) =>
-    showDialog(SimModelDialog, { value, pins: pinList, partParam, findModel: modelFinder(activeProject()), onOk });
+    showDialog(SimModelDialog, { value, pins: pinList, partParam, findModel: modelFinder(activeProject()), files: includeFiles(activeProject()), onOk });
   /** A new SIM model of the sub-kind the designator suggests (R a resistor, Q a BJT, U a subcircuit …). */
   const addSimModel = () => {
     const letter = (f.designator.match(/^[A-Za-z]+/)?.[0] ?? '').toUpperCase();

@@ -70,7 +70,8 @@ const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 /** Model files: the project's own (opened or not), then any open model document, then Konium's built-in ones. */
 export function modelFinder(p: Project | null): ModelFinder {
   return (entity, kind) => {
-    const want = `${entity}.${kind}`.toLowerCase();
+    // (kind '': a whole file name, a library of many models)
+    const want = (kind ? `${entity}.${kind}` : entity).toLowerCase();
     const open = docs.value.find((d) => d.doc.kind === 'SimText' && d.name.toLowerCase() === want && (!p || d.projectId === p.id || !d.projectId));
     if (open) return { text: (open.doc as SimTextDocument).text, from: open.name };
     if (p) for (const [k, f] of p.files) if (k.split('/').pop() === want) return { text: textOf(f.bytes), from: f.name };
@@ -81,7 +82,7 @@ export function modelFinder(p: Project | null): ModelFinder {
 /** Every model file the netlist could .include: the project's and the open ones, by name. */
 export function includeFiles(p: Project | null): Record<string, string> {
   const out: Record<string, string> = {};
-  if (p) for (const [k, f] of p.files) if (/\.(mdl|ckt|lib|inc|sub|cir)$/i.test(k)) out[k.split('/').pop()!] = textOf(f.bytes);
+  if (p) for (const [k, f] of p.files) if (/\.(mdl|ckt|lib|inc|sub|mod|cir)$/i.test(k)) out[k.split('/').pop()!] = textOf(f.bytes);
   for (const d of docs.value) if (d.doc.kind === 'SimText' && (!p || d.projectId === p.id || !d.projectId)) out[d.name] = (d.doc as SimTextDocument).text;
   return out;
 }

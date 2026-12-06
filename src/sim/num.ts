@@ -33,7 +33,8 @@ const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'meg'], [1e3,
 /** A value in engineering notation with four figures, as AD's fields show it: 5.000m, 1.000meg, 20.00u. */
 export function engineering(v: number, digits = 4): string {
   if (!Number.isFinite(v)) return String(v);
-  if (v === 0) return (0).toFixed(digits - 1);
+  // (under a thousandth of the smallest prefix: nought, not a row of noughts before a digit)
+  if (v === 0 || Math.abs(v) < 1e-18) return (0).toFixed(digits - 1);
   const a = Math.abs(v);
   const [f, p] = PREFIX.find(([f]) => a >= f * 0.99995) ?? PREFIX.at(-1)!;
   const m = v / f;

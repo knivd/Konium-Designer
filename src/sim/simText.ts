@@ -14,6 +14,12 @@ export interface SimTextDocument {
 }
 
 export const SIM_TEXT_EXT = /\.(nsx|cir|sp|spi|mdl|ckt)$/i;
+/**
+ * Model libraries as makers publish them (.lib, .inc, .sub, .mod): model text when what is in them is SPICE. The
+ * extension alone does not say so (a .lib is many things), so the text is looked at: a card that defines or includes.
+ */
+export const SIM_LIB_EXT = /\.(lib|inc|sub|mod)$/i;
+export const looksLikeSpice = (head: string): boolean => /^\s*\.(model|subckt|param|func|lib|inc|include)\b/im.test(head);
 export const isNetlistName = (name: string): boolean => /\.(nsx|cir|sp|spi)$/i.test(name);
 
 export function readSimText(bytes: Uint8Array, name: string): SimTextDocument {

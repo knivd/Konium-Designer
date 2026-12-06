@@ -1,15 +1,14 @@
 /**
  * A corner cut: rounded to a radius (a fillet) or cut straight across (a chamfer), where two
- * straight sides meet. The corner of a polygon's outline, or the corner where two tracks or
- * lines end on one point. (Konium's own: the desktop software has no such command, and a rounded
- * corner there is drawn by hand as an arc.)
+ * sides meet. The corner of a polygon's outline or of the board's shape, or the corner where two
+ * tracks, lines or arcs end on one point. (A command of Konium's own.)
  *
  * A fillet's arc touches both sides: it starts and ends at the same distance from the corner,
  * radius / tan(half the corner's angle). A chamfer leaves each side at a distance of its own.
  * A cut that asks for more of a side than the side has is not made, and says how much would fit.
  */
 import type { Vec2 } from '../core/geom';
-import { NO_NET, type PcbPrim, type PcbTrack, type PolyVertex } from './pcb';
+import { NO_NET, type PcbArc, type PcbPrim, type PcbTrack, type PolyVertex } from './pcb';
 
 export type CornerStyle = 'fillet' | 'chamfer';
 /** How a corner is cut: a fillet's radius, or a chamfer's distance along the first side and along the second. */
@@ -140,3 +139,193 @@ function arcEndsOn(q: Extract<PcbPrim, { kind: 'arc' }>, p: Vec2): boolean {
 export function cutTrackCorner(c: TrackCorner, spec: CornerSpec): CornerCut {
   return cutCorner(c.t1[c.end1 === 'a' ? 'b' : 'a'], c.p, c.t2[c.end2 === 'a' ? 'b' : 'a'], spec);
 }
+
+/* ─── Corners with an arc for a side ─────────────────────────────────────────────────── */
+
+/**
+ * One side of a corner as it leaves the corner: straight to a far end, or an arc about a centre
+ * (turning counter-clockwise or clockwise as it leaves, with so many degrees of it there are).
+ */
+export type SideGeom = { far: Vec2 } | { c: Vec2; r: number; ccw: boolean; sweep: number };
+
+const RAD = Math.PI / 180;
+const isArc = (g: SideGeom): g is Extract<SideGeom, { c: Vec2 }> => 'c' in g;
+/** The way a side leaves the corner (a unit vector), and how much of it there is. */
+function leaving(p: Vec2, g: SideGeom): { u: Vec2; len: number } {
+  if (!isArc(g)) { const l = Math.hypot(g.far.x - p.x, g.far.y - p.y); return { u: l ? { x: (g.far.x - p.x) / l, y: (g.far.y - p.y) / l } : { x: 0, y: 0 }, len: l }; }
+  const rx = (p.x - g.c.x) / g.r, ry = (p.y - g.c.y) / g.r;
+  return { u: g.ccw ? { x: -ry, y: rx } : { x: ry, y: -rx }, len: g.sweep * RAD * g.r };
+}
+/** The point a distance along a side from the corner. */
+function along(p: Vec2, g: SideGeom, u: Vec2, d: number): Vec2 {
+  if (!isArc(g)) return { x: p.x + u.x * d, y: p.y + u.y * d };
+  const a = Math.atan2(p.y - g.c.y, p.x - g.c.x) + (g.ccw ? 1 : -1) * (d / g.r);
+  return { x: g.c.x + g.r * Math.cos(a), y: g.c.y + g.r * Math.sin(a) };
+}
+/** How far along a side a point of it is from the corner (an arc's: by its angle, the way the arc leaves). */
+function travelled(p: Vec2, g: SideGeom, u: Vec2, t: Vec2): number {
+  if (!isArc(g)) return (t.x - p.x) * u.x + (t.y - p.y) * u.y;
+  const a0 = Math.atan2(p.y - g.c.y, p.x - g.c.x), a1 = Math.atan2(t.y - g.c.y, t.x - g.c.x);
+  let d = (g.ccw ? a1 - a0 : a0 - a1) % (2 * Math.PI);
+  if (d < -1e-9) d += 2 * Math.PI;
+  // (a hair behind the corner reads as nearly a whole turn: it is nought)
+  if (d > 2 * Math.PI - 1e-6) d = 0;
+  return d * g.r;
+}
+
+/**
+ * A corner between two sides of which one or both are arcs, cut as the spec says. A fillet's arc
+ * touches both: its centre is a radius away from each, inside the corner (on an arc's inner side
+ * when the corner opens towards that arc's centre, on its outer side otherwise). A chamfer's
+ * distances are measured along each side, an arc's along the arc. Two straight sides go to
+ * `cutCorner`.
+ */
+export function cutSides(p: Vec2, a: SideGeom, b: SideGeom, spec: CornerSpec): CornerCut {
+  if (!isArc(a) && !isArc(b)) return cutCorner(a.far, p, b.far, spec);
+  const A = leaving(p, a), B = leaving(p, b);
+  if (A.len < 1 || B.len < 1) return { ok: false, why: 'straight' };
+  const cross = A.u.x * B.u.y - A.u.y * B.u.x;
+  if (Math.abs(cross) < 0.0087) return { ok: false, why: 'straight' };
+  const round = (v: Vec2): Vec2 => ({ x: Math.round(v.x), y: Math.round(v.y) });
+  if (spec.style === 'chamfer') {
+    if (!(spec.first > 0) || !(spec.second > 0)) return { ok: false, why: 'size' };
+    if (spec.first > A.len + 0.5 || spec.second > B.len + 0.5) return { ok: false, why: 'short', sides: [Math.floor(A.len), Math.floor(B.len)] };
+    return { ok: true, t1: round(along(p, a, A.u, Math.min(spec.first, A.len))), t2: round(along(p, b, B.u, Math.min(spec.second, B.len))) };
+  }
+  const fit = (r: number): { t1: Vec2; t2: Vec2; o: Vec2 } | null => {
+    // Each side's inner normal: towards the other side
+    const nA = cross > 0 ? { x: -A.u.y, y: A.u.x } : { x: A.u.y, y: -A.u.x }, nB = cross > 0 ? { x: B.u.y, y: -B.u.x } : { x: -B.u.y, y: B.u.x };
+    // Where the fillet's centre may be for a side: a line beside a straight side, a circle about an arc's centre
+    const locus = (g: SideGeom, u: Vec2, n: Vec2): { q: Vec2; u: Vec2 } | { c: Vec2; r: number } | null => {
+      if (!isArc(g)) return { q: { x: p.x + n.x * r, y: p.y + n.y * r }, u };
+      const inside = n.x * (g.c.x - p.x) + n.y * (g.c.y - p.y) > 0;
+      const rr = inside ? g.r - r : g.r + r;
+      return rr > 0 ? { c: g.c, r: rr } : null;
+    };
+    const la = locus(a, A.u, nA), lb = locus(b, B.u, nB);
+    if (!la || !lb) return null;
+    const cands: Vec2[] = [];
+    const lineCircle = (l: { q: Vec2; u: Vec2 }, c: { c: Vec2; r: number }) => {
+      const dx = l.q.x - c.c.x, dy = l.q.y - c.c.y, bq = l.u.x * dx + l.u.y * dy, disc = bq * bq - (dx * dx + dy * dy - c.r * c.r);
+      if (disc < 0) return;
+      for (const s of [-bq - Math.sqrt(disc), -bq + Math.sqrt(disc)]) cands.push({ x: l.q.x + l.u.x * s, y: l.q.y + l.u.y * s });
+    };
+    if ('q' in la && 'c' in lb) lineCircle(la, lb);
+    else if ('c' in la && 'q' in lb) lineCircle(lb, la);
+    else if ('c' in la && 'c' in lb) {
+      const dx = lb.c.x - la.c.x, dy = lb.c.y - la.c.y, d = Math.hypot(dx, dy);
+      if (d < 1e-9 || d > la.r + lb.r || d < Math.abs(la.r - lb.r)) return null;
+      const x = (d * d + la.r * la.r - lb.r * lb.r) / (2 * d), h = Math.sqrt(Math.max(0, la.r * la.r - x * x));
+      const mx = la.c.x + (dx / d) * x, my = la.c.y + (dy / d) * x;
+      cands.push({ x: mx - (dy / d) * h, y: my + (dx / d) * h }, { x: mx + (dy / d) * h, y: my - (dx / d) * h });
+    }
+    // The centre that touches both sides ahead of the corner, the nearest such
+    let best: { t1: Vec2; t2: Vec2; o: Vec2; d: number } | null = null;
+    const foot = (g: SideGeom, n: Vec2, o: Vec2): Vec2 => {
+      if (!isArc(g)) return { x: o.x - n.x * r, y: o.y - n.y * r };
+      const l = Math.hypot(o.x - g.c.x, o.y - g.c.y) || 1;
+      return { x: g.c.x + ((o.x - g.c.x) / l) * g.r, y: g.c.y + ((o.y - g.c.y) / l) * g.r };
+    };
+    for (const o of cands) {
+      const t1 = foot(a, nA, o), t2 = foot(b, nB, o);
+      const s1 = travelled(p, a, A.u, t1), s2 = travelled(p, b, B.u, t2);
+      if (s1 < -0.5 || s2 < -0.5 || s1 > A.len + 0.5 || s2 > B.len + 0.5) continue;
+      const d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (!best || d < best.d) best = { t1, t2, o, d };
+    }
+    return best;
+  };
+  const r = Math.round(spec.radius);
+  if (!(r > 0)) return { ok: false, why: 'size' };
+  const f = fit(r);
+  if (!f) {
+    // The largest radius that does fit, to say (halving between one that fits and one that does not)
+    let lo = 0, hi = r;
+    for (let i = 0; i < 40 && hi - lo > 1; i++) { const m = (lo + hi) / 2; if (fit(m)) lo = m; else hi = m; }
+    return { ok: false, why: 'short', most: Math.floor(lo) };
+  }
+  const a1 = deg({ x: f.t1.x - f.o.x, y: f.t1.y - f.o.y }), a2 = deg({ x: f.t2.x - f.o.x, y: f.t2.y - f.o.y });
+  const ccw = (((a2 - a1) % 360) + 360) % 360 < 180;
+  return { ok: true, t1: round(f.t1), t2: round(f.t2), arc: { c: round(f.o), r, start: ccw ? a1 : a2, end: ccw ? a2 : a1 } };
+}
+
+/** One side of a corner of copper or lines on the board: a track by one of its ends, or an arc by one of its. */
+export type CornerSide = { kind: 'track'; t: PcbTrack; end: 'a' | 'b' } | { kind: 'arc'; arc: PcbArc; end: 'start' | 'end' };
+/** Two tracks, lines or arcs that end on one point and make a corner there. */
+export interface CopperCorner { p: Vec2; s1: CornerSide; s2: CornerSide; d: number }
+
+const arcPoint = (q: PcbArc, end: 'start' | 'end'): Vec2 => { const a = q[end] * RAD; return { x: q.c.x + q.r * Math.cos(a), y: q.c.y + q.r * Math.sin(a) }; };
+const arcSweep = (q: PcbArc): number => ((((q.end - q.start) % 360) + 360) % 360) || 360;
+
+/** A side as geometry, leaving the corner. */
+export function sideGeom(s: CornerSide): SideGeom {
+  if (s.kind === 'track') return { far: s.t[s.end === 'a' ? 'b' : 'a'] };
+  // (an arc runs counter-clockwise from its start to its end: from its start it leaves that way, from its end the other)
+  return { c: s.arc.c, r: s.arc.r, ccw: s.end === 'start', sweep: arcSweep(s.arc) };
+}
+
+/**
+ * The corner of tracks, lines and arcs nearest a place, within a distance: two free ones of one
+ * layer that end on one point, with nothing else of theirs there and no pad or via on it. Two
+ * tracks, a track and an arc, or two arcs. The first side is the one the place is nearer.
+ */
+export function copperCornerAt(prims: readonly PcbPrim[], where: Vec2, tol: number, shown: (layer: number) => boolean = () => true): CopperCorner | null {
+  const freeT = (t: PcbPrim): t is PcbTrack => t.kind === 'track' && t.component === NO_NET && t.polygon === NO_NET;
+  const freeA = (t: PcbPrim): t is PcbArc => t.kind === 'arc' && t.component === NO_NET && t.polygon === NO_NET && arcSweep(t) < 360;
+  const ends: { s: CornerSide; p: Vec2; d: number }[] = [];
+  for (const t of prims) {
+    if (freeT(t) && shown(t.layer)) for (const end of ['a', 'b'] as const) { const d = Math.hypot(t[end].x - where.x, t[end].y - where.y); if (d <= tol) ends.push({ s: { kind: 'track', t, end }, p: t[end], d }); }
+    else if (freeA(t) && shown(t.layer)) for (const end of ['start', 'end'] as const) { const q = arcPoint(t, end), d = Math.hypot(q.x - where.x, q.y - where.y); if (d <= tol) ends.push({ s: { kind: 'arc', arc: t, end }, p: q, d }); }
+  }
+  ends.sort((x, y) => x.d - y.d);
+  const prim = (s: CornerSide): PcbTrack | PcbArc => (s.kind === 'track' ? s.t : s.arc);
+  for (const e of ends) {
+    const me = prim(e.s), p = e.s.kind === 'track' ? e.p : { x: Math.round(e.p.x), y: Math.round(e.p.y) };
+    // (an arc's end is worked out from its angle: within three units is on the point)
+    const here = (q: Vec2) => Math.abs(q.x - p.x) < 3 && Math.abs(q.y - p.y) < 3;
+    const others: CornerSide[] = [];
+    let blocked = false;
+    for (const q of prims) {
+      if (q === me) {
+        // (a track or arc whose other end is on the same point is no corner)
+        continue;
+      }
+      if ((q.kind === 'pad' || q.kind === 'via') && here(q.at)) { blocked = true; break; }
+      if (freeT(q) && q.layer === me.layer) { for (const end of ['a', 'b'] as const) if (here(q[end])) others.push({ kind: 'track', t: q, end }); }
+      else if (freeA(q) && q.layer === me.layer) for (const end of ['start', 'end'] as const) if (here(arcPoint(q, end))) others.push({ kind: 'arc', arc: q, end });
+    }
+    if (blocked || others.length !== 1) continue;
+    const o = others[0]!, other = prim(o);
+    if (me.locked || other.locked || other.keepout !== me.keepout) continue;
+    // The corner's point: a track's own end where there is one (exact), else the arc's
+    const corner = e.s.kind === 'track' ? e.s.t[e.s.end] : o.kind === 'track' ? o.t[o.end] : p;
+    // (the first side: the one the place is nearer, by the way each leaves the corner)
+    const u1 = leaving(corner, sideGeom(e.s)).u, u2 = leaving(corner, sideGeom(o)).u;
+    const second = (where.x - corner.x) * u2.x + (where.y - corner.y) * u2.y > (where.x - corner.x) * u1.x + (where.y - corner.y) * u1.y;
+    return second ? { p: corner, s1: o, s2: e.s, d: e.d } : { p: corner, s1: e.s, s2: o, d: e.d };
+  }
+  return null;
+}
+
+/** A corner of tracks, lines and arcs cut: where each side now ends, and the arc or the straight piece that joins them. */
+export function cutCopperCorner(c: CopperCorner, spec: CornerSpec): CornerCut {
+  return cutSides(c.p, sideGeom(c.s1), sideGeom(c.s2), spec);
+}
+
+/**
+ * Every corner of an outline cut at once: each plain vertex between two straight edges, in turn.
+ * A corner whose sides are too short for the cut (often because its neighbour's cut has taken
+ * its share of the side between them) is left as it is and counted.
+ */
+export function allCornerVertices(vs: PolyVertex[], spec: CornerSpec): { vertices: PolyVertex[]; cut: number; left: number } {
+  const corners = vs.filter((v, i) => !v.arc && !vs[(i + vs.length - 1) % vs.length]!.arc).map((v) => v.p);
+  let cur = vs, cut = 0, left = 0;
+  for (const p of corners) {
+    const k = cur.findIndex((v, i) => at(v.p, p) && !v.arc && !cur[(i + cur.length - 1) % cur.length]!.arc);
+    if (k < 0) { left++; continue; }
+    const r = cornerVertices(cur, k, spec);
+    if (r.cut.ok) { cur = r.vertices; cut++; } else if (r.cut.why !== 'straight') left++;
+  }
+  return { vertices: cur, cut, left };
+}
+

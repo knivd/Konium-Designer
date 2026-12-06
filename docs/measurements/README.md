@@ -43,6 +43,7 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.217 | 946 | 7 MB | 1.9 ms | 60.8 ms | 7.0 ms | 26.7 ms | 45.2 ms | 4.3 ms | 51.6 ms |
 | 26.218 | 946 | 6 MB | 2.4 ms | 75.2 ms | 6.7 ms | 22.3 ms | 30.6 ms | 5.3 ms | 45.2 ms |
 | 26.219 | 946 | 7 MB | 2.2 ms | 52.9 ms | 5.6 ms | 22.6 ms | 36.7 ms | 5.3 ms | 46.8 ms |
+| 26.220 | 946 | 6 MB | 1.8 ms | 77.4 ms | 5.6 ms | 38.8 ms | 40.1 ms | 4.2 ms | 58.9 ms |
 
 #### A board of about 10,000 objects
 
@@ -53,6 +54,7 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.217 | 10,032 | 59 MB | 15.3 ms | 593 ms | 60.5 ms | 409 ms | 808 ms | 53.3 ms | 1.06 s |
 | 26.218 | 10,032 | 59 MB | 10.8 ms | 551 ms | 57.8 ms | 348 ms | 601 ms | 43.0 ms | 855 ms |
 | 26.219 | 10,032 | 59 MB | 12.4 ms | 367 ms | 38.6 ms | 348 ms | 701 ms | 35.1 ms | 1.05 s |
+| 26.220 | 10,032 | 59 MB | 10.8 ms | 463 ms | 47.9 ms | 303 ms | 448 ms | 40.1 ms | 875 ms |
 
 #### A board of about 50,000 objects
 
@@ -63,6 +65,7 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.217 | 50,978 | 292 MB | 96.0 ms | 3.04 s | 319 ms | 4.49 s | 4.70 s | 211 ms | 8.66 s |
 | 26.218 | 50,978 | 292 MB | 66.2 ms | 2.92 s | 232 ms | 5.22 s | 4.16 s | 249 ms | 7.80 s |
 | 26.219 | 50,978 | 292 MB | 85.5 ms | 3.03 s | 319 ms | 3.89 s | 5.01 s | 326 ms | 6.85 s |
+| 26.220 | 50,978 | 292 MB | 60.3 ms | 2.37 s | 264 ms | 3.25 s | 4.35 s | 238 ms | 7.58 s |
 
 #### A board of about 200,000 objects
 
@@ -73,6 +76,7 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.217 | 201,074 | 1,149 MB | 907 ms | 17.0 s | 1.35 s | 32.0 s | 24.4 s | 942 ms | 51.5 s |
 | 26.218 | 201,074 | 1,149 MB | 824 ms | 13.9 s | 1.06 s | 25.1 s | 20.9 s | 884 ms | 45.5 s |
 | 26.219 | 201,074 | 1,149 MB | 770 ms | 14.3 s | 1.17 s | 25.8 s | 20.4 s | 1.14 s | 44.7 s |
+| 26.220 | 201,074 | 1,149 MB | 855 ms | 16.2 s | 1.46 s | 30.6 s | 22.9 s | 1.22 s | 52.4 s |
 
 ### The machines
 
@@ -83,12 +87,13 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.217 | 2026-11-30 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.23.5 | 45 ms |
 | 26.218 | 2026-12-06 | Intel(R) Xeon(R) Processor @ 2.30GHz | 2 | v22.23.5 | 37.4 ms |
 | 26.219 | 2026-12-06 | Intel(R) Xeon(R) Processor @ 2.30GHz | 2 | v22.23.5 | 37.9 ms |
+| 26.220 | 2026-12-06 | Intel(R) Xeon(R) Processor @ 2.30GHz | 2 | v22.23.5 | 38.1 ms |
 
 Pace is the time the machine takes for a fixed piece of arithmetic (sorting 400,000 numbers and four million square roots): it tells machines apart, and a machine that is busy.
 
 ## Round trips
 
-A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.219 on 2026-12-06.
+A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.220 on 2026-12-06.
 
 ### How the numbers are made
 
@@ -127,11 +132,11 @@ A design taken through a file format and back, and what comes back set beside wh
 
 ## The simulator, against ngspice
 
-The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.219 on 2026-12-06.
+The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.220 on 2026-12-06.
 
 ### How the numbers are made
 
-- **The circuits** are Konium Designer's own, written for this (tests/tools/measure/simCircuits.ts): 21 of them, small enough to read, and between them of every kind of part the simulator takes (resistors, capacitors, inductors and coupled inductors, independent sources, the four controlled sources, behavioural sources, diodes, bipolar transistors, MOSFETs of level 1, JFETs, switches, subcircuits). The models are plain ones with their parameters written out in the netlist, so that both simulators work from the same numbers.
+- **The circuits** are Konium Designer's own, written for this (tests/tools/measure/simCircuits.ts): 22 of them, small enough to read, and between them of every kind of part the simulator takes (resistors, capacitors, inductors and coupled inductors, independent sources, the four controlled sources, behavioural sources, diodes, bipolar transistors, MOSFETs of level 1, JFETs, switches, subcircuits). The models are plain ones with their parameters written out in the netlist, so that both simulators work from the same numbers.
 - **The reference** is ngspice itself, compiled to WebAssembly (the eecircuit-engine package), given the same netlist text. It is the yardstick, so it is run a thousand times tighter than it comes (`reltol=1e-6 vntol=1e-9 abstol=1e-13 chgtol=1e-16`): what is left between the two is then this simulator's own error. Konium Designer's simulator is run as it comes.
 - **What is compared** in each kind of analysis, and the limit a difference is held to:
   - Operating point: each value, as a part of that value. Limit 0.01 %.
@@ -151,7 +156,7 @@ The SPICE simulator's answers set beside those of ngspice-45.2 for the same netl
 
 ### The numbers
 
-45 analyses of 21 circuits, 99 signals, 153,158 points compared: every one within its limit.
+49 analyses of 22 circuits, 104 signals, 158,108 points compared: every one within its limit.
 
 | | Largest difference | In | Limit |
 |---|---|---|---|
@@ -183,6 +188,7 @@ The SPICE simulator's answers set beside those of ngspice-45.2 for the same netl
 - **At 85 degrees.** A diode, two transistors (the plain model and the fuller one), an N-channel and a P-channel MOSFET and a JFET at 85 degrees Celsius: the temperature laws of their currents, and of their junctions' capacitances.
 - **Behavioural sources.** Sources given by expressions: a product of two voltages, a limiter, and a current that follows a square law.
 - **Switched inductor.** A voltage-controlled switch chopping 12 V into an inductor, a diode and a capacitor (a step-down converter, open loop, 100 kHz).
+- **Power MOSFET (VDMOS): its curves and a switched load.** An N-channel power MOSFET given as a VDMOS model, swept in drain (through its body diode into forward conduction) and in gate; a P-channel one as a high-side switch; and the N-channel one switching 2 A into a resistor through a gate resistor (the gate's plateau is its gate-drain capacitance at work).
 - **Astable multivibrator.** Two NPN transistors cross-coupled through capacitors: a free-running oscillator of about 700 Hz.
 - **Colpitts oscillator.** One NPN transistor and a tank of an inductor and two capacitors: a sine of about 500 kHz.
 - **CMOS ring oscillator.** Three inverters in a ring, each loaded with 1 pF: an oscillator whose period is the gates' delay.
@@ -233,6 +239,10 @@ The SPICE simulator's answers set beside those of ngspice-45.2 for the same netl
 | Behavioural sources | `.dc V1 -2 2 0.05` | 3 | 243 | under 0.000001 % | within |
 | Behavioural sources | `.tran 2u 2m` | 3 | 3,024 | 0.01 % | within |
 | Switched inductor | `.tran 50n 1.5m` | 1 | 75,013 | 0.13 % | within |
+| Power MOSFET (VDMOS): its curves and a switched load | `.dc VDS -1 10 0.1 VG 3 6 1` | 1 | 444 | 0.0000919 % | within |
+| Power MOSFET (VDMOS): its curves and a switched load | `.dc VG 0 6 0.05` | 1 | 121 | 0.0000032 % | within |
+| Power MOSFET (VDMOS): its curves and a switched load | `.dc VGP 24 16 -0.1` | 1 | 81 | 0.0000455 % | within |
+| Power MOSFET (VDMOS): its curves and a switched load | `.tran 5n 6u` | 2 | 4,304 | 0.0013 % | within |
 | Astable multivibrator | `.tran 2u 12m` | 1 | 7,166 | frequency 0.000153 %, swing 0.19 % | within |
 | Colpitts oscillator | `.tran 20n 600u` | 1 | 39,200 | frequency 0.051 %, swing 0.083 % | within |
 | CMOS ring oscillator | `.tran 20p 60n` | 1 | 2,305 | frequency 0.043 %, swing 0.019 % | within |

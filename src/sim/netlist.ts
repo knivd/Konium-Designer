@@ -4,6 +4,8 @@
  * subcircuit instances X expanded (their nodes and models scoped as SPICE does), .model,
  * .subckt / .ends, .param, .options, .ic, .nodeset, .temp, .include, and the analyses .op,
  * .tran, .ac, .dc, .tf, .noise, .pz. Values take scale factors, {expressions} and parameters.
+ * E, G, F and H take POLY(n) (worked as a B source of the polynomial); an M whose model is a VDMOS
+ * has three nodes and brings its body diode, gate resistance and shunt resistance as parts beside it.
  */
 import { evalExpr, parseExpr, type Expr } from './expr';
 import { spiceNumber } from './num';
@@ -189,8 +191,10 @@ const MODEL_TYPES = /^(d|npn|pnp|nmos|pmos|njf|pjf|sw|csw|r|res|c|cap|l|ind|vdmo
 function modelCard(toks: string[], scope: Scope, prefix: string): ModelCard {
   const name = toks[1] ?? '';
   let type = (toks[2] ?? '').toUpperCase();
-  const { kv } = pairs(toks.slice(3), scope);
-  if (type === 'VDMOS') type = kv.pchan ? 'PMOS' : 'NMOS';
+  const { kv, bare } = pairs(toks.slice(3), scope);
+  // A VDMOS (the power MOSFET model LTspice and ngspice share): N-channel unless the card says pchan, a bare word;
+  // the device computes it as one (devices.ts MOSFET) and its body diode is a diode of its own (the M element, below)
+  if (type === 'VDMOS') { type = bare.some((b) => /^pchan$/i.test(b)) || kv.pchan ? 'PMOS' : 'NMOS'; kv.vdmos = 1; }
   if (type === 'RES') type = 'R';
   if (type === 'CAP') type = 'C';
   if (type === 'IND') type = 'L';
@@ -317,12 +321,23 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
           try { el('B', nodes, { expr: scopedExpr(parseExpr(ex), path, nodeMap, scope), exprKind: k === 'E' ? 'V' : 'I' }); } catch (e) { fail((e as Error).message); }
           return;
         }
-        if (/^poly$/i.test(toks[3] ?? '')) { fail('POLY sources are not supported'); return; }
+        if (/^poly$/i.test(toks[3] ?? '')) {
+          // A polynomial of controlling voltages: worked as a B source of the same expression
+          const r = polyExpr(toks.slice(4), 2, (ns) => ({ k: 'call', fn: 'v', args: ns.map((n) => ({ k: 'var', name: nodeMap(n) })) }), scope);
+          if (typeof r === 'string') fail(r); else el('B', nodes, { expr: r, exprKind: k === 'E' ? 'V' : 'I' });
+          return;
+        }
         el(k as ElKind, [...nodes, ...toks.slice(3, 5).map(nodeMap)], { value: value(toks[5], scope) });
         return;
       }
       case 'F': case 'H': {
         const nodes = nodesN(2);
+        if (/^poly$/i.test(toks[3] ?? '')) {
+          // A polynomial of the currents through voltage sources
+          const r = polyExpr(toks.slice(4), 1, (ns) => ({ k: 'call', fn: 'i', args: [{ k: 'var', name: path ? `${path}.${ns[0]}` : ns[0]! }] }), scope);
+          if (typeof r === 'string') fail(r); else el('B', nodes, { expr: r, exprKind: k === 'H' ? 'V' : 'I' });
+          return;
+        }
         el(k as ElKind, nodes, { ctrl: [path ? `${path}.${toks[3]}` : toks[3]!], value: value(toks[4], scope) });
         return;
       }
@@ -351,6 +366,29 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
         return;
       }
       case 'M': {
+        // A VDMOS has three nodes (its body is joined to its source inside); written with four, the fourth is not used
+        const card = (n: string | undefined) => (n ? c.models.get(modelName(n).toLowerCase()) : undefined);
+        const three = !!card(toks[4])?.params.vdmos;
+        const vd = three ? card(toks[4])! : card(toks[5])?.params.vdmos ? card(toks[5])! : null;
+        if (vd) {
+          const { kv, bare } = pairs(toks.slice(three ? 5 : 6), scope);
+          const [d, g, src] = nodesN(3) as [string, string, string];
+          const mult = kv.m ?? 1, P = (k: string, dflt: number) => { const v = vd.params[k]; return v === undefined || Number.isNaN(v) ? dflt : v; };
+          // The gate's resistance: a resistor to a gate node of the part's own
+          const rg = P('rg', 0);
+          const gate = rg > 0 ? `${full}#g` : g;
+          if (rg > 0) c.elements.push({ name: `${full}#rg`, kind: 'R', nodes: [g, gate], value: rg / mult, params: {}, flags: [], line: l.n });
+          el('M', [d, gate, src, src], { model: vd.name, params: kv, flags: bare.filter((b) => /^off$/i.test(b)).map((b) => b.toUpperCase()) });
+          // The body diode, between the part's own source and drain terminals (from the source to the drain of an N-channel part), with its resistance Rb
+          const body = `${vd.name}#body`;
+          if (!c.models.has(body)) {
+            c.models.set(body, { name: body, type: 'D', params: { is: P('is', 1e-14), n: P('n', 1), rs: P('rb', 0), cjo: P('cjo', 0), vj: P('vj', 0.8), m: P('m', 0.5), fc: P('fc', 0.5), tt: P('tt', 0), eg: P('eg', 1.11), xti: P('xti', 3), ...(vd.params.bv !== undefined ? { bv: vd.params.bv, ibv: P('ibv', 1e-10) } : {}) } });
+          }
+          c.elements.push({ name: `${full}#body`, kind: 'D', nodes: vd.type === 'PMOS' ? [d, src] : [src, d], model: body, params: { area: mult }, flags: [], line: l.n });
+          const rds = P('rds', 0);
+          if (rds > 0 && Number.isFinite(rds)) c.elements.push({ name: `${full}#rds`, kind: 'R', nodes: [d, src], value: rds / mult, params: {}, flags: [], line: l.n });
+          return;
+        }
         const { kv, bare } = pairs(toks.slice(6), scope);
         el('M', nodesN(4), { model: modelName(toks[5] ?? ''), params: kv, flags: bare.filter((b) => /^off$/i.test(b)).map((b) => b.toUpperCase()) });
         return;
@@ -409,6 +447,52 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
     element(l, '', topNode, (n) => n, scopeOf(new Map()), [], 0);
   }
   return c;
+}
+
+/**
+ * A POLY(n) source's expression. SPICE gives a polynomial of n controlling quantities x1 … xn by
+ * its coefficients alone, in a fixed order: the constant, then each x, then the products of two
+ * (x1·x1, x1·x2 … x1·xn, x2·x2 …), of three, and so on, as far as coefficients are given:
+ * p0 + p1·x1 + … + pn·xn + p(n+1)·x1² + p(n+2)·x1·x2 + … A polynomial of one quantity with a single
+ * coefficient is that quantity times it (SPICE's own shortcut for a linear source).
+ *
+ * `rest`: the tokens after the word POLY; `each`: how many names one quantity takes (two nodes
+ * for E and G, one voltage source for F and H); `x`: the quantity for its names. A text: what is wrong.
+ */
+function polyExpr(rest: string[], each: number, x: (names: string[]) => Expr, scope: Scope): Expr | string {
+  const t = rest.filter((w) => w !== '(' && w !== ')' && w !== ',');
+  const n = Number(t[0]);
+  if (!Number.isInteger(n) || n < 1 || n > 20) return 'POLY: the number of controlling quantities is expected in brackets, POLY(2)';
+  if (t.length < 1 + n * each + 1) return `POLY(${n}): ${n * each} controlling ${each === 2 ? 'nodes' : 'sources'} and at least one coefficient are expected`;
+  const xs = Array.from({ length: n }, (_, i) => x(t.slice(1 + i * each, 1 + (i + 1) * each)));
+  const coef: number[] = [];
+  for (let i = 1 + n * each; i < t.length; i++) {
+    if (/^ic$/i.test(t[i]!)) break;
+    const v = value(t[i], scope);
+    if (Number.isNaN(v)) return `POLY(${n}): the coefficient ${t[i]} is not a number`;
+    coef.push(v);
+  }
+  if (!coef.length) return `POLY(${n}): no coefficients`;
+  const num = (v: number): Expr => ({ k: 'num', v });
+  const times = (a: Expr, b: Expr): Expr => ({ k: 'bin', op: '*', a, b });
+  if (n === 1 && coef.length === 1) return times(num(coef[0]!), xs[0]!);
+  const terms: Expr[] = [];
+  let at = 0;
+  for (let degree = 0; at < coef.length; degree++) {
+    // The products of this degree: the indices never falling (x1·x1·x2, not x1·x2·x1), in order
+    const idx = new Array<number>(degree).fill(0);
+    for (;;) {
+      const c = coef[at++]!;
+      if (c !== 0) terms.push(idx.reduce((e, i) => times(e, xs[i]!), num(c)));
+      if (at >= coef.length) break;
+      let p = degree - 1;
+      while (p >= 0 && idx[p] === n - 1) p--;
+      if (p < 0) break;
+      const v = idx[p]! + 1;
+      for (let q = p; q < degree; q++) idx[q] = v;
+    }
+  }
+  return terms.length ? terms.reduce((a, b) => ({ k: 'bin', op: '+', a, b })) : num(0);
 }
 
 /** An expression's V(node) names put into the instance's scope. */

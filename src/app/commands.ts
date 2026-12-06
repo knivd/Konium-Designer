@@ -699,6 +699,9 @@ export const DEFAULT_SHORTCUTS: Shortcut[] = [
   { combo: '0', command: 'view3d.top', scopes: ['pcb'] },
   { combo: '9', command: 'view3d.top90', scopes: ['pcb'] },
   { combo: '8', command: 'view3d.angle', scopes: ['pcb'] },
+  // Konium's own Edit › Fillet Corners and Chamfer Corners
+  { combo: 'Alt+Shift+F', command: 'edit.filletCorners', scopes: ['pcb'] },
+  { combo: 'Alt+Shift+C', command: 'edit.chamferCorners', scopes: ['pcb'] },
   { combo: 'F1', command: 'help.guide' },
   { combo: '?', command: 'help.shortcuts' },
 ];

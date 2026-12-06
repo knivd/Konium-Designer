@@ -1949,7 +1949,7 @@ input.ir-val { width: 110px; }
 .sm-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
 .sm-tab { border: 1px solid var(--line); border-bottom: 0; background: var(--bar-b); padding: 3px 12px; cursor: pointer; color: var(--text-dim); }
 .sm-tab.on { background: var(--field); color: var(--text); position: relative; top: 1px; }
-.sm-page { min-height: 250px; max-height: 300px; overflow: auto; padding: 6px 2px; }
+.sm-page { min-height: 250px; max-height: 330px; overflow: auto; padding: 6px 2px; }
 .sm-kind { display: grid; grid-template-columns: 1fr; gap: 6px; max-width: 520px; }
 .sm-kind label { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; }
 .sm-kind .sm-sub { align-items: start; }

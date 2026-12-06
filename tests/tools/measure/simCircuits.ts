@@ -27,6 +27,14 @@ const NJF = '.model JN NJF (VTO=-2.5 BETA=1.2m LAMBDA=0.01 IS=10f CGS=4p CGD=3p 
 const NPN_FULL = '.model QF NPN (IS=2e-14 BF=250 NF=1.01 VAF=70 IKF=0.08 ISE=3e-13 NE=1.6 BR=5 NR=1.02 VAR=18 IKR=0.02 ISC=1e-12 NC=1.8 RB=40 RC=1.5 RE=0.4 CJE=10p VJE=0.7 MJE=0.35 CJC=5p VJC=0.6 MJC=0.3 TF=0.5n TR=50n XTB=1.5 EG=1.11 XTI=3 CJS=2p)';
 /** A MOSFET with series resistances, bulk junctions and overlap capacitances, used with its bulk away from its source. */
 const NMOS_FULL = '.model MF NMOS (LEVEL=1 VTO=0.7 KP=120u GAMMA=0.6 PHI=0.65 LAMBDA=0.03 RD=20 RS=20 IS=1e-14 CBD=40f CBS=40f PB=0.8 CGSO=0.4n CGDO=0.4n CGBO=0.2n TOX=12n LD=0.05u)';
+/*
+ * (A VDMOS's body diode in a hard commutation, a half bridge with a dead time, is not among the circuits: the reference,
+ * run as tightly as it is here, stops with its time step too small on every such circuit tried, so there is nothing to
+ * set Konium's answer beside. The diode is measured where the reference answers: its curve, by the drain swept below zero.)
+ */
+/** A power MOSFET as a VDMOS model, N-channel and P-channel: threshold knee, triode scaling, gain falling with the gate drive, series resistances, both gate capacitances, the body diode with its resistance, capacitance and transit time. */
+const VDMOS_N = '.model PWN VDMOS (VTO=2.8 KP=18 LAMBDA=0.01 THETA=0.03 MTRIODE=1.2 KSUBTHRES=0.12 RD=30m RS=12m RG=4 RDS=20meg CGS=900p CGDMAX=600p CGDMIN=40p A=0.6 CJO=350p IS=40p N=1.1 RB=20m VJ=0.75 M=0.4 TT=20n)';
+const VDMOS_P = '.model PWP VDMOS (pchan VTO=-2.4 KP=9 LAMBDA=0.015 RD=60m RS=20m RG=6 CGS=700p CGDMAX=450p CGDMIN=35p A=0.5 CJO=280p IS=60p RB=30m)';
 /** An amplifier with one pole and an output resistance (gain 200,000, 5 Hz, so a 1 MHz unity-gain frequency). */
 const OPAMP = `.subckt AMP inp inn out
 RIN inp inn 2meg
@@ -307,6 +315,24 @@ RL out 0 10
 .model SWM SW (RON=0.05 ROFF=1meg VT=2.5 VH=0.5)
 ${DIODE}`,
     runs: [{ card: '.tran 50n 1.5m', signals: ['v(out)'] }],
+  },
+  {
+    name: 'Power MOSFET (VDMOS): its curves and a switched load', what: 'An N-channel power MOSFET given as a VDMOS model, swept in drain (through its body diode into forward conduction) and in gate; a P-channel one as a high-side switch; and the N-channel one switching 2 A into a resistor through a gate resistor (the gate\'s plateau is its gate-drain capacitance at work)',
+    parts: 'M (VDMOS) R V',
+    netlist: `VG g 0 DC 4
+VDS d 0 DC 10
+M1 d g 0 PWN
+VDD vdd 0 DC 24
+VGP gp 0 DC 24
+M2 dp gp vdd PWP
+RP dp 0 12
+VP drv 0 DC 0 PULSE(0 10 0.2u 20n 20n 2u 5u)
+RG drv g2 47
+M3 d2 g2 0 PWN
+RL vdd d2 12
+${VDMOS_N}
+${VDMOS_P}`,
+    runs: [{ card: '.dc VDS -1 10 0.1 VG 3 6 1', signals: ['i(vds)'] }, { card: '.dc VG 0 6 0.05', signals: ['i(vds)'] }, { card: '.dc VGP 24 16 -0.1', signals: ['v(dp)'] }, { card: '.tran 5n 6u', signals: ['v(d2)', 'v(g2)'] }],
   },
   {
     name: 'Astable multivibrator', what: 'Two NPN transistors cross-coupled through capacitors: a free-running oscillator of about 700 Hz',

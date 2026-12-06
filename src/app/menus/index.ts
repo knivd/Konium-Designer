@@ -45,7 +45,14 @@ for (const bar of Object.values(MENUBAR)) {
   const edit = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Edit' && Array.isArray(s[1]));
   if (edit && !edit[1].some((s) => Array.isArray(s) && s[1] === 'edit.filletCorners')) {
     const at = edit[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:PCB:SliceTracks');
-    edit[1].splice(at < 0 ? edit[1].length : at + 1, 0, ['&Fillet Corners', 'edit.filletCorners'] as MenuSpec, ['Chamfer Corners', 'edit.chamferCorners'] as MenuSpec);
+    edit[1].splice(at < 0 ? edit[1].length : at + 1, 0, ['&Fillet Corners', 'edit.filletCorners'] as MenuSpec, ['Chamfer Corners', 'edit.chamferCorners'] as MenuSpec,
+      ['Fillet Selected Corners', 'edit.filletSelectedCorners'] as MenuSpec, ['Chamfer Selected Corners', 'edit.chamferSelectedCorners'] as MenuSpec);
+  }
+  // Right-click on a corner (a polygon's, the board shape's, or where two tracks, lines or arcs meet): the two entries first, shown only there
+  for (const key of ['pcb', 'pcb_object']) {
+    const m = CONTEXT[key];
+    if (!Array.isArray(m) || !Array.isArray(m[1]) || m[1].some((s) => Array.isArray(s) && s[1] === 'edit.filletCornerWithContext')) continue;
+    m[1].unshift(['Fillet This Corner', 'edit.filletCornerWithContext'] as MenuSpec, ['Chamfer This Corner', 'edit.chamferCornerWithContext'] as MenuSpec, 0);
   }
 }
 

@@ -757,7 +757,22 @@ export class MOSFET implements Device {
   sgs = new State(true); sgd = new State(true); sgb = new State(true); sbd = new State(true); sbs = new State(true);
   states = [this.sgs, this.sgd, this.sgb, this.sbd, this.sbs];
   private w = 1e-4; private l = 1e-4; private leff = 1e-4; private cox = 0;
-  constructor(readonly name: string, readonly el: Element, private m: ModelCard | undefined) { this.type = m?.type === 'PMOS' ? -1 : 1; }
+  /**
+   * A VDMOS model (the power MOSFET model LTspice and ngspice share): the level 1 drain current with no width or
+   * length (KP is the part's own), a soft knee below the threshold (Ksubthres, Subshift), Mtriode and Theta; a constant
+   * gate-source capacitance (Cgs) and a gate-drain capacitance that falls from Cgdmax to Cgdmin as the drain rises
+   * above the gate (a hyperbolic tangent of the gate-drain voltage above zero, an arc tangent below it, by A); no bulk.
+   * Its body diode, gate resistance and shunt resistance are parts of their own beside it (netlist.ts, the M element).
+   */
+  private vdmos = false;
+  constructor(readonly name: string, readonly el: Element, private m: ModelCard | undefined) { this.type = m?.type === 'PMOS' ? -1 : 1; this.vdmos = !!m?.params.vdmos; }
+  /** A VDMOS's gate-drain capacitance and the charge on it, at a gate-drain voltage (the part's own sign taken out). */
+  private gateDrain(v: number, mult: number): [number, number] {
+    const m = this.m, cmax = P(m, 'cgdmax', 0) * mult, cmin = P(m, 'cgdmin', 0) * mult, a = Math.max(P(m, 'a', 1), 1e-9);
+    const s = (cmax - cmin) / (1 + Math.PI / 2), y = cmax - s, x = a * v;
+    if (v > 0) return [s * Math.tanh(x) + y, (s * (x + Math.log1p(Math.exp(-2 * x)) - Math.LN2)) / a + y * v];
+    return [s * Math.atan(x) + y, s * (v * Math.atan(x) - Math.log1p(x * x) / (2 * a)) + y * v];
+  }
   setup(al: Alloc): void {
     const [nd, ng, ns, nb] = this.el.nodes;
     this.d = al.node(nd!); this.g = al.node(ng!); this.s = al.node(ns!); this.bulk = al.node(nb!);
@@ -772,15 +787,18 @@ export class MOSFET implements Device {
     const leff = Math.max(this.l - 2 * P(m, 'ld', 0), 1e-9);
     const tox = P(m, 'tox', 0);
     const cox = tox > 0 ? (3.9 * 8.854214871e-12) / tox : 0;
-    const gamma = P(m, 'gamma', 0), phi0 = Math.max(P(m, 'phi', 0.6), 0.1), lambda = P(m, 'lambda', 0);
+    const vdm = this.vdmos;
+    const gamma = vdm ? 0 : P(m, 'gamma', 0), phi0 = Math.max(P(m, 'phi', 0.6), 0.1), lambda = P(m, 'lambda', 0);
     const tnomK = c.tol.tnom + 273.15;
     const hot = mosAtTemperature(c.tempK, tnomK, phi0, P(m, 'pb', 0.8), P(m, 'mj', 0.5));
-    const kp = P(m, 'kp', tox > 0 ? P(m, 'uo', P(m, 'u0', 600)) * 1e-4 * cox : 2e-5) * hot.kp;
-    const beta = (kp * this.w * mult) / leff;
+    // (a VDMOS: KP is the whole part's, falling with the temperature by its own power MU; its threshold moves by TCVTH a degree)
+    const kp = vdm ? P(m, 'kp', 1) * (c.tempK === tnomK ? 1 : (c.tempK / tnomK) ** P(m, 'mu', -1.5)) : P(m, 'kp', tox > 0 ? P(m, 'uo', P(m, 'u0', 600)) * 1e-4 * cox : 2e-5) * hot.kp;
+    const beta = vdm ? kp * mult : (kp * this.w * mult) / leff;
     const phi = hot.phi;
     // The threshold at no bulk bias: the model's, moved with the temperature (half the band gap's change, and half the surface potential's)
     const band = c.tempK === tnomK ? 0 : 0.5 * (egSi(tnomK) - egSi(c.tempK));
-    const vto = t * P(m, 'vto', P(m, 'vt0', 0)) + (c.tempK === tnomK ? 0 : t * band + hot.vbi + gamma * (Math.sqrt(phi) - Math.sqrt(phi0)));
+    const vto = vdm ? t * P(m, 'vto', P(m, 'vt0', 0)) - P(m, 'tcvth', 0) * (c.tempK - tnomK)
+      : t * P(m, 'vto', P(m, 'vt0', 0)) + (c.tempK === tnomK ? 0 : t * band + hot.vbi + gamma * (Math.sqrt(phi) - Math.sqrt(phi0)));
     if (P(m, 'rd', 0) > 0) c.g(this.d, this.di, mult / P(m, 'rd', 0));
     if (P(m, 'rs', 0) > 0) c.g(this.s, this.si, mult / P(m, 'rs', 0));
     const vgs0 = t * (c.v(this.g) - c.v(this.si)), vds0 = t * (c.v(this.di) - c.v(this.si)), vbs0 = t * (c.v(this.bulk) - c.v(this.si));
@@ -798,7 +816,8 @@ export class MOSFET implements Device {
     this.vgs = vgs; this.vds = vds; this.vbs = vbs;
     const vbd = vbs - vds, vgd = vgs - vds;
     // Bulk junctions
-    const isj = P(m, 'is', 1e-14) * hot.is;
+    // (a VDMOS has no bulk junctions of its own: its body diode is a diode beside it)
+    const isj = vdm ? 0 : P(m, 'is', 1e-14) * hot.is;
     const gmin = c.tol.gmin + c.gminExtra;
     const [cbs, gbs] = junction(vbs, isj, vt, gmin);
     const [cbd, gbd] = junction(vbd, isj, vt, gmin);
@@ -810,7 +829,20 @@ export class MOSFET implements Device {
     const von = vto + gamma * (sarg - Math.sqrt(phi));
     const vgst = vgsx - von;
     let ids = 0, gm = 0, gds = 0, gmbs = 0;
-    if (vgst > 0) {
+    if (vdm) {
+      // The gate drive with a soft knee: below the threshold it dies away by Ksubthres volts and never reaches nought
+      const slope = Math.max(P(m, 'ksubthres', 0.1), 1e-6), e = (vgst - P(m, 'subshift', 0)) / slope;
+      const eff = e > 40 ? slope * e : slope * Math.log1p(Math.exp(e)), dEff = e > 40 ? 1 : 1 / (1 + Math.exp(-e));
+      // (Theta: the gain falling with the gate voltage; Mtriode: the drain voltage scaled in the triode region alone)
+      const theta = P(m, 'theta', 0), mtr = P(m, 'mtriode', 1);
+      // (the reference's own form, found by measuring: Lambda works on the drain voltage with its sign, so it lowers the
+      // current of a part conducting backwards; Theta on the gate drive above the threshold, with no knee)
+      const t0 = 1 + lambda * vds, t1 = 1 + theta * Math.max(vgst, 0);
+      const bp = (beta * t0) / t1, dbg = vgst > 0 ? (-beta * theta * t0) / (t1 * t1) : 0, dbd = (this.mode * beta * lambda) / t1;
+      const vdss = vdsx * mtr;
+      if (eff <= vdss) { ids = 0.5 * bp * eff * eff; gm = bp * eff * dEff + 0.5 * dbg * eff * eff; gds = 0.5 * dbd * eff * eff; }
+      else { ids = bp * vdss * (eff - 0.5 * vdss); gm = bp * vdss * dEff + vdss * dbg * (eff - 0.5 * vdss); gds = vdss * dbd * (eff - 0.5 * vdss) + bp * mtr * (eff - vdss); }
+    } else if (vgst > 0) {
       const lam = 1 + lambda * vdsx;
       if (vgst <= vdsx) { ids = 0.5 * beta * vgst * vgst * lam; gm = beta * vgst * lam; gds = 0.5 * lambda * beta * vgst * vgst; }
       else { ids = beta * vdsx * (vgst - 0.5 * vdsx) * lam; gm = beta * vdsx * lam; gds = beta * (vgst - vdsx) * lam + lambda * beta * vdsx * (vgst - 0.5 * vdsx); }
@@ -823,6 +855,18 @@ export class MOSFET implements Device {
     else c.nonlinear(this.si, this.di, t * ids, [[this.g, this.di, gm, t * vgd], [this.si, this.di, gds, -t * vds], [this.bulk, this.di, gmbs, t * vbd]]);
     c.nonlinear(this.bulk, this.si, t * cbs, [[this.bulk, this.si, gbs, t * vbs]]);
     c.nonlinear(this.bulk, this.di, t * cbd, [[this.bulk, this.di, gbd, t * vbd]]);
+    if (vdm) {
+      // A VDMOS's two gate capacitances, as charges at the voltages now on the part (the part's own sign taken out)
+      const vgsN = t * (vG - vS), vgdN = t * (vG - vD), cgs0 = P(m, 'cgs', 0) * mult;
+      const [cgdNow, qgd] = this.gateDrain(vgdN, mult);
+      this.cgs = cgs0; this.cgd = cgdNow; this.cgb = 0; this.cbd = 0; this.cbs = 0;
+      if (c.mode === 'tran') {
+        const igs = this.sgs.integrate(c, cgs0 * vgsN), igd = this.sgd.integrate(c, qgd);
+        c.nonlinear(this.g, this.si, t * igs, [[this.g, this.si, cgs0 * c.a0j, vG - vS]]);
+        c.nonlinear(this.g, this.di, t * igd, [[this.g, this.di, cgdNow * c.a0j, vG - vD]]);
+      } else { this.sgs.q[0] = cgs0 * vgsN; this.sgd.q[0] = qgd; }
+      return;
+    }
     // Capacitances: overlaps, Meyer's gate charge, the bulk junctions
     const cgso = P(m, 'cgso', 0) * this.w * mult, cgdo = P(m, 'cgdo', 0) * this.w * mult, cgbo = P(m, 'cgbo', 0) * leff * mult;
     const coxwl = cox * this.w * leff * mult;
@@ -868,6 +912,8 @@ export class MOSFET implements Device {
   private vNow = new Map<State, number>();
   private prevV(st: State): number { return this.vPrev.get(st) ?? 0; }
   initStates(): void {
+    // (a VDMOS's gate charges are whole charges, begun where the operating point left them)
+    if (this.vdmos) { for (const st of this.states) st.reset(st.q[0]!); return; }
     for (const st of [this.sgs, this.sgd, this.sgb]) { st.reset(0); this.vPrev.set(st, this.vNow.get(st) ?? 0); }
     this.sbd.reset(this.sbd.q[0]!); this.sbs.reset(this.sbs.q[0]!);
   }

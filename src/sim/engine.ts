@@ -76,6 +76,8 @@ export class Simulator {
     for (const [, m] of circuit.models) {
       const level = m.params.level;
       if ((m.type === 'NMOS' || m.type === 'PMOS') && level !== undefined && level !== 1) this.messages.push({ level: 'warn', text: `model ${m.name.toUpperCase()} is a MOSFET model of level ${level}: this simulator has level 1 (Shichman-Hodges) and takes the model as one, so what it gives for parts of this model is an approximation` });
+      // A VDMOS is computed as one; what this simulator leaves out of it is said
+      if (m.params.vdmos && (m.params.rq ?? 0) > 0) this.messages.push({ level: 'warn', text: `model ${m.name.toUpperCase()} is a VDMOS model with quasi-saturation (Rq, Vq): that part of it is not computed, so the drain current at a high gate drive and a low drain voltage comes out a little high` });
     }
     // Devices: the ones others refer to first (sources, inductors), then controlled sources and couplings
     const late = new Set(['F', 'H', 'W', 'K', 'B']);

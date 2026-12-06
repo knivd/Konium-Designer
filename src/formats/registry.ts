@@ -14,7 +14,7 @@ import { readOutJob, writeOutJob, type OutJobDocument } from './altium/outjob';
 import { readBomDoc, writeBomDoc, type BomDocument } from './altium/bomdoc';
 import { readDbLink, writeDbLink, type DbLinkDocument } from './altium/dblink';
 import { readDbLib, writeDbLib, type DbLibDocument } from './altium/dblib';
-import { SIM_TEXT_EXT, readSimText, writeSimText, type SimTextDocument } from '../sim/simText';
+import { SIM_LIB_EXT, SIM_TEXT_EXT, looksLikeSpice, readSimText, writeSimText, type SimTextDocument } from '../sim/simText';
 import { isSimData, readSimData, writeSimData, type SimDataDocument } from '../sim/simData';
 import { readStepDoc, writeStepDoc, type StepDocument } from '../model/stepDoc';
 import { isCamText, readCam, writeCam, type CamDocument } from './cam/camDoc';
@@ -74,6 +74,8 @@ export function detect(bytes: Uint8Array, name: string): DocKind {
     // Simulation: results (SPICE raw text) and netlists, models and subcircuits by their extension
     if (ext(name) === 'sdf' || isSimData(bytesToBin(bytes.subarray(0, 2000)))) return 'SimData';
     if (SIM_TEXT_EXT.test(name)) return 'SimText';
+    // (a maker's model library, when it reads as one)
+    if (SIM_LIB_EXT.test(name) && looksLikeSpice(bytesToBin(bytes.subarray(0, 262144)))) return 'SimText';
     // A CAM document Konium saved [est: AD's own .Cam files are binary, and inspected only]
     if (isCamText(bytesToBin(bytes.subarray(0, 400)))) return 'CamDoc';
   }

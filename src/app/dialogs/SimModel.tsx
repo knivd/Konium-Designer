@@ -4,6 +4,11 @@
  * Description, where the model file was found), Parameters (Value, Component parameter: the part's
  * own parameter of that name gives it), Port Map (each model pin's schematic pin); below, the
  * Netlist Template, the Netlist Preview and the Model File.
+ *
+ * Model File (Konium's own): a model may be kept in a library file of many models, as makers
+ * publish them (a .lib, .inc, .sub or .cir file of the project). The file is chosen, Browse lists
+ * what it defines, and the netlist carries that one model with what it calls (sim/modelFile.ts).
+ * With no file chosen the desktop software's convention holds: a file called after the model.
  */
 import { useMemo, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
@@ -12,6 +17,7 @@ import { ChooseListDialog } from './ChooseList';
 import { MODEL_KINDS, type SubKind } from '../../model/simKinds';
 import { expandTemplate } from '../../model/simModels';
 import { BUILTIN_MODELS, builtinModel } from '../../sim/library';
+import { definedIn, extractModel, isLibraryFile } from '../../sim/modelFile';
 
 export interface SimModelValue {
   name: string; description: string; kind: string; subKind: string; prefix: string; netlist: string;
@@ -34,13 +40,15 @@ export function newSimModel(kind: string, sub: SubKind, pins: { designator: stri
 
 const defined = (text: string) => [...text.matchAll(/^\s*\.(model|subckt)\s+(\S+)(?:\s+(\w+))?/gim)].map((m) => ({ card: m[1]!.toLowerCase(), name: m[2]!, type: (m[3] ?? '').toUpperCase() }));
 
-export function SimModelDialog({ value, pins, partParam, findModel, onOk }: {
+export function SimModelDialog({ value, pins, partParam, findModel, files = {}, onOk }: {
   value: SimModelValue;
   pins: { designator: string; name: string }[];
   /** The part's own parameter (for Component parameter values in the preview). */
   partParam: (name: string) => string | undefined;
   /** A model file by name and kind: its text and where it was found. */
   findModel: (entity: string, kind: string) => { text: string; from: string } | null;
+  /** The project's model files by name (the libraries among them can be chosen as the Model File). */
+  files?: Record<string, string>;
   onOk: (v: SimModelValue) => void;
 }) {
   const [v, setV] = useState<SimModelValue>(() => JSON.parse(JSON.stringify(value)) as SimModelValue);
@@ -58,7 +66,20 @@ export function SimModelDialog({ value, pins, partParam, findModel, onOk }: {
     setV({ ...fresh, name: sub.file ? v.name : fresh.name, description: v.description && v.subKind !== v.description ? v.description : fresh.description });
   };
   const entity = v.file ? v.file.entity || v.name : '';
-  const found = useMemo(() => (v.file ? findModel(entity, v.file.kind) ?? (() => { const b = builtinModel(`${entity}.${v.file!.kind.toLowerCase()}`) ?? builtinModel(entity); return b ? { text: b.text, from: "Konium Designer's built-in models" } : null; })() : null), [entity, v.file?.kind]);
+  // A library file of many models: the model is looked for inside it
+  const library = v.file && isLibraryFile(v.file.entity) ? v.file.entity : '';
+  // (the project's own netlists are model text too, and no libraries)
+  const libraries = Object.keys(files).filter((f) => isLibraryFile(f) && !/\.nsx$/i.test(f)).sort((a, b) => a.localeCompare(b));
+  const found = useMemo(() => {
+    if (!v.file) return null;
+    if (library) {
+      const lib = findModel(library, '');
+      if (!lib) return null;
+      const text = extractModel(lib.text, v.name);
+      return text === null ? null : { text, from: lib.from };
+    }
+    return findModel(entity, v.file.kind) ?? (() => { const b = builtinModel(`${entity}.${v.file!.kind.toLowerCase()}`) ?? builtinModel(entity); return b ? { text: b.text, from: "Konium Designer's built-in models" } : null; })();
+  }, [entity, v.file?.kind, library, v.name]);
   const preview = useMemo(() => {
     const param = (n: string) => { const own = v.params.find(([k]) => k.toUpperCase() === n); const x = own?.[1]; return x !== undefined && x !== '' && x !== '*' ? x : partParam(n) ?? partParam(n.toLowerCase()); };
     const r = expandTemplate(v.netlist, {
@@ -72,11 +93,18 @@ export function SimModelDialog({ value, pins, partParam, findModel, onOk }: {
   const browse = () => {
     const want = v.subKind.toLowerCase();
     const fit = (type: string, card: string) => (v.file?.kind === 'CKT' ? card === 'subckt' : want === 'diode' ? type === 'D' : want === 'bjt' ? type === 'NPN' || type === 'PNP' : want === 'mosfet' ? type === 'NMOS' || type === 'PMOS' : want === 'jfet' ? type === 'NJF' || type === 'PJF' : card === 'model');
-    const list = Object.entries(BUILTIN_MODELS).flatMap(([file, text]) => defined(text).filter((d) => fit(d.type, d.card)).map((d) => ({ name: d.name, file })));
+    // (a VDMOS is a MOSFET's model)
+    const fitLib = (type: string, card: string) => fit(type === 'VDMOS' ? 'NMOS' : type, card);
+    // The chosen library's models; with none chosen, the built-in ones and then every library's of the project
+    const own = (name: string) => definedIn(files[name] ?? '').filter((d) => fitLib(d.type, d.card)).map((d) => ({ name: d.name, file: name, library: true, pins: d.pins.length }));
+    const list = library ? own(library)
+      : [...Object.entries(BUILTIN_MODELS).flatMap(([file, text]) => defined(text).filter((d) => fit(d.type, d.card)).map((d) => ({ name: d.name, file, library: false, pins: 0 }))), ...libraries.flatMap(own)];
     if (!list.length) return;
-    showDialog(ChooseListDialog, { title: 'Browse Models', header: "Konium Designer's built-in models", items: list.map((x) => `${x.name}  (${x.file})`), onOk: (i: number) => {
+    showDialog(ChooseListDialog, { title: 'Browse Models', header: library ? `Models in ${library}` : "Konium Designer's built-in models, and the models in the project's library files", items: list.map((x) => `${x.name}  (${x.file})`), onOk: (i: number) => {
       const m = list[i]!;
-      set({ name: m.name, file: { entity: m.name, kind: v.file?.kind ?? 'MDL' } });
+      // (a subcircuit out of a library: the template takes as many pins as the subcircuit has)
+      const tpl = m.library && v.file?.kind === 'CKT' && m.pins > 0 && m.pins !== modelPins ? { netlist: `@DESIGNATOR ${Array.from({ length: m.pins }, (_, k) => `%${k + 1}`).join(' ')} @MODEL` } : {};
+      set({ name: m.name, file: { entity: m.library ? m.file : m.name, kind: v.file?.kind ?? 'MDL' }, ...tpl });
     } });
   };
   const ok = () => { closeDialog(); onOk(v); return false; };
@@ -91,16 +119,26 @@ export function SimModelDialog({ value, pins, partParam, findModel, onOk }: {
           <div class="sm-kind">
             <label>Model Kind<select value={v.kind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value; pickSub(k, MODEL_KINDS[k]?.[0]?.name ?? ''); }}>{kinds.map((k) => <option key={k}>{k}</option>)}</select></label>
             <label class="sm-sub">Model Sub-Kind
-              <select size={9} aria-label="Model Sub-Kind" value={v.subKind} onChange={(e) => pickSub(v.kind, (e.target as HTMLSelectElement).value)}>
+              <select size={7} aria-label="Model Sub-Kind" value={v.subKind} onChange={(e) => pickSub(v.kind, (e.target as HTMLSelectElement).value)}>
                 {subs.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
                 {!subs.some((s) => s.name === v.subKind) && <option value={v.subKind}>{v.subKind || '(none)'}</option>}
               </select>
             </label>
             <label>Spice Prefix<input type="text" value={v.prefix} onInput={(e) => set({ prefix: (e.target as HTMLInputElement).value })} /></label>
-            <label>Model Name<span class="sm-row"><input type="text" value={v.name} onInput={(e) => { const n = (e.target as HTMLInputElement).value; set({ name: n, ...(v.file ? { file: { ...v.file, entity: n } } : {}) }); }} />
+            <label>Model Name<span class="sm-row"><input type="text" value={v.name} onInput={(e) => { const n = (e.target as HTMLInputElement).value; set({ name: n, ...(v.file && !library ? { file: { ...v.file, entity: n } } : {}) }); }} />
               <button class="btn" onClick={browse} disabled={!v.file}>Browse...</button></span></label>
+            {v.file && (
+              <label title="A file called after the model (the desktop software's convention), or a library file of the project that holds many models: the netlist takes the one named above out of it">Model File
+                <select aria-label="Model File" value={library} onChange={(e) => { const f = (e.target as HTMLSelectElement).value; set({ file: { ...v.file!, entity: f || v.name } }); }}>
+                  <option value="">A file called after the model (.{v.file.kind.toLowerCase()})</option>
+                  {[...new Set([...libraries, ...(library ? [library] : [])])].map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </label>
+            )}
             <label>Description<input type="text" value={v.description} onInput={(e) => set({ description: (e.target as HTMLInputElement).value })} /></label>
-            {v.file && <p class={found ? 'muted small' : 'warn small'}>{found ? `Found In: ${found.from}` : `${entity || '(no name)'}.${v.file.kind.toLowerCase()} isn't in the project or Konium Designer's built-in models: add the model file to the project.`}</p>}
+            {v.file && <p class={found ? 'muted small' : 'warn small'}>{found ? `Found In: ${found.from}`
+              : library ? (files[library] === undefined && !findModel(library, '') ? `${library} isn't in the project: add the library file to the project.` : `${library} has no ${v.file.kind === 'CKT' ? 'subcircuit' : 'model'} called ${v.name || '(no name)'}: Browse... lists what it holds.`)
+              : `${entity || '(no name)'}.${v.file.kind.toLowerCase()} isn't in the project or Konium Designer's built-in models: add the model file to the project.`}</p>}
           </div>
         )}
         {tab === 'params' && (

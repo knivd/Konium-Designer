@@ -8922,6 +8922,124 @@ RD vcc d 10k
     check(f"Differential Pair Rule Wizard: Differential Impedance, Widths From The Stack: each signal layer's width for 100 Ω at the gap goes into the rule as that layer's preferred width ({pw}, {kept})",
           len(pw) == 2 and re.search(r"[\d.]+", pw[1]) is not None and kept is not None and abs(float(re.sub(r"[a-z]+$", "", kept[0])) - float(re.sub(r"[a-z]+$", "", pw[1]))) < 0.01)
     c.close()
+
+    # 26.220 (R24): makers' simulation models as they come (a VDMOS model computed, POLY sources, a model out of a
+    # library file of many), and the rest of the corner tool (the board's shape, a track and an arc, every corner
+    # at once, the right-click entries, the shortcuts)
+    c, pg = site_page("26.220-models")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    VD_NET = """* A power MOSFET given as a VDMOS model, and a polynomial source
+VDD vdd 0 DC 24
+VG g 0 DC 6
+M1 d g 0 PWN
+RL vdd d 12
+E1 sq 0 POLY(1) (g,0) 0 0 0.5
+R1 sq 0 1k
+VB b 0 DC 0
+I1 0 bd DC -1
+M2 bd b 0 PWN
+.model PWN VDMOS (VTO=2.8 KP=18 RD=30m RS=12m RG=4 CGS=900p CGDMAX=600p CGDMIN=40p CJO=350p IS=40p N=1.1 RB=20m)
+.op
+.end
+"""
+    pg.evaluate("(t) => window.konium.openBatch([{ name: 'Power.nsx', bytes: new TextEncoder().encode(t) }])", VD_NET)
+    pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Power.nsx'", timeout=20000); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('sim.run')")
+    pg.wait_for_selector(".simview", timeout=20000); pg.wait_for_timeout(800)
+    pg.locator(".sv-tab", has_text="Operating Point").click(); pg.wait_for_timeout(300)
+    op220 = dict((l.split("\t")[0].lower(), l.split("\t")[1]) for l in pg.locator(".sv-table").inner_text().split("\n") if "\t" in l)
+    num220 = lambda t: float(re.sub(r"[^0-9.eE+-]", "", t.replace("m", "e-3").replace("u", "e-6").replace("V", "").replace("A", ""))) if t else float("nan")
+    vd, vsq, vbd = num220(op220.get("d", "")), num220(op220.get("sq", "")), num220(op220.get("bd", ""))
+    msgs220 = pg.evaluate("(window.konium.state.messages?.value ?? []).map((m) => m.message ?? m.text ?? '').join(' | ')") if pg.evaluate("!!window.konium.state.messages") else ""
+    check(f"Simulation (26.220): a VDMOS model is computed as one (the switch on: its drain at {op220.get('d')}, 2 A through 12 Ω; its body diode carrying 1 A the other way: {op220.get('bd')}), and a POLY source is worked as a polynomial (0.5 × 6² = {op220.get('sq')})",
+          0.05 < vd < 0.25 and abs(vsq - 18) < 0.01 and -1.0 < vbd < -0.6 and "POLY" not in msgs220 and "level" not in msgs220)
+    shot(pg, "220-vdmos-op.png")
+    # A maker's library opens as model text; a part's Sim Model dialog picks a model out of it
+    LIB220 = """* A library of several models, as makers publish them
+.model QFAST NPN (IS=2e-14 BF=180 VAF=70 CJE=6p CJC=3p
++ TF=0.3n)
+.model DFAST D (IS=2n N=1.8 RS=0.5 CJO=3p)
+.subckt BUF in out
+E1 out 0 in 0 1
+.ends
+"""
+    pg.evaluate("(t) => window.konium.openBatch([{ name: 'maker.lib', bytes: new TextEncoder().encode(t) }])", LIB220)
+    pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'maker.lib'", timeout=20000); pg.wait_for_timeout(400)
+    check("A maker's .lib opens as model text", pg.evaluate("window.konium.state.active.value.doc.kind") == "SimText")
+    pg.evaluate("window.konium.run('file.openSimDemo')"); pg.wait_for_timeout(2200)
+    qi = pg.evaluate(f"(() => {{ const d = {ED}.doc; return d.objects.find(o => o.kind === 'text' && o.role === 'designator' && o.text === 'Q1').owner; }})()")
+    pg.evaluate(f"window.konium.editObject({ED}, 'o{qi}')"); pg.wait_for_timeout(400)
+    pg.locator(".cp-mrow", has_text="Simulation").first.dblclick(); pg.wait_for_timeout(400)
+    sm = pg.locator(".simmodel")
+    files220 = sm.locator("select[aria-label='Model File'] option").all_inner_texts()
+    sm.locator("select[aria-label='Model File']").select_option("maker.lib"); pg.wait_for_timeout(300)
+    missing = sm.inner_text()
+    sm.locator(".btn", has_text="Browse").click(); pg.wait_for_timeout(300)
+    rows220 = pg.locator(".dlg").last.locator(".grid-body .grid-row").all_inner_texts()
+    pg.locator(".dlg").last.locator(".grid-body .grid-row", has_text="QFAST").dblclick(); pg.wait_for_timeout(300)
+    sm.locator(".sm-tab", has_text="Model File").click(); pg.wait_for_timeout(200)
+    found220 = sm.inner_text()
+    check(f"Sim Model: Model File offers the project's library files ({files220}); with maker.lib chosen the dialog says the model is not in it, Browse lists what fits the kind ({rows220}), and the one picked is found there and shown alone",
+          any("called after the model" in t for t in files220) and "maker.lib" in files220 and "Power.nsx" not in files220 and "maker.lib has no model called 2N3904" in missing
+          and len(rows220) == 1 and "QFAST" in rows220[0] and "Found In: maker.lib" in found220 and ".model QFAST NPN" in found220 and "+ TF=0.3n)" in found220 and "DFAST" not in found220.split("Found In")[1])
+    shot(pg, "220-sim-model-library.png")
+    sm.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(200)
+    pg.locator(".dlg").last.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(400)
+    pg.evaluate("window.konium.run('sim.mixedSim')"); pg.wait_for_selector(".analyses-setup"); pg.wait_for_timeout(300)
+    pg.locator(".analyses-setup .dlg-foot .btn", has_text="OK").click()
+    pg.wait_for_selector(".simview", timeout=30000); pg.wait_for_timeout(1200)
+    nsx = pg.evaluate("(() => { const d = window.konium.state.docs.value.find((x) => /\\.nsx$/i.test(x.name) && x.name !== 'Power.nsx'); return d ? d.doc.text : ''; })()")
+    check("…and the project's netlist carries that model alone out of the library, and runs",
+          re.search(r"^Q1 \S+ \S+ \S+ QFAST", nsx, re.M) is not None and ".model QFAST NPN" in nsx and "DFAST" not in nsx and "BUF" not in nsx and pg.locator(".simview").count() == 1)
+    c.close()
+
+    c, pg = site_page("26.220-corners")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false, pcbCornerStyle: 'fillet', pcbCornerRadius: 393701, pcbCornerFirst: 393701, pcbCornerSecond: 393701 })")
+    pg.evaluate("() => { const f = window.konium.demoFiles().find(x => x.name === 'Demo.PcbDoc'); window.konium.openBatch([{ name: 'Corners.PcbDoc', bytes: f.bytes }]); }"); pg.wait_for_timeout(1500)
+    shape0 = pg.evaluate(f"{ED}.doc.board.vertices.map((v) => [v.p.x, v.p.y, !!v.arc])")
+    # Right-click on a corner of the board's shape: the two entries, first in the menu, and only there
+    sx, sy = pg.evaluate(TO_SCREEN, shape0[0][:2])
+    pg.mouse.move(sx, sy); pg.mouse.click(sx, sy, button="right"); pg.wait_for_timeout(300)
+    menu220 = [t.strip().split("\n")[0] for t in pg.locator(".menu-popup .menu-item").all_inner_texts()[:3]]
+    pg.locator(".menu-popup .menu-item", has_text="Fillet This Corner").first.click(); pg.wait_for_timeout(300)
+    one = pg.evaluate(f"{ED}.doc.board.vertices.filter((v) => v.arc).length")
+    cx, cy = pg.evaluate(TO_SCREEN, [(shape0[0][0] + shape0[2][0]) / 2, (shape0[0][1] + shape0[2][1]) / 2])
+    pg.mouse.move(cx, cy); pg.mouse.click(cx, cy, button="right"); pg.wait_for_timeout(300)
+    away = pg.locator(".menu-popup").first.inner_text() if pg.locator(".menu-popup").count() else ""
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    check(f"Right-click on a corner of the board's shape: Fillet This Corner and Chamfer This Corner lead the menu ({menu220[:2]}), the first rounds the corner ({one} arc edge), and away from a corner the menu has neither",
+          menu220[:2] == ["Fillet This Corner", "Chamfer This Corner"] and one == 1 and "This Corner" not in away and len(away) > 20)
+    # Alt+Shift+F starts Fillet Corners; Shift+click on a corner of the shape rounds every corner of it
+    pg.keyboard.press("Escape"); pg.mouse.move(cx, cy); pg.keyboard.press("Alt+Shift+F"); pg.wait_for_timeout(300)
+    tool220 = pg.evaluate(f"{ED}.tool.id")
+    sx2, sy2 = pg.evaluate(TO_SCREEN, shape0[2][:2])
+    pg.mouse.move(sx2, sy2); pg.wait_for_timeout(150)
+    hint220 = pg.evaluate(f"{ED}.tool.hint()")
+    pg.keyboard.down("Shift"); pg.mouse.click(sx2, sy2); pg.keyboard.up("Shift"); pg.wait_for_timeout(400)
+    allc = pg.evaluate(f"{ED}.doc.board.vertices.filter((v) => v.arc).length")
+    said220 = pg.evaluate(f"{ED}.tool.hint()")
+    shot(pg, "220-board-shape-rounded.png")
+    pg.keyboard.press("Alt+Shift+C"); pg.wait_for_timeout(200)
+    style220 = pg.evaluate("window.konium.prefs.get().pcbCornerStyle")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    check(f"Alt+Shift+F starts Fillet Corners ({tool220}), Shift+click rounds every corner of the board's shape ({allc} of {len(shape0)}; the status line: {said220[:70]}), Alt+Shift+C turns the tool to chamfers ({style220})",
+          tool220 == "corner" and "Shift+click for every corner of the board's shape" in hint220 and allc == len(shape0) and "rounded" in said220 and style220 == "chamfer")
+    pg.evaluate("window.konium.prefs.set({ pcbCornerStyle: 'fillet' })")
+    # Edit › Fillet Selected Corners: the pour selected, all its corners in one step of undo
+    n0 = pg.evaluate(f"{ED}.doc.polygons[0].vertices.length")
+    pg.evaluate(f"(() => {{ const e = {ED}; e.selection = new Set(['poly:0']); e.invalidate(); }})()")
+    pg.evaluate("window.konium.run('edit.filletSelectedCorners')"); pg.wait_for_timeout(600)
+    arcs220 = pg.evaluate(f"{ED}.doc.polygons[0].vertices.filter((v) => v.arc).length")
+    toast220 = " ".join(pg.locator(".toast").all_inner_texts())
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(400)
+    back220 = pg.evaluate(f"{ED}.doc.polygons[0].vertices.filter((v) => v.arc).length")
+    check(f"Edit › Fillet Selected Corners rounds every corner of the selected pour ({arcs220} of {n0}: {toast220[:50]}), and one undo takes them all back ({back220})",
+          arcs220 == n0 and "rounded" in toast220 and back220 == 0)
+    errs220 = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Clearance', 'ShortCircuit'])).violations.length")
+    check(f"…and the board with its shape rounded checks as before ({errs220} clearance or short-circuit violations)", errs220 == 0)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))
