@@ -167,7 +167,7 @@ export const PCB: Chapter = {
           'The stack style (Layer Pairs, Internal Layer Pairs, Build-up) decides which dielectrics are cores and which are prepregs.',
           '**Save...** and **Load...** keep a stack in a file of its own, to use on another board.',
           '**3D** draws the pictures as slabs. Total Thickness is shown bottom left.',
-          '**Drill Pairs...** opens the Drill-Pair Manager. **Impedance Calculation...** opens the Impedance Formula Editor, which works out each signal layer\'s impedance for a track width, and the width for an impedance.',
+          '**Drill Pairs...** opens the Drill-Pair Manager. **Impedance Calculation...** opens the Impedance Formula Editor, which works out each signal layer\'s impedance for a track width, and the width for an impedance, by its formulas. Under **By The Field Solver**, **Solve** works the same out from each layer\'s own cross-section, with a pair as well: a pair\'s differential impedance at a gap, the width that gives a differential impedance, and the layer\'s delay.',
           '**Advanced >>** shows the layer stacks of a rigid-flex board.',
         ] },
         { note: 'A board can have up to 30 mid-layers and 16 internal planes.' },
@@ -301,7 +301,7 @@ export const PCB: Chapter = {
         { table: [
           ['Clearance', 'Minimum Clearance between copper; Connective Checking (Different Nets Only, Same Net Only, Any Net).'],
           ['Short-Circuit, Un-Routed Net', 'Whether nets may touch; whether nets are fully routed.'],
-          ['Width', 'Min, Preferred and Max Width. Routing uses them (see [widths](#pcb-routing-options)).'],
+          ['Width', 'Min, Preferred and Max Width. Routing uses them (see [widths](#pcb-routing-options)). **For An Impedance** with **Widths From The Stack** works out, for each signal layer of the layer stack, the width that gives the impedance you type, and keeps it as that layer\'s own preferred width (its limits widened to hold it); routing then takes the layer\'s own width, so the width changes with the layer. **Clear Layer Widths** takes them out again.'],
           ['Routing Via Style', 'Via diameter and hole size, minimum, preferred and maximum.'],
           ['Solder Mask Expansion, Paste Mask Expansion', 'How far mask openings grow round pads.'],
           ['Power Plane Clearance, Polygon Connect Style', 'Plane clearance; how pours join pads (Relief Connect, Direct Connect or No Connect, Conductor Width, Air-Gap Width). The Polygon Connect Style has two scopes, one for the pad or via and one for the pour, in either order: `InPolygonClass(\'Solid\')` and `All` joins directly every pad that the pours of that class meet, and `IsVia` and `All` does it for vias only.'],
@@ -309,7 +309,8 @@ export const PCB: Chapter = {
           ['Minimum Solder Mask Sliver, Silk To Solder Mask Clearance, Silk To Silk Clearance, Board Outline Clearance', 'Manufacturing limits.'],
           ['Height, Creepage Distance, Return Path, Max Via Stub Length (Back Drilling)', 'Component height, creepage, return paths and via stubs.'],
           ['Fabrication / Assembly Testpoint Style', 'Testpoint sizes and grid.'],
-          ['Differential Pairs Routing, Length, Matched Lengths', 'Used by [differential pair routing and length tuning](#pcb-diff-pairs).'],
+          ['Differential Pairs Routing', 'Used by [differential pair routing](#pcb-diff-pairs).'],
+          ['Length, Matched Lengths', 'A net\'s least and greatest length; how far the nets of a group may differ (Tolerance, with the group against its longest net, the two nets of a pair, and pair against pair). **Measured By** sets Length Units or Delay Units: by delay the limits are picoseconds (see [signal delay](#pcb-delay)). Used by [length tuning](#pcb-diff-pairs).'],
           ['Room Definition', 'Rooms (see [rooms](#pcb-arranging)).'],
         ], head: ['Rule type', 'Constraints'] },
         { note: 'Rule types Konium Designer does not use yet are kept and saved with the board, and their editor page says so. The Design Rule Checker shows dimmed every rule type it does not check.' },
@@ -455,7 +456,8 @@ export const PCB: Chapter = {
         ] },
         { p: 'Tab while routing a pair opens Interactive Differential Pair Routing: Width From Rule or your own Width, Gap From Rule or your own Gap, and the routing conflict mode.' },
         { p: '**Route › Interactive Multi-Routing** routes several nets together as a bus. Select the pads or track ends to route (two or more) first. Each net takes its Width rule and the spacing comes from the Clearance rule; Tab sets Width and Bus Spacing. In the two pushing modes all the tracks push what is in their way at once.' },
-        { p: '**Route › Interactive Length Tuning** adds accordions to a track until its net reaches a target length:' },
+        { p: 'In the Differential Pair Rule Wizard, **Widths From The Stack** works out for each signal layer the width that gives the Differential Impedance you type at the Preferred Gap, by the field solver on the layer stack. The rule then keeps a preferred width for each layer, and the pair changes width when it changes layer.' },
+        { p: '**Route › Interactive Length Tuning** adds accordions to a track until its net reaches a target, a length or a time:' },
         { steps: [
           'Choose the command and click a track of the net.',
           'Move along the track. Accordions grow on the side the cursor is, until the net reaches its target.',
@@ -469,10 +471,27 @@ export const PCB: Chapter = {
           [', / .', 'Smaller / larger amplitude'],
         ] },
         { table: [
-          ['Target Length', 'Manual (the Target Length you type), From Net (as long as another net), or From Rules (the longest net of its Matched Lengths rule, capped by its Length rule).'],
-          ['Accordion Pattern', 'Style (Mitered Lines, Mitered Arcs, Rounded), Miter, Max Amplitude, Space, Amplitude Increment, Space Increment.'],
+          ['Target', '**Measured By**: Length, or Time (delay). Manual (the Target Length you type, or the Target Delay in picoseconds), From Net (as long, or as slow, as another net), or From Rules (the longest net of its Matched Lengths rule, capped by its Length rule: in the rule\'s own units, so a rule in Delay Units gives a time).'],
+          ['Accordion Pattern', 'Style (Mitered Lines, Mitered Arcs, Rounded), Miter, Max Amplitude, Space, Amplitude Increment, Space Increment. With **Apply to all layers** unticked the pattern is kept for the layer being tuned alone, and the 1 to 4, comma and full stop keys change that layer\'s pattern.'],
         ], head: ['Group', 'Settings'] },
-        { p: '**Route › Interactive Diff Pair Length Tuning** tunes a pair together, keeping its gap through the bumps. **Tools › Equalise Net Lengths** tunes every net of each Matched Lengths rule up to the longest one and shows a report. **Tools › Convert › Explode Length Tuning To Free Primitives** turns accordions into plain tracks.' },
+        { p: '**Route › Interactive Diff Pair Length Tuning** tunes a pair together, keeping its gap through the bumps. **Tools › Equalise Net Lengths** tunes every net of each Matched Lengths rule up to the longest one, then every net that is under its Length rule\'s minimum up to that minimum, and shows a report. A rule in Delay Units is worked in picoseconds: each net is tuned to the time, by the delay of the layers it runs on, so nets on different layers end at one time and not at one length. **Tools › Convert › Explode Length Tuning To Free Primitives** turns accordions into plain tracks.' },
+      ],
+    },
+    {
+      id: 'pcb-delay',
+      title: 'Signal delay',
+      blocks: [
+        { p: 'A signal does not travel at one speed everywhere on a board: on an outer layer part of its field is in the air and it is quicker, between two planes it runs wholly in the board material and is slower, and a wide track is a little slower than a narrow one. Two nets of one length on two layers therefore do not arrive together. Where that matters, set the Length and Matched Lengths rules to Delay Units and tune to a time.' },
+        { table: [
+          ['Along a track', 'The layer\'s cross-section is taken from the Layer Stack Manager: the copper\'s thickness, the dielectrics to the copper layers either side with their constants, and the solder mask on an outer layer. The field solver works out the effective dielectric constant for the track\'s own width; the delay is that of light, slowed by its root. Each layer and width is solved once.'],
+          ['Through a via', 'The via is timed through the dielectrics it passes, from the layer where the net\'s tracks come to it to the layer where they leave. The rest of its barrel and its pads add nothing; a via that the net leaves on one layer only (a test point) adds nothing. A through-hole pad that tracks leave on two layers counts as a via.'],
+          ['A pair', 'The two tracks of a differential pair are timed as single tracks. Where they run coupled, the pair\'s own wave is a few percent quicker; both tracks see the same, so a match within the pair holds.'],
+        ], head: ['What', 'How it is timed'] },
+        { list: [
+          'The PCB panel set to Nets shows each net\'s **Delay (ps)** beside its routed length, and **Reports › Netlist Status** lists both.',
+          'The design rule check reports a Length or Matched Lengths rule in Delay Units in picoseconds (Signal Delay).',
+          'The layer stack has to be right for the times to be right: the dielectric constants and heights of the board you will have made, not the defaults.',
+        ] },
       ],
     },
     {
@@ -861,7 +880,7 @@ export const PCB: Chapter = {
         { p: 'Picking an item shows its objects on the board as the options under the list say: Normal, Mask or Dim for the rest of the board, Select, Zoom, and Clear Existing. **Clear** takes it all back.' },
         { img: 'pcb-panel', alt: 'The PCB panel set to Nets for the demo board: the Net Classes list with <All Nets> and Power, the Nets list with +3V3, GND and VIN and their Node Count and Routed length, GND picked, and below it the list of the primitives of GND with their type, name and layer.', caption: 'The PCB panel, Nets' },
         { table: [
-          ['Nets', 'Net classes; the nets in them with Node Count and Routed length; the primitives of the nets you pick. Double-click a net for the Netlist Manager. Right-click a net: Edit Nets..., Create NetClass from Selected Nets, Add Selected Nets to NetClass, Remove Selected Nets from NetClass, Classes..., Change Net Colour and Display Override (Selected On, Selected Off, All On, All Off).'],
+          ['Nets', 'Net classes; the nets in them with Node Count, Routed length and Delay (see [signal delay](#pcb-delay)); the primitives of the nets you pick. Double-click a net for the Netlist Manager. Right-click a net: Edit Nets..., Create NetClass from Selected Nets, Add Selected Nets to NetClass, Remove Selected Nets from NetClass, Classes..., Change Net Colour and Display Override (Selected On, Selected Off, All On, All Off).'],
           ['Components', 'Component classes; the components with Footprint, Rotation and Layer; their primitives. Double-click a component for its dialog.'],
           ['Polygons', 'Each pour with Type, Net, Layer and Area. Double-click one for the Polygon Pour dialog.'],
           ['Hole Size Editor', 'The holes grouped by size, with Count, Hole Type, Plated and Object (pad or via). Double-click a size and type a new one to change every hole of that size.'],

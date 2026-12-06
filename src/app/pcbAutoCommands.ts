@@ -420,8 +420,8 @@ export function pcbAutoCommands(): Command[] {
       let t: ReturnType<typeof equaliseNetLengths> | null = null;
       e.undo.transact('Tune Selected', (tx) => { t = equaliseNetLengths(e.doc, (c) => tx.add(c), undefined, nets); });
       const r = t as ReturnType<typeof equaliseNetLengths> | null;
-      if (!r?.nets.length) notify('Tune Selected: none of the selected nets is in a Matched Lengths rule with another', 'error');
-      else notify(`Tune Selected: ${plural(r.nets.length, 'net')} tuned to their Matched Lengths rules`);
+      if (!r?.nets.length) notify('Tune Selected: none of the selected nets is in a Matched Lengths rule with another, or under its Length rule\'s minimum', 'error');
+      else notify(`Tune Selected: ${plural(r.nets.length, 'net')} tuned to their Matched Lengths and Length rules${r.short ? `, ${r.short} still short` : ''}`);
       e.invalidate(); tick.value++;
     }) },
     /* Design › Fab-House Profile */

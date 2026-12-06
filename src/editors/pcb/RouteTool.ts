@@ -9,7 +9,7 @@ import { encodeArc } from '../../formats/altium/pcbdoc';
 import type { TrackFields } from '../../formats/altium/pcbdoc';
 import { L, isSignal, layerColour, type LayerId } from '../../model/layers';
 import { NO_NET, netName, type PcbPrim, type PcbTrack, type PcbVia } from '../../model/pcb';
-import { checkCopper, connections, copperIslands, ruleFor, type DrcViolation } from '../../model/drc';
+import { checkCopper, connections, copperIslands, ruleFor, widthOnLayer, type DrcViolation } from '../../model/drc';
 import { ruleLength } from '../../formats/altium/rules';
 import { hexToRgb, settings, updateSettings, type Settings } from '../../core/settings';
 import { PCB_CORNER_MODES, arcKey, arcRadius, arcSegments, baseMode, cornerLabel, cornerPath, isArcMode, type CornerMode } from '../corner';
@@ -119,8 +119,9 @@ export class RouteTool implements Tool {
     if (this.widthMode === 'user') { this.ed.trackWidth = this.ed.layerWidths.get(this.ed.currentLayer) ?? Math.round(settings.pcbTrackWidth * 10_000); return; }
     const r = ruleFor(this.ed.doc, 'Width', asTrack({ layer: this.ed.currentLayer, a: this.head ?? { x: 0, y: 0 }, b: this.head ?? { x: 0, y: 0 }, width: 0, net: this.net }));
     if (!r) return;
-    const key = this.widthMode === 'min' ? 'MINLIMIT' : this.widthMode === 'max' ? 'MAXLIMIT' : 'PREFEREDWIDTH';
-    this.ed.trackWidth = ruleLength(r, key, '10mil');
+    // (the layer's own width where the rule keeps one: a width worked out for an impedance differs from layer to layer)
+    const w = widthOnLayer(r, this.ed.currentLayer);
+    this.ed.trackWidth = this.widthMode === 'min' ? w.min : this.widthMode === 'max' ? w.max : w.pref;
   }
   private viaFromRule(at: Vec2): ViaFields {
     const r = ruleFor(this.ed.doc, 'RoutingVias', asVia({ at, diameter: 0, hole: 0, net: this.net }));
@@ -147,7 +148,7 @@ export class RouteTool implements Tool {
   widthRule(): { name: string; min: number; pref: number; max: number } | null {
     const at = this.head ?? this.ed.cursor;
     const r = ruleFor(this.ed.doc, 'Width', asTrack({ layer: this.ed.currentLayer, a: at, b: at, width: 0, net: this.net }));
-    return r ? { name: r.bag.get('NAME') ?? 'Width', min: ruleLength(r, 'MINLIMIT', '10mil'), pref: ruleLength(r, 'PREFEREDWIDTH', '10mil'), max: ruleLength(r, 'MAXLIMIT', '10mil') } : null;
+    return r ? { name: r.bag.get('NAME') ?? 'Width', ...widthOnLayer(r, this.ed.currentLayer) } : null;
   }
   /** The Routing Via Style rule that applies (its name and limits). */
   viaRule(): { name: string; minHole: number; maxHole: number; minDia: number; maxDia: number } | null {

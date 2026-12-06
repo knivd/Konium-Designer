@@ -11,6 +11,7 @@ import { NO_NET, type PcbDocument, type PcbPrim, type PcbTrack } from './pcb';
 import { ruleFor } from './drc';
 import { ruleEnabled, ruleKind, ruleLength, type PcbRule } from '../formats/altium/rules';
 import { offsetPolyline } from './busRoute';
+import { netTimings } from '../analysis/delay';
 
 export type TuneStyle = 'mitered' | 'arcs' | 'rounded';
 export interface TunePattern { style: TuneStyle; amplitude: number; space: number; miter: number }
@@ -53,21 +54,35 @@ export function matchedNets(doc: PcbDocument, rule: PcbRule): number[] {
   return doc.nets.map((_, i) => i).filter((i) => ruleFor(doc, 'MatchedLengths', probe(i)) === rule);
 }
 
-/** The target length From Rules: the longest net matched with this one, capped by its Length rule. */
-export function ruleTarget(doc: PcbDocument, net: number): { target: number; why: string } | null {
-  let target = Infinity, why = '';
+/** A target to tune to: a length (board units), or with `ps` a delay in picoseconds. */
+export interface TuneTarget { target: number; why: string; ps?: boolean }
+
+/**
+ * The target From Rules: the longest net matched with this one, capped by its Length rule's
+ * maximum. In the units of the Matched Lengths rule: a rule in delay units gives the greatest
+ * delay among its nets, in picoseconds. A Length rule caps it when it is in the same units (or,
+ * with no Matched Lengths rule, gives its own maximum).
+ */
+export function ruleTarget(doc: PcbDocument, net: number): TuneTarget | null {
+  let target = Infinity, why = '', ps: boolean | undefined;
   const m = ruleFor(doc, 'MatchedLengths', probe(net));
   if (m) {
     const nets = matchedNets(doc, m);
-    const longest = Math.max(0, ...nets.map((n) => netLength(doc, n)));
+    ps = m.bag.bool('USEDELAYUNITS');
+    const timings = ps ? netTimings(doc, new Set(nets)) : null;
+    const longest = Math.max(0, ...nets.map((n) => (timings ? timings.get(n)?.delay ?? 0 : netLength(doc, n))));
     if (longest > 0) { target = longest; why = m.bag.get('NAME') ?? 'MatchedLengths'; }
   }
   const l = ruleFor(doc, 'Length', probe(net));
   if (l) {
-    const max = ruleLength(l, 'MAXLIMIT', '100000mil');
-    if (max < target) { target = max; why = l.bag.get('NAME') ?? 'Length'; }
+    const lps = l.bag.bool('USEDELAYUNITS');
+    if (ps === undefined || !Number.isFinite(target)) ps = lps;
+    if (lps === ps) {
+      const max = lps ? Number(l.bag.get('MAXDELAY') ?? '') || Infinity : ruleLength(l, 'MAXLIMIT', '100000mil');
+      if (max < target) { target = max; why = l.bag.get('NAME') ?? 'Length'; }
+    }
   }
-  return Number.isFinite(target) ? { target, why } : null;
+  return Number.isFinite(target) ? { target, why, ...(ps ? { ps: true } : {}) } : null;
 }
 
 /** Matched Lengths rules that are on. */

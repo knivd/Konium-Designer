@@ -491,6 +491,11 @@ export interface Settings {
   pcbTuneTarget: 'manual' | 'net' | 'rules';
   pcbTuneManual: number;
   pcbTuneFromNet: string;
+  /** The target as a time: Manual in picoseconds (pcbTuneManualPs), From Net by that net's delay. From Rules follows the rule's own units. */
+  pcbTuneUnits: 'length' | 'delay';
+  pcbTuneManualPs: number;
+  /** Accordion patterns kept for single layers (by layer id; Max Amplitude and Space in mil): a layer with none takes the common one above. */
+  pcbTuneLayers: Record<string, { style: 'mitered' | 'arcs' | 'rounded'; amplitude: number; space: number; miter: number }>;
   /** Tools › Teardrops: the style, the options and each scope's sizes, as last used. */
   pcbTeardrops: TeardropSettings;
   /** Tools › Cross Select Mode: components selected in a schematic hang from the cursor in the PCB to be put down. */
@@ -767,6 +772,9 @@ export const DEFAULTS: Settings = {
   pcbTuneTarget: 'rules',
   pcbTuneManual: 1000,
   pcbTuneFromNet: '',
+  pcbTuneUnits: 'length',
+  pcbTuneManualPs: 500,
+  pcbTuneLayers: {},
   pcbTeardrops: structuredClone(TEARDROP_DEFAULTS),
   pcbCrossSelectReposition: false,
   pcbCornerStyle: 'fillet',

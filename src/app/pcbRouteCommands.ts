@@ -39,6 +39,7 @@ import {
 } from '../model/pcbEdit';
 import { chamferedPaths, cleanNets, gloss, replaceTracks, retrace, strayCopper } from '../model/trackOps';
 import { equaliseNetLengths } from '../model/tuneEdit';
+import { delayText } from '../analysis/delay';
 import { findTeardrops } from '../model/teardrops';
 import { planTeardropRegions, teardropRegions, teardropsAt, type TeardropKind } from '../model/teardropRegions';
 import { planShielding, planStitching, shieldGroup, stitchGroup } from '../model/viaStitch';
@@ -260,12 +261,12 @@ export function pcbRouteCommands(): Command[] {
       let report: ReturnType<typeof equaliseNetLengths> | null = null;
       e.undo.transact('Equalise net lengths', (tx) => { report = equaliseNetLengths(e.doc, (c) => tx.add(c)); });
       const r = report as ReturnType<typeof equaliseNetLengths> | null;
-      if (!r || !r.nets.length) { notify('No Matched Lengths rule has nets to lengthen'); return; }
-      const u = e.units(), f = (c: number) => formatCoord(c, u);
+      if (!r || !r.nets.length) { notify('No Matched Lengths rule has nets to lengthen, and no net is under its Length rule\'s minimum'); return; }
+      const u = e.units(), f = (c: number, ps?: boolean) => (ps ? delayText(c) : formatCoord(c, u));
       const od = docs.value.find((d) => d.editor === e);
       const project = od?.projectId ? projects.value.find((p) => p.id === od.projectId) ?? null : null;
       const text = [`Equalise Net Lengths: ${plural(r.nets.length, 'net')} lengthened${r.short ? `, ${r.short} still short of the target` : ''}`, '',
-        ...r.nets.map((n) => `${n.name.padEnd(24)} ${f(n.before).padStart(14)} -> ${f(n.after).padStart(14)}   target ${f(n.target)}`)].join('\r\n');
+        ...r.nets.map((n) => `${n.name.padEnd(24)} ${f(n.before, n.ps).padStart(14)} -> ${f(n.after, n.ps).padStart(14)}   target ${f(n.target, n.ps)}`)].join('\r\n');
       showDialog(ReportDialog, { title: 'Equalise Net Lengths', name: 'Equalise Net Lengths.txt', text, project });
     }) },
     { id: 'ad:PCB:Gloss', label: 'Gloss Selected', scopes: BOTH, enabled: hasTracks, run: on((e) => {

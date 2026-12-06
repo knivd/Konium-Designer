@@ -5,6 +5,7 @@
  * each signal layer's impedance for a width and width for an impedance. OK keeps the formulas in
  * the board (one undo step).
  */
+import { layerFigures, signalRows, type LayerFigures } from '../../analysis/stackImpedance';
 import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
@@ -27,6 +28,29 @@ export function ImpedanceDialog({ ed, rows, metric }: { ed: PcbEditor; rows: Sta
   const w = parseLength(/^\s*[\d.]+\s*$/.test(width) ? `${width.trim()}${unit}` : width);
   const z = Number(ohms);
   const keys = tab === 'microstrip' ? (['microstripZ', 'microstripW'] as const) : (['striplineZ', 'striplineW'] as const);
+  // By the field solver (analysis/stackImpedance.ts): a pair as well as a single track, and the delay
+  const [gap, setGap] = useState(metric ? '0.2' : '8');
+  const [ohmsPair, setOhmsPair] = useState('100');
+  const [solved, setSolved] = useState<{ of: string; rows: LayerFigures[] } | null>(null);
+  const [busy, setBusy] = useState('');
+  const g = parseLength(/^\s*[\d.]+\s*$/.test(gap) ? `${gap.trim()}${unit}` : gap), zp = Number(ohmsPair);
+  const asked = `${width} ${unit}, ${gap} ${unit}, ${ohms} Ω, ${ohmsPair} Ω`;
+  const solve = async () => {
+    if (busy) return;
+    if (!(w && w > 0)) { notify('Give the track width.', 'error'); return; }
+    const out: LayerFigures[] = [], kept = new Map<string, Omit<LayerFigures, 'layer' | 'name'>>();
+    try {
+      for (const row of signalRows(rows)) {
+        setBusy(`Solving ${row.name}…`);
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const fig = layerFigures(rows, row, { width: w, gap: g && g > 0 ? g : undefined, ohms: z > 0 ? z : undefined, ohmsPair: zp > 0 ? zp : undefined }, kept);
+        if (fig) out.push(fig);
+        setSolved({ of: asked, rows: [...out] });
+      }
+    } catch (e) { notify(`Field Solver: ${e instanceof Error ? e.message : String(e)}`, 'error'); } finally { setBusy(''); }
+  };
+  /** A delay for the unit in use: picoseconds a millimetre, or an inch. */
+  const delay = (psPerUnit: number) => (metric ? `${(psPerUnit * mm(1)).toFixed(2)} ps/mm` : `${(psPerUnit * mil(1000)).toFixed(1)} ps/in`);
 
   const ok = () => {
     const bad = (Object.keys(f) as (keyof ImpedanceFormulas)[]).map((k) => [k, checkFormula(f[k])] as const).find(([, e]) => e);
@@ -105,6 +129,30 @@ export function ImpedanceDialog({ ed, rows, metric }: { ed: PcbEditor; rows: Sta
           </tbody>
         </table>
         <p class="small muted">As this dialog's formulas give them, for the stack as it stands in the Layer Stack Manager [est: lengths in metres in the formulas].</p>
+      </fieldset>
+      <fieldset class="imp-check">
+        <legend>By The Field Solver</legend>
+        <div class="imp-inputs">
+          <label>Pair gap ({unit})<input type="text" value={gap} aria-label="Pair gap" onInput={(e) => setGap((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} /></label>
+          <label>Differential impedance (Ω)<input type="text" value={ohmsPair} aria-label="Differential impedance" onInput={(e) => setOhmsPair((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} /></label>
+          <button class="btn" disabled={!!busy} onClick={() => void solve()} title="Solve every signal layer's cross-section for the width, the gap and the impedances above">Solve</button>
+          <span class="small muted" role="status">{busy || (solved && solved.of !== asked ? 'The numbers above have changed: Solve again.' : '')}</span>
+        </div>
+        <table class="wheel-table imp-table imp-solved">
+          <thead><tr><th>Layer</th><th>Line</th><th>Impedance at {width} {unit} (Ω)</th><th>Width for {Number.isFinite(z) ? z : '?'} Ω ({unit})</th><th>Pair at {width} {unit}, gap {gap} {unit} (Ω)</th><th>Pair width for {Number.isFinite(zp) ? zp : '?'} Ω ({unit})</th><th>Delay</th></tr></thead>
+          <tbody>
+            {(solved?.rows ?? []).map((r) => (
+              <tr key={r.layer}>
+                <td>{r.name}</td><td>{r.kind === 'stripline' ? 'Stripline' : 'Microstrip'}</td>
+                <td>{r.z0.toFixed(1)}</td><td>{r.widthFor === undefined ? '—' : num(r.widthFor)}</td>
+                <td>{r.zdiff === undefined ? '—' : r.zdiff.toFixed(1)}</td><td>{r.widthForPair === undefined ? '—' : num(r.widthForPair)}</td>
+                <td>{delay(r.delay)}</td>
+              </tr>
+            ))}
+            {!solved && <tr><td colSpan={7} class="muted">Solve works out each signal layer's own cross-section: a single track, and a pair of two such tracks at the gap.</td></tr>}
+          </tbody>
+        </table>
+        <p class="small muted">The cross-section is the stack's: the copper's thickness, the dielectrics to the copper layers either side (each taken as a plane) and the solder mask on an outer layer. The Differential Pair Rule Wizard and the Width rule take widths from the same solver.</p>
       </fieldset>
     </Dialog>
   );

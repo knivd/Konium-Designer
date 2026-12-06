@@ -1,3 +1,4 @@
+import { netDelays } from '../analysis/delay';
 import RBush from 'rbush';
 import {
   HELD, T, and3, boardArea, boardIndex, boardLength, contact, drcRules, pairRule, copperIslands, representatives, describe, distance, edges, memo, padGeom, rectPoly, scoped, unaryRule, widthLimits,
@@ -466,7 +467,7 @@ function lengths(c: Ctx): void {
     push(c, { kind: 'Length', rule: ruleName(r.rule), prims: idx.slice(0, 1), at: firstAt(doc, idx),
       message: `Length Constraint (Min=${boardLength(doc, min)}) (Max=${boardLength(doc, max)}): Net ${doc.nets[net]?.name ?? net} Signal Length = ${boardLength(doc, v)}` });
   }
-  if (delay) c.notes.push(`Length rules in delay units measured with delays from the layer stack's dielectrics (${delay} net${delay === 1 ? '' : 's'}) [est: a field solver may give slightly different figures]`);
+  if (delay) c.notes.push(`Length rules in delay units: ${delay} net${delay === 1 ? '' : 's'} timed from the layer stack, each track by the field solver's figure for its layer and width, each via through the dielectrics it passes`);
 }
 
 function firstAt(doc: PcbDocument, idx: number[]): Vec2 {
@@ -1633,50 +1634,6 @@ function parallelSegments(c: Ctx): void {
     push(c, { kind: 'ParallelSegment', rule: ruleName(e.r.rule), prims: e.prims, at,
       message: `Parallel Segment Constraint (Gap=${boardLength(doc, len(e.r.rule, 'GAP', '10mil'))}) (Limit=${boardLength(doc, limit)}): Between Net ${doc.nets[e.a]?.name} And Net ${doc.nets[e.b]?.name} Parallel Length = ${boardLength(doc, e.len)}` });
   }
-}
-
-/* ─── Propagation delay ──────────────────────────────────────────────────────────────── */
-
-/** Light in vacuum: ps per internal unit (1/10 000 mil). */
-const PS_PER_UNIT = 0.0254 / 1e4 / 1000 / 299_792_458 * 1e12;
-
-/**
- * A track's delay per unit of length on a layer, from the stack: an outer layer a microstrip
- * over its dielectric (Hammerstad's effective Dk for the track's width), an inner one a
- * stripline in the mean Dk of the dielectrics either side [est: AD's own solver may differ].
- */
-export function delayPerUnit(doc: PcbDocument): (layer: LayerId, width: number) => number {
-  const rows = doc.board.bag ? readStack(doc.board.bag, doc.board.copperStack) : [];
-  const cache = new Map<string, number>();
-  return (layer, width) => {
-    const k = `${layer}:${width}`;
-    let v = cache.get(k);
-    if (v !== undefined) return v;
-    const at = rows.findIndex((r) => r.layer === layer);
-    const diel = (from: number, step: number) => { for (let j = from + step; j >= 0 && j < rows.length; j += step) { const r = rows[j]!; if (r.kind === 'dielectric' || r.kind === 'coverlay') return r; if (r.kind === 'signal' || r.kind === 'plane') return null; } return null; };
-    const up = at >= 0 ? diel(at, -1) : null, down = at >= 0 ? diel(at, 1) : null;
-    let eff: number;
-    if (up && down) eff = (up.dielConst + down.dielConst) / 2;
-    else {
-      const d = up ?? down;
-      const er = d?.dielConst || 4.2, h = d?.height || 100_000, w = Math.max(width, 1);
-      eff = (er + 1) / 2 + ((er - 1) / 2) * (1 / Math.sqrt(1 + (12 * h) / w) + (w < h ? 0.04 * (1 - w / h) ** 2 : 0));
-    }
-    v = PS_PER_UNIT * Math.sqrt(Math.max(1, eff));
-    cache.set(k, v);
-    return v;
-  };
-}
-
-/** Each net's delay along its tracks and arcs, in ps. */
-export function netDelays(doc: PcbDocument): Map<number, number> {
-  const per = delayPerUnit(doc), m = new Map<number, number>();
-  for (const p of doc.prims) {
-    if ((p.kind !== 'track' && p.kind !== 'arc') || p.net === NO_NET || inPour(p) || !isSignal(p.layer) || p.keepout) continue;
-    const l = p.kind === 'track' ? Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) : arcLen(p);
-    m.set(p.net, (m.get(p.net) ?? 0) + l * per(p.layer, p.width));
-  }
-  return m;
 }
 
 /* ─── Differential pairs: uncoupled length ───────────────────────────────────────────── */

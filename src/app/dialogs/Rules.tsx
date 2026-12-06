@@ -5,15 +5,17 @@ import { ColourIcon } from '../icons';
 import { notify, units } from '../state';
 import {
   BINARY_KINDS, CATEGORIES, RULE_KINDS, RULE_TREE, cloneRule, defaultRules, kindCategory, kindLabel, newRule, nextRuleName,
-  ruleEnabled, ruleKind, ruleName, rulePriority, ruleScope1, ruleScope2, type PcbRule,
+  lengthText, ruleEnabled, ruleKind, ruleLength, ruleName, rulePriority, ruleScope1, ruleScope2, type PcbRule,
 } from '../../formats/altium/rules';
 import { parseQuery, scopePredicate, UnsupportedQuery } from '../../model/query';
 import { replaceRules } from '../../model/pcbEdit';
 import { RuleWizardDialog } from './AutoTools';
-import { CHECKED_KINDS } from '../../model/drc';
+import { CHECKED_KINDS, widthOnLayer } from '../../model/drc';
+import { readStack } from '../../model/pcbStack';
+import { layerFigures, signalRows, type LayerFigures } from '../../analysis/stackImpedance';
 import { formatAltiumLength, formatCoord, parseLength, type DisplayUnit } from '../../core/units';
 import { siNum, siShow, siText, stimulusOf, stimulusProps, type SiUnit, type Stimulus } from '../../si/rules';
-import { isSignal, layerName } from '../../model/layers';
+import { L, isSignal, layerName, type LayerId } from '../../model/layers';
 import type { PcbDocument } from '../../model/pcb';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 
@@ -229,7 +231,8 @@ function RuleEditor({ rule, doc, units: u, onChange }: { rule: PcbRule; doc: Pcb
   const info = RULE_KINDS.find((k) => k.kind === kind);
   const set = (k: string, v: string) => { rule.bag.set(k, v); onChange(); };
   const f = lengthIn(u);
-  const extra = rule.bag.keys().filter((k) => !COMMON.has(k) && !info?.fields.some((x) => x.key === k));
+  const timed = kind === 'Length' || kind === 'MatchedLengths';
+  const extra = rule.bag.keys().filter((k) => !COMMON.has(k) && !info?.fields.some((x) => x.key === k) && !(timed && TIMED_KEYS.has(k)) && !(kind === 'Width' && /^(TOPLAYER|BOTTOMLAYER|MIDLAYER\d+)_(MIN|MAX|PREF)WIDTH$/.test(k)));
   return (
     <div class="rule-edit">
       <div class="rule-head">
@@ -260,10 +263,12 @@ function RuleEditor({ rule, doc, units: u, onChange }: { rule: PcbRule; doc: Pcb
           </label>
         )}
         {kind === 'SignalStimulus' && <StimulusFields rule={rule} set={set} />}
+        {timed && <TimedFields rule={rule} kind={kind} units={u} set={set} />}
         {info?.fields.map((x) => (x.unit
           ? <SiValueField key={x.key} label={x.label} value={rule.bag.get(x.key) ?? x.def} unit={x.unit} onCommit={(v) => set(x.key, v)} />
           : <LengthField key={x.key} label={x.label} value={f(rule.bag.get(x.key) ?? x.def)} units={u} onCommit={(v) => set(x.key, v)} />
         ))}
+        {kind === 'Width' && <WidthFromStack rule={rule} doc={doc} units={u} onChange={onChange} />}
         {!info && kind !== 'SignalStimulus' && !CHECKED_KINDS.includes(kind) && <p class="muted">Konium Designer doesn't check {kindLabel(kind)} rules yet; the rule is kept and saved as it is. Its constraints:</p>}
         {extra.length > 0 && kind !== 'SignalStimulus' && (
           <details class="rule-extra" open={!info}>
@@ -298,6 +303,116 @@ function SiValueField({ label, value, unit, onCommit }: { label: string; value: 
       <input type="text" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} title={bad ? `Not a value: type a number, e.g. 1.5 or 1.5n (${unit})` : undefined} />
     </label>
+  );
+}
+
+/** A Width rule's key prefix for a layer. */
+const layerPrefix = (l: LayerId) => (l === L.TOP ? 'TOPLAYER' : l === L.BOTTOM ? 'BOTTOMLAYER' : `MIDLAYER${l - L.TOP}`);
+
+/**
+ * A Width rule's widths layer by layer, and the widths for an impedance worked out from the layer
+ * stack by the field solver (analysis/stackImpedance.ts): each signal layer gets the preferred
+ * width that gives the impedance there, and its limits are widened to hold it. Routing takes a
+ * layer's own preferred width where the rule keeps one.
+ */
+function WidthFromStack({ rule, doc, units: u, onChange }: { rule: PcbRule; doc: PcbDocument; units: DisplayUnit; onChange: () => void }) {
+  const [ohms, setOhms] = useState('50');
+  const [busy, setBusy] = useState('');
+  const rows = doc.board.bag ? readStack(doc.board.bag, doc.board.copperStack) : [];
+  const layers = signalRows(rows);
+  const own = layers.filter((r) => rule.bag.has(`${layerPrefix(r.layer!)}_PREFWIDTH`));
+  const show = (c: number) => formatCoord(c, u, u === 'mil' ? 3 : 4);
+  const solve = async () => {
+    const z = Number(ohms);
+    if (busy) return;
+    if (!(z > 0)) { notify('Give the impedance wanted, in ohms.', 'error'); return; }
+    const kept = new Map<string, Omit<LayerFigures, 'layer' | 'name'>>();
+    const min = ruleLength(rule, 'MINLIMIT', '10mil'), max = ruleLength(rule, 'MAXLIMIT', '10mil'), start = ruleLength(rule, 'PREFEREDWIDTH', '10mil');
+    let none = 0;
+    try {
+      for (const row of layers) {
+        setBusy(`Solving ${row.name}…`);
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const w = layerFigures(rows, row, { width: start, ohms: z }, kept)?.widthFor;
+        if (w === undefined || !Number.isFinite(w)) { none++; continue; }
+        const p = layerPrefix(row.layer!);
+        rule.bag.set(`${p}_PREFWIDTH`, lengthText(w)); rule.bag.set(`${p}_MINWIDTH`, lengthText(Math.min(min, w))); rule.bag.set(`${p}_MAXWIDTH`, lengthText(Math.max(max, w)));
+      }
+      if (!layers.length) notify('The layer stack has no signal layer with a dielectric beside it.', 'error');
+      else if (none) notify(`${none} layer${none === 1 ? '' : 's'}: no width gives ${z} Ω there; the rule's own width is kept`, 'error');
+    } catch (e) { notify(`Field Solver: ${e instanceof Error ? e.message : String(e)}`, 'error'); } finally { setBusy(''); onChange(); }
+  };
+  const clear = () => { for (const r of layers) for (const k of ['PREF', 'MIN', 'MAX']) rule.bag.delete(`${layerPrefix(r.layer!)}_${k}WIDTH`); onChange(); };
+  return (
+    <>
+      <div class="rule-field rule-wide"><span>For An Impedance (Ω)</span>
+        <span class="rule-impedance">
+          <input type="text" value={ohms} aria-label="For An Impedance" onInput={(e) => setOhms((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} />
+          <button class="btn" disabled={!!busy} onClick={() => void solve()} title="Work out, for each signal layer of the stack, the width that gives this impedance, and keep it as the layer's preferred width">Widths From The Stack</button>
+          {own.length > 0 && <button class="btn" disabled={!!busy} onClick={clear} title="Every layer takes the rule's Preferred Width again">Clear Layer Widths</button>}
+        </span>
+      </div>
+      {busy && <p class="muted small" role="status">{busy}</p>}
+      {own.length > 0 && (
+        <table class="wheel-table rule-layer-widths">
+          <thead><tr><th>Layer</th><th>Min Width</th><th>Preferred Width</th><th>Max Width</th></tr></thead>
+          <tbody>{own.map((r) => { const w = widthOnLayer(rule, r.layer!); return <tr key={r.layer}><td>{r.name}</td><td>{show(w.min)}</td><td>{show(w.pref)}</td><td>{show(w.max)}</td></tr>; })}</tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+/** The keys of the Length and Matched Lengths rules that have fields of their own here. */
+const TIMED_KEYS = new Set(['USEDELAYUNITS', 'MINLIMIT', 'MAXLIMIT', 'MINDELAY', 'MAXDELAY', 'TOLERANCE', 'DELAYTOLERANCE', 'CHECKOTHERS', 'CHECKNETSINDIFFPAIR', 'CHECKDIFFPAIRVSDIFFPAIR']);
+
+/** A time in picoseconds. */
+function PsField({ label, value, onCommit }: { label: string; value: string; onCommit: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  const [bad, setBad] = useState(false);
+  useEffect(() => { setText(value); setBad(false); }, [value]);
+  const commit = () => {
+    if (text === value) return;
+    const v = Number(text.replace(/\s*ps$/i, '').replace(',', '.'));
+    if (!Number.isFinite(v) || v < 0 || text.trim() === '') { setBad(true); return; }
+    setBad(false);
+    onCommit(String(v));
+  };
+  return (
+    <label class={`rule-field${bad ? ' bad' : ''}`}>{label}
+      <input type="text" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} title={bad ? 'Not a time: type a number of picoseconds, e.g. 250' : 'Picoseconds'} />
+    </label>
+  );
+}
+
+/**
+ * Length and Matched Lengths: measured by length or by time (Delay Units). By time the limits
+ * are picoseconds, worked out from the layer stack (analysis/delay.ts).
+ */
+function TimedFields({ rule, kind, units: u, set }: { rule: PcbRule; kind: string; units: DisplayUnit; set: (k: string, v: string) => void }) {
+  const ps = rule.bag.bool('USEDELAYUNITS'), f = lengthIn(u);
+  const tick = (key: string, label: string, def = false) => (
+    <label class="rule-field rule-check"><input type="checkbox" checked={rule.bag.bool(key, def)} onChange={(e) => set(key, (e.target as HTMLInputElement).checked ? 'TRUE' : 'FALSE')} />{label}</label>
+  );
+  return (
+    <>
+      <label class="rule-field">Measured By
+        <select value={ps ? 'delay' : 'length'} onChange={(e) => set('USEDELAYUNITS', (e.target as HTMLSelectElement).value === 'delay' ? 'TRUE' : 'FALSE')}>
+          <option value="length">Length Units</option><option value="delay">Delay Units</option>
+        </select>
+      </label>
+      {kind === 'Length' && !ps && <LengthField label="Minimum" value={f(rule.bag.get('MINLIMIT') ?? '0mil')} units={u} onCommit={(v) => set('MINLIMIT', v)} />}
+      {kind === 'Length' && !ps && <LengthField label="Maximum" value={f(rule.bag.get('MAXLIMIT') ?? '100000mil')} units={u} onCommit={(v) => set('MAXLIMIT', v)} />}
+      {kind === 'Length' && ps && <PsField label="Minimum (ps)" value={rule.bag.get('MINDELAY') ?? '0'} onCommit={(v) => set('MINDELAY', v)} />}
+      {kind === 'Length' && ps && <PsField label="Maximum (ps)" value={rule.bag.get('MAXDELAY') ?? '1000'} onCommit={(v) => set('MAXDELAY', v)} />}
+      {kind === 'MatchedLengths' && !ps && <LengthField label="Tolerance" value={f(rule.bag.get('TOLERANCE') ?? '1000mil')} units={u} onCommit={(v) => set('TOLERANCE', v)} />}
+      {kind === 'MatchedLengths' && ps && <PsField label="Tolerance (ps)" value={rule.bag.get('DELAYTOLERANCE') ?? '10'} onCommit={(v) => set('DELAYTOLERANCE', v)} />}
+      {kind === 'MatchedLengths' && tick('CHECKOTHERS', 'Group Matched Lengths (the nets against the longest of them)', true)}
+      {kind === 'MatchedLengths' && tick('CHECKNETSINDIFFPAIR', 'Within Differential Pair Length')}
+      {kind === 'MatchedLengths' && tick('CHECKDIFFPAIRVSDIFFPAIR', 'Check Between Differential Pairs')}
+      {ps && <p class="muted small">A time is worked out from the layer stack: each track by the field solver's figure for its layer and width, each via through the dielectrics it passes between the layers the net uses.</p>}
+    </>
   );
 }
 

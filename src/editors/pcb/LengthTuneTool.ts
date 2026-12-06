@@ -6,8 +6,9 @@ import { NO_NET, netName, type PcbTrack } from '../../model/pcb';
 import { settings, updateSettings } from '../../core/settings';
 import { RouteWorld, noPending } from '../../model/router';
 import { pairOfNet } from '../../model/diffPairs';
-import { accordion, netLength, offsetPieces, partnerTrack, piecesPoints, type TunePattern } from '../../model/lengthTune';
-import { tuneChanges, tunePattern, tuneTarget, type Lane } from '../../model/tuneEdit';
+import { accordion, offsetPieces, partnerTrack, piecesPoints, type TunePattern } from '../../model/lengthTune';
+import { netMeasure, tuneChanges, tunePattern, tuneTarget, type Lane } from '../../model/tuneEdit';
+import { delayPerUnit, delayText } from '../../analysis/delay';
 import type { PcbEditor } from './PcbEditor';
 
 const mil = (n: number) => Math.round(n * 10_000);
@@ -18,7 +19,10 @@ const DRC_GREEN = 0x00ff00;
  * the net, move along it and accordions grow between the click and the cursor, on the cursor's
  * side, until the net reaches its target (Tab: Manual, From Net, or From Rules — the longest net
  * of its Matched Lengths rule, capped by its Length rule). A second click places them. A pair
- * is tuned together: both tracks keep their gap through the bumps.
+ * is tuned together: both tracks keep their gap through the bumps. The target is a length or a
+ * time (a rule in delay units, or Manual typed in picoseconds): a time is tuned to by the
+ * track's own delay on its layer (analysis/delay.ts), and the pattern is the layer's own where
+ * one is kept for it.
  *
  * Keys as Altium [est]: 1 / 2 decrease / increase the miter, 3 / 4 the space, , / . the
  * amplitude, Tab the properties, right-click or Esc stops, a second time leaves the tool.
@@ -40,24 +44,29 @@ export class LengthTuneTool implements Tool {
   get net(): number { return this.lanes[0]?.net ?? NO_NET; }
   private get track(): PcbTrack { return this.lanes[0]!; }
 
-  /** Current length of the net (pair: the longer net), with the bumps when placed. */
-  private lengths(): { now: number; target: number | null; why: string } {
+  /**
+   * Where the net stands against its target, in the target's own units (a length, or picoseconds): now
+   * (a pair: the longer of its two nets), the target, and `each`: what a unit of length added on this
+   * track is worth in those units (1 for a length; the track's delay per unit for a time).
+   */
+  private lengths(): { now: number; target: number | null; why: string; ps: boolean; each: number } {
     const doc = this.ed.doc;
     const nets = [...new Set(this.lanes.map((t) => t.net))];
-    const now = Math.max(...nets.map((n) => netLength(doc, n)));
-    const t = tuneTarget(doc, this.track.net);
-    return { now, target: t?.target ?? null, why: t?.why ?? '' };
+    const t = tuneTarget(doc, this.track.net), ps = !!t?.ps;
+    const now = Math.max(...nets.map((n) => netMeasure(doc, n, ps)));
+    return { now, target: t?.target ?? null, why: t?.why ?? '', ps, each: ps ? delayPerUnit(doc)(this.track.layer, this.track.width) : 1 };
   }
+  private show(v: number, ps: boolean): string { return ps ? delayText(v) : formatCoord(v, this.ed.units()); }
 
   hint(): string {
     const ed = this.ed, u = ed.units();
     const what = this.pair ? 'Interactive Diff Pair Length Tuning' : 'Interactive Length Tuning';
     if (!this.active) return `${what}: click a track of the ${this.pair ? 'pair' : 'net'} to tune${this.note ? ` — ${this.note}` : ''}`;
-    const { now, target, why } = this.lengths();
-    const after = now + (this.result?.added ?? 0);
+    const { now, target, why, ps, each } = this.lengths();
+    const after = now + (this.result?.added ?? 0) * each;
     const names = [...new Set(this.lanes.map((t) => netName(ed.doc, t.net)))].join(' / ');
-    const pat = tunePattern();
-    return `${names}: ${formatCoord(after, u)}${target ? ` of ${formatCoord(target, u)} (${Math.round((after / target) * 100)}%, ${why})` : ''}; `
+    const pat = tunePattern(this.track.layer);
+    return `${names}: ${this.show(after, ps)}${target ? ` of ${this.show(target, ps)} (${Math.round((after / target) * 100)}%, ${why})` : ''}; `
       + `${pat.style === 'mitered' ? 'Mitered Lines' : pat.style === 'arcs' ? 'Mitered Arcs' : 'Rounded'}, amplitude ${formatCoord(pat.amplitude, u)}, space ${formatCoord(pat.space, u)}, miter ${pat.miter}%. `
       + `1/2 miter, 3/4 space, ,/. amplitude, Tab properties, click places${this.note ? ` — ${this.note}` : ''}`;
   }
@@ -95,9 +104,10 @@ export class LengthTuneTool implements Tool {
   private compute(): void {
     this.result = null;
     if (!this.active || !this.hover) return;
-    const doc = this.ed.doc, t = this.track, pat = tunePattern();
-    const { now, target } = this.lengths();
-    const need = target === null ? Infinity : target - now;
+    const doc = this.ed.doc, t = this.track, pat = tunePattern(t.layer);
+    const { now, target, each } = this.lengths();
+    // What is still to gain, as length on this track (a time by the track's own delay)
+    const need = target === null ? Infinity : (target - now) / each;
     if (need <= 0) { this.note = 'already at its target'; return; }
     const u1 = this.along(t, this.hover), side = this.side(t, this.hover);
     const removed = new Set(this.lanes.map((x) => doc.prims.indexOf(x)).filter((i) => i >= 0));
@@ -157,14 +167,22 @@ export class LengthTuneTool implements Tool {
 
   key(combo: string): boolean {
     const s = settings;
-    const set = (patch: Partial<typeof settings>) => { updateSettings(patch); this.compute(); return true; };
+    // The pattern the keys change: this layer's own where one is kept for it, else the common one
+    const layer = this.active ? String(this.track.layer) : '', own = s.pcbTuneLayers[layer];
+    const now = own ?? { style: s.pcbTuneStyle, amplitude: s.pcbTuneAmplitude, space: s.pcbTuneSpace, miter: s.pcbTuneMiter };
+    const set = (patch: Partial<typeof now>) => {
+      if (own) updateSettings({ pcbTuneLayers: { ...s.pcbTuneLayers, [layer]: { ...own, ...patch } } });
+      else updateSettings({ ...(patch.miter !== undefined ? { pcbTuneMiter: patch.miter } : {}), ...(patch.space !== undefined ? { pcbTuneSpace: patch.space } : {}), ...(patch.amplitude !== undefined ? { pcbTuneAmplitude: patch.amplitude } : {}) });
+      this.compute();
+      return true;
+    };
     switch (combo) {
-      case '1': return set({ pcbTuneMiter: Math.max(0, s.pcbTuneMiter - 10) });
-      case '2': return set({ pcbTuneMiter: Math.min(100, s.pcbTuneMiter + 10) });
-      case '3': return set({ pcbTuneSpace: Math.max(1, s.pcbTuneSpace - s.pcbTuneSpaceInc) });
-      case '4': return set({ pcbTuneSpace: s.pcbTuneSpace + s.pcbTuneSpaceInc });
-      case ',': return set({ pcbTuneAmplitude: Math.max(1, s.pcbTuneAmplitude - s.pcbTuneAmplitudeInc) });
-      case '.': return set({ pcbTuneAmplitude: s.pcbTuneAmplitude + s.pcbTuneAmplitudeInc });
+      case '1': return set({ miter: Math.max(0, now.miter - 10) });
+      case '2': return set({ miter: Math.min(100, now.miter + 10) });
+      case '3': return set({ space: Math.max(1, now.space - s.pcbTuneSpaceInc) });
+      case '4': return set({ space: now.space + s.pcbTuneSpaceInc });
+      case ',': return set({ amplitude: Math.max(1, now.amplitude - s.pcbTuneAmplitudeInc) });
+      case '.': return set({ amplitude: now.amplitude + s.pcbTuneAmplitudeInc });
       case 'Escape': return this.cancel();
     }
     return false;
@@ -186,10 +204,10 @@ export class LengthTuneTool implements Tool {
       for (let i = 1; i < pts.length; i++) segments.push({ a: pts[i - 1]!, b: pts[i]!, width: lane.track.width, color: colour });
     }
     for (const t of this.lanes) segments.push({ a: t.a, b: t.b, width: t.width, color: 0x808080, hollow: true });
-    const { now, target } = this.lengths();
+    const { now, target, ps, each } = this.lengths();
     if (this.hover && target) {
-      const after = now + (this.result?.added ?? 0), pct = Math.round((after / target) * 100);
-      labels.push({ at: { x: this.hover.x, y: this.hover.y + mil(30) }, text: `${formatCoord(after, this.ed.units())} / ${formatCoord(target, this.ed.units())} ${pct}%`, color: pct >= 100 ? DRC_GREEN : 0xffff00, px: 13 });
+      const after = now + (this.result?.added ?? 0) * each, pct = Math.round((after / target) * 100);
+      labels.push({ at: { x: this.hover.x, y: this.hover.y + mil(30) }, text: `${this.show(after, ps)} / ${this.show(target, ps)} ${pct}%`, color: pct >= 100 ? DRC_GREEN : 0xffff00, px: 13 });
     }
     return { segments, labels };
   }

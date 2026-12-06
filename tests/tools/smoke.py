@@ -1856,9 +1856,9 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('pcb.layerStackManager')"); page.wait_for_timeout(300)
     page.locator(".lsm .btn", has_text="Impedance Calculation").click(); page.wait_for_timeout(300)
     imp = page.locator(".dlg.impedance")
-    rows = imp.locator(".imp-table tbody tr").count()
+    rows = imp.locator(".imp-table:not(.imp-solved) tbody tr").count()
     check(f"Layer Stack Manager › Impedance Calculation: AD17's Impedance Formula Editor, the formulas worked out per layer ({rows} rows)",
-          imp.count() == 1 and "Calculated Impedance" in imp.inner_text() and "Calculated Trace Width" in imp.inner_text() and rows >= 2 and "Microstrip" in imp.locator(".imp-table").inner_text())
+          imp.count() == 1 and "Calculated Impedance" in imp.inner_text() and "Calculated Trace Width" in imp.inner_text() and rows >= 2 and "Microstrip" in imp.locator(".imp-table:not(.imp-solved)").inner_text())
     shot(page, "64-impedance.png")
     imp.locator(".dlg-foot .btn", has_text="Cancel").click(); page.wait_for_timeout(150)
     page.locator(".dlg .dlg-foot .btn", has_text="Cancel").last.click(); page.wait_for_timeout(150)
@@ -8838,6 +8838,89 @@ RD vcc d 10k
     shot(pg, "218-push-bundle-done.png")
     pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
     check("one undo step takes the route and all it pushed back", pg.evaluate(lines) == [1, 1, 1, 1, 1, 1] and pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && p.net === 0).length") == 0)
+    c.close()
+    # 26.219 (R24): length tuning in time. A net's delay from the layer stack, the Length rule in Delay Units, the
+    # net tuned to a time; the stack's impedance by the field solver with a pair, and its widths into the Width rule
+    c, pg = site_page("26.219-time")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("() => { const f = window.konium.demoFiles().find(x => x.name === 'Demo.PcbDoc'); window.konium.openBatch([{ name: 'Timed.PcbDoc', bytes: f.bytes }]); }"); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.panel.pcb')"); pg.wait_for_timeout(1500)
+    panel = pg.locator(".pcbpanel").inner_text()
+    check("PCB panel, Nets: each routed net's Delay (ps) beside its routed length", "Delay (ps)" in panel and re.search(r"\d+\.\d", panel) is not None)
+    shot(pg, "219-pcb-panel-delay.png")
+    # A Length rule in Delay Units for VIN, first far above what VIN has: the check says VIN's delay in picoseconds
+    pg.evaluate(f"""(() => {{ const doc = {ED}.doc, own = doc.rules.find((r) => r.bag.get('RULEKIND') === 'Width');
+      const bag = own.bag.clone(); bag.set('RULEKIND', 'Length'); bag.set('NAME', 'Length_Timed'); bag.set('SCOPE1EXPRESSION', "InNet('VIN')"); bag.set('PRIORITY', '1'); bag.set('UNIQUEID', 'TIMEDAAA');
+      bag.set('USEDELAYUNITS', 'TRUE'); bag.set('MINDELAY', '100000'); bag.set('MAXDELAY', '200000');
+      doc.rules = [...doc.rules, {{ ...own, bag }}]; }})()""")
+    msgs = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Length'])).violations.map((x) => x.message)")
+    m = re.search(r"Net VIN Signal Delay = ([\d.]+)ps", msgs[0]) if msgs else None
+    d0 = float(m.group(1)) if m else 0
+    check(f"a Length rule in Delay Units is checked in picoseconds ({msgs[:1]})", len(msgs) == 1 and d0 > 5 and "(Min=100000ps)" in msgs[0])
+    want = round(d0 + 12)
+    pg.evaluate(f"(() => {{ const doc = {ED}.doc, r = doc.rules.find((x) => x.bag.get('NAME') === 'Length_Timed'); r.bag.set('MINDELAY', '{want}'); r.bag.set('MAXDELAY', '{want + 6}'); doc.rules = [...doc.rules]; }})()")
+    pg.evaluate("window.konium.run('design.rules')"); pg.wait_for_timeout(600)
+    pg.locator(".rules-tree").get_by_text("Length_Timed", exact=True).first.click(); pg.wait_for_timeout(400)
+    rule = pg.locator(".dlg.rules").inner_text()
+    check("Design, Rules: the Length rule's own fields: Measured By (Delay Units), Minimum (ps) and Maximum (ps)",
+          all(t in rule for t in ["Measured By", "Minimum (ps)", "Maximum (ps)", "worked out from the layer stack"]) and "delay" in pg.locator(".dlg.rules .rule-constraints select").evaluate_all("(a) => a.map((x) => x.value)"))
+    shot(pg, "219-length-rule.png")
+    pg.locator(".dlg.rules .dlg-foot .btn", has_text="Cancel").click(); pg.wait_for_timeout(300)
+    # Tools › Equalise Net Lengths brings VIN up to the rule's minimum, in time
+    pg.evaluate("window.konium.run('ad:PCB:EqualizeNetLengths')"); pg.wait_for_timeout(2500)
+    report = pg.locator(".dlg").last.inner_text() if pg.locator(".dlg").count() else ""
+    shot(pg, "219-equalise-time.png")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    left = pg.evaluate(f"{ED}.runBatchDrc(new Set(['Length', 'Clearance', 'ShortCircuit'])).violations.map((x) => x.message)")
+    check(f"Equalise Net Lengths tunes VIN to the time the rule asks ({want} ps): the report is in picoseconds, the rule is met, nothing else broken ({left[:1]})",
+          "VIN" in report and " ps" in report and left == [])
+    # Tab while tuning: a target as a time, and a pattern for the layer alone
+    pg.evaluate("window.konium.run('route.length')")
+    tr = pg.evaluate(f"(() => {{ const t = {ED}.doc.prims.filter((p) => p.kind === 'track' && {ED}.doc.nets[p.net]?.name === 'GND').sort((a, b) => Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y) - Math.hypot(a.b.x - a.a.x, a.b.y - a.a.y))[0]; return [(t.a.x + t.b.x) / 2, (t.a.y + t.b.y) / 2]; }})()")
+    x0, y0 = pg.evaluate(TO_SCREEN, tr); pg.mouse.move(x0, y0); pg.mouse.click(x0, y0); pg.wait_for_timeout(200)
+    pg.keyboard.press("Tab"); pg.wait_for_timeout(300)
+    dlg = pg.locator(".dlg").last
+    dlg.locator("select[aria-label='Measured By']").select_option("delay"); pg.wait_for_timeout(150)
+    check("Tab while tuning: Measured By (Length or Time), a Target Delay in picoseconds, Apply to all layers",
+          all(t in dlg.inner_text() for t in ["Measured By", "Target Delay", "ps", "Apply to all layers", "Accordion Pattern"]) and dlg.locator("input[aria-label='Target Delay']").count() == 1)
+    shot(pg, "219-tuning-dialog.png")
+    dlg.locator(".dlg-foot .btn", has_text="Cancel").click(); pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    # The stack's impedance by the field solver: a single track and a pair on every signal layer
+    pg.evaluate("window.konium.run('pcb.layerStackManager')"); pg.wait_for_timeout(400)
+    pg.locator(".lsm .btn", has_text="Impedance Calculation").click(); pg.wait_for_timeout(400)
+    imp = pg.locator(".dlg.impedance")
+    imp.locator(".btn", has_text="Solve").click()
+    pg.wait_for_function("(() => { const t = document.querySelector('.dlg.impedance .imp-solved tbody'); const s = document.querySelector('.dlg.impedance [role=status]'); return t && t.querySelectorAll('tr').length >= 2 && s && !s.textContent; })()", timeout=120000)
+    cells = imp.locator(".imp-solved tbody tr").first.locator("td").all_inner_texts()
+    check(f"Impedance Calculation, By The Field Solver: each signal layer's impedance, the width for an impedance, a pair's differential impedance and its width, and the delay ({cells})",
+          len(cells) == 7 and all(re.match(r"^[\d.]+$", t) for t in cells[2:6]) and ("ps/mm" in cells[6] or "ps/in" in cells[6]) and float(cells[4]) < 2 * float(cells[2]))
+    shot(pg, "219-impedance-solved.png")
+    imp.locator(".dlg-foot .btn", has_text="Cancel").click(); pg.wait_for_timeout(150)
+    pg.locator(".dlg .dlg-foot .btn", has_text="Cancel").last.click(); pg.wait_for_timeout(200)
+    # The Width rule takes each layer's width for an impedance from the stack
+    pg.evaluate("window.konium.run('design.rules')"); pg.wait_for_timeout(600)
+    wname = pg.evaluate(f"{ED}.doc.rules.find((r) => r.bag.get('RULEKIND') === 'Width').bag.get('NAME')")
+    pg.locator(".rules-tree").get_by_text(wname, exact=True).last.click(); pg.wait_for_timeout(300)
+    wr = pg.locator(".dlg.rules .rule-impedance")
+    wr.locator(".btn", has_text="Widths From The Stack").click()
+    pg.wait_for_function("document.querySelectorAll('.dlg.rules .rule-layer-widths tbody tr').length >= 2", timeout=120000)
+    lw = pg.locator(".dlg.rules .rule-layer-widths tbody tr").first.locator("td").all_inner_texts()
+    check(f"Design, Rules, Width: For An Impedance, Widths From The Stack keeps a preferred width for each signal layer ({lw})", len(lw) == 4 and re.search(r"[\d.]+", lw[2]) is not None)
+    shot(pg, "219-width-rule.png")
+    pg.locator(".dlg.rules .dlg-foot .btn", has_text="Cancel").click(); pg.wait_for_timeout(200)
+    # The Differential Pair Rule Wizard takes each layer's width for a differential impedance at the Preferred Gap
+    pg.locator(".pcbpanel select.pcbp-mode").select_option(label="Differential Pairs Editor"); pg.wait_for_timeout(200)
+    pg.locator(".pcbpanel .btn", has_text="Rule Wizard").click(); pg.wait_for_timeout(300)
+    wz = pg.locator(".dlg").last
+    wz.locator(".btn", has_text="Widths From The Stack").click()
+    pg.wait_for_function("document.querySelectorAll('.dlg .dpw-layers tbody tr').length >= 2 && !/Solving/.test(document.querySelector('.dlg [role=status]')?.textContent ?? '')", timeout=120000)
+    pw = wz.locator(".dpw-layers tbody tr").first.locator("td").all_inner_texts()
+    shot(pg, "219-pair-wizard.png")
+    wz.locator(".dlg-foot .btn", has_text="Finish").click(); pg.wait_for_timeout(300)
+    kept = pg.evaluate(f"(() => {{ const r = {ED}.doc.rules.find((x) => x.bag.get('RULEKIND') === 'DiffPairsRouting' && x.bag.get('NAME').startsWith('DiffPair')); return r ? [r.bag.get('TOPLAYER_PREFWIDTH'), r.bag.get('TOPLAYER_PREFGAP') ?? r.bag.get('PREFGAP') ?? ''] : null; }})()")
+    check(f"Differential Pair Rule Wizard: Differential Impedance, Widths From The Stack: each signal layer's width for 100 Ω at the gap goes into the rule as that layer's preferred width ({pw}, {kept})",
+          len(pw) == 2 and re.search(r"[\d.]+", pw[1]) is not None and kept is not None and abs(float(re.sub(r"[a-z]+$", "", kept[0])) - float(re.sub(r"[a-z]+$", "", pw[1]))) < 0.01)
     c.close()
     b.close()
 

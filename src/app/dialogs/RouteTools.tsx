@@ -16,6 +16,7 @@ import type { BusRouteTool } from '../../editors/pcb/BusRouteTool';
 import { Check, LenInput, NetSelect, Row } from './pcbFields';
 import { NO_NET, type PcbPad } from '../../model/pcb';
 import { ruleTarget } from '../../model/lengthTune';
+import { delayText } from '../../analysis/delay';
 import { padsOf, partSwapOn, pinSwapOn, swapInfo, withSwapInfo, type SwapInfo } from '../../model/pinSwap';
 import { replaceRecords, setComponentProps } from '../../model/pcbEdit';
 import { ROUTE_MODES } from '../../editors/pcb/RouteTool';
@@ -25,31 +26,51 @@ const mil = (n: number) => Math.round(n * 10_000);
 const toMil = (c: number) => +(c / 10_000).toFixed(4);
 const footer = (ok: () => void, okLabel = 'OK') => <><span class="spacer" /><button class="btn default" onClick={ok}>{okLabel}</button><button class="btn" onClick={closeDialog}>Cancel</button></>;
 
-/** Interactive Length Tuning: the target and the accordion pattern. */
+/**
+ * Interactive Length Tuning: the target and the accordion pattern. The target is a length or a
+ * time: Manual typed in the board's units or in picoseconds, From Net by that net's length or
+ * delay, From Rules in the rule's own units. The pattern is the common one, or (Apply to all
+ * layers unticked) one kept for the layer being tuned alone.
+ */
 export function LengthTuningDialog({ ed, net, onDone }: { ed: PcbEditor; net: number; onDone?: () => void }) {
-  const [s, setS] = useState(() => ({ ...settings }));
+  const layer = String(ed.currentLayer), mine = settings.pcbTuneLayers[layer];
+  const [s, setS] = useState(() => ({ ...settings, ...(mine ? { pcbTuneStyle: mine.style, pcbTuneAmplitude: mine.amplitude, pcbTuneSpace: mine.space, pcbTuneMiter: mine.miter } : {}) }));
+  const [all, setAll] = useState(!mine);
   const put = (p: Partial<Settings>) => setS({ ...s, ...p });
   const rule = net !== NO_NET ? ruleTarget(ed.doc, net) : null;
   const nets = [...ed.doc.nets].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const ok = () => {
-    updateSettings({ pcbTuneTarget: s.pcbTuneTarget, pcbTuneManual: s.pcbTuneManual, pcbTuneFromNet: s.pcbTuneFromNet, pcbTuneStyle: s.pcbTuneStyle,
-      pcbTuneAmplitude: s.pcbTuneAmplitude, pcbTuneSpace: s.pcbTuneSpace, pcbTuneMiter: s.pcbTuneMiter, pcbTuneAmplitudeInc: s.pcbTuneAmplitudeInc, pcbTuneSpaceInc: s.pcbTuneSpaceInc });
+    const layers = { ...settings.pcbTuneLayers };
+    if (all) delete layers[layer]; else layers[layer] = { style: s.pcbTuneStyle, amplitude: s.pcbTuneAmplitude, space: s.pcbTuneSpace, miter: s.pcbTuneMiter };
+    updateSettings({ pcbTuneTarget: s.pcbTuneTarget, pcbTuneManual: s.pcbTuneManual, pcbTuneFromNet: s.pcbTuneFromNet, pcbTuneUnits: s.pcbTuneUnits, pcbTuneManualPs: s.pcbTuneManualPs,
+      pcbTuneAmplitudeInc: s.pcbTuneAmplitudeInc, pcbTuneSpaceInc: s.pcbTuneSpaceInc, pcbTuneLayers: layers,
+      // (a pattern for this layer alone leaves the common one as it was)
+      ...(all ? { pcbTuneStyle: s.pcbTuneStyle, pcbTuneAmplitude: s.pcbTuneAmplitude, pcbTuneSpace: s.pcbTuneSpace, pcbTuneMiter: s.pcbTuneMiter } : {}) });
     closeDialog(); onDone?.();
   };
   const len = (label: string, k: keyof Settings, min = 0) => <Row label={label}><LenInput ed={ed} label={label} value={mil(s[k] as number)} min={min} onChange={(v) => put({ [k]: toMil(v) } as Partial<Settings>)} /></Row>;
+  const time = s.pcbTuneUnits === 'delay';
   return (
-    <Dialog title="Interactive Length Tuning" width={520} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
+    <Dialog title="Interactive Length Tuning" width={540} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
       <div class="tune-grid">
-        <fieldset class="pd-group"><legend>Target Length</legend>
+        <fieldset class="pd-group"><legend>Target</legend>
+          <Row label="Measured By"><select aria-label="Measured By" value={s.pcbTuneUnits} title="A time is worked out from the layer stack: each track by the field solver's figure for its layer and width, each via through the dielectrics it passes"
+            onChange={(e) => put({ pcbTuneUnits: (e.target as HTMLSelectElement).value as Settings['pcbTuneUnits'] })}>
+            <option value="length">Length</option><option value="delay">Time (delay)</option></select></Row>
           <label class="pd-radio"><input type="radio" name="tt" checked={s.pcbTuneTarget === 'manual'} onChange={() => put({ pcbTuneTarget: 'manual' })} /> Manual</label>
-          {len('Target Length', 'pcbTuneManual', 1)}
+          {time
+            ? <Row label="Target Delay"><input type="number" class="pd-val" aria-label="Target Delay" min={0} step="any" value={s.pcbTuneManualPs} onKeyDown={(e) => e.stopPropagation()}
+                onChange={(e) => put({ pcbTuneManualPs: Math.max(0, numIn(e, s.pcbTuneManualPs)) })} /> ps</Row>
+            : len('Target Length', 'pcbTuneManual', 1)}
           <label class="pd-radio"><input type="radio" name="tt" checked={s.pcbTuneTarget === 'net'} onChange={() => put({ pcbTuneTarget: 'net' })} /> From Net</label>
           <Row label="Net"><select aria-label="From Net" value={s.pcbTuneFromNet} onChange={(e) => put({ pcbTuneFromNet: (e.target as HTMLSelectElement).value })}>
             <option value="">(choose)</option>{nets.map((n) => <option key={n.index}>{n.name}</option>)}</select></Row>
           <label class="pd-radio"><input type="radio" name="tt" checked={s.pcbTuneTarget === 'rules'} onChange={() => put({ pcbTuneTarget: 'rules' })} /> From Rules</label>
-          <p class="muted small">{rule ? `${formatCoord(rule.target, ed.units())} (${rule.why})` : 'No Length or Matched Lengths rule applies'}</p>
+          <p class="muted small">{rule ? `${rule.ps ? delayText(rule.target) : formatCoord(rule.target, ed.units())} (${rule.why})` : 'No Length or Matched Lengths rule applies.'}</p>
         </fieldset>
         <fieldset class="pd-group"><legend>Accordion Pattern</legend>
+          <Check label="Apply to all layers" checked={all} onChange={setAll} />
+          {!all && <p class="muted small">Kept for {ed.layerLabel(ed.currentLayer)} alone.</p>}
           <Row label="Style"><select aria-label="Style" value={s.pcbTuneStyle} onChange={(e) => put({ pcbTuneStyle: (e.target as HTMLSelectElement).value as Settings['pcbTuneStyle'] })}>
             <option value="mitered">Mitered Lines</option><option value="arcs">Mitered Arcs</option><option value="rounded">Rounded</option></select></Row>
           <Row label="Miter"><input type="number" class="pd-val" aria-label="Miter" min={0} max={100} value={s.pcbTuneMiter} onKeyDown={(e) => e.stopPropagation()}

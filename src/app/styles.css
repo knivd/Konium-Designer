@@ -1647,6 +1647,13 @@ input.ir-val { width: 110px; }
 .pcbp-row > span.r { text-align: right; }
 .pcbp-row.head { background: var(--head-b); color: var(--head-text); font-weight: 700; border-bottom: 1px solid var(--line); }
 .pcbp-row.on { background: var(--sel); }
+/* A table with more columns than the panel is wide: it scrolls sideways as a whole, its heading with it */
+.pcbp-table.wide { overflow: auto; }
+.pcbp-table.wide .pcbp-body { overflow: visible; }
+.pcbp-table.wide .pcbp-row { min-width: min-content; }
+.pcbp-table.wide .pcbp-row.head { position: sticky; top: 0; z-index: 1; }
+/* (its headings take two lines, so that four columns fit the panel at its usual width) */
+.pcbp-table.wide .pcbp-row.head > span { white-space: normal; line-height: 1.15; align-self: end; }
 .pcbp-body { flex: 1; min-height: 0; overflow: auto; }
 .pcbp-row input[type=text] { width: 100%; box-sizing: border-box; }
 .pcbp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1747,17 +1754,30 @@ input.ir-val { width: 110px; }
 .body-model-buttons { display: flex; gap: 6px; margin: 2px 0 4px; }
 .body-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.impedance .imp-page { display: flex; flex-direction: column; gap: 6px; }
+/* (the page keeps its height: when the dialog is taller than the window its body scrolls, the page is not squeezed) */
+.impedance .imp-page { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.impedance .dlg-body > fieldset { flex: none; }
 .imp-box textarea { width: 100%; box-sizing: border-box; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; resize: vertical; }
 .imp-box textarea.bad { outline: 1px solid #c0392b; }
 .imp-buttons { display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin-top: 4px; }
 .imp-buttons > span:first-child { flex: 1; }
 .imp-err { color: #c0392b; font-size: 12px; }
 .imp-check { margin-top: 8px; }
-.imp-inputs { display: flex; gap: 16px; margin-bottom: 6px; }
+.imp-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 6px; }
 .imp-inputs label { display: flex; align-items: center; gap: 6px; }
 .imp-inputs input { width: 80px; }
-.imp-table td, .imp-table th { white-space: nowrap; }
+.imp-table td { white-space: nowrap; }
+.imp-table th { white-space: normal; vertical-align: bottom; }
+.dpw-layers { margin: 6px 0 0; }
+.rule-field.rule-wide { grid-template-columns: 200px 1fr; }
+.rule-impedance { display: flex; align-items: center; gap: 8px; }
+.rule-impedance input { width: 70px; }
+.rule-layer-widths { margin: 4px 0 6px; }
+.rule-layer-widths td, .rule-layer-widths th { white-space: nowrap; }
+.dpw-layers td, .dpw-layers th { white-space: nowrap; }
+.dpw-from { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.dpw-from > .dlg-field { flex: 1 1 0; min-width: 0; }
+.dpw-from > .btn { flex: none; white-space: nowrap; }
 
 /* PCB panel › Layer Stack Regions */
 .pcbpanel .pcbp-regions { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }

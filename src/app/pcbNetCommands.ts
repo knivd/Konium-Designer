@@ -8,6 +8,7 @@
  * Objects, Move Component Origin To Grid, Paste On Current Layer, Design › Netlist › Clear All
  * Nets, Edit › Select › Off Grid Pads, Reports › Board Information and Netlist Status.
  */
+import { delayText, netTimings } from '../analysis/delay';
 import { locale } from '../core/locale';
 import { reportOut } from './pcbReports';
 import { commands, type Command, type Scope } from '../core/commands';
@@ -344,7 +345,10 @@ function netlistStatus(e: PcbEditor): string {
     return { name: n.name, nodes, len };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const w = Math.max(12, ...rows.map((r) => r.name.length + 2));
-  return [`Nets report for ${d.name}`, `On ${new Date().toLocaleDateString(locale())}`, '', `${'Net'.padEnd(w)}${'Nodes'.padStart(6)}  Signal Length`,
-    ...rows.map((r) => `${r.name.padEnd(w)}${String(r.nodes).padStart(6)}  ${formatCoord(Math.round(r.len), u)}`), '', `${rows.length} nets`, ''].join('\r\n');
+  // (the delay from the layer stack: each track by the field solver's figure for its layer and width, each via through the dielectrics it passes)
+  const timings = netTimings(d), byName = new Map(d.nets.map((n) => [n.name, timings.get(n.index)]));
+  const delay = (name: string) => { const t = byName.get(name); return t && t.delay > 0 ? delayText(t.delay) : ''; };
+  return [`Nets report for ${d.name}`, `On ${new Date().toLocaleDateString(locale())}`, '', `${'Net'.padEnd(w)}${'Nodes'.padStart(6)}  ${'Signal Length'.padEnd(16)}Delay`,
+    ...rows.map((r) => `${r.name.padEnd(w)}${String(r.nodes).padStart(6)}  ${formatCoord(Math.round(r.len), u).padEnd(16)}${delay(r.name)}`.trimEnd()), '', `${rows.length} nets`, ''].join('\r\n');
 }
 

@@ -107,7 +107,11 @@ export function pairRule(doc: PcbDocument, layer: LayerId, pair?: DiffPair): { w
   };
 }
 
-export interface PairWizardValues { cls: string; prefix: string; minW: number; prefW: number; maxW: number; minG: number; prefG: number; maxG: number; uncoupled: number; tol: number }
+export interface PairWizardValues {
+  cls: string; prefix: string; minW: number; prefW: number; maxW: number; minG: number; prefG: number; maxG: number; uncoupled: number; tol: number;
+  /** A preferred width of its own for a layer (worked out from the stack for an impedance): the layer's limits are widened to hold it. */
+  layerWidths?: Map<LayerId, number>;
+}
 
 /**
  * The Differential Pair Rule Wizard's rules for a pair class: Differential Pairs Routing (the
@@ -125,7 +129,8 @@ export function pairWizardRules(doc: PcbDocument, v: PairWizardValues): { rules:
   dp.bag.set('MINLIMIT', F(v.minG)); dp.bag.set('MAXLIMIT', F(v.maxG)); dp.bag.set('MOSTFREQGAP', F(v.prefG));
   for (const l of doc.board.copperStack.filter(isSignal)) {
     const n = l === L.TOP ? 'TOPLAYER' : l === L.BOTTOM ? 'BOTTOMLAYER' : `MIDLAYER${layerToName(l).replace(/^MID/, '')}`;
-    dp.bag.set(`${n}_MINWIDTH`, F(v.minW)); dp.bag.set(`${n}_MAXWIDTH`, F(v.maxW)); dp.bag.set(`${n}_PREFWIDTH`, F(v.prefW));
+    const w = v.layerWidths?.get(l) ?? v.prefW;
+    dp.bag.set(`${n}_MINWIDTH`, F(Math.min(v.minW, w))); dp.bag.set(`${n}_MAXWIDTH`, F(Math.max(v.maxW, w))); dp.bag.set(`${n}_PREFWIDTH`, F(w));
     dp.bag.set(`${n}_MINGAP`, F(v.minG)); dp.bag.set(`${n}_MAXGAP`, F(v.maxG)); dp.bag.set(`${n}_PREFGAP`, F(v.prefG));
   }
   dp.bag.set('MAXUNCOUPLEDLENGTH', F(v.uncoupled));

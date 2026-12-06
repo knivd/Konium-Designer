@@ -6,6 +6,7 @@
  * faded, out of reach) or Dim (faded) — and selects and zooms to them; Clear takes it back.
  * Right-click a net for the net class commands; double-click one to edit the nets.
  */
+import { netTimings } from '../../analysis/delay';
 import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
@@ -56,14 +57,16 @@ function show(e: PcbEditor, objs: PcbObj[]): void {
 }
 
 /** A list with columns: click picks one, Ctrl+click adds or takes one away, Shift+click a run. */
-function SelTable<T>({ cols, rows, sel, onSel, onOpen, onMenu, label }: {
+function SelTable<T>({ cols, rows, sel, onSel, onOpen, onMenu, label, wide }: {
   cols: { label: string; get: (r: T) => ComponentChildren; width?: string; right?: boolean }[]; rows: T[]; sel: Set<number>; onSel: (s: Set<number>) => void;
   onOpen?: (i: number) => void; onMenu?: (ev: MouseEvent, i: number) => void; label: string;
+  /** More columns than a narrow panel holds: the table scrolls sideways. */
+  wide?: boolean;
 }) {
   const [anchor, setAnchor] = useState(0);
   const template = cols.map((c) => c.width ?? 'minmax(50px, 1fr)').join(' ');
   return (
-    <div class="pcbp-table" role="grid" aria-label={label} aria-multiselectable="true" style={{ '--cols': template } as Record<string, string>}>
+    <div class={`pcbp-table${wide ? ' wide' : ''}`} role="grid" aria-label={label} aria-multiselectable="true" style={{ '--cols': template } as Record<string, string>}>
       <div class="pcbp-row head">{cols.map((c) => <span key={c.label} class={c.right ? 'r' : ''}>{c.label}</span>)}</div>
       <div class="pcbp-body">
         {rows.map((r, i) => (
@@ -139,6 +142,8 @@ function NetsView({ e }: { e: PcbEditor }) {
   const pickClass = (s: Set<number>) => { setCls(s); setSel(new Set()); };
   const allowed = [...cls].map((i) => classes[i]).filter(Boolean);
   const nets = doc.nets.filter((n) => allowed.some((c) => !c!.members || c!.members.has(n.name.toLowerCase()))).sort((a, b) => natural(a.name, b.name));
+  // Each net's delay, from the layer stack (analysis/delay.ts): solved once for each layer and width, then kept
+  const timings = netTimings(doc);
   const stats = new Map<number, { nodes: number; routed: number }>();
   for (const p of doc.prims) {
     if (!('net' in p) || p.net === NO_NET) continue;
@@ -184,9 +189,10 @@ function NetsView({ e }: { e: PcbEditor }) {
   return <>
     <SelTable label="Net Classes" rows={classes} sel={cls} onSel={pickClass} onOpen={() => void commands.get('ad:PCB:Classes')?.run()}
       cols={[{ label: `Net Classes (${classes.length})`, get: (c) => (c.name === ALL ? '<All Nets>' : c.name) }]} />
-    <SelTable label="Nets" rows={nets} sel={sel} onSel={onNets} onOpen={() => showDialog(NetlistManagerDialog, { ed: e })} onMenu={menu}
-      cols={[{ label: `Nets (${nets.length})`, get: (n) => <>{n.bag.bool('OVERRIDECOLORFORDRAW') && <span class="pcbp-swatch" style={{ background: refHex(n.bag.int('COLOR')) }} />}{n.name}</> }, { label: 'Node Count', get: (n) => stats.get(n.index)?.nodes ?? 0, width: '80px', right: true },
-        { label: `Routed (${u})`, get: (n) => formatCoord(stats.get(n.index)?.routed ?? 0, u, 2).replace(/[a-z]+$/, ''), width: '90px', right: true }]} />
+    <SelTable label="Nets" wide rows={nets} sel={sel} onSel={onNets} onOpen={() => showDialog(NetlistManagerDialog, { ed: e })} onMenu={menu}
+      cols={[{ label: `Nets (${nets.length})`, width: 'minmax(70px, 1fr)', get: (n) => <>{n.bag.bool('OVERRIDECOLORFORDRAW') && <span class="pcbp-swatch" style={{ background: refHex(n.bag.int('COLOR')) }} />}{n.name}</> }, { label: 'Node Count', get: (n) => stats.get(n.index)?.nodes ?? 0, width: '46px', right: true },
+        { label: `Routed (${u})`, get: (n) => formatCoord(stats.get(n.index)?.routed ?? 0, u, 2).replace(/[a-z]+$/, ''), width: '66px', right: true },
+        { label: 'Delay (ps)', get: (n) => { const t = timings.get(n.index); return t && t.delay > 0 ? t.delay.toFixed(1) : ''; }, width: '52px', right: true }]} />
     <Primitives e={e} prims={doc.prims.filter((p) => 'net' in p && picked.some((n) => n.index === p.net))} />
   </>;
 }

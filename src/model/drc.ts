@@ -965,6 +965,13 @@ export function widthLimits(r: PcbRule, layer: LayerId): { min: number; max: num
   return { min: get('MINWIDTH', '10mil') ?? ruleLength(r, 'MINLIMIT', '10mil'), max: get('MAXWIDTH', '10mil') ?? ruleLength(r, 'MAXLIMIT', '10mil') };
 }
 
+/** A Width rule's widths on a layer: the layer's own preferred width and limits where the rule sets them (TOPLAYER_PREFWIDTH, MIDLAYERn_…), else the rule's. */
+export function widthOnLayer(r: PcbRule, layer: LayerId): { min: number; pref: number; max: number } {
+  const prefix = layer === L.TOP ? 'TOPLAYER' : layer === L.BOTTOM ? 'BOTTOMLAYER' : layer > L.TOP && layer < L.BOTTOM ? `MIDLAYER${layer - L.TOP}` : '';
+  const pref = prefix && r.bag.has(`${prefix}_PREFWIDTH`) ? ruleLength(r, `${prefix}_PREFWIDTH`, '10mil') : ruleLength(r, 'PREFEREDWIDTH', '10mil');
+  return { ...widthLimits(r, layer), pref };
+}
+
 /** The board shape's edges, its arcs as chords no more than 0.005 mil inside them. */
 export function outlineEdges(verts: PolyVertex[]): [Vec2, Vec2][] {
   const pts: Vec2[] = [];

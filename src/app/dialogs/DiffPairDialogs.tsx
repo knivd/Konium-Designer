@@ -4,6 +4,9 @@
  * Differential Pair Rule Wizard [est: one page where AD17 has several] — the routing rule (widths,
  * gaps, uncoupled length) and the matched length rule for a pair class, made at once.
  */
+import { layerFigures, signalRows, type LayerFigures } from '../../analysis/stackImpedance';
+import { readStack } from '../../model/pcbStack';
+import type { LayerId } from '../../model/layers';
 import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
@@ -115,8 +118,31 @@ export function DiffPairRuleWizardDialog({ ed }: { ed: PcbEditor }) {
     <label class="dlg-field"><span>{label}</span><input type="text" aria-label={label} defaultValue={f(vals[k])} onKeyDown={(e) => e.stopPropagation()}
       onChange={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLength(/^[0-9.]+$/.test(t) ? `${t}${u}` : t); if (c !== undefined && c >= 0) setVals({ ...vals, [k]: c }); }} /></label>
   );
+  // Widths from the stack for a differential impedance: each signal layer solved for the preferred gap (analysis/stackImpedance.ts)
+  const [zd, setZd] = useState('100');
+  const [from, setFrom] = useState<{ gap: number; ohms: number; rows: { layer: LayerId; name: string; width: number }[] } | null>(null);
+  const [busy, setBusy] = useState('');
+  const solve = async () => {
+    const ohms = Number(zd);
+    if (busy) return;
+    if (!(ohms > 0)) { notify('Give the differential impedance wanted, in ohms.', 'error'); return; }
+    const rows = ed.doc.board.bag ? readStack(ed.doc.board.bag, ed.doc.board.copperStack) : [];
+    const out: { layer: LayerId; name: string; width: number }[] = [], kept = new Map<string, Omit<LayerFigures, 'layer' | 'name'>>();
+    try {
+      for (const row of signalRows(rows)) {
+        setBusy(`Solving ${row.name}…`);
+        await new Promise<void>((r) => setTimeout(r, 0));
+        const fig = layerFigures(rows, row, { width: vals.prefW, gap: vals.prefG, ohmsPair: ohms }, kept);
+        if (fig) out.push({ layer: fig.layer, name: fig.name, width: fig.widthForPair ?? NaN });
+        setFrom({ gap: vals.prefG, ohms, rows: [...out] });
+      }
+      if (!out.length) notify('The layer stack has no signal layer with a dielectric beside it.', 'error');
+    } catch (e) { notify(`Field Solver: ${e instanceof Error ? e.message : String(e)}`, 'error'); } finally { setBusy(''); }
+  };
+  // (worked out for another gap than the one now typed: not used)
+  const widths = from && from.gap === vals.prefG ? new Map(from.rows.filter((r) => Number.isFinite(r.width)).map((r) => [r.layer, r.width])) : undefined;
   const ok = () => {
-    const { rules, made } = pairWizardRules(ed.doc, { cls, prefix, ...vals });
+    const { rules, made } = pairWizardRules(ed.doc, { cls, prefix, ...vals, layerWidths: widths });
     ed.undo.transact('Differential Pair Rule Wizard', (tx) => tx.add(replaceRules(ed.doc, rules)));
     tick.value++;
     notify(`Rules ${made.join(' and ')} made for ${cls}`);
@@ -131,6 +157,17 @@ export function DiffPairRuleWizardDialog({ ed }: { ed: PcbEditor }) {
       <fieldset class="pd-group"><legend>Routing</legend>
         {field('Min Width', 'minW')}{field('Preferred Width', 'prefW')}{field('Max Width', 'maxW')}
         {field('Min Gap', 'minG')}{field('Preferred Gap', 'prefG')}{field('Max Gap', 'maxG')}{field('Max Uncoupled Length', 'uncoupled')}
+        <div class="dpw-from">
+          <label class="dlg-field"><span>Differential Impedance (Ω)</span><input type="text" aria-label="Differential Impedance" value={zd} onInput={(e) => setZd((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} /></label>
+          <button class="btn" disabled={!!busy} onClick={() => void solve()} title="Work out, for each signal layer of the stack, the width that gives this differential impedance at the Preferred Gap">Widths From The Stack</button>
+        </div>
+        <p class="small muted" role="status">{busy || (from && from.gap !== vals.prefG ? 'The Preferred Gap has changed: work the widths out again, or the Preferred Width is used on every layer.' : from ? `Each layer gets its own preferred width for ${from.ohms} Ω at a gap of ${f(from.gap)}; its limits are widened to hold it.` : 'Without this, every layer takes the Preferred Width.')}</p>
+        {from && from.gap === vals.prefG && (
+          <table class="wheel-table dpw-layers">
+            <thead><tr><th>Layer</th><th>Preferred Width</th></tr></thead>
+            <tbody>{from.rows.map((r) => <tr key={r.layer}><td>{r.name}</td><td>{Number.isFinite(r.width) ? f(r.width) : 'none found: the Preferred Width is kept'}</td></tr>)}</tbody>
+          </table>
+        )}
       </fieldset>
       <fieldset class="pd-group"><legend>Matched Lengths</legend>{field('Tolerance', 'tol')}</fieldset>
     </Dialog>

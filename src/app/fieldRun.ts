@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import type { PcbDocument } from '../model/pcb';
 import type { LayerId } from '../model/layers';
 import { readStack } from '../model/pcbStack';
-import { METRE } from '../analysis/copperNet';
+import { layerSection } from '../analysis/delay';
 import { fieldPicture, solveLine, widthFor, type LineKind, type LineResult, type LineSetup } from '../analysis/field2d';
 import { notify, tick } from './state';
 
@@ -61,24 +61,13 @@ export function formLine(f: LineForm): LineSetup | string {
 
 /** What the board's stack says of a signal layer, as form fields: an outer layer a microstrip (with the solder mask the stack has), an inner one a stripline between its neighbours. */
 export function lineFromStack(doc: PcbDocument, layer: LayerId, unit: LineForm['unit']): Partial<LineForm> | null {
-  const rows = doc.board.bag ? readStack(doc.board.bag, doc.board.copperStack) : [], at = rows.findIndex((r) => (r.kind === 'signal' || r.kind === 'plane') && r.layer === layer);
-  if (at < 0) return null;
-  /** The dielectric from a row to the next copper: its height, and the constant that gives the same capacitance. */
-  const between = (dir: 1 | -1) => {
-    let h = 0, hOverE = 0, copper = false;
-    for (let k = at + dir; k >= 0 && k < rows.length; k += dir) {
-      const r = rows[k]!;
-      if (r.kind === 'signal' || r.kind === 'plane') { copper = true; break; }
-      if (r.kind === 'dielectric' && r.height > 0) { h += r.height; hOverE += r.height / Math.max(r.dielConst, 1); }
-    }
-    return copper && h > 0 ? { h: h * METRE, er: h / hOverE } : null;
-  };
-  const mask = (dir: 1 | -1) => { const r = rows[at + dir]; return r?.kind === 'solder' && r.height > 0 ? { t: r.height * METRE, er: Math.max(r.dielConst, 1) } : null; };
-  const below = between(1), over = between(-1), t = rows[at]!.copper * METRE, out: Partial<LineForm> = { thickness: shown(t > 0 ? t : 35e-6, unit) };
-  if (below && over) return { ...out, kind: 'stripline', h1: shown(below.h, unit), er1: String(Number(below.er.toPrecision(3))), above: shown(over.h, unit), er2: String(Number(over.er.toPrecision(3))), mask: false };
-  const inner = below ?? over, m = below ? mask(-1) : mask(1);
-  if (!inner) return null;
-  return { ...out, kind: 'microstrip', h1: shown(inner.h, unit), er1: String(Number(inner.er.toPrecision(3))), mask: !!m, ...(m ? { maskT: shown(m.t, unit), maskEr: String(Number(m.er.toPrecision(3))) } : {}) };
+  const s = layerSection(doc.board.bag ? readStack(doc.board.bag, doc.board.copperStack) : [], layer);
+  if (!s) return null;
+  const er = (v: number) => String(Number(v.toPrecision(3)));
+  const out: Partial<LineForm> = { thickness: shown(s.thickness, unit) };
+  if (s.kind === 'stripline') return { ...out, kind: 'stripline', h1: shown(s.below!.h, unit), er1: er(s.below!.er), above: shown(s.over!.h, unit), er2: er(s.over!.er), mask: false };
+  const inner = (s.below ?? s.over)!;
+  return { ...out, kind: 'microstrip', h1: shown(inner.h, unit), er1: er(inner.er), mask: !!s.mask, ...(s.mask ? { maskT: shown(s.mask.t, unit), maskEr: er(s.mask.er) } : {}) };
 }
 
 export interface FieldRun { setup: LineSetup; result: LineResult; picture: ReturnType<typeof fieldPicture>; ms: number }
