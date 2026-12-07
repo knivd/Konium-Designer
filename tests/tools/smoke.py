@@ -9272,6 +9272,87 @@ E1 out 0 in 0 1
           and pages_of(open(os.path.join(work224, "job", "Demo.pdf"), "rb").read().decode("latin1")) == pages_of(job224["text"]))
     shutil.rmtree(work224, ignore_errors=True)
     c.close()
+    # 26.225 (R25): the interactive BOM page and a board house's files in one go. The demo board's page is saved as one
+    # file with nothing fetched from anywhere, and opened in a browser as it lies: a line of the bill lights its parts,
+    # a part finds its line, the ticks are kept. Files For JLCPCB gives the Gerber zip, the BOM and the placement list
+    # with the same parts in both; the command-line tool writes the same.
+    import subprocess, tempfile, shutil, zipfile, io, pathlib
+    c, pg = site_page("26.225-ibom")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b); window.__saves.push({ name: o.suggestedName, bytes: Array.from(u) }); }, close: async () => {} }) }); }""")
+    pg.locator(".doctab", has_text="Demo.PcbDoc").click(); pg.wait_for_timeout(600)
+    refs225 = sorted(pg.evaluate(f"{ED}.doc.components.map((x) => x.designator)"))
+    pg.locator(".menubar-item", has_text="File").click(); pg.wait_for_timeout(200)
+    pg.locator(".menu-popup .menu-item", has_text="Fabrication Outputs").hover(); pg.wait_for_timeout(300)
+    fab225 = [t.strip() for t in pg.locator(".menu-popup").last.locator(".menu-item").all_inner_texts()]
+    pg.locator(".menu-popup .menu-item", has_text="Assembly Outputs").hover(); pg.wait_for_timeout(300)
+    asm225 = [t.strip() for t in pg.locator(".menu-popup").last.locator(".menu-item").all_inner_texts()]
+    shot(pg, "225-menu.png")
+    pg.locator(".menu-popup").last.locator(".menu-item", has_text="Interactive BOM").click()
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000); pg.wait_for_timeout(400)
+    page225 = pg.evaluate("window.__saves[0]")
+    html225 = bytes(page225["bytes"]).decode("utf-8")
+    work225 = tempfile.mkdtemp(prefix="konium-ibom-")
+    with open(os.path.join(work225, "page.html"), "w", encoding="utf-8") as fh: fh.write(html225)
+    check(f"Interactive BOM (26.225): File › Assembly Outputs › Interactive BOM (the menu: {[t for t in asm225 if 'Interactive' in t]}) saves {page225['name']} ({len(html225) // 1024} KB) as the page itself: one file, with nothing fetched from anywhere",
+          page225["name"] == "Demo - Interactive BOM.html" and html225.startswith("<!doctype html>") and '<script type="application/json" id="data">' in html225 and "Content-Security-Policy" in html225 and any("Interactive BOM" in t for t in asm225)
+          and not re.search(r"<script[^>]+src=|<link\b|@import|url\(|<img\b|fetch\(|XMLHttpRequest", html225))
+    p2 = c.new_page(); perr225 = []
+    p2.on("pageerror", lambda e: perr225.append(str(e)))
+    p2.goto(pathlib.Path(os.path.join(work225, "page.html")).resolve().as_uri()); p2.wait_for_timeout(500)
+    rows225 = p2.locator("#lines tr")
+    listed225 = sorted(d.strip() for t in p2.locator("#lines td.refs").all_inner_texts() for d in t.split(","))
+    n225 = rows225.count() - 1
+    want225 = len(rows225.nth(n225).locator("td.refs").inner_text().split(","))
+    rows225.nth(n225).hover(); p2.wait_for_timeout(200)
+    lit225 = p2.locator("#viewF g.lit, #viewB g.lit").count()
+    shot(p2, "225-ibom.png")
+    p2.locator("#viewF g[data-i] rect.part").first.click(force=True); p2.wait_for_timeout(200)
+    on225 = p2.locator("#lines tr.on").count()
+    rows225.nth(0).locator("input[type=checkbox]").nth(1).check(); p2.wait_for_timeout(100)
+    tally225 = p2.locator("#tally").inner_text()
+    p2.locator("#dark").click(); p2.wait_for_timeout(200); shot(p2, "225-ibom-dark.png")
+    p2.reload(); p2.wait_for_timeout(500)
+    kept225 = p2.locator("#lines input:checked").count()
+    p2.locator("#find").fill("zzzz"); p2.wait_for_timeout(150)
+    none225 = p2.locator("#count").inner_text()
+    check(f"…the page opened as it lies: {rows225.count()} lines with the board's parts ({listed225}); pointing at a line of {want225} parts lights {lit225} on the board; a click on a part picks its line ({on225}); a Placed tick is counted ({tally225!r}) and kept over a reload ({kept225}); the find box narrows the bill ({none225!r}); page errors: {perr225}",
+          listed225 == refs225 and lit225 == want225 >= 1 and on225 == 1 and re.search(r"placed [1-9]\d* of", tally225) is not None and kept225 == 1 and none225.startswith("0 of") and not perr225)
+    p2.close()
+    # Files For JLCPCB: the three files, the same parts in the BOM and the placement list
+    pg.evaluate("window.__saves = []")
+    pg.evaluate("window.konium.run('output.boardHouse.jlcpcb')")
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000); pg.wait_for_timeout(600)
+    z225 = zipfile.ZipFile(io.BytesIO(bytes(pg.evaluate("window.__saves[0].bytes"))))
+    in225 = {n.split("/")[-1]: z225.read(n) for n in z225.namelist()}
+    cpl225 = in225.get("Demo-CPL-JLCPCB.csv", b"").decode("utf-8").splitlines()
+    bom225 = in225.get("Demo-BOM-JLCPCB.csv", b"").decode("utf-8").splitlines()
+    import csv as csv225
+    billed225 = sorted(d.strip() for r in list(csv225.reader(bom225))[1:] for d in r[1].split(","))
+    ger225 = zipfile.ZipFile(io.BytesIO(in225.get("Demo-Gerber.zip", b""))).namelist() if "Demo-Gerber.zip" in in225 else []
+    msgs225 = pg.locator(".messages .grid-row").all_inner_texts()
+    check(f"…Files For JLCPCB (File › Fabrication Outputs ends with {fab225[-3:]}): {sorted(in225)}; the placement list's columns {cpl225[:1]} and parts {[l.split(',')[0] for l in cpl225[1:]]}, in millimetres from the board's origin; the BOM's columns {bom225[:1]} and the same parts; {len(ger225)} Gerber and drill files in the zip; said in Messages: {[m.replace(chr(10), ' ')[:90] for m in msgs225 if 'JLCPCB' in m][:1]}",
+          sorted(in225) == ["Demo-BOM-JLCPCB.csv", "Demo-CPL-JLCPCB.csv", "Demo-Gerber.zip"] and cpl225[0] == "Designator,Mid X,Mid Y,Layer,Rotation"
+          and sorted(l.split(",")[0] for l in cpl225[1:]) == refs225 and all(re.fullmatch(r"[^,]+,-?\d+\.\d{4}mm,-?\d+\.\d{4}mm,(Top|Bottom),-?[\d.]+", l) for l in cpl225[1:])
+          and bom225[0] == "Comment,Designator,Footprint,LCSC Part #" and billed225 == refs225
+          and "Demo.GTL" in ger225 and "Demo.GBL" in ger225 and "Demo.TXT" in ger225 and all(re.search(r"\.(G[A-Z0-9]{1,3}|TXT)$", n, re.I) for n in ger225)
+          and fab225[-3:] == ["Files For JLCPCB", "Files For PCBWay", "Files For Another House"] and any("not on the board and left out of the bill" in m for m in msgs225))
+    # The command-line tool: the same page and the houses' sets with no browser
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        with open(os.path.join(work225, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    r225 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outputs", work225, "ibom", "jlcpcb", "pcbway", "board-house", "-o", os.path.join(work225, "out")], capture_output=True, text=True, timeout=240)
+    made225 = sorted(os.listdir(os.path.join(work225, "out"))) if os.path.isdir(os.path.join(work225, "out")) else []
+    cli_page225 = open(os.path.join(work225, "out", "Demo - Interactive BOM.html"), encoding="utf-8").read() if "Demo - Interactive BOM.html" in made225 else ""
+    cli_cpl225 = open(os.path.join(work225, "out", "Demo-CPL-JLCPCB.csv"), encoding="utf-8").read().splitlines() if "Demo-CPL-JLCPCB.csv" in made225 else []
+    data225 = lambda t: re.sub(r'"made":"[^"]*"', "", t[t.find('id="data">'):t.find("</script>")])
+    check(f"…from the command line: ibom, jlcpcb, pcbway and board-house ({r225.returncode}): {made225}; the page's board and bill and the placement list are the program's own",
+          r225.returncode == 0 and all(n in made225 for n in ["Demo - Interactive BOM.html", "Demo-Gerber.zip", "Demo-BOM-JLCPCB.csv", "Demo-CPL-JLCPCB.csv", "Demo-BOM-PCBWay.xlsx", "Demo-Centroid-PCBWay.csv", "Demo-BOM.csv", "Pick Place for Demo.csv"])
+          and len(data225(cli_page225)) > 2000 and data225(cli_page225) == data225(html225) and cli_cpl225 == cpl225)
+    shutil.rmtree(work225, ignore_errors=True)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

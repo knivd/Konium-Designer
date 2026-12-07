@@ -14,7 +14,8 @@ import { effect } from '@preact/signals';
 import { messages as appMessages, toast } from '../app/state';
 import { compileOptions, projectSheets } from '../app/project';
 import { compileProject } from '../model/compile';
-import { containerOutputs, containerPdfName, outputFiles, outputPages, outputVariantName, statusEntry } from '../app/outjobRun';
+import { boardHouseFiles, containerOutputs, containerPdfName, interactiveBomFile, outputFiles, outputPages, outputVariantName, statusEntry } from '../app/outjobRun';
+import { FAB_HOUSES } from '../model/fabSets';
 import { pagesPdf } from '../app/pdfExport';
 import { PAPERS, pageSetup } from '../app/print';
 import { outputFolder } from '../app/dialogs/Outputs';
@@ -43,7 +44,7 @@ export const CLI_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 /** The netlist output's type name as an Output Job file has it. */
 const NETLIST_TYPE = JOB_KINDS.find((k) => k.category === 'Netlist')!.types[0]![0];
 /** The kinds `outputs` takes, each the Output Job type the program writes it as. */
-export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string; print?: boolean }> = {
+export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string; print?: boolean; own?: 'ibom' | 'house' }> = {
   gerber: { type: 'Gerber', name: 'Gerber Files', category: 'Fabrication' },
   'gerber-x2': { type: 'Gerber X2', name: 'Gerber X2 Files', category: 'Fabrication' },
   drill: { type: 'NC Drill', name: 'NC Drill Files', category: 'Fabrication' },
@@ -65,6 +66,9 @@ export const OUTPUT_KINDS: Record<string, { type: string; name: string; category
   'final-pdf': { type: 'Final', name: 'Final Artwork Prints', category: 'Fabrication', print: true },
   'mask-pdf': { type: 'Mask', name: 'Mask Set', category: 'Fabrication', print: true },
   'plane-pdf': { type: 'Plane', name: 'Power-Plane Set', category: 'Fabrication', print: true },
+  // Konium Designer's own: the interactive BOM page, and a board house's files in one go
+  ibom: { type: 'Interactive BOM', name: 'Interactive BOM', category: 'Assembly', own: 'ibom' },
+  ...Object.fromEntries(FAB_HOUSES.map((h) => [h.id === 'generic' ? 'board-house' : h.id, { type: h.id, name: `Files For ${h.label}`, category: 'Fabrication', own: 'house' as const }])),
 };
 const COLOURS = ['colour', 'grey', 'mono'] as const;
 const DEFAULT_KINDS = ['gerber', 'drill', 'placement', 'bom'];
@@ -191,6 +195,13 @@ function bomIn(t: Target, format: Options['bomFormat'], variant: Variant | null,
   return [bomFile(`Bill of Materials for ${t.project.name}`, base, format, setup.columns, buildBom(bomItems(variantComponents(res.components, variant)), setup))];
 }
 
+/** The interactive BOM page, or a board house's files. */
+function ownOutput(t: Target, own: 'ibom' | 'house', house: string, variant: Variant | null, notes: string[]): OutputFile[] {
+  const b = boardOfTarget(t);
+  if (!b) { notes.push(`${own === 'ibom' ? 'Interactive BOM' : `Files For ${house}`}: no PCB document to take the data from`); return []; }
+  return own === 'ibom' ? [interactiveBomFile(t.project, b, variant)] : boardHouseFiles(t.project, b, house, notes, variant);
+}
+
 /** Print outputs as one PDF file: their pages on the paper asked for. */
 async function printed(t: Target, outs: OutJobOutput[], name: string, notes: string[]): Promise<OutputFile[]> {
   const pages = [];
@@ -209,11 +220,13 @@ async function cmdOutputs(io: Io, t: Target, kinds: string[], o: Options, say: (
   for (const k of wanted) {
     const def = OUTPUT_KINDS[k]!, out = newOutput(def.type, def.name, def.category, '', !!def.print);
     const made = def.print ? await printed(t, [out], `${stemOf(t.project.name)} - ${def.name}.pdf`, notes)
+      : def.own ? ownOutput(t, def.own, def.type, variant, notes)
       : k === 'bom' && o.bomFormat !== 'xlsx' ? bomIn(t, o.bomFormat, variant, notes) : await outputFiles(t.project, out, notes, variant);
     if (!made.length) failed++;
     else say(`${def.name}: ${made.map((f) => f.name).join(', ')}`);
     entries.push(statusEntry(t.project, out, made.map((f) => f.name)));
-    files.push(...made);
+    // (the houses' sets each hold the board's one Gerber zip: written once)
+    for (const f of made) if (!files.some((x) => x.name === f.name)) files.push(f);
   }
   for (const n of notes) io.err(n);
   if (files.length) {

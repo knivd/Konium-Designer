@@ -575,9 +575,11 @@ registerMenuProvider('@fabOutputs', () => [
   item('G', 'output.gerber', 'Gerber Files'), item('X', 'output.gerberX2', 'Gerber X2 Files'), item('I', 'output.ipc2581', 'IPC-2581 Files'),
   item('M', 'output.maskSet', 'Mask Set'), item('N', 'output.drill', 'NC Drill Files'), item('O', 'output.odb', 'ODB++ Files'),
   item('P', 'output.powerPlane', 'Power-Plane Set'), item('T', 'output.testPoint', 'Test Point Report'),
+  // Konium Designer's own: a board house's files in one go (model/fabSets)
+  item('J', 'output.boardHouse.jlcpcb', 'Files For JLCPCB', true), item('W', 'output.boardHouse.pcbway', 'Files For PCBWay'), item('H', 'output.boardHouse.generic', 'Files For Another House'),
 ]);
 registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
-registerMenuProvider('@assemblyOutputs', () => [item('A', 'output.assemblyDrawings', 'Assembly Drawings'), item('G', 'output.pnp', 'Generates pick and place files'), item('T', 'output.testPoint', 'Test Point Report')]);
+registerMenuProvider('@assemblyOutputs', () => [item('A', 'output.assemblyDrawings', 'Assembly Drawings'), item('G', 'output.pnp', 'Generates pick and place files'), item('T', 'output.testPoint', 'Test Point Report'), item('I', 'output.interactiveBom', 'Interactive BOM')]);
 const harnessKindOfActive = () => active.value?.doc.kind === 'SchDoc' && !!harnessKind(active.value.doc as SchDocument);
 registerMenuProvider('@reports', () => [
   item('I', 'reports.bom', 'Bill of Materials'), item('C', 'reports.crossRef', 'Component Cross Reference'), item('P', 'reports.hierarchy', 'Report Project Hierarchy'),

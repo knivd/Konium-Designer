@@ -546,13 +546,43 @@ export const OUTPUTS: Chapter = {
       ],
     },
     {
+      id: 'out-interactive-bom',
+      title: 'The interactive BOM',
+      blocks: [
+        { p: '**File › Assembly Outputs › Interactive BOM** writes one HTML file for the bench, into the project\'s outputs folder: the bill of materials beside the board, front and back. A project with no folder on the disk (the demonstration project, or files opened one by one) has the page saved where you choose. It opens in any browser, on a computer or a tablet, and needs no connection and no program: the board\'s drawing and the page\'s workings are inside the file.' },
+        { list: [
+          'Point at a line of the bill and its parts light up on the board, each with a box round it and a dot on its first pad. Click the line to keep them lit.',
+          'Click a part on the board to find its line.',
+          'Tick **Sourced** and **Placed** as you go. The page remembers the ticks in the browser it is open in, under the board\'s name, and its foot counts the parts done.',
+          '**Front**, **Both** and **Back** choose the sides shown; the bill lists the parts of those sides. The back is drawn as seen from the back. A board with all its parts on the front opens with the front alone.',
+          'Type in the box over the bill to find a designator, a value or a footprint. The arrow keys move through the lines; Esc clears.',
+          'The wheel zooms a board about the pointer, or two fingers on a tablet; a drag moves it and a double click shows it whole again. **Tracks** shows the copper tracks under the pads.',
+        ] },
+        { p: 'The lines are the parts of one value and one footprint together, with the values the schematic gives; a board with no schematic gives its parts\' comments. From the command line it is the kind `ibom` ([Outputs from a command line or a build server](#out-command-line)).' },
+      ],
+    },
+    {
+      id: 'out-board-house',
+      title: 'A board house\'s files in one go',
+      blocks: [
+        { p: '**File › Fabrication Outputs** ends with **Files For JLCPCB**, **Files For PCBWay** and **Files For Another House**. Each writes, into the project\'s outputs folder, what the house asks for when a board is ordered with assembly: the Gerber and drill files as one zip to upload, the bill of materials and the placement list.' },
+        { table: [
+          ['JLCPCB', 'The zip; the assembly BOM as .csv with Comment, Designator, Footprint and LCSC Part # (a part\'s LCSC number comes from its part choices or its parameters); the placement list as .csv with Designator, Mid X, Mid Y, Layer and Rotation, in millimetres, both sides in the one file.'],
+          ['PCBWay', 'The zip; the BOM as .xlsx with the line, the quantity, the designators, the part number, the description, the package, the type (surface mount or thru-hole) and the manufacturer\'s and a distributor\'s part numbers; the centroid file as .csv, which lists surface-mount parts only, as the house asks.'],
+          ['Another house', 'The zip; the BOM as .csv; the pick and place file as **File › Assembly Outputs › Generates pick and place files** writes it.'],
+        ], head: ['House', 'What is written'] },
+        { p: 'The zip holds the Gerber layers and the drill file without the report files beside them. The Gerber files, the drill file and the placement list are all measured from the board\'s origin, so they agree. Anything to know is listed in the Messages panel: a board with no schematic to take the bill from, parts of the schematic that the board has not placed (they are left out of the bill, so the bill and the placement list name the same parts), through-hole parts left out of a centroid file.' },
+        { note: 'The columns are the ones each house publishes for its assembly service. A house can change them: look at its order page before you upload. [Fab-house profiles](#out-fab-profile) compares the board with what a house can make.' },
+      ],
+    },
+    {
       id: 'out-command-line',
       title: 'Outputs from a command line or a build server',
       blocks: [
         { p: 'The command-line tool does the program\'s work without its window: a project\'s fabrication files, its checks and its conversion to other formats, by one line in a terminal, a script or a build server. It is one file, `konium-cli.mjs`, built from the same source as the program, and it runs with Node 22 or later on Windows, macOS and Linux. It is in the website\'s download folder (konium.app/download/konium-cli.mjs).' },
         { p: 'A command is given a design: a `.PrjPcb` project, a folder with one project in it, a `.PcbDoc` or a `.SchDoc` alone, or another tool\'s files (KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, EDIF, IPC-2581), which are imported first as the Import Wizard imports them.' },
         { table: [
-          ['`node konium-cli.mjs outputs Board.PrjPcb`', 'Writes the Gerber, NC Drill, pick and place and BOM files into the project\'s outputs folder, with the status report. Kinds can be named after the design: `gerber`, `gerber-x2`, `drill`, `placement`, `bom`, `simple-bom`, `netlist`, `ipc2581`, `odb`, `step`, `testpoints`, `drc-report`, `erc-report`; and the prints, each as a PDF: `schematic-pdf`, `pcb-pdf`, `assembly-pdf`, `drill-pdf`, `final-pdf`, `mask-pdf`, `plane-pdf`.'],
+          ['`node konium-cli.mjs outputs Board.PrjPcb`', 'Writes the Gerber, NC Drill, pick and place and BOM files into the project\'s outputs folder, with the status report. Kinds can be named after the design: `gerber`, `gerber-x2`, `drill`, `placement`, `bom`, `simple-bom`, `netlist`, `ipc2581`, `odb`, `step`, `testpoints`, `drc-report`, `erc-report`; the prints, each as a PDF: `schematic-pdf`, `pcb-pdf`, `assembly-pdf`, `drill-pdf`, `final-pdf`, `mask-pdf`, `plane-pdf`; the interactive BOM, `ibom`; and a board house\'s files, `jlcpcb`, `pcbway` or `board-house`.'],
           ['`node konium-cli.mjs outjob Board.PrjPcb`', 'Runs the Folder Structure and PDF containers of the project\'s Output Job, as **Generate content** does. A job can be named after the project.'],
           ['`node konium-cli.mjs erc Board.PrjPcb`', 'Compiles the schematics and lists the violations.'],
           ['`node konium-cli.mjs drc Board.PrjPcb`', 'Runs the design rule check on the board, with the rules ticked for a batch check, and lists the violations.'],

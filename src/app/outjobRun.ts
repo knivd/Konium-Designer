@@ -20,6 +20,8 @@ import { pickSaveHandle } from '../platform/fs';
 import { documentPages, printPages, type Page } from './print';
 import { pagesPdf } from './pdfExport';
 import { saveFile, saveFileAs } from '../platform/fs';
+import { interactiveBom } from '../formats/ibom';
+import { fabSet } from '../model/fabSets';
 import { printJobPages } from '../render/pcbPrint';
 import { defaultGerberSetup, gerberFiles, type OutputFile } from '../formats/gerber/gerber';
 import { gerberX2Files } from '../formats/gerber/gerberX2';
@@ -48,10 +50,12 @@ import { ercReportHtml, statusReport, type StatusEntry } from '../formats/report
 import { SchEditor } from '../editors/sch/SchEditor';
 import type { PcbDocument } from '../model/pcb';
 
+declare const __APP_VERSION__: string;
+
 const activeProjectOf = (od: OpenDoc): Project | null => (od.projectId ? projects.value.find((x) => x.id === od.projectId) ?? null : null);
 const projectSheetsFor = (p: Project | null) => projectSheets(p);
 /** The project compiled without touching Messages or the sheets' markers. */
-function cmdCompileQuiet(p: Project | null): (CompiledProject & { name: string }) | null {
+export function cmdCompileQuiet(p: Project | null): (CompiledProject & { name: string }) | null {
   const sheets = projectSheets(p);
   if (!sheets.length) return null;
   return { ...compileProject(sheets, compileOptions(p)), name: p?.name ?? sheets[0]!.name };
@@ -61,6 +65,33 @@ function cmdCompileQuiet(p: Project | null): (CompiledProject & { name: string }
 export const PRINT_TYPES: Record<string, PrintJobKind | 'sch'> = {
   'PCB Print': 'pcb', Final: 'final', 'Composite Drill Guide': 'composite', Drill: 'drill', Assembly: 'assembly', Mask: 'mask', Plane: 'plane', 'Schematic Print': 'sch',
 };
+/**
+ * Konium Designer's own outputs for the bench and the board house (26.225): the interactive BOM
+ * page, and a house's files in one go. Not Output Job types: File › Assembly Outputs and
+ * Fabrication Outputs offer them, and the command-line tool has them as kinds.
+ */
+function billItems(p: Project | null, variant: Variant | null): { items: Record<string, string>[]; notFitted: Set<string> } {
+  const res = cmdCompileQuiet(p);
+  if (!res) return { items: [], notFitted: new Set() };
+  const wired = p ? boardOf(p) : null;
+  return {
+    items: [...bomItems(variantComponents(res.components, variant)), ...(wired ? wireLinkBomItems(wired.doc) : [])],
+    notFitted: new Set(variant ? res.components.filter((c) => !isFitted(variant, c.designator, c.uniqueId)).map((c) => c.designator) : []),
+  };
+}
+const stemOf = (p: Project | null, b: PcbDocument) => (p?.name ?? b.name).replace(/\.(prjpcb|pcbdoc)$/i, '');
+export function interactiveBomFile(p: Project | null, b: PcbDocument, variant: Variant | null = null): OutputFile {
+  const { items, notFitted } = billItems(p, variant);
+  const title = stemOf(p, b);
+  return { name: `${title} - Interactive BOM.html`, text: interactiveBom(forOutput(b), { title, items, notFitted, variant: variant?.name, version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '' }) };
+}
+export function boardHouseFiles(p: Project | null, b: PcbDocument, house: string, notes: string[], variant: Variant | null = null): OutputFile[] {
+  const { items, notFitted } = billItems(p, variant);
+  const r = fabSet(house, forOutput(b), items, { name: stemOf(p, b), notFitted });
+  notes.push(...r.notes);
+  return r.files;
+}
+
 /** Output types that write files (Folder Structure). */
 export const FILE_TYPES = new Set(['Gerber', 'Gerber X2', 'IPC2581', 'ODB', 'ExportSTEP', 'NC Drill', 'Pick Place', 'Test Points', 'BOM_PartType', 'SimpleBOM', 'Design Rules Check', 'Electrical Rules Check', 'Protel']);
 

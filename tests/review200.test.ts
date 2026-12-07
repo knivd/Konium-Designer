@@ -361,6 +361,9 @@ describe('pages the program writes are pages of text and pictures', () => {
       // (the script sandbox's frame is the one page that is there to run a script; it has a policy of its own)
       if (!/<!doctype html>/i.test(text) || /scripting[\\/]sandbox\.ts$/.test(f)) continue;
       pages.push(f.replace(/\\/g, '/'));
+      // (the interactive BOM is a page with a script of the program's own: its policy lets that script alone run, by
+      // its SHA-256, and fetches nothing; tests/ibom225.test.ts holds the page to it)
+      if (/formats[\\/]ibom\.ts$/.test(f)) { expect(text).toContain('<meta charset="utf-8">${ownScriptOnly(SCRIPT)}'); continue; }
       const heads = text.match(/<meta charset="utf-8">/g) ?? [];
       expect(heads.length, f).toBeGreaterThan(0);
       expect((text.match(/<meta charset="utf-8">\$\{NO_SCRIPT\}/g) ?? []).length, f).toBe(heads.length);
