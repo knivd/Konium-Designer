@@ -150,7 +150,7 @@ describe('scripting: the changes made on the board', () => {
   });
   it('the examples run on the demo board (those needing a selection say so)', async () => {
     for (const ex of EXAMPLES) {
-      if (ex.id === 'ex-ring') continue;
+      if (ex.id === 'ex-ring' || ex.on === 'sheet') continue; // (a sheet's examples: tests/scripts227.test.ts)
       const m = await run(snapshot(demo(), 'board', new Set()), ex.code);
       if (ex.id === 'ex-circle' || ex.id === 'ex-fence') { expect(m.type === 'error' && m.message, ex.name).toMatch(/^Select/); continue; }
       expect(m.type, `${ex.name}: ${m.type === 'error' ? m.message : ''}`).toBe('done');

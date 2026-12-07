@@ -5,6 +5,7 @@
  * changes back as a message; a script that runs too long is stopped by taking its frame away.
  */
 import { scriptRuntime, type ScriptMessage, type Snapshot } from './runtime';
+import { sheetRuntime, type SheetSnapshot } from './sheetRuntime';
 import { checkedMessage } from './outcome';
 
 export const SCRIPT_TIMEOUT_MS = 20_000;
@@ -23,13 +24,22 @@ addEventListener('message', (e) => {
 parent.postMessage({ type: 'ready' }, '*');
 </script>`;
 
-/** The worker's source: the runtime, then the script as the body of an async function. */
-export function workerSource(code: string): { src: string; offset: number } {
+/** Whether a script speaks of `board.` or of `sheet.` (its comments aside): which kind of document it was written for. */
+export function scriptSpeaksOf(code: string): { board: boolean; sheet: boolean } {
+  const bare = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  return { board: /\bboard\s*\./.test(bare), sheet: /\bsheet\s*\./.test(bare) };
+}
+
+/** What a script is given, by what it runs on: its first name is the board (or footprint), or the sheet. */
+export const SCRIPT_PARAMS = (sheet: boolean): string[] => [sheet ? 'sheet' : 'board', 'output', 'print', 'mm', 'mil', 'inch', 'toMil', 'toInch'];
+
+/** The worker's source: the runtime (the board's, or a sheet's), then the script as the body of an async function. */
+export function workerSource(code: string, sheet = false): { src: string; offset: number } {
   const head = `"use strict";
-const scriptRuntime = (${scriptRuntime.toString()});
+const scriptRuntime = (${(sheet ? sheetRuntime : scriptRuntime).toString()});
 self.onmessage = (e) => {
   self.onmessage = null;
-  scriptRuntime(e.data, async function (board, output, print, mm, mil, inch, toMil, toInch) { const console = { log: print, info: print, warn: print, error: print, debug: print };
+  scriptRuntime(e.data, async function (${SCRIPT_PARAMS(sheet).join(', ')}) { const console = { log: print, info: print, warn: print, error: print, debug: print };
 `;
   return { src: `${head}${code}\n}, (m) => self.postMessage(m));\n};\n`, offset: head.split('\n').length - 1 };
 }
@@ -48,8 +58,8 @@ export function scriptLine(offset: number, line?: number, stack?: string): numbe
 export type RunOutcome = Extract<ScriptMessage, { type: 'done' }> | { type: 'error'; message: string; line: number | null; log: string[] };
 
 /** Run a script on a snapshot of the board; resolves when it ends, fails or is stopped. */
-export function runInSandbox(code: string, snapshot: Snapshot, o: { timeout?: number; signal?: AbortSignal } = {}): Promise<RunOutcome> {
-  const { src, offset } = workerSource(code);
+export function runInSandbox(code: string, snapshot: Snapshot | SheetSnapshot, o: { timeout?: number; signal?: AbortSignal } = {}): Promise<RunOutcome> {
+  const { src, offset } = workerSource(code, snapshot.kind === 'sheet');
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');

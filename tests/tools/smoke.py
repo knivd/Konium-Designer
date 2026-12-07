@@ -9428,6 +9428,61 @@ E1 out 0 in 0 1
           and o226.returncode == 0 and "Demo-Panel.GM1" in fab226 and "Demo-Panel.TXT" in fab226 and v226.returncode == 0 and "JLCPCB V-cuts panels of 70 x 70 mm at least" in v226.stderr)
     shutil.rmtree(work226, ignore_errors=True)
     c.close()
+    # 26.227 (R25): scripts on schematic sheets, and scripts from the command line. With a sheet in front Tools › Scripts
+    # runs a script on the sheet: the sheet's example gives its parts a parameter in one step that Undo takes back, a
+    # script reads the pins' nets, and a board's script is told it is a board's. The command-line tool runs the same
+    # script on the project's sheets and saves the change when asked.
+    import subprocess, tempfile, shutil
+    c, pg = site_page("26.227-scripts")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(800)
+    pg.locator(".menubar-item", has_text="Tools").first.click(); pg.wait_for_timeout(300)
+    insch227 = pg.locator(".menu-popup .menu-item", has_text="Scripts").count()
+    pg.locator(".menu-popup .menu-item", has_text="Scripts").first.click(); pg.wait_for_timeout(600)
+    panel = pg.locator("section.scripts")
+    names227 = panel.locator("select[aria-label='Script'] option").all_inner_texts()
+    runlabel227 = panel.locator(".scr-run .btn.default").inner_text().strip()
+    PARAMS227 = "(() => { const d = window.konium.state.active.value.editor.doc; return d.objects.filter((o) => o.record === 41 && d.records[o.index + 1].bag.get('NAME') === 'Tolerance').length; })()"
+    had227 = pg.evaluate(PARAMS227)
+    panel.locator("select[aria-label='Script']").select_option(label=next(n for n in names227 if n.startswith("Sheet: a parameter")))
+    pg.wait_for_timeout(300)
+    # (the demo's parts are C, D, J, R, U: the example's prefix R finds its resistor)
+    panel.locator(".scr-run .btn.default").click(); pg.wait_for_timeout(2500)
+    log_a = panel.locator(".scr-log").inner_text()
+    got227 = pg.evaluate(PARAMS227)
+    shot(pg, "227-sheet-script.png")
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(500)
+    undone227 = pg.evaluate(PARAMS227)
+    def run227(code, wait=2000):
+        panel.locator("textarea.scr-code").fill(code); pg.wait_for_timeout(150)
+        panel.locator(".scr-run .btn.default").click(); pg.wait_for_timeout(wait)
+        return panel.locator(".scr-log").inner_text()
+    log_n = run227("const u = sheet.parts.find((p) => p.pins.length > 2);\nprint(u.designator, u.pins.filter((p) => p.net).length, sheet.nets.length > 1, sheet.width > 200);")
+    log_b = run227("for (const c of board.components) print(c.designator);")
+    check(f"Scripts on a sheet (26.227): Tools › Scripts in the schematic editor ({insch227}), the button reads {runlabel227!r}; the sheet's example ({[n for n in names227 if n.startswith('Sheet:')]}) gives parts a Tolerance parameter ({had227} -> {got227}: {log_a.splitlines()[-1][:90]!r}) and Undo takes it back ({undone227}); a script reads a part's pins on their nets ({log_n.splitlines()[0][:40]!r}); a board's script is told so ({log_b.strip()[:60]!r})",
+          insch227 == 1 and runlabel227 == "Run on the sheet" and len([n for n in names227 if n.startswith("Sheet:")]) == 2 and got227 > had227 and "given Tolerance = 1%" in log_a and "Undo takes it all back" in log_a
+          and undone227 == had227 and re.match(r"^\S+ [1-9]\d* true true", log_n) is not None and "This script works on a board" in log_b)
+    # The command line: the same script on the project's sheets, saved when asked
+    work227 = tempfile.mkdtemp(prefix="konium-run-")
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        with open(os.path.join(work227, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    with open(os.path.join(work227, "mark.js"), "w", encoding="utf-8") as fh: fh.write("for (const p of sheet.parts) p.setParameter('Checked', 'yes');\nprint(sheet.name, sheet.parts.length);\noutput.csv(sheet.name + '.csv', sheet.parts.map((p) => [p.designator, p.comment]));\n")
+    with open(os.path.join(work227, "list.js"), "w", encoding="utf-8") as fh: fh.write("print(board.components.map((c) => c.designator).sort().join(' '));\nthrow new Error('Stop here');\n")
+    cli227 = os.path.join("site", "download", "konium-cli.mjs")
+    size_before = os.path.getsize(os.path.join(work227, "Demo.SchDoc"))
+    r227 = subprocess.run(["node", cli227, "run", work227, os.path.join(work227, "mark.js"), "-o", os.path.join(work227, "out")], capture_output=True, text=True, timeout=240)
+    same227 = os.path.getsize(os.path.join(work227, "Demo.SchDoc")) == size_before
+    s227 = subprocess.run(["node", cli227, "run", work227, os.path.join(work227, "mark.js"), "--save", "-o", os.path.join(work227, "out")], capture_output=True, text=True, timeout=240)
+    again227 = subprocess.run(["node", cli227, "run", work227, os.path.join(work227, "mark.js"), "-o", os.path.join(work227, "out")], capture_output=True, text=True, timeout=240)
+    e227 = subprocess.run(["node", cli227, "run", work227, os.path.join(work227, "list.js")], capture_output=True, text=True, timeout=240)
+    out227 = sorted(os.listdir(os.path.join(work227, "out"))) if os.path.isdir(os.path.join(work227, "out")) else []
+    check(f"…from the command line: run on the project's sheets ({r227.returncode}: {[l[:60] for l in r227.stdout.strip().splitlines()[:2]]}), not saved without --save ({same227}), its files written ({[n for n in out227 if n.endswith('.csv')][:2]}); with --save the sheets are written ({'; saved' in s227.stdout}) and a second run finds nothing to change ({'nothing changed' in again227.stdout}); a board's script that fails says its line ({e227.returncode}: {e227.stderr.strip()[:70]!r})",
+          r227.returncode == 0 and "changed; not saved" in r227.stdout and same227 and "Demo.SchDoc.csv" in out227 and s227.returncode == 0 and "; saved" in s227.stdout
+          and again227.returncode == 0 and "Demo.SchDoc: nothing changed" in again227.stdout and e227.returncode == 1 and "C1 C2 J1 U1" in e227.stdout and "line 2: Stop here. Nothing was changed." in e227.stderr)
+    shutil.rmtree(work227, ignore_errors=True)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

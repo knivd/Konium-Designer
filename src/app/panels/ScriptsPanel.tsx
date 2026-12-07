@@ -10,7 +10,7 @@ import { active, notify, openHelp, prefsPage, showPrefs, tick } from '../state';
 import { settings } from '../../core/settings';
 import { SCRIPT } from '../../ai/jobs';
 import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTokens, listModels, modelFor, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
-import { EXAMPLES, NEW_SCRIPT, type ScriptDef } from '../../scripting/examples';
+import { EXAMPLES, NEW_SCRIPT, NEW_SHEET_SCRIPT, type ScriptDef } from '../../scripting/examples';
 import { deleteScript, freeName, fromFile, saveScript, scriptFile, userScripts } from '../../scripting/store';
 import { currentScript, runScript, scriptContext, scriptFiles, scriptLog, scriptRunning, scriptTarget } from '../scripts';
 import { SCRIPTS_FOLDER, deleteProjectScript, editProjectScript, freeProjectName, loadProjectScripts, projectScripts, saveProjectScript, scriptProject } from '../projectScripts';
@@ -115,7 +115,7 @@ export function ScriptsPanel() {
           {userScripts.value.length > 0 && <optgroup label="Your scripts">{userScripts.value.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
           <optgroup label="Examples">{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
         </select>
-        <button class="link small" title="A new script of your own" onClick={() => { currentScript.value = saveScript({ name: freeName('Script'), code: NEW_SCRIPT }); }}>New</button>
+        <button class="link small" title="A new script of your own" onClick={() => { currentScript.value = saveScript({ name: freeName('Script'), code: target?.kind === 'sheet' ? NEW_SHEET_SCRIPT : NEW_SCRIPT }); }}>New</button>
         {project?.dir && !s.projectId && <button class="link small" title={`Copy this script into ${project.name}’s ${SCRIPTS_FOLDER} folder, to go with the project`} onClick={() => void toProject()}>Add to Project</button>}
         <button class="link small" title="Add a .js file to your scripts" onClick={() => void importJs()}>Import</button>
         <button class="link small" title="Save this script as a .js file" onClick={() => void exportJs()}>Export</button>
@@ -130,8 +130,8 @@ export function ScriptsPanel() {
       <textarea ref={area} class="scr-code" aria-label="Script" spellcheck={false} autocomplete="off" wrap="off" value={code}
         onInput={(e) => edit({ code: (e.currentTarget as HTMLTextAreaElement).value })} onKeyDown={keyDown} />
       <div class="scr-run">
-        <button class="btn default" disabled={!target || running} title={target ? 'Ctrl+Enter' : 'Open a board or a PCB library to run a script on'} onClick={run}>
-          {target ? `Run on ${target.kind === 'footprint' ? target.title : 'the board'}` : 'Run'}
+        <button class="btn default" disabled={!target || running} title={target ? 'Ctrl+Enter' : 'Open a board, a PCB library or a schematic sheet to run a script on'} onClick={run}>
+          {target ? `Run on ${target.kind === 'footprint' ? target.title : target.kind === 'sheet' ? 'the sheet' : 'the board'}` : 'Run'}
         </button>
         {running && <button class="btn" onClick={() => scriptRunning.value?.abort()}>Stop</button>}
         <span class="spacer" />
@@ -162,7 +162,7 @@ export function ScriptsPanel() {
 function AiWriter({ code, mine, onCode }: { code: string; mine: boolean; onCode: (code: string, name: string, asNew: boolean) => void }) {
   const mode = settings.aiMode;
   const [ask, setAsk] = useState('');
-  const [change, setChange] = useState(mine && code.trim() !== NEW_SCRIPT.trim());
+  const [change, setChange] = useState(mine && code.trim() !== NEW_SCRIPT.trim() && code.trim() !== NEW_SHEET_SCRIPT.trim());
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState('');
   const [info, setInfo] = useState<{ model?: ModelInfo; runs: boolean; allowance?: ServiceConfig['allowance'] }>({ runs: true });
@@ -199,7 +199,7 @@ function AiWriter({ code, mine, onCode }: { code: string; mine: boolean; onCode:
       <textarea class="scr-ask" aria-label="What the script is to do" placeholder="What is the script to do? (e.g. put a via on every unrouted GND pad)" value={ask}
         onInput={(e) => setAsk((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ask.trim() && !busy) void write(); }} />
       <label class="small"><input type="checkbox" checked={change} onChange={(e) => setChange((e.currentTarget as HTMLInputElement).checked)} /> Change the script shown (else a new one)</label>
-      <p class="small muted">Sends what you ask, {change ? 'the script shown, ' : ''}and the names of the {scriptTarget()?.kind ?? 'board'}'s layers and nets, its designator prefixes, how many objects of each kind it has and what is selected (not the design itself) to {destination()}. {cost}</p>
+      <p class="small muted">Sends what you ask, {change ? 'the script shown, ' : ''}and {scriptTarget()?.kind === 'sheet' ? 'the names of the sheet\'s nets and parameters' : `the names of the ${scriptTarget()?.kind ?? 'board'}'s layers and nets`}, its designator prefixes, how many objects of each kind it has and what is selected (not the design itself) to {destination()}. {cost}</p>
       {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
       <div class="scr-run"><button class="btn" disabled={busy || !ask.trim() || !info.runs} onClick={() => void write()}>{busy ? 'Writing…' : 'Write'}</button></div>
       {state && <p class="small" role="status">{state}</p>}

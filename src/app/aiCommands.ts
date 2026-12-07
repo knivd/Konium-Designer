@@ -35,7 +35,7 @@ export function aiCommands(): Command[] {
     { id: 'parts.example', label: 'Add the Example Part', run: () => { addExamplePart(); showPanel('parts'); } },
     // Tools › Signal Integrity: the panel, the design screened the first time
     // Tools › Scripts (R8): the Scripts panel
-    { id: 'tools.scripts', label: 'Scripts...', scopes: ['pcb', 'pcblib'], run: () => showPanel('scripts') },
+    { id: 'tools.scripts', label: 'Scripts...', scopes: ['pcb', 'pcblib', 'sch'], run: () => showPanel('scripts') },
     { id: 'help.scripting', label: 'Scripting Reference', run: () => openHelp('scripting') },
     // F1: the User Guide at the section for the panel in use (the one with the focus, else the one last clicked in: a click
     // on a panel's text or a table's row leaves the focus on the page), else the editor in front

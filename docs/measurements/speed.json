@@ -1013,6 +1013,90 @@
      }
     }
    ]
+  },
+  {
+   "build": "26.227",
+   "date": "2026-12-07",
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 2,
+    "node": "v22.23.5",
+    "pace": 38.3
+   },
+   "boards": [
+    {
+     "size": 1000,
+     "objects": 946,
+     "components": 72,
+     "nets": 66,
+     "bytes": 513024,
+     "violations": 0,
+     "heap": 6,
+     "ms": {
+      "save": 2.2,
+      "open": 76,
+      "redraw": 4.2,
+      "drc": 20.2,
+      "pours": 33.2,
+      "model3d": 3.9,
+      "gerber": 40.5
+     }
+    },
+    {
+     "size": 10000,
+     "objects": 10032,
+     "components": 765,
+     "nets": 682,
+     "bytes": 4529152,
+     "violations": 0,
+     "heap": 59,
+     "ms": {
+      "save": 10.8,
+      "open": 382.3,
+      "redraw": 54.9,
+      "drc": 357.6,
+      "pours": 495.7,
+      "model3d": 39.3,
+      "gerber": 904.3
+     }
+    },
+    {
+     "size": 50000,
+     "objects": 50978,
+     "components": 3888,
+     "nets": 3458,
+     "bytes": 22647808,
+     "violations": 0,
+     "heap": 292,
+     "ms": {
+      "save": 69,
+      "open": 2821.5,
+      "redraw": 275.1,
+      "drc": 3755.2,
+      "pours": 3858.3,
+      "model3d": 195.4,
+      "gerber": 8541.5
+     }
+    },
+    {
+     "size": 200000,
+     "objects": 201074,
+     "components": 15336,
+     "nets": 13634,
+     "bytes": 89138688,
+     "violations": 0,
+     "heap": 1149,
+     "ms": {
+      "save": 811.5,
+      "open": 14835.6,
+      "redraw": 1069.5,
+      "drc": 28950.2,
+      "pours": 20666.2,
+      "model3d": 716.5,
+      "gerber": 43401.9
+     }
+    }
+   ]
   }
  ]
 }

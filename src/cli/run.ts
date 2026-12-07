@@ -10,6 +10,10 @@
  * What it writes is therefore what File › Fabrication Outputs, an Output Job, Project › Compile,
  * Tools › Design Rule Check and the Export Wizard write.
  */
+import { applyScript, snapshot } from '../scripting/board';
+import { applySheetScript, sheetSnapshot } from '../scripting/sheet';
+import { scriptSpeaksOf } from '../scripting/sandbox';
+import { runScriptCode } from './script';
 import { mm } from '../core/units';
 import { readPcbDoc, writePcbDoc } from '../formats/altium/pcbdoc';
 import { PANEL_HOUSES, buildPanel, panelName, panelSetup, type PanelSetup } from '../model/panel';
@@ -92,6 +96,9 @@ Commands
   panel <design> [house]      Make a panel of the board, <board>-Panel.PcbDoc, beside it: copies in rows and columns,
                               held by tabs with mouse bites or parted by V-cuts, with rails, fiducials and
                               tooling holes. House: ${PANEL_HOUSES.map((h) => h.id).join(', ')} (its published figures).
+  run <design> <script.js>    Run a script on the design's board, or on its schematic sheets when the script works on
+                              a sheet: what it prints is said, the files it makes are written, and its changes are
+                              saved to the document only with --save.
   info <design>               Say what a project or a document holds.
   licences                    The notices of the software built into this file.
 
@@ -114,6 +121,8 @@ Options
   --gap <mm>              panel: the space between boards.
   --rails <mm>            panel: the top and bottom rails' width (0 for none); --side-rails <mm>: left and right.
   --no-fiducials          panel: no fiducials; --no-tooling: no tooling holes; --no-bites: tabs without mouse bites.
+  --on <document>         run: the document the script runs on (a .PcbDoc or .SchDoc of the project by its name).
+  --save                  run: write the documents the script changed back to their files.
   --warnings-as-errors    erc: a warning fails the check too.
   --json                  erc, drc, info: the result as JSON on standard output.
   -q, --quiet             Say nothing but errors.
@@ -133,11 +142,13 @@ interface Options {
   warningsAsErrors: boolean; json: boolean; quiet: boolean;
   /** panel: what is said over the house's figures. */
   panel: Partial<PanelSetup>;
+  /** run: the document to run on, and whether its changes are saved. */
+  on?: string; saveChanges: boolean;
 }
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, panel: {} };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, panel: {}, saveChanges: false };
   const number = (flag: string, text: string, least: number): number => { const v = Number(text); if (!Number.isFinite(v) || v < least) throw new UsageError(`${flag}: ${text} is not a number of ${least} or more`); return v; };
   const words: string[] = [];
   let help = false, version = false;
@@ -166,6 +177,8 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--no-fiducials': opts.panel.fiducials = false; break;
       case '--no-tooling': opts.panel.tooling = false; break;
       case '--no-bites': opts.panel.bites = false; break;
+      case '--on': opts.on = take(); break;
+      case '--save': opts.saveChanges = true; break;
       case '--json': opts.json = true; break;
       case '-q': case '--quiet': opts.quiet = true; break;
       case '-h': case '--help': help = true; break;
@@ -364,6 +377,48 @@ function cmdPanel(io: Io, t: Target, house: string | undefined, o: Options, say:
   return 0;
 }
 
+/**
+ * run: a script on the board, or on each schematic sheet when it is a sheet's script. What it printed is said, its
+ * files are written with the outputs, its changes are made on the document and saved when --save says so.
+ */
+async function cmdRun(io: Io, t: Target, path: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
+  if (!path) throw new UsageError('run: name the script (a .js file) after the design');
+  if (!io.exists(path) || io.isDir(path)) throw new UsageError(`${path}: no such script`);
+  const code = new TextDecoder().decode(io.read(path)).replace(/^\uFEFF/, '');
+  const p = t.project, speaks = scriptSpeaksOf(code);
+  const docs = p.prj.documents.map(docBaseName).filter((n) => p.files.has(n.toLowerCase()) && /\.(pcbdoc|schdoc)$/i.test(n));
+  const boards = docs.filter((n) => /\.pcbdoc$/i.test(n)), sheets = docs.filter((n) => /\.schdoc$/i.test(n));
+  let on: string[];
+  if (o.on) {
+    on = docs.filter((n) => n.toLowerCase() === o.on!.toLowerCase());
+    if (!on.length) throw new UsageError(`--on: ${o.on} is not a board or a sheet of ${p.name} (${docs.join(', ') || 'it has none'})`);
+  } else on = speaks.sheet && !speaks.board ? sheets : boards.slice(0, 1);
+  if (!on.length) throw new UsageError(`${p.name}: ${speaks.sheet && !speaks.board ? 'no schematic sheet' : 'no PCB document'} to run the script on`);
+  const canSave = t.from === 'project' || t.from === 'document';
+  if (o.saveChanges && !canSave) throw new UsageError('--save writes to a .PcbDoc or .SchDoc: convert the design first (convert <design> prjpcb)');
+  let compiled: ReturnType<typeof compileProject> | null = null;
+  const files: OutputFile[] = [];
+  let failed = 0, unsaved = 0;
+  for (const name of on) {
+    const f = p.files.get(name.toLowerCase())!, d = load(f.bytes, f.name);
+    if (d.kind !== 'PcbDoc' && d.kind !== 'SchDoc') { io.err(`${name}: not a board or a sheet`); failed++; continue; }
+    if (d.kind === 'SchDoc' && !compiled) { try { compiled = compileProject(projectSheets(p), compileOptions(p)); } catch { compiled = null; } }
+    const r = await runScriptCode(code, d.kind === 'PcbDoc' ? snapshot(d, 'board', new Set()) : sheetSnapshot(d, new Set(), compiled));
+    for (const line of r.log) say(line);
+    if (r.type === 'error') { io.err(`${name}: ${r.line ? `line ${r.line}: ` : ''}${r.message}. Nothing was changed.`); failed++; continue; }
+    let done;
+    try { done = d.kind === 'PcbDoc' ? applyScript(d, r.ops, { add: (c) => c.apply() }) : applySheetScript(d, r.ops, { add: (c) => c.apply() }); }
+    catch (e) { io.err(`${name}: ${(e as Error).message}. Nothing was changed.`); failed++; continue; }
+    for (const file of r.files) { const at = files.findIndex((x) => x.name === file.name); if (at >= 0) files.splice(at, 1); files.push({ name: file.name, text: file.text }); }
+    if (!done.changed) say(`${name}: nothing changed`);
+    else if (o.saveChanges) { io.write(joinPath(t.dir, f.path ?? f.name), save(d)); say(`${name}: ${done.summary}; saved`); }
+    else { unsaved++; say(`${name}: ${done.summary}; not saved`); }
+  }
+  if (unsaved) say(`${plural(unsaved, 'document')} changed and not saved: --save writes ${unsaved === 1 ? 'it' : 'them'}`);
+  if (files.length) say(`${plural(files.length, 'file')} written to ${deliver(io, t, o, files, 'Script')}`);
+  return failed ? 1 : 0;
+}
+
 async function cmdConvert(io: Io, t: Target, format: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
   const id = (format ?? '').toLowerCase();
   const p = t.project, dir = o.out ?? joinPath(t.dir, `${stemOf(p.name)} (${id})`);
@@ -426,7 +481,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (version) { io.out(`Konium Designer ${CLI_VERSION}`); return 0; }
     if (help || !command || command === 'help') { io.out(HELP); return command || help ? 0 : 2; }
     if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
-    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'panel', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, panel, info, licences; --help says more)`);
+    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'panel', 'run', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, panel, run, info, licences; --help says more)`);
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
     // The paper and colours PDFs are written on (the program's Page Setup)
     Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });
@@ -440,6 +495,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
       case 'drc': return cmdDrc(io, t, opts, say);
       case 'convert': return await cmdConvert(io, t, rest[0], opts, say);
       case 'panel': return cmdPanel(io, t, rest[0], opts, say);
+      case 'run': return await cmdRun(io, t, rest[0], opts, say);
       default: return cmdInfo(io, t, opts);
     }
   } catch (e) {

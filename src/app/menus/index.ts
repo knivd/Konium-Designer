@@ -260,8 +260,8 @@ for (const scope of Object.keys(MENUBAR)) {
   h[1].splice(Math.max(0, at), 0, ['&User Guide', 'help.guide'] as MenuSpec);
 }
 
-/** Tools › Scripts... (Konium's scripting) in the PCB and PCB library editors, before Preferences. */
-for (const scope of ['pcb', 'pcblib']) {
+/** Tools › Scripts... (Konium's scripting) in the PCB, PCB library and schematic editors, before Preferences. */
+for (const scope of ['pcb', 'pcblib', 'sch']) {
   const t = (MENUBAR[scope] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Tools' && Array.isArray(s[1]));
   if (!t || t[1].some((s) => Array.isArray(s) && s[1] === 'tools.scripts')) continue;
   let at = t[1].findIndex((s) => Array.isArray(s) && /Preferences/.test(s[0]));

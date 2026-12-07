@@ -127,6 +127,7 @@ export function applyScript(doc: PcbDocument, ops: readonly ScriptOp[], tx: { ad
   const gone = new Set<string>();
   let select: string[] | null = null;
   for (const op of ops) {
+    if (op.op === 'comment' || op.op === 'description' || op.op === 'footprint' || op.op === 'param' || op.op === 'words' || op.op === 'place') throw new Error(`A board takes no change of the kind "${op.op}"`);
     switch (op.op) {
       case 'compMove': { const p = parts.get(compIndex(op.id)) ?? {}; p.x = op.x; p.y = op.y; parts.set(compIndex(op.id), p); break; }
       case 'compRotate': { const p = parts.get(compIndex(op.id)) ?? {}; p.rotation = op.rotation; parts.set(compIndex(op.id), p); break; }

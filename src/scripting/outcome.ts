@@ -30,7 +30,7 @@ export function checkedLog(v: unknown): string[] {
   return out;
 }
 
-const ID = /^(?:c\d{1,7}|new\d{1,7}|[A-Za-z][A-Za-z0-9]{0,30}:\d{1,9})$/;
+const ID = /^(?:c\d{1,7}|new\d{1,7}|[A-Za-z][A-Za-z0-9]{0,30}:\d{1,9})$/; // (a sheet's object: s:<index>)
 const id = (v: unknown): string => (typeof v === 'string' && ID.test(v) ? v : bad('an object\'s id'));
 const num = (v: unknown, what: string): number => (typeof v === 'number' && Number.isFinite(v) ? v : bad(what));
 /** A name or a text: a string within its length, with no control characters but a text's own line breaks and tabs. */
@@ -77,6 +77,13 @@ function opOf(v: unknown): ScriptOp {
       return { op: 'add', id: id(v.id), kind, fields: fieldsOf(typeof v.kind === 'string' ? v.kind : '', isObj(v.fields) ? v.fields : bad('an object\'s fields')) };
     }
     case 'select': return { op: 'select', ids: Array.isArray(v.ids) && v.ids.length <= MAX_OPS ? v.ids.map(id) : bad('a selection') };
+    // A sheet's
+    case 'comment': return { op: 'comment', id: id(v.id), value: str(v.value, 'a comment', 32_000) };
+    case 'description': return { op: 'description', id: id(v.id), value: str(v.value, 'a description', 32_000) };
+    case 'footprint': { const s = str(v.value, 'a footprint\'s name', 255); return s.trim() ? { op: 'footprint', id: id(v.id), value: s.trim() } : bad('a footprint\'s name'); }
+    case 'param': { const n = str(v.name, 'a parameter\'s name', 255); return n.trim() ? { op: 'param', id: id(v.id), name: n.trim(), value: v.value === null ? null : str(v.value, 'a parameter\'s value', 32_000) } : bad('a parameter\'s name'); }
+    case 'words': return { op: 'words', id: id(v.id), value: str(v.value, 'a text', 32_000, true) };
+    case 'place': return { op: 'place', id: id(v.id), kind: v.kind === 'text' || v.kind === 'netlabel' ? v.kind : bad('a kind of object'), x: num(v.x, 'x'), y: num(v.y, 'y'), text: str(v.text, 'a text', 32_000, true) };
     default: return bad('a change');
   }
 }

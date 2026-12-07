@@ -38,7 +38,15 @@ export type ScriptOp =
   | { op: 'move'; id: string; dx: number; dy: number }
   | { op: 'width'; id: string; width: number }
   | { op: 'add'; id: string; kind: 'track' | 'arc' | 'via' | 'text' | 'region' | 'pad'; fields: Record<string, unknown> }
-  | { op: 'select'; ids: string[] };
+  | { op: 'select'; ids: string[] }
+  // A schematic sheet's (scripting/sheetRuntime.ts): a part's comment, description, footprint and parameters
+  // (null takes one away), the words of a net label, port, power port or text, and a text or net label placed
+  | { op: 'comment'; id: string; value: string }
+  | { op: 'description'; id: string; value: string }
+  | { op: 'footprint'; id: string; value: string }
+  | { op: 'param'; id: string; name: string; value: string | null }
+  | { op: 'words'; id: string; value: string }
+  | { op: 'place'; id: string; kind: 'text' | 'netlabel'; x: number; y: number; text: string };
 
 export interface ScriptFile { name: string; text: string }
 export type ScriptMessage =

@@ -7,9 +7,11 @@
  */
 
 /** Which objects an API table describes (the tests compare each with the runtime's). */
-export type ApiOf = 'globals' | 'board' | 'component' | 'primitive' | 'pad' | 'track' | 'arc' | 'via' | 'text' | 'region' | 'fill' | 'net' | 'output';
+export type ApiOf = 'globals' | 'board' | 'component' | 'primitive' | 'pad' | 'track' | 'arc' | 'via' | 'text' | 'region' | 'fill' | 'net' | 'output'
+  /** A schematic sheet's (scripting/sheetRuntime.ts). */
+  | 'sheet' | 'part' | 'pin' | 'wire' | 'words' | 'sheetnet';
 /** How a code example is run by the tests: on the demo board, with its parts, a track or a region selected, on an empty footprint. */
-export type RunOn = 'board' | 'parts' | 'track' | 'region' | 'footprint';
+export type RunOn = 'board' | 'parts' | 'track' | 'region' | 'footprint' | 'sheet';
 
 import type { Block, Section } from '../help/types';
 export type { Block, Section };
@@ -21,7 +23,7 @@ export const REFERENCE: Section[] = [
     id: 'scr-intro', title: 'Scripting', blocks: [
       { p: 'A script is a few lines of JavaScript that work on the board or footprint in front of you: placing parts by a rule, renumbering, adding stitching vias, changing widths and nets, or writing a report or a file for a manufacturer. What would take an afternoon of clicking takes a second, and the same script does it again on the next board.' },
       { p: 'Scripts run in the PCB editor and the PCB library editor (**Tools › Scripts...**). They see the board as plain objects (parts, pads, tracks, arcs, vias, texts, regions, fills) in millimetres, and change it only through the methods listed here. Every change a script asks for is made when it ends, as one step: **Edit › Undo** takes the lot back.' },
-      { p: 'A script can’t reach anything but the board: no network, no files on your computer, no other documents, nothing of Konium Designer’s own (see [Safety and limits](#scr-limits)). Schematic scripting is planned.' },
+      { p: 'A script can’t reach anything but the board: no network, no files on your computer, no other documents, nothing of Konium Designer’s own (see [Safety and limits](#scr-limits)). A script can work on a schematic sheet too: see [Scripts on a schematic sheet](#scr-sheets). A script can also be run with no window at all, from a command line or a build server: see [Scripts from the command line](#scr-cli).' },
     ],
   },
   {
@@ -348,6 +350,97 @@ for (let i = 0; i < count; i++) {
     ],
   },
   {
+    id: 'scr-sheets', title: 'Scripts on a schematic sheet', blocks: [
+      { p: 'With a schematic sheet in front (**Tools › Scripts...** in the schematic editor), a script is given `sheet` in place of `board`: the parts placed on the sheet with their parameters and pins, the wires, net labels, ports, power ports and texts. It is for the work a sheet has in bulk: giving parts a parameter, changing values and footprints by a rule, renumbering, finding what is missing, writing a list.' },
+      { p: 'Positions are in millimetres from the sheet’s lower left corner, y upwards (`mil(100)` is one grid step of 100 mil). A script changes parts’ designators, comments, descriptions, footprints and parameters, changes the words of net labels, ports, power ports and texts, places and removes texts and net labels, and selects. It does not move, wire or place parts. As on a board, every change is made when the script ends, as one step Undo takes back.' },
+      { api: 'sheet', rows: [
+        ['kind', 'string', '`sheet`.'],
+        ['name', 'string', 'The sheet’s file name.'],
+        ['width, height', 'number', 'The sheet’s size.'],
+        ['nets', 'string[]', 'The names of the project’s nets that have a pin on this sheet.'],
+        ['parts', 'part[]', 'The parts placed on the sheet (each part of a multi-part package is one).'],
+        ['wires', 'wire[]', 'The wires and buses.'],
+        ['labels', 'object[]', 'The net labels.'],
+        ['ports', 'object[]', 'The ports.'],
+        ['powerPorts', 'object[]', 'The power ports.'],
+        ['texts', 'object[]', 'The texts placed on the sheet.'],
+        ['selected', 'object[]', 'What is selected; it follows `select`.'],
+        ['part(designator)', 'part', 'The part with that designator, or undefined.'],
+        ['net(name)', 'net', 'What is on a net: see below.'],
+        ['addText({x, y, text})', 'object', 'A text placed on the sheet.'],
+        ['addNetLabel({x, y, text})', 'object', 'A net label placed on the sheet: put it on a wire to name its net.'],
+        ['select(objects)', '', 'What is selected afterwards (objects or their ids).'],
+      ] },
+      { api: 'part', rows: [
+        ['id', 'string', 'The part’s id in this run (`c12` …).'],
+        ['kind', 'string', '`part`.'],
+        ['designator', 'string', 'R1, U3 …'],
+        ['comment', 'string', 'Its comment (the value, as 10k or 100nF).'],
+        ['description', 'string', 'Its description.'],
+        ['footprint', 'string', 'The name of the footprint it is given.'],
+        ['libRef', 'string', 'The library symbol it was placed from.'],
+        ['unit, units', 'number', 'Which part of its package it is, and how many the package has (1 and 1 for most).'],
+        ['x, y', 'number', 'Where it is placed.'],
+        ['rotation', 'number', '0, 90, 180 or 270.'],
+        ['mirrored', 'boolean', 'Whether it is mirrored.'],
+        ['parameters', 'object', 'Its parameters, name to value (the comment is not among them).'],
+        ['pins', 'pin[]', 'Its pins.'],
+        ['parameter(name)', 'string', 'A parameter’s value, the name in any case; undefined when it has none.'],
+        ['setDesignator(text)', 'part', 'Gives it another designator.'],
+        ['setComment(text)', 'part', 'Gives it another comment.'],
+        ['setDescription(text)', 'part', 'Gives it another description.'],
+        ['setFootprint(name)', 'part', 'The footprint it is given: one of its own models of that name is made the current one, else its current model takes the name.'],
+        ['setParameter(name, value)', 'part', 'Sets a parameter, adding it (hidden) when the part has none of that name.'],
+        ['removeParameter(name)', 'part', 'Takes a parameter away.'],
+      ] },
+      { api: 'pin', rows: [
+        ['designator', 'string', 'The pin’s number.'],
+        ['name', 'string', 'The pin’s name.'],
+        ['x, y', 'number', 'Where a wire meets it.'],
+        ['net', 'string', 'Its net’s name as the project compiles it, or null.'],
+      ] },
+      { api: 'wire', rows: [
+        ['id', 'string', 'Its id in this run.'],
+        ['kind', 'string', '`wire` or `bus`.'],
+        ['points', '{x, y}[]', 'Its corners.'],
+      ] },
+      { p: 'A net label, a port, a power port and a text are alike:' },
+      { api: 'words', rows: [
+        ['id', 'string', 'Its id in this run.'],
+        ['kind', 'string', '`netlabel`, `port`, `powerport` or `text`.'],
+        ['text', 'string', 'Its words: the net’s name, the port’s name, the text.'],
+        ['x, y', 'number', 'Where it is.'],
+        ['setText(text)', 'object', 'Gives it other words.'],
+        ['remove()', '', 'Takes it off the sheet (texts and net labels).'],
+      ] },
+      { api: 'sheetnet', rows: [
+        ['name', 'string', 'The net’s name.'],
+        ['pins', 'object[]', 'The pins on it on this sheet: `{part, pin, name}`.'],
+        ['labels', 'object[]', 'The net labels of that name.'],
+        ['powerPorts', 'object[]', 'The power ports of that name.'],
+        ['ports', 'object[]', 'The ports of that name.'],
+      ] },
+      { code: `// Gives every resistor a Tolerance parameter where it has none, and lists the parts with no footprint.
+for (const p of sheet.parts) {
+  if (/^R\\d/.test(p.designator) && p.parameter('Tolerance') === undefined) p.setParameter('Tolerance', '1%');
+}
+const bare = sheet.parts.filter((p) => !p.footprint);
+print(bare.length ? 'No footprint: ' + bare.map((p) => p.designator).join(', ') : 'Every part has a footprint');
+sheet.select(bare);`, run: 'sheet' },
+      { code: `// The pins of each net on the sheet, as a file.
+const rows = [['Net', 'Pins']];
+for (const name of sheet.nets) rows.push([name, sheet.net(name).pins.map((p) => p.part + '.' + p.pin).join(' ')]);
+output.csv(sheet.name + '-nets.csv', rows);
+sheet.addText({ x: mil(200), y: mil(200), text: rows.length - 1 + ' nets listed' });`, run: 'sheet' },
+    ],
+  },
+  {
+    id: 'scr-cli', title: 'Scripts from the command line', blocks: [
+      { p: 'The command-line tool runs a script on a design with no window: `node konium-cli.mjs run Board.PrjPcb report.js`. A board’s script runs on the project’s board; a sheet’s script (one that uses `sheet`) runs on each schematic sheet in turn; `--on Name.SchDoc` names one document. What the script prints is written to the terminal, the files it makes go into the project’s outputs folder (or the folder `-o` names), and its changes are saved to the document only when `--save` is given. Nothing is selected.' },
+      { p: 'The same limits hold as in the program (20 seconds, the same numbers of changes and files), and a script is given the design and nothing else. The program seals a script in a frame of its own; the tool runs it in a separate context, which a script that sets out to leave it can leave. Run from the command line the scripts you would run with Node.' },
+    ],
+  },
+  {
     id: 'scr-ai', title: 'Writing scripts with AI', blocks: [
       { p: '**Write with AI** in the Scripts panel has an AI model write a script from a sentence: “put a GND via beside every GND pad”. Tick **Change the script shown** to have it change the script in front instead (“make the radius 15 mm and skip locked parts”).' },
       { list: [
@@ -375,6 +468,8 @@ for (let i = 0; i < count; i++) {
         ['Via fence along selected tracks', 'GND vias along both sides of the selected tracks, for an RF line, leaving out any too close to another net’s tracks, arcs, pads or vias. Net, pitch, offset, size and clearance at the top.'],
         ['Net report', 'Each net’s pads, vias and routed length, as a CSV.'],
         ['Pads round a circle (footprint)', 'Pads round a circle in a footprint, for a round connector or an LED ring.'],
+        ['Sheet: the parts as a file', 'The parts on the schematic sheet in front, with their comments, footprints and descriptions, as a CSV.'],
+        ['Sheet: a parameter for every part of a kind', 'Gives every part whose designator starts with a prefix a parameter, where it has none. Prefix, name and value at the top.'],
       ], head: ['Example', 'What it does'] },
       { p: 'Change an example and it becomes your own copy, ready to adjust.' },
     ],

@@ -1,6 +1,8 @@
 /** Scripts that come with Konium Designer (R8): read, run, or copied to start one of your own. */
 export interface ScriptDef {
   id: string; name: string; code: string; builtIn?: boolean;
+  /** An example for a schematic sheet (the others are for a board or a footprint). */
+  on?: 'sheet';
   /** A project's script: its file in the project's Scripts folder, and the project. */
   file?: string; projectId?: string;
 }
@@ -132,6 +134,27 @@ for (let i = 0; i < count; i++) {
 print(\`\${count} pads on a \${radius} mm circle\`);
 `,
   },
+  {
+    id: 'ex-sheet-parts', name: 'Sheet: the parts as a file', builtIn: true, on: 'sheet', code: `// The parts on the sheet with their comments, footprints and descriptions, as a CSV file.
+const rows = [['Designator', 'Comment', 'Footprint', 'Description']];
+const parts = [...sheet.parts].sort((a, b) => a.designator.localeCompare(b.designator, undefined, { numeric: true }));
+for (const p of parts) rows.push([p.designator, p.comment, p.footprint, p.description]);
+output.csv(sheet.name.replace(/\\.[^.]+$/, '') + '-parts.csv', rows);
+print(\`\${parts.length} parts on \${sheet.name}\`);
+`,
+  },
+  {
+    id: 'ex-sheet-param', name: 'Sheet: a parameter for every part of a kind', builtIn: true, on: 'sheet', code: `// Gives every part whose designator starts with the prefix a parameter, where it has none.
+const prefix = 'R';
+const name = 'Tolerance';
+const value = '1%';
+
+const todo = sheet.parts.filter((p) => p.designator.startsWith(prefix) && p.parameter(name) === undefined);
+for (const p of todo) p.setParameter(name, value);
+sheet.select(todo);
+print(\`\${todo.length} part\${todo.length === 1 ? '' : 's'} given \${name} = \${value}\`);
+`,
+  },
 ];
 
 /** A new script's start. */
@@ -140,4 +163,12 @@ export const NEW_SCRIPT = `// What this script does.
 // Help (?) lists everything a script can use.
 
 for (const c of board.selected) print(c.kind, c.designator ?? c.id);
+`;
+
+/** A new script's start when a schematic sheet is in front. */
+export const NEW_SHEET_SCRIPT = `// What this script does.
+// sheet: the schematic sheet in front; print(): a line below; output.csv(name, rows): a file to save.
+// Help (?) lists everything a script can use.
+
+for (const p of sheet.parts) print(p.designator, p.comment, p.footprint);
 `;

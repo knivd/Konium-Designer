@@ -7,8 +7,12 @@ import { signal } from '@preact/signals';
 import { active, notify } from './state';
 import { PcbEditor } from '../editors/pcb/PcbEditor';
 import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
+import { SchEditor } from '../editors/sch/SchEditor';
 import { applyScript, scriptLayers, snapshot } from '../scripting/board';
-import { runInSandbox } from '../scripting/sandbox';
+import { applySheetScript, sheetSnapshot } from '../scripting/sheet';
+import { compileProject } from '../model/compile';
+import { activeProject, compileOptions, projectSheets } from './project';
+import { runInSandbox, scriptSpeaksOf } from '../scripting/sandbox';
 import type { ScriptFile } from '../scripting/runtime';
 import { L, isCopper } from '../model/layers';
 import { NO_NET } from '../model/pcb';
@@ -25,19 +29,34 @@ export const scriptLog = signal<LogLine[]>([]);
 export const scriptFiles = signal<ScriptFile[]>([]);
 export const scriptRunning = signal<AbortController | null>(null);
 
-/** The board or footprint editor a script would run on, and what it is. */
-export function scriptTarget(): { ed: PcbEditor; kind: 'board' | 'footprint'; title: string } | null {
+export type ScriptTarget = { ed: PcbEditor; kind: 'board' | 'footprint'; title: string } | { ed: SchEditor; kind: 'sheet'; title: string };
+/** The board, footprint or schematic sheet editor a script would run on, and what it is. */
+export function scriptTarget(): ScriptTarget | null {
   const ed = active.value?.editor;
+  if (ed instanceof SchEditor && !ed.libraryMode) return { ed, kind: 'sheet', title: ed.doc.name };
   if (!(ed instanceof PcbEditor)) return null;
   if (ed instanceof PcbLibEditor) return { ed, kind: 'footprint', title: ed.entry.name };
   return { ed, kind: 'board', title: ed.title() };
 }
 
-/** Run `code` on the board or footprint in front. */
+/** The sheet's project compiled (or the sheet alone), for its pins' nets. */
+function compiledFor(ed: SchEditor) {
+  try {
+    const sheets = projectSheets(activeProject());
+    const mine = sheets.some((s) => s.doc === ed.doc);
+    return mine ? compileProject(sheets, compileOptions(activeProject())) : compileProject([{ name: ed.doc.name, doc: ed.doc }], {});
+  } catch { return null; }
+}
+
+/** Run `code` on the board, footprint or sheet in front. */
 export async function runScript(code: string, name: string): Promise<void> {
   const t = scriptTarget();
-  if (!t) { scriptLog.value = [{ kind: 'error', text: 'Open a board or a PCB library to run a script on' }]; return; }
+  if (!t) { scriptLog.value = [{ kind: 'error', text: 'Open a board, a PCB library or a schematic sheet to run a script on' }]; return; }
   const { ed, kind } = t;
+  // A script written for the other kind of document is told so before it runs
+  const speaks = scriptSpeaksOf(code);
+  if (t.kind === 'sheet' && speaks.board && !speaks.sheet) { scriptLog.value = [{ kind: 'error', text: 'This script works on a board (it uses board): bring a board or a PCB library to the front to run it' }]; return; }
+  if (t.kind !== 'sheet' && speaks.sheet && !speaks.board) { scriptLog.value = [{ kind: 'error', text: 'This script works on a schematic sheet (it uses sheet): bring a sheet to the front to run it' }]; return; }
   const doc = ed.doc, rev = ed.undo.revision;
   const stop = new AbortController();
   scriptRunning.value = stop;
@@ -45,7 +64,7 @@ export async function runScript(code: string, name: string): Promise<void> {
   scriptLog.value = [{ kind: 'info', text: `${name}: running on ${t.title}…` }];
   const started = performance.now();
   try {
-    const r = await runInSandbox(code, snapshot(doc, kind, ed.selection), { signal: stop.signal });
+    const r = await runInSandbox(code, t.kind === 'sheet' ? sheetSnapshot(t.ed.doc, t.ed.selection, compiledFor(t.ed)) : snapshot(t.ed.doc, t.kind, t.ed.selection), { signal: stop.signal });
     const out: LogLine[] = r.log.map((text) => ({ kind: 'out', text }));
     const secs = ((performance.now() - started) / 1000).toFixed(1);
     if (r.type === 'error') {
@@ -69,7 +88,7 @@ export async function runScript(code: string, name: string): Promise<void> {
       }
       let res: ReturnType<typeof applyScript> | null = null;
       try {
-        ed.undo.transact('Run script', (tx) => { res = applyScript(doc, ops, tx); });
+        ed.undo.transact('Run script', (tx) => { res = t.kind === 'sheet' ? applySheetScript(t.ed.doc, ops, tx) : applyScript(t.ed.doc, ops, tx); });
       } catch (e) {
         out.push({ kind: 'error', text: `${(e as Error).message}. Nothing was changed.` });
         scriptLog.value = out;
@@ -94,10 +113,26 @@ export async function runScript(code: string, name: string): Promise<void> {
   }
 }
 
-/** A little about the board for the AI writing a script: names it may use, never the design itself. */
-export function scriptContext(): { kind: 'board' | 'footprint'; context: string } {
+/** A little about the board or sheet for the AI writing a script: names it may use, never the design itself. */
+export function scriptContext(): { kind: 'board' | 'footprint' | 'sheet'; context: string } {
   const t = scriptTarget();
   if (!t) return { kind: 'board', context: '' };
+  if (t.kind === 'sheet') {
+    const snap = sheetSnapshot(t.ed.doc, t.ed.selection, compiledFor(t.ed));
+    const prefixes = new Map<string, number>(), params = new Map<string, number>();
+    for (const p of snap.parts) {
+      const m = /^[A-Za-z_]+/.exec(p.designator); if (m) prefixes.set(m[0], (prefixes.get(m[0]) ?? 0) + 1);
+      for (const k of Object.keys(p.parameters)) params.set(k, (params.get(k) ?? 0) + 1);
+    }
+    const sel = snap.selection.length;
+    return { kind: 'sheet', context: [
+      `${snap.parts.length} parts; designator prefixes: ${[...prefixes].map(([p, n]) => `${p} (${n})`).join(', ') || 'none'}`,
+      `Parameter names in use: ${[...params.keys()].slice(0, 60).join(', ') || 'none'}`,
+      `${snap.nets.length} nets on the sheet${snap.nets.length ? `: ${snap.nets.slice(0, 80).join(', ')}${snap.nets.length > 80 ? ' …' : ''}` : ''}`,
+      `Wires ${snap.wires.length}, net labels ${snap.labels.length}, ports ${snap.ports.length}, power ports ${snap.powerPorts.length}, texts ${snap.texts.length}`,
+      `Selected: ${sel ? `${sel} object${sel === 1 ? '' : 's'}` : 'nothing'}`,
+    ].join('\n') };
+  }
   const { ed, kind } = t, doc = ed.doc;
   const lines: string[] = [];
   const layers = scriptLayers(doc);

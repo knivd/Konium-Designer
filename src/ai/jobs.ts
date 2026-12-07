@@ -1283,22 +1283,39 @@ board.select(objects or ids): what is selected afterwards.
 output.text(name, text), output.csv(name, rows): files offered to save when the script ends (rows: arrays of cells; 20 files at most).
 print(...values) or console.log(...values): lines under the script (5,000 at most).`;
 
+/** The same for a script on a schematic sheet (scripting/sheetRuntime.ts). */
+export const SHEET_SCRIPT_API = `A script is the body of an async function: it may use await and return. It sees the schematic sheet open in front, and changes it only through the methods below; what it changes shows at once in its own objects, and every change is made on the sheet when the script ends, as one step Undo takes back.
+
+Units: millimetres from the sheet's lower left corner, x to the right, y upwards. mil(100) = 2.54 mm, inch(0.1) = 2.54 mm, mm(1) = 1; toMil(mm), toInch(mm) the other way.
+
+sheet.kind: 'sheet'; sheet.name; sheet.width, sheet.height; sheet.nets: the names of the project's nets that have a pin on this sheet.
+sheet.parts: the parts placed on the sheet {id, kind: 'part', designator, comment, description, footprint, libRef, unit, units (which part of a multi-part package, of how many), x, y, rotation, mirrored, parameters: {name: value}, pins: [{designator, name, x, y, net (its net's name, or null)}]}.
+  parameter(name) (its value, the name in any case; undefined when it has none), setDesignator(text), setComment(text), setDescription(text), setFootprint(name), setParameter(name, value) (added when the part has none of that name), removeParameter(name). Each but parameter returns the part.
+sheet.wires: {id, kind: 'wire' or 'bus', points: [{x, y}]} (read only).
+sheet.labels (net labels), sheet.ports, sheet.powerPorts, sheet.texts: {id, kind: 'netlabel', 'port', 'powerport' or 'text', text, x, y}. Each: setText(text) (returns it); remove() (texts and net labels only).
+The lists hold what is there now (removed ones gone, placed ones in); treat them as read-only. A script does not move, wire or place parts.
+sheet.selected: what is selected; it follows sheet.select. sheet.part(designator); sheet.net(name): {name, pins: [{part, pin, name}], labels, powerPorts, ports} on it.
+sheet.addText({x, y, text}); sheet.addNetLabel({x, y, text}). Each returns the new object.
+sheet.select(objects or ids): what is selected afterwards.
+output.text(name, text), output.csv(name, rows): files offered to save when the script ends (rows: arrays of cells; 20 files at most).
+print(...values) or console.log(...values): lines under the script (5,000 at most).`;
+
 export interface ScriptInput {
   /** What the script is to do, in the designer's words. */
   request: string;
   /** The script so far, when it is to be changed. */
   code?: string;
-  kind: 'board' | 'footprint';
+  kind: 'board' | 'footprint' | 'sheet';
   /** A little about the board: its layers, nets, designator prefixes, what is selected. */
   context?: string;
 }
 export interface ScriptAnswer { name: string; code: string; explanation: string }
 
-const SCRIPT_SYSTEM = `You write scripts for Konium Designer, a PCB design tool. A script is plain JavaScript run in a sandbox on the board or footprint open in front of the designer. You get what the script is to do, sometimes a script to change, and a little about the board.
+const scriptSystem = (sheet: boolean) => `You write scripts for Konium Designer, a PCB design tool. A script is plain JavaScript run in a sandbox on the ${sheet ? 'schematic sheet' : 'board or footprint'} open in front of the designer. You get what the script is to do, sometimes a script to change, and a little about the ${sheet ? 'sheet' : 'board'}.
 
 The scripting API (everything a script can use; nothing else exists: no imports, no network, no DOM, no files but outputs):
 
-${SCRIPT_API}
+${sheet ? SHEET_SCRIPT_API : SCRIPT_API}
 
 Write the script to do just what was asked, short and readable: settings the designer may want to change as constants at the top, with their units; a one-line comment first saying what it does; comments only where the reason isn't plain. When what it needs isn't there (nothing selected, no such net), throw new Error with a sentence the designer will understand. End with a print() saying what was done. British English in comments and messages. Don't invent API functions: when something can't be done with the API, say so in the explanation and do what can be done.
 
@@ -1306,7 +1323,7 @@ Reply with JSON only: {"name": "a short title (sentence case, under 50 character
 
 export const SCRIPT: JobSpec<ScriptInput, ScriptAnswer> = {
   kind: 'script',
-  version: 2,
+  version: 3,
   role: 'text',
   maxTokens: 16000,
   effort: 'medium',
@@ -1316,11 +1333,12 @@ export const SCRIPT: JobSpec<ScriptInput, ScriptAnswer> = {
     const request = str(i.request, 4000);
     if (!request) throw new Error('Say what the script is to do');
     const code = str(i.code, 40000);
-    const parts = [`The script is to work on a ${i.kind === 'footprint' ? 'footprint (in a PCB library)' : 'board'}.`, `What it is to do: ${request}`];
+    const what = i.kind === 'footprint' ? 'footprint' : i.kind === 'sheet' ? 'sheet' : 'board';
+    const parts = [`The script is to work on a ${i.kind === 'footprint' ? 'footprint (in a PCB library)' : i.kind === 'sheet' ? 'schematic sheet' : 'board'}.`, `What it is to do: ${request}`];
     if (code) parts.push(`The script to change:\n\`\`\`js\n${code}\n\`\`\``);
     const ctx = str(i.context, 4000);
-    if (ctx) parts.push(`About the ${i.kind === 'footprint' ? 'footprint' : 'board'}:\n${ctx}`);
-    return [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content: parts.join('\n\n') }];
+    if (ctx) parts.push(`About the ${what}:\n${ctx}`);
+    return [{ role: 'system', content: scriptSystem(i.kind === 'sheet') }, { role: 'user', content: parts.join('\n\n') }];
   },
   check(answer) {
     const a = obj(answer);

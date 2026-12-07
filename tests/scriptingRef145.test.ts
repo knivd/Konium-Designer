@@ -65,6 +65,7 @@ describe('the Scripting Reference matches the runtime (R8)', () => {
       if (!('code' in b)) continue;
       n++;
       const on = b.run ?? 'board';
+      if (on === 'sheet') continue; // (a sheet's examples run in tests/scripts227.test.ts)
       const doc = on === 'footprint' ? footprintDoc('FP', []) : demo();
       const m = await run(snapshot(doc, on === 'footprint' ? 'footprint' : 'board', select(doc, on)), b.code);
       expect(m.type === 'error' ? `${s.id}: ${m.message}` : 'done', `${s.title}:\n${b.code}`).toBe('done');
