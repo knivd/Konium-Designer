@@ -4,7 +4,9 @@
  *   Design Rules Check, Electrical Rules Check and Protel netlist outputs, into the project's
  *   Output Path ("Project Outputs for <project>" by default) or a .zip, as File › … writes them;
  * - PDF and Print Job: the pages of the print outputs (PCB Prints, Final, Drill, Composite,
- *   Assembly, Mask, Plane, Schematic Prints) through the browser's print (Save as PDF).
+ *   Assembly, Mask, Plane, Schematic Prints). A PDF container writes them as a PDF file
+ *   (pdfExport.ts), into the project's Output Path or where the file selector says; a Print Job
+ *   sends them to the browser's print.
  * Gerber X2, IPC-2581, ODB++ (a .tgz) and Export STEP write files too; PCB 3D Print prints its
  * views (top, bottom, angled). Outputs Konium can't generate yet (DXF …) are listed in Messages.
  * A Folder Structure run also writes Status Report.Txt, as AD does.
@@ -16,6 +18,8 @@ import { compileProject, type CompiledProject } from '../model/compile';
 import { deliverOutputs, outputsZipName } from './dialogs/Outputs';
 import { pickSaveHandle } from '../platform/fs';
 import { documentPages, printPages, type Page } from './print';
+import { pagesPdf } from './pdfExport';
+import { saveFile, saveFileAs } from '../platform/fs';
 import { printJobPages } from '../render/pcbPrint';
 import { defaultGerberSetup, gerberFiles, type OutputFile } from '../formats/gerber/gerber';
 import { gerberX2Files } from '../formats/gerber/gerberX2';
@@ -28,7 +32,7 @@ import { drillFiles } from '../formats/gerber/drill';
 import { pnpFile } from '../formats/gerber/pnp';
 import { defaultTestPointSetup, testPointFiles } from '../formats/gerber/testpoints';
 import { protelNetlist } from '../formats/netlist';
-import { outJobKey, outJobOutputs, outputConfig, setOutJobKey, type OutJobDocument, type OutJobMedium, type OutJobOutput } from '../formats/altium/outjob';
+import { outJobKey, outJobMedia, outJobOutputs, outputConfig, setOutJobKey, type OutJobDocument, type OutJobMedium, type OutJobOutput } from '../formats/altium/outjob';
 import { isFitted, readVariants, variantComponents, type Variant } from '../model/variants';
 import { bomFromConfig, drillFromConfig, gerberFromConfig, pnpFromConfig, printJobFromConfig } from '../formats/altium/outjobConfig';
 import { defaultJob, type PrintJobKind } from '../model/printouts';
@@ -189,6 +193,13 @@ export async function outputPages(p: Project | null, o: OutJobOutput, notes: str
   return printJobPages(b, job).map((pg) => ({ ...pg, name: `${o.name} - ${pg.name}` }));
 }
 
+/** The file a PDF container writes: the project's name, with the container's when the job has more than one. */
+export function containerPdfName(p: Project | null, jobName: string, job: OutJobDocument, medium: OutJobMedium): string {
+  const stem = (p?.name ?? jobName).replace(/\.(prjpcb|outjob)$/i, '');
+  const several = outJobMedia(job).filter((m) => m.type === 'Publish').length > 1;
+  return `${stem}${several ? ` - ${medium.name.replace(/[\\/:*?"<>|]/g, '_')}` : ''}.pdf`;
+}
+
 /** Generate content for a container of the Output Job open in `od`. */
 export async function runContainer(od: OpenDoc, medium: OutJobMedium): Promise<void> {
   const job = od.doc as OutJobDocument;
@@ -204,10 +215,24 @@ export async function runContainer(od: OpenDoc, medium: OutJobMedium): Promise<v
     const files: OutputFile[] = [];
     for (const o of outs) { const f = await outputFiles(p, o, notes, outputVariant(p, job, o)); entries.push(statusEntry(p, o, f.map((x) => x.name), job)); files.push(...f); }
     if (files.length) await deliverOutputs(p, od.name, medium.name, [...files, { name: 'Status Report.Txt', text: statusReport(entries, 0) }], target);
+  } else if (medium.type === 'Publish') {
+    // A PDF: into the project's folder like the files, else where the file selector says (asked now, while the click still counts)
+    const name = containerPdfName(p, od.name, job, medium);
+    let target: FileSystemFileHandle | null | undefined;
+    if (!p?.dir) { target = await pickSaveHandle(name); if (target === null) return; }
+    const pages: Page[] = [];
+    for (const o of outs) pages.push(...(await outputPages(p, o, notes)));
+    if (pages.length) {
+      try {
+        const bytes = await pagesPdf(pages, name.replace(/\.pdf$/i, ''));
+        if (p?.dir) await deliverOutputs(p, od.name, medium.name, [{ name, text: '', bytes }]);
+        else { if (target) await saveFile(name, bytes, target); else await saveFileAs(name, bytes); notify(`${medium.name}: ${pages.length} page${pages.length === 1 ? '' : 's'} written to ${target?.name ?? name}`); }
+      } catch (e) { notify(`Couldn't write ${name}: ${(e as Error).message}`, 'error'); }
+    }
   } else {
     const pages: Page[] = [];
     for (const o of outs) pages.push(...(await outputPages(p, o, notes)));
-    if (pages.length) { printPages(pages); if (medium.type === 'Publish') notify('In the print dialog choose “Save as PDF” as the destination'); }
+    if (pages.length) printPages(pages);
   }
   if (notes.length) {
     replaceMessages(`Output Generator: ${od.name}`, notes.map((message) => ({ doc: od.name, level: 'warn' as const, message })));

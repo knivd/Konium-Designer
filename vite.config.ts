@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 // @ts-expect-error a build tool in plain JavaScript, shared with the tests
 import { notices, noticesElement, packageOf } from './tests/tools/notices.mjs';
+// @ts-expect-error a build tool in plain JavaScript, shared with the command-line tool's build
+import { pdfFontsPlugin } from './tests/tools/vitePdfFonts.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 /**
@@ -26,7 +28,7 @@ const bundled = new Set<string>();
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
-  plugins: [preact(), viteSingleFile({ removeViteModuleLoader: true }), {
+  plugins: [preact(), viteSingleFile({ removeViteModuleLoader: true }), pdfFontsPlugin(import.meta.url), {
     // pdf.js (datasheets for the AI tools), compressed into Konium and unpacked on first use (src/ai/datasheet.ts)
     name: 'konium-pdfjs',
     resolveId(id) { return id === 'virtual:pdfjs' ? '\0virtual:pdfjs' : null; },

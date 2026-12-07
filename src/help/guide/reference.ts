@@ -524,7 +524,7 @@ export const GUIDE_REFERENCE: Chapter = {
             "A browser allows one file selector per click, so a save that needs a second one is refused: save that document on its own.",
             "A database library can't reach an ODBC data source or a database server from a browser: point it at a copy of the database (Excel, CSV, Access or SQLite).",
             "From konium.app, a local AI model on another computer needs an https address; the downloaded Konium Designer reaches http addresses on your network.",
-            "Printing and **Smart PDF...** go through the browser's print dialog: choose Save as PDF there to make a PDF.",
+            "Printing goes through the browser's print dialog. **Smart PDF...** writes a PDF file itself.",
           ],
         },
         { p: "**Files**" },

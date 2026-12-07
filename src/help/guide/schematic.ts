@@ -683,7 +683,7 @@ export const SCHEMATIC: Chapter = {
             ['**File › Page Setup...**', 'Printer Paper (Size, Portrait or Landscape), Scaling (Fit Document On Page, or Scaled Print with a Scale), Margins (mm) and Colour Set (Mono, Colour or Grey). Preview and Print go straight on.'],
             ['**File › Print Preview...**', 'The pages as they will print, with Previous and Next, Page Setup... and Print....'],
             ['**File › Print...** (Ctrl+P)', 'Sends the pages to the browser\'s print dialog.'],
-            ['**File › Smart PDF...**', 'Export Current Document, or Export Entire Project (its open schematics and boards); Finish opens the browser\'s print dialog, where you choose Save as PDF.'],
+            ['**File › Smart PDF...**', 'Export Current Document, or Export Entire Project (its open schematics and boards); Finish asks where to save and writes the PDF file.'],
           ],
           head: ['Command', 'What it does'],
         },

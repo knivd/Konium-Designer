@@ -21,7 +21,7 @@ export function packageOf(id) {
 }
 
 /** Packed in by other means than an import the bundler follows. */
-export const ALWAYS = ['pdfjs-dist', 'manifold-3d', '@fontsource/ibm-plex-sans-condensed'];
+export const ALWAYS = ['pdfjs-dist', 'manifold-3d', '@fontsource/ibm-plex-sans-condensed', '@fontsource/arimo', '@fontsource/tinos'];
 
 /**
  * A package without a licence file of its own: where its notice is to be had instead. Clipper

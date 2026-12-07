@@ -52,7 +52,7 @@ export function paperMm(s: PageSetup): [number, number] {
 }
 
 /** Real size of the drawing in mm (internal units: 10 000 per mil). */
-const mmOf = (units: number) => (units / 10_000) * 0.0254;
+export const mmOf = (units: number) => (units / 10_000) * 0.0254;
 
 /** A page to print: an SVG of the drawing and the area it covers (board units, 10 000 per mil). */
 export interface Page { name: string; svg: string; box: BBox }

@@ -9224,6 +9224,54 @@ E1 out 0 in 0 1
           code_k == 0 and code_g == 0 and "imported (KiCad" in out_g and "Demo.GTL" in kmade223 and "Demo.TXT" in kmade223 and code_x == 2 and "no such file or folder" in err_x)
     shutil.rmtree(work223, ignore_errors=True)
     c.close()
+    # 26.224 (R25): PDFs written by the program itself. Smart PDF saves a file (no print dialog): the demo project's open
+    # sheets and board, a page each, named after the project; an Output Job's PDF container does the same; the board's
+    # printouts have Export to PDF; and the command-line tool writes the same prints with no browser.
+    import subprocess, tempfile, shutil
+    c, pg = site_page("26.224-pdf")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { window.__saves.push({ name: o.suggestedName, text: new TextDecoder('latin1').decode(b) }); }, close: async () => {} }) }); }""")
+    pages_of = lambda t: len(re.findall(r"/Type /Page /Parent", t))
+    open224 = pg.locator(".doctab").evaluate_all("(l) => l.map((t) => t.textContent.trim()).filter((n) => /\\.(SchDoc|PcbDoc)/i.test(n)).length")
+    pg.evaluate("window.konium.run('ad:WorkspaceManager:ExportToPDF')"); pg.wait_for_timeout(500)
+    sp = pg.locator(".dlg", has_text="Choose Export Target")
+    sp.locator("label", has_text="Export Entire Project").locator("input").check(); pg.wait_for_timeout(200)
+    said224 = sp.locator("p.muted").inner_text()
+    shot(pg, "224-smart-pdf.png")
+    sp.locator(".btn", has_text="Finish").click()
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000); pg.wait_for_timeout(500)
+    smart = pg.evaluate("window.__saves[0]")
+    toast224 = pg.locator(".toast").last.inner_text() if pg.locator(".toast").count() else ""
+    check(f"Smart PDF (26.224): Finish saves a file, {smart['name']} ({len(smart['text']) // 1024} KB, {pages_of(smart['text'])} pages for {open224} open documents), with no print dialog; the dialog says so ({said224[:60]!r}); the toast: {toast224!r}",
+          smart["name"] == "Demo.pdf" and smart["text"].startswith("%PDF-1.7") and smart["text"].rstrip().endswith("%%EOF") and pages_of(smart["text"]) >= open224 >= 2
+          and "written as a file, Demo.pdf" in said224 and "print dialog" not in said224 and "written" in toast224 and "/FontFile2" in smart["text"] and "/Outlines" in smart["text"])
+    # The Output Job's PDF container: its outputs' pages as one PDF named after the project
+    pg.evaluate("window.__saves = []")
+    for folder224 in ("Settings", "Output Job Files"):
+        if not pg.locator(".tree-doc", has_text="Demo.OutJob").count(): pg.locator(".tree-folder", has_text=folder224).first.click(); pg.wait_for_timeout(300)
+    pg.locator(".tree-doc", has_text="Demo.OutJob").dblclick(); pg.wait_for_timeout(900)
+    pg.locator(".oj-cont", has_text="PDF").first.locator("button", has_text="Generate content").click()
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000); pg.wait_for_timeout(400)
+    job224 = pg.evaluate("window.__saves[0]")
+    check(f"…an Output Job's PDF container: Generate content writes {job224['name']} ({pages_of(job224['text'])} pages) where the file selector says",
+          job224["name"] == "Demo.pdf" and job224["text"].startswith("%PDF-1.7") and pages_of(job224["text"]) >= 1)
+    # The command-line tool: the same prints with no browser
+    work224 = tempfile.mkdtemp(prefix="konium-pdf-")
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        with open(os.path.join(work224, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    r224 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outputs", work224, "schematic-pdf", "pcb-pdf", "-o", os.path.join(work224, "out")], capture_output=True, text=True, timeout=240)
+    made224 = {n: open(os.path.join(work224, "out", n), "rb").read().decode("latin1") for n in sorted(os.listdir(os.path.join(work224, "out")))} if os.path.isdir(os.path.join(work224, "out")) else {}
+    j224 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outjob", work224, "-o", os.path.join(work224, "job"), "-q"], capture_output=True, text=True, timeout=240)
+    jobfiles224 = sorted(os.listdir(os.path.join(work224, "job"))) if os.path.isdir(os.path.join(work224, "job")) else []
+    check(f"…from the command line: schematic-pdf and pcb-pdf ({r224.returncode}: {[(n, pages_of(t)) for n, t in made224.items() if n.endswith('.pdf')]}); the Output Job's PDF container among its files ({j224.returncode}: Demo.pdf in {len(jobfiles224)} files), as many pages as the program's own",
+          r224.returncode == 0 and pages_of(made224.get("Demo - Schematic Prints.pdf", "")) >= 2 and pages_of(made224.get("Demo - PCB Prints.pdf", "")) >= 1
+          and j224.returncode == 0 and "Demo.pdf" in jobfiles224 and "Demo.GTL" in jobfiles224
+          and pages_of(open(os.path.join(work224, "job", "Demo.pdf"), "rb").read().decode("latin1")) == pages_of(job224["text"]))
+    shutil.rmtree(work224, ignore_errors=True)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

@@ -3,6 +3,7 @@ import { Dialog } from '../Dialog';
 import { closeDialog, showDialog } from './index';
 import { notify, units } from '../state';
 import { pageSetup, paperMm, printPages } from '../print';
+import { savePdf } from '../pdfExport';
 import { PageSetupDialog } from './Print';
 import { printJobPages } from '../../render/pcbPrint';
 import { JOB_TITLES, printout, setJob, usedLayers, type PrintJob, type Printout } from '../../model/printouts';
@@ -131,7 +132,7 @@ export function PcbPrintoutDialog({ doc, job, onOk, keep = true }: { doc: PcbDoc
 /**
  * The preview AD opens for a print output (Final Artwork Prints, Drill Drawings, Assembly
  * Drawings …): every printout a page, Configuration… opening the printout properties, Page
- * Setup…, and Print / Export to PDF through the browser.
+ * Setup…, Print through the browser, and Export to PDF as a file (pdfExport.ts).
  */
 export function PrintJobPreviewDialog({ doc, job, onOk, keep = true }: { doc: PcbDocument; job: PrintJob; onOk?: (j: PrintJob) => void; keep?: boolean }) {
   const [i, setI] = useState(0);
@@ -149,7 +150,7 @@ export function PrintJobPreviewDialog({ doc, job, onOk, keep = true }: { doc: Pc
         <button class="btn" onClick={() => { closeDialog(); showDialog(PageSetupDialog, { docs: [], title: `${job.title} Properties` }); }}>Page Setup...</button>
         <span class="spacer" />
         <button class="btn default" onClick={() => { closeDialog(); printPages(pages); }}>Print...</button>
-        <button class="btn" onClick={() => { closeDialog(); printPages(pages); notify('In the print dialog choose “Save as PDF” as the destination'); }}>Export to PDF</button>
+        <button class="btn" onClick={() => { closeDialog(); void savePdf(pages, `${doc.name.replace(/\.[^.]+$/, '')} - ${job.title || JOB_TITLES[job.kind]}.pdf`); }}>Export to PDF</button>
         <button class="btn" onClick={closeDialog}>Close</button>
       </>}>
       <div class="pp-stage">

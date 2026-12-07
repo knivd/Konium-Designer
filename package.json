@@ -1,6 +1,6 @@
 {
   "name": "konium-designer",
-  "version": "26.223.0",
+  "version": "26.224.0",
   "private": true,
   "description": "Offline PCB design PWA with Altium Designer file compatibility",
   "type": "module",
@@ -26,7 +26,9 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@fontsource/arimo": "5.3.1",
     "@fontsource/ibm-plex-sans-condensed": "^5.2.6",
+    "@fontsource/tinos": "5.3.1",
     "@preact/signals": "^2.11.3",
     "buffer": "6.0.3",
     "clipper-lib": "6.4.2",

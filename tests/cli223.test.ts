@@ -127,10 +127,14 @@ describe('outputs and the output job (26.223)', () => {
 
   it('every kind writes its files; a folder or one zip as asked; the BOM in the format asked; a kind that is not one gives status 2', async () => {
     const io = demo();
-    expect(await cli(['outputs', 'work', ...Object.keys(OUTPUT_KINDS), '-o', 'out/all', '-q'], io)).toBe(0);
+    // (every kind the demo board has something for: it has no internal planes, so no plane prints)
+    expect(await cli(['outputs', 'work', ...Object.keys(OUTPUT_KINDS).filter((k) => k !== 'plane-pdf'), '-o', 'out/all', '-q'], io)).toBe(0);
     const files = under(io, 'out/all');
     for (const f of ['Demo.GTL', 'Demo-Copper_Signal_Top.gbr', 'Demo.TXT', 'Pick Place for Demo.csv', 'Demo.xlsx', 'Demo.BOM', 'Demo.NET', 'Demo.xml', 'demo.tgz', 'Demo.step', 'Demo.ipc', 'Design Rule Check - Demo.html', 'Electrical Rules Check - Demo.html']) expect(files, f).toContain(f);
     expect(io.said).toEqual([]);
+    const none = demo();
+    expect(await cli(['outputs', 'work', 'plane-pdf', '-o', 'out/p'], none)).toBe(1);
+    expect(none.errors).toEqual(['Power-Plane Set: no pages to print']);
     const z = demo();
     expect(await cli(['outputs', 'work', 'gerber', 'drill', '--zip', '-o', 'out/fab.zip'], z)).toBe(0);
     const zipped = z.files.get('out/fab.zip')!;
@@ -150,7 +154,7 @@ describe('outputs and the output job (26.223)', () => {
     expect(lone.errors.join('\n')).toMatch(/Bill of Materials: nothing to compile/);
   });
 
-  it('outjob runs the job\'s Folder Structure containers, and says of a PDF container that it prints', async () => {
+  it('outjob runs the job\'s containers: the files of Folder Structure, a PDF container as a PDF (tests/pdf224)', async () => {
     const io = demo();
     const code = await cli(['outjob', 'work/Demo.PrjPcb', '-o', 'out/job'], io);
     const files = under(io, 'out/job');

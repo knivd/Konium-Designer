@@ -14,7 +14,9 @@ import { effect } from '@preact/signals';
 import { messages as appMessages, toast } from '../app/state';
 import { compileOptions, projectSheets } from '../app/project';
 import { compileProject } from '../model/compile';
-import { containerOutputs, outputFiles, outputVariantName, statusEntry } from '../app/outjobRun';
+import { containerOutputs, containerPdfName, outputFiles, outputPages, outputVariantName, statusEntry } from '../app/outjobRun';
+import { pagesPdf } from '../app/pdfExport';
+import { PAPERS, pageSetup } from '../app/print';
 import { outputFolder } from '../app/dialogs/Outputs';
 import { bomFile } from '../app/dialogs/Bom';
 import { reportHtml } from '../app/dialogs/Drc';
@@ -41,7 +43,7 @@ export const CLI_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 /** The netlist output's type name as an Output Job file has it. */
 const NETLIST_TYPE = JOB_KINDS.find((k) => k.category === 'Netlist')!.types[0]![0];
 /** The kinds `outputs` takes, each the Output Job type the program writes it as. */
-export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string }> = {
+export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string; print?: boolean }> = {
   gerber: { type: 'Gerber', name: 'Gerber Files', category: 'Fabrication' },
   'gerber-x2': { type: 'Gerber X2', name: 'Gerber X2 Files', category: 'Fabrication' },
   drill: { type: 'NC Drill', name: 'NC Drill Files', category: 'Fabrication' },
@@ -55,7 +57,16 @@ export const OUTPUT_KINDS: Record<string, { type: string; name: string; category
   testpoints: { type: 'Test Points', name: 'Test Point Report', category: 'Fabrication' },
   'drc-report': { type: 'Design Rules Check', name: 'Design Rules Check', category: 'Validation' },
   'erc-report': { type: 'Electrical Rules Check', name: 'Electrical Rules Check', category: 'Validation' },
+  // Prints, each written as a PDF
+  'schematic-pdf': { type: 'Schematic Print', name: 'Schematic Prints', category: 'Documentation', print: true },
+  'pcb-pdf': { type: 'PCB Print', name: 'PCB Prints', category: 'Documentation', print: true },
+  'assembly-pdf': { type: 'Assembly', name: 'Assembly Drawings', category: 'Assembly', print: true },
+  'drill-pdf': { type: 'Drill', name: 'Drill Drawing', category: 'Fabrication', print: true },
+  'final-pdf': { type: 'Final', name: 'Final Artwork Prints', category: 'Fabrication', print: true },
+  'mask-pdf': { type: 'Mask', name: 'Mask Set', category: 'Fabrication', print: true },
+  'plane-pdf': { type: 'Plane', name: 'Power-Plane Set', category: 'Fabrication', print: true },
 };
+const COLOURS = ['colour', 'grey', 'mono'] as const;
 const DEFAULT_KINDS = ['gerber', 'drill', 'placement', 'bom'];
 const BOM_FORMATS = ['xlsx', 'csv', 'txt', 'html'] as const;
 
@@ -66,7 +77,7 @@ export const HELP = `Konium Designer ${CLI_VERSION}, command-line tool
 Commands
   outputs <design> [kinds]    Write fabrication and assembly files. Kinds: ${Object.keys(OUTPUT_KINDS).join(', ')}.
                               With none: ${DEFAULT_KINDS.join(', ')}.
-  outjob <project> [job]      Run the file containers of an Output Job, as Generate content does.
+  outjob <project> [job]      Run the Folder Structure and PDF containers of an Output Job, as Generate content does.
   erc <design>                Compile the schematics and list what is wrong. Exit status 1 when there are errors.
   drc <design>                Run the design rule check on the board. Exit status 1 when there are violations.
   convert <design> <format>   Write the design in another format: ${EXPORTERS.map((e) => e.id).join(', ')};
@@ -85,6 +96,8 @@ Options
   --variant <name>        outputs: the assembly variant the placement file and the BOM are made for.
   --bom-format <format>   outputs: ${BOM_FORMATS.join(', ')} (xlsx without it).
   --container <name>      outjob: that container alone.
+  --paper <name>          PDFs: ${Object.keys(PAPERS).join(', ')} (A4 without it); --portrait turns it upright.
+  --colours <set>         PDFs: ${COLOURS.join(', ')} (colour without it).
   --report <file>         drc: write the report (.html) as well.
   --warnings-as-errors    erc: a warning fails the check too.
   --json                  erc, drc, info: the result as JSON on standard output.
@@ -101,12 +114,13 @@ with no warranty. Copyright (C) 2026 Konstantin Dimitrov. https://konium.app
 
 interface Options {
   out?: string; zip: boolean; variant?: string; bomFormat: (typeof BOM_FORMATS)[number]; container?: string; report?: string;
+  paper?: string; portrait: boolean; colours?: (typeof COLOURS)[number];
   warningsAsErrors: boolean; json: boolean; quiet: boolean;
 }
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', warningsAsErrors: false, json: false, quiet: false };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false };
   const words: string[] = [];
   let help = false, version = false;
   const value = (i: number, flag: string): string => { const v = args[i + 1]; if (v === undefined || v.startsWith('-')) throw new UsageError(`${flag} needs a value`); return v; };
@@ -121,6 +135,9 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--bom-format': { const f = take().toLowerCase(); if (!BOM_FORMATS.includes(f as Options['bomFormat'])) throw new UsageError(`--bom-format: ${f} is not one of ${BOM_FORMATS.join(', ')}`); opts.bomFormat = f as Options['bomFormat']; break; }
       case '--container': opts.container = take(); break;
       case '--report': opts.report = take(); break;
+      case '--paper': { const want = take(), name = Object.keys(PAPERS).find((k) => k.toLowerCase() === want.toLowerCase()); if (!name) throw new UsageError(`--paper: ${want} is not one of ${Object.keys(PAPERS).join(', ')}`); opts.paper = name; break; }
+      case '--portrait': opts.portrait = true; break;
+      case '--colours': case '--colors': { const c = take().toLowerCase(); if (!COLOURS.includes(c as (typeof COLOURS)[number])) throw new UsageError(`--colours: ${c} is not one of ${COLOURS.join(', ')}`); opts.colours = c as (typeof COLOURS)[number]; break; }
       case '--warnings-as-errors': opts.warningsAsErrors = true; break;
       case '--json': opts.json = true; break;
       case '-q': case '--quiet': opts.quiet = true; break;
@@ -174,6 +191,14 @@ function bomIn(t: Target, format: Options['bomFormat'], variant: Variant | null,
   return [bomFile(`Bill of Materials for ${t.project.name}`, base, format, setup.columns, buildBom(bomItems(variantComponents(res.components, variant)), setup))];
 }
 
+/** Print outputs as one PDF file: their pages on the paper asked for. */
+async function printed(t: Target, outs: OutJobOutput[], name: string, notes: string[]): Promise<OutputFile[]> {
+  const pages = [];
+  for (const out of outs) pages.push(...(await outputPages(t.project, out, notes)));
+  if (!pages.length) { if (!notes.some((x) => outs.some((o) => x.startsWith(`${o.name}:`)))) notes.push(`${outs.map((o) => o.name).join(', ')}: no pages to print`); return []; }
+  return [{ name, text: '', bytes: await pagesPdf(pages, name.replace(/\.pdf$/i, '')) }];
+}
+
 async function cmdOutputs(io: Io, t: Target, kinds: string[], o: Options, say: (s: string) => void): Promise<number> {
   const wanted = kinds.length ? kinds.map((k) => k.toLowerCase()) : DEFAULT_KINDS;
   const unknown = wanted.filter((k) => !OUTPUT_KINDS[k]);
@@ -182,8 +207,9 @@ async function cmdOutputs(io: Io, t: Target, kinds: string[], o: Options, say: (
   const notes: string[] = [], files: OutputFile[] = [], entries: StatusEntry[] = [];
   let failed = 0;
   for (const k of wanted) {
-    const def = OUTPUT_KINDS[k]!, out = newOutput(def.type, def.name, def.category);
-    const made = k === 'bom' && o.bomFormat !== 'xlsx' ? bomIn(t, o.bomFormat, variant, notes) : await outputFiles(t.project, out, notes, variant);
+    const def = OUTPUT_KINDS[k]!, out = newOutput(def.type, def.name, def.category, '', !!def.print);
+    const made = def.print ? await printed(t, [out], `${stemOf(t.project.name)} - ${def.name}.pdf`, notes)
+      : k === 'bom' && o.bomFormat !== 'xlsx' ? bomIn(t, o.bomFormat, variant, notes) : await outputFiles(t.project, out, notes, variant);
     if (!made.length) failed++;
     else say(`${def.name}: ${made.map((f) => f.name).join(', ')}`);
     entries.push(statusEntry(t.project, out, made.map((f) => f.name)));
@@ -214,9 +240,21 @@ async function cmdOutJob(io: Io, t: Target, jobName: string | undefined, o: Opti
   let failed = 0, ran = 0;
   for (const m of media) {
     const outs = containerOutputs(job, m.m);
+    if (m.type === 'Publish') {
+      // A PDF container: its outputs' pages as one PDF
+      if (!outs.length) continue;
+      ran++;
+      const name = containerPdfName(p, f.name, job, m);
+      const made = await printed(t, outs, name, notes);
+      if (!made.length) failed++;
+      else say(`${m.name}: ${name}`);
+      entries.push({ name: m.name, type: 'PDF', files: made.map((x) => x.name), from: `Project [${p.name}]` });
+      files.push(...made);
+      continue;
+    }
     if (m.type !== 'GeneratedFiles') {
-      // A PDF or a print job: its pages are printed from the program
-      if (outs.length) notes.push(`${m.name}: its ${plural(outs.length, 'output')} print (${m.type === 'Publish' ? 'a PDF' : 'a print job'}); the files of the Folder Structure containers are what is written here`);
+      // A print job goes to a printer, from the program
+      if (outs.length) notes.push(`${m.name}: a print job (${plural(outs.length, 'output')}); it is printed from the program`);
       continue;
     }
     for (const out of outs) {
@@ -229,7 +267,7 @@ async function cmdOutJob(io: Io, t: Target, jobName: string | undefined, o: Opti
     }
   }
   for (const n of notes) io.err(n);
-  if (!ran) { io.err(`${f.name}: no output is enabled in ${o.container ? `the container ${o.container}` : 'a Folder Structure container'}`); return 1; }
+  if (!ran) { io.err(`${f.name}: no output is enabled in ${o.container ? `the container ${o.container}` : 'a Folder Structure or PDF container'}`); return 1; }
   if (files.length) {
     const where = deliver(io, t, o, [...files, { name: 'Status Report.Txt', text: statusReport(entries, 0) }], stemOf(f.name));
     say(`${plural(files.length, 'file')} written to ${where}`);
@@ -335,6 +373,8 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
     if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, info, licences; --help says more)`);
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
+    // The paper and colours PDFs are written on (the program's Page Setup)
+    Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });
     const t = await openTarget(io, design);
     for (const m of t.messages) if (m.level === 'error') io.err(`Error: ${m.source}: ${m.message}`);
     if (t.from !== 'project' && t.from !== 'document') say(`${baseOf(design)}: imported (${t.from})${t.messages.some((m) => m.level === 'warn') ? `, ${plural(t.messages.filter((m) => m.level === 'warn').length, 'warning')}` : ''}`);

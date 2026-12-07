@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog, showDialog } from './index';
-import { docs, type OpenDoc } from '../state';
+import { docs, projects, type OpenDoc } from '../state';
+import { savePdf } from '../pdfExport';
 import { PAPERS, documentPages, pageSetup, paperMm, printDocs, type PageSetup } from '../print';
 import { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
@@ -68,18 +69,22 @@ export function PrintPreviewDialog({ docs: list }: { docs: OpenDoc[] }) {
   );
 }
 
-/** File › Smart PDF: the current document or the project's documents, through the browser's Save as PDF. */
+/** File › Smart PDF: the current document or the project's open documents, written as a PDF file (pdfExport.ts). */
 export function SmartPdfDialog({ current, project }: { current: OpenDoc | null; project: OpenDoc[] }) {
   const [which, setWhich] = useState<'current' | 'project'>(current ? 'current' : 'project');
   const list = which === 'current' && current ? [current] : project;
+  // The file is named after the project when it is the project that goes into it, else after the document
+  const owner = which === 'project' ? projects.value.find((p) => p.id === list[0]?.projectId)?.name : undefined;
+  const name = `${(owner ?? list[0]?.name ?? 'Document').replace(/\.[^.]+$/, '')}.pdf`;
+  const finish = () => { closeDialog(); void savePdf(documentPages(list.filter((d) => d.editor).map((d) => ({ name: d.name, ed: d.editor! }))), name); };
   return (
-    <Dialog title="Smart PDF" width={520} onClose={closeDialog} onAccept={() => { closeDialog(); printDocs(list); return false; }}
-      footer={<><span class="spacer" /><button class="btn default" disabled={!list.length} onClick={() => { closeDialog(); printDocs(list); }}>Finish</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+    <Dialog title="Smart PDF" width={520} onClose={closeDialog} onAccept={() => { finish(); return false; }}
+      footer={<><span class="spacer" /><button class="btn default" disabled={!list.length} onClick={finish}>Finish</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <fieldset><legend>Choose Export Target</legend>
         <label class="do-check"><input type="radio" name="target" checked={which === 'project'} disabled={!project.length} onChange={() => setWhich('project')} />Export Entire Project ({project.length} open document{project.length === 1 ? '' : 's'})</label>
         <label class="do-check"><input type="radio" name="target" checked={which === 'current'} disabled={!current} onChange={() => setWhich('current')} />Export Current Document {current ? `(${current.name})` : ''}</label>
       </fieldset>
-      <p class="muted small">The pages follow Page Setup. In the print dialog choose "Save as PDF" as the destination.</p>
+      <p class="muted small">The pages follow Page Setup. The PDF is written as a file, {name}: its drawing as lines and its text as text that can be searched and copied.</p>
     </Dialog>
   );
 }

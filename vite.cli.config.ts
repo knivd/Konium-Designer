@@ -4,6 +4,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error a build tool in plain JavaScript, shared with the app's build and the tests
 import { builtInByHand, noticeFor, ownLicence, packageOf } from './tests/tools/notices.mjs';
+// @ts-expect-error a build tool in plain JavaScript, shared with the app's build
+import { PDF_FONT_PACKAGES, pdfFontsPlugin } from './tests/tools/vitePdfFonts.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 const [year, build] = pkg.version.split('.');
@@ -21,7 +23,7 @@ const bundled = new Set<string>();
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   publicDir: false,
-  plugins: [preact(), {
+  plugins: [preact(), pdfFontsPlugin(import.meta.url), {
     name: 'konium-cli-left-out',
     resolveId(id) { return id === 'virtual:pdfjs' || id === 'virtual:manifold' ? `\0${id}` : null; },
     load(id) {
@@ -38,7 +40,7 @@ export default defineConfig({
       const root = fileURLToPath(new URL('.', import.meta.url));
       const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry);
       if (!chunk || chunk.type !== 'chunk') throw new Error('konium-cli-notices: the file is not there to take its notices');
-      const list = [ownLicence(root), ...[...[...bundled].map((n) => noticeFor(root, n)), ...builtInByHand()].sort((a, b) => a.name.localeCompare(b.name))] as { name: string; version: string; licence: string; text: string }[];
+      const list = [ownLicence(root), ...[...[...new Set([...bundled, ...(PDF_FONT_PACKAGES as string[])])].map((n) => noticeFor(root, n)), ...builtInByHand()].sort((a, b) => a.name.localeCompare(b.name))] as { name: string; version: string; licence: string; text: string }[];
       for (const need of ['preact', 'clipper-lib']) if (!list.some((n) => n.name === need)) throw new Error(`konium-cli-notices: ${need} is built in and its notice is missing`);
       const text = list.map((n) => `${'='.repeat(78)}\n${n.name}${n.version ? ` ${n.version}` : ''} (${n.licence})\n${'='.repeat(78)}\n${n.text}`).join('\n\n').replace(/\*\//g, '* /');
       const head = [
