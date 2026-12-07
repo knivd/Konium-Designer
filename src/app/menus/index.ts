@@ -239,6 +239,11 @@ for (const bar of Object.values(MENUBAR)) {
     const at = pcbTools[1].findIndex((s) => Array.isArray(s) && s[1] === 'emc.panel');
     pcbTools[1].splice(at + 1, 0, ['Copper Balance...', 'pcb.copperBalance'] as MenuSpec);
   }
+  // Panelise Board (Konium's): after Copper Balance
+  if (pcbTools && !pcbTools[1].some((s) => Array.isArray(s) && s[1] === 'pcb.panelise')) {
+    const at = pcbTools[1].findIndex((s) => Array.isArray(s) && s[1] === 'pcb.copperBalance');
+    pcbTools[1].splice(at + 1, 0, ['Pa&nelise Board...', 'pcb.panelise'] as MenuSpec);
+  }
   // Antenna Analysis (Konium's): after the Field Solver (every letter of its name is another item's here)
   if (pcbTools && !pcbTools[1].some((s) => Array.isArray(s) && s[1] === 'antenna.panel')) {
     const at = pcbTools[1].findIndex((s) => Array.isArray(s) && s[1] === 'field.panel');

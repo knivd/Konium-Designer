@@ -79,7 +79,8 @@ function billItems(p: Project | null, variant: Variant | null): { items: Record<
     notFitted: new Set(variant ? res.components.filter((c) => !isFitted(variant, c.designator, c.uniqueId)).map((c) => c.designator) : []),
   };
 }
-const stemOf = (p: Project | null, b: PcbDocument) => (p?.name ?? b.name).replace(/\.(prjpcb|pcbdoc)$/i, '');
+// (named after the board, as its Gerber files are: a project's panel has its own set beside the board's)
+const stemOf = (_p: Project | null, b: PcbDocument) => b.name.replace(/\.pcbdoc$/i, '');
 export function interactiveBomFile(p: Project | null, b: PcbDocument, variant: Variant | null = null): OutputFile {
   const { items, notFitted } = billItems(p, variant);
   const title = stemOf(p, b);

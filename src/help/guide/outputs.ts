@@ -576,6 +576,24 @@ export const OUTPUTS: Chapter = {
       ],
     },
     {
+      id: 'out-panel',
+      title: 'A panel of the board',
+      blocks: [
+        { p: '**Tools › Panelise Board** makes copies of the board, in rows and columns, into one board to be made and assembled: a panel. The picture in the window shows the panel as it will be made, with what a house would not take listed under it. **Make The Panel** opens the panel as a new board, named after yours with -Panel, and leaves your board as it is.' },
+        { table: [
+          ['Board House', 'JLCPCB, PCBWay or another house. The figures the house publishes for its panels are filled in (the space between boards, the rails, the tabs and their mouse bites, the fiducials, the tooling holes), and the panel is held against the sizes the house takes.'],
+          ['Columns, Rows', 'How many boards across and up.'],
+          ['Boards Held By', '**Tabs with mouse bites**: the space between the boards is routed away and the boards are held by tabs, each with a row of small unplated holes along the board\'s edge to break it out by. This follows any outline. **V-cuts**: the boards touch, and a line is scored straight across the whole panel at every join. This is for rectangular boards.'],
+          ['Rails', 'Strips along the top and bottom, or the left and right, for the assembly line to hold the panel by. The fiducials (three copper dots with a solder mask opening round each, which the placement machine finds the panel by) and the tooling holes go on the rails.'],
+          ['Tabs', 'A tab\'s width, how often a tab comes along an edge, and the mouse bites\' hole and the distance from hole to hole.'],
+        ], head: ['Setting', 'What it does'] },
+        { p: 'The panel is a board like any other: every copy\'s copper, parts and silkscreen are in it, so **File › Fabrication Outputs** and **File › Assembly Outputs** make its Gerber, drill and placement files, and **Files For JLCPCB** and the others its set to upload. The panel\'s shape is its outer edge with the routed slots as cut-outs through it; the Gerber file of the outline (Mechanical 1) shows both. V-cut lines are drawn on that layer too, a little past the panel\'s edge, with the words V-CUT beside them. The origin is the panel\'s lower left corner.' },
+        { p: 'Each copy after the first has nets of its own (B2-GND, B3-GND and so on), so nothing asks for a connection from one board to the next. A rule, a net class or a differential pair that names a net holds for each copy\'s net of that name, so every copy is poured and masked as the first. The copies keep the board\'s designators. What is drawn wholly outside the board\'s outline (a legend under it, a note beside it) and the board\'s dimensions stay with the board and are not in the panel. Check the board before it is panelised; after a change to the board, make the panel again.' },
+        { p: 'A part within a millimetre of where a tab joins the board is named under the picture: breaking the board out there can harm it. Another tab width, or another distance between tabs, moves the tabs along the edge.' },
+        { note: 'The figures are the ones each house publishes. A house can change them, and may want others for an unusual board: look at its order page before you send the files. From the command line the panel is made by `panel` ([Outputs from a command line or a build server](#out-command-line)).' },
+      ],
+    },
+    {
       id: 'out-command-line',
       title: 'Outputs from a command line or a build server',
       blocks: [
@@ -584,6 +602,7 @@ export const OUTPUTS: Chapter = {
         { table: [
           ['`node konium-cli.mjs outputs Board.PrjPcb`', 'Writes the Gerber, NC Drill, pick and place and BOM files into the project\'s outputs folder, with the status report. Kinds can be named after the design: `gerber`, `gerber-x2`, `drill`, `placement`, `bom`, `simple-bom`, `netlist`, `ipc2581`, `odb`, `step`, `testpoints`, `drc-report`, `erc-report`; the prints, each as a PDF: `schematic-pdf`, `pcb-pdf`, `assembly-pdf`, `drill-pdf`, `final-pdf`, `mask-pdf`, `plane-pdf`; the interactive BOM, `ibom`; and a board house\'s files, `jlcpcb`, `pcbway` or `board-house`.'],
           ['`node konium-cli.mjs outjob Board.PrjPcb`', 'Runs the Folder Structure and PDF containers of the project\'s Output Job, as **Generate content** does. A job can be named after the project.'],
+          ['`node konium-cli.mjs panel Board.PrjPcb jlcpcb --columns 2 --rows 3`', 'Makes a panel of the board beside it (`Board-Panel.PcbDoc`), with the figures of `jlcpcb`, `pcbway` or `generic`. `--vcut` scores the boards apart in place of tabs with mouse bites; `--gap`, `--rails` and `--side-rails` take millimetres; `--no-fiducials`, `--no-tooling` and `--no-bites` leave those out. The panel\'s files are then made by `outputs` on it.'],
           ['`node konium-cli.mjs erc Board.PrjPcb`', 'Compiles the schematics and lists the violations.'],
           ['`node konium-cli.mjs drc Board.PrjPcb`', 'Runs the design rule check on the board, with the rules ticked for a batch check, and lists the violations.'],
           ['`node konium-cli.mjs convert Board.PrjPcb kicad`', 'Writes the design in another format, as the Export Wizard does: `kicad`, `pads`, `easyeda`, `easyedapro`, `cadence`, `eagle`, `diptrace`, `specctra` or `edif`. `prjpcb` writes the project and its documents, which turns another tool\'s files into a project.'],

@@ -12,6 +12,7 @@
  * still decided when the rest decides it; the DRC holds back what an unknown scope might cover
  * rather than reporting it under a lower rule (AD would have applied the unknown one).
  */
+import { ruleNetName } from './panelNet';
 import { layerName, L, type LayerId } from './layers';
 import { NO_NET, copperNet, inPour, type PcbDocument, type PcbPrim } from './pcb';
 import { netInPair, netInPairClass } from './diffPairs';
@@ -194,7 +195,8 @@ function anyOf(args: Node[], p: PcbPrim, ctx: QueryContext, test: (a: string) =>
   return unknown ? UNKNOWN : false;
 }
 
-const netName = (p: PcbPrim, ctx: QueryContext): string => { const n = copperNet(ctx.doc, p); return n !== NO_NET ? ctx.doc.nets[n]?.name ?? '' : ''; };
+// (a panel copy's net answers to the name of the board's net it stands for: model/panelNet.ts)
+const netName = (p: PcbPrim, ctx: QueryContext): string => { const n = copperNet(ctx.doc, p); return n !== NO_NET ? ruleNetName(ctx.doc.nets[n]) : ''; };
 const compOf = (p: PcbPrim, ctx: QueryContext) => ('component' in p && p.component !== NO_NET ? ctx.doc.components[p.component] : undefined);
 const inPoly = inPour;
 const padName = (p: PcbPrim, ctx: QueryContext): string | null => { if (p.kind !== 'pad') return null; const c = compOf(p, ctx); return c ? `${c.designator}-${p.name}` : `Free-${p.name}`; };

@@ -502,6 +502,8 @@ export interface Settings {
   pcbBalanceWidth: number;
   pcbBalanceClearance: number;
   pcbBalanceEdge: number;
+  /** Tools › Panelise Board: the setup last used (model/panel.ts PanelSetup, as JSON; empty for the first house's). */
+  pcbPanelSetup: string;
   /** Accordion patterns kept for single layers (by layer id; Max Amplitude and Space in mil): a layer with none takes the common one above. */
   pcbTuneLayers: Record<string, { style: 'mitered' | 'arcs' | 'rounded'; amplitude: number; space: number; miter: number }>;
   /** Tools › Teardrops: the style, the options and each scope's sizes, as last used. */
@@ -786,6 +788,7 @@ export const DEFAULTS: Settings = {
   pcbBalanceWidth: 0,
   pcbBalanceClearance: 0,
   pcbBalanceEdge: 0,
+  pcbPanelSetup: '',
   pcbTuneLayers: {},
   pcbTeardrops: structuredClone(TEARDROP_DEFAULTS),
   pcbCrossSelectReposition: false,

@@ -9353,6 +9353,81 @@ E1 out 0 in 0 1
           and len(data225(cli_page225)) > 2000 and data225(cli_page225) == data225(html225) and cli_cpl225 == cpl225)
     shutil.rmtree(work225, ignore_errors=True)
     c.close()
+    # 26.226 (R25): panelising on the board. Tools › Panelise Board shows the panel as it will be made and says what it
+    # is; the house's figures fill in; V-cuts take the tabs' place; Make The Panel opens the panel as a new board with
+    # every copy in it and leaves the board alone; a board house's files are made from the panel; the command-line tool
+    # makes the same panel.
+    import subprocess, tempfile, shutil, zipfile, io
+    c, pg = site_page("26.226-panel")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b); window.__saves.push({ name: o.suggestedName, bytes: Array.from(u) }); }, close: async () => {} }) }); }""")
+    pg.locator(".doctab", has_text="Demo.PcbDoc").click(); pg.wait_for_timeout(600)
+    was226 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.components.length, d.nets.length, d.prims.length]; }})()")
+    pg.locator(".menubar-item", has_text="Tools").click(); pg.wait_for_timeout(200)
+    inmenu226 = pg.locator(".menu-popup .menu-item", has_text="Panelise Board").count()
+    pg.locator(".menu-popup .menu-item", has_text="Panelise Board").click(); pg.wait_for_timeout(500)
+    pn = pg.locator(".dlg.panelise")
+    said_a = pn.locator(".pn-said").inner_text()
+    boards_a = pn.locator(".pn-picture .pn-board").count()
+    shot(pg, "226-panelise.png")
+    cols226 = pn.locator("input[aria-label='Columns']"); cols226.fill("3"); cols226.dispatch_event("change"); pg.wait_for_timeout(300)
+    said_b = pn.locator(".pn-said").inner_text()
+    pn.locator("select[aria-label='Boards Held By']").select_option("vcut"); pg.wait_for_timeout(300)
+    said_v = pn.locator(".pn-said").inner_text()
+    vlines226 = pn.locator(".pn-picture .pn-vcut").count()
+    gapoff226 = pn.locator("input[aria-label='Space Between Boards, Across']").is_disabled()
+    notes_v = pn.locator(".pn-notes li").all_inner_texts()
+    shot(pg, "226-panelise-vcut.png")
+    pn.locator("select[aria-label='Boards Held By']").select_option("tabs"); pg.wait_for_timeout(200)
+    pn.locator("select[aria-label='Board House']").select_option("pcbway"); pg.wait_for_timeout(300)
+    said_p = pn.locator(".pn-said").inner_text()
+    pn.locator("select[aria-label='Board House']").select_option("jlcpcb"); pg.wait_for_timeout(300)
+    check(f"Panelise Board (26.226): Tools › Panelise Board ({inmenu226}) shows the panel and says what it is ({said_a!r}, {boards_a} boards drawn); three columns: {said_b!r}; V-cuts: {said_v!r} with {vlines226} lines drawn, the space between boards switched off ({gapoff226}), and what the house will not take listed ({notes_v[:1]}); PCBWay's figures: {said_p!r}",
+          inmenu226 == 1 and said_a.startswith("4 boards (2 x 2) of 40 x 25 mm in a panel of 82 x 66 mm: 16 tabs with 120 mouse bite holes, 3 fiducials, 4 tooling holes") and boards_a == 4
+          and said_b.startswith("6 boards (3 x 2) of 40 x 25 mm in a panel of 124 x 66 mm") and said_v.startswith("6 boards (3 x 2) of 40 x 25 mm in a panel of 120 x 60 mm: 5 V-cut lines") and vlines226 == 5 and gapoff226
+          and any("JLCPCB V-cuts panels of 70 x 70 mm at least" in n for n in notes_v) and said_p.startswith("6 boards (3 x 2) of 40 x 25 mm in a panel of 123.2 x 64.8 mm"))
+    pn.locator(".btn", has_text="Make The Panel").click(); pg.wait_for_timeout(2500)
+    tab226 = pg.locator(".doctab.on").first.inner_text().strip() if pg.locator(".doctab.on").count() else ""
+    now226 = pg.evaluate(f"""(() => {{ const d = {ED}.doc, o = d.board.outline; const xs = o.map((p) => p.x), ys = o.map((p) => p.y); const mm = 10000000 / 25.4;
+      return {{ name: d.name, comps: d.components.length, nets: d.nets.length, second: d.nets[{was226[1]}] ? d.nets[{was226[1]}].name : '', cut: d.prims.filter((p) => p.kind === 'region' && p.boardCutout).length,
+        holes: d.prims.filter((p) => p.kind === 'pad' && p.hole > 0 && !p.plated).length, w: (Math.max(...xs) - Math.min(...xs)) / mm, h: (Math.max(...ys) - Math.min(...ys)) / mm }}; }})()""")
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.click(); pg.wait_for_timeout(500)
+    still226 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.components.length, d.nets.length, d.prims.length]; }})()")
+    pg.locator(".doctab", has_text="Demo-Panel.PcbDoc").click(); pg.wait_for_timeout(600)
+    shot(pg, "226-panel-board.png")
+    check(f"…Make The Panel opens {tab226!r} as a new board: {now226['comps']} parts and {now226['nets']} nets for the board's {was226[0]} and {was226[1]} (a copy's net: {now226['second']!r}), {now226['w']:.1f} x {now226['h']:.1f} mm with {now226['cut']} slots through it and {now226['holes']} unplated holes; the board itself is as it was ({still226 == was226})",
+          "Demo-Panel.PcbDoc" in tab226 and now226["comps"] == was226[0] * 6 and now226["nets"] == was226[1] * 6 and now226["second"].startswith("B2-") and abs(now226["w"] - 124) < 0.01 and abs(now226["h"] - 66) < 0.01
+          and now226["cut"] > 6 and now226["holes"] > 100 and still226 == was226)
+    # A board house's files from the panel: every copy's parts in the placement list, the slots in the outline's file
+    pg.evaluate("window.__saves = []")
+    pg.evaluate("window.konium.run('output.boardHouse.jlcpcb')")
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000); pg.wait_for_timeout(600)
+    z226 = zipfile.ZipFile(io.BytesIO(bytes(pg.evaluate("window.__saves[0].bytes"))))
+    in226 = {n.split("/")[-1]: z226.read(n) for n in z226.namelist()}
+    cpl226 = in226.get("Demo-Panel-CPL-JLCPCB.csv", b"").decode("utf-8").splitlines()
+    g226 = zipfile.ZipFile(io.BytesIO(in226.get("Demo-Panel-Gerber.zip", b""))) if "Demo-Panel-Gerber.zip" in in226 else None
+    gm1_226 = g226.read("Demo-Panel.GM1").decode("latin1") if g226 and "Demo-Panel.GM1" in g226.namelist() else ""
+    check(f"…Files For JLCPCB from the panel: {sorted(in226)}; the placement list has {len(cpl226) - 1} parts; the outline's Gerber file draws the panel's edge and its {now226['cut']} slots ({gm1_226.count('D02*')} closed lines)",
+          "Demo-Panel-Gerber.zip" in in226 and len(cpl226) - 1 == now226["comps"] and gm1_226.count("D02*") >= now226["cut"] + 1)
+    # The command-line tool: the same panel by one line, and its files by one more
+    work226 = tempfile.mkdtemp(prefix="konium-panel-")
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        with open(os.path.join(work226, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    cli226 = os.path.join("site", "download", "konium-cli.mjs")
+    r226 = subprocess.run(["node", cli226, "panel", work226, "jlcpcb", "--columns", "3", "--rows", "2"], capture_output=True, text=True, timeout=240)
+    i226 = subprocess.run(["node", cli226, "info", os.path.join(work226, "Demo-Panel.PcbDoc"), "--json"], capture_output=True, text=True, timeout=240)
+    info226 = (json.loads(i226.stdout).get("board") or {}) if i226.returncode == 0 else {}
+    o226 = subprocess.run(["node", cli226, "outputs", os.path.join(work226, "Demo-Panel.PcbDoc"), "gerber", "drill", "-o", os.path.join(work226, "fab"), "-q"], capture_output=True, text=True, timeout=240)
+    fab226 = sorted(os.listdir(os.path.join(work226, "fab"))) if os.path.isdir(os.path.join(work226, "fab")) else []
+    v226 = subprocess.run(["node", cli226, "panel", work226, "jlcpcb", "--vcut", "--columns", "1", "--rows", "1", "-o", os.path.join(work226, "v")], capture_output=True, text=True, timeout=240)
+    check(f"…from the command line: panel ({r226.returncode}: {r226.stdout.strip().splitlines()[0][:110] if r226.stdout.strip() else ''!r}); the panel holds {info226.get('components')} parts and {info226.get('nets')} nets, as the program's; its Gerber and drill files ({o226.returncode}, {len(fab226)} files); a panel the house will not V-cut is made and it is said ({v226.returncode}: {v226.stderr.strip()[:80]!r})",
+          r226.returncode == 0 and "6 boards (3 x 2) of 40 x 25 mm in a panel of 124 x 66 mm" in r226.stdout and info226.get("components") == now226["comps"] and info226.get("nets") == now226["nets"]
+          and o226.returncode == 0 and "Demo-Panel.GM1" in fab226 and "Demo-Panel.TXT" in fab226 and v226.returncode == 0 and "JLCPCB V-cuts panels of 70 x 70 mm at least" in v226.stderr)
+    shutil.rmtree(work226, ignore_errors=True)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

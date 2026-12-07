@@ -10,6 +10,9 @@
  * What it writes is therefore what File › Fabrication Outputs, an Output Job, Project › Compile,
  * Tools › Design Rule Check and the Export Wizard write.
  */
+import { mm } from '../core/units';
+import { readPcbDoc, writePcbDoc } from '../formats/altium/pcbdoc';
+import { PANEL_HOUSES, buildPanel, panelName, panelSetup, type PanelSetup } from '../model/panel';
 import { effect } from '@preact/signals';
 import { messages as appMessages, toast } from '../app/state';
 import { compileOptions, projectSheets } from '../app/project';
@@ -86,6 +89,9 @@ Commands
   drc <design>                Run the design rule check on the board. Exit status 1 when there are violations.
   convert <design> <format>   Write the design in another format: ${EXPORTERS.map((e) => e.id).join(', ')};
                               prjpcb writes the project and its documents (.PrjPcb, .SchDoc, .PcbDoc).
+  panel <design> [house]      Make a panel of the board, <board>-Panel.PcbDoc, beside it: copies in rows and columns,
+                              held by tabs with mouse bites or parted by V-cuts, with rails, fiducials and
+                              tooling holes. House: ${PANEL_HOUSES.map((h) => h.id).join(', ')} (its published figures).
   info <design>               Say what a project or a document holds.
   licences                    The notices of the software built into this file.
 
@@ -103,6 +109,11 @@ Options
   --paper <name>          PDFs: ${Object.keys(PAPERS).join(', ')} (A4 without it); --portrait turns it upright.
   --colours <set>         PDFs: ${COLOURS.join(', ')} (colour without it).
   --report <file>         drc: write the report (.html) as well.
+  --columns <n>           panel: boards across (2 without it); --rows <n>: boards up (2 without it).
+  --vcut                  panel: V-cuts in place of tabs with mouse bites.
+  --gap <mm>              panel: the space between boards.
+  --rails <mm>            panel: the top and bottom rails' width (0 for none); --side-rails <mm>: left and right.
+  --no-fiducials          panel: no fiducials; --no-tooling: no tooling holes; --no-bites: tabs without mouse bites.
   --warnings-as-errors    erc: a warning fails the check too.
   --json                  erc, drc, info: the result as JSON on standard output.
   -q, --quiet             Say nothing but errors.
@@ -120,11 +131,14 @@ interface Options {
   out?: string; zip: boolean; variant?: string; bomFormat: (typeof BOM_FORMATS)[number]; container?: string; report?: string;
   paper?: string; portrait: boolean; colours?: (typeof COLOURS)[number];
   warningsAsErrors: boolean; json: boolean; quiet: boolean;
+  /** panel: what is said over the house's figures. */
+  panel: Partial<PanelSetup>;
 }
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, panel: {} };
+  const number = (flag: string, text: string, least: number): number => { const v = Number(text); if (!Number.isFinite(v) || v < least) throw new UsageError(`${flag}: ${text} is not a number of ${least} or more`); return v; };
   const words: string[] = [];
   let help = false, version = false;
   const value = (i: number, flag: string): string => { const v = args[i + 1]; if (v === undefined || v.startsWith('-')) throw new UsageError(`${flag} needs a value`); return v; };
@@ -143,6 +157,15 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--portrait': opts.portrait = true; break;
       case '--colours': case '--colors': { const c = take().toLowerCase(); if (!COLOURS.includes(c as (typeof COLOURS)[number])) throw new UsageError(`--colours: ${c} is not one of ${COLOURS.join(', ')}`); opts.colours = c as (typeof COLOURS)[number]; break; }
       case '--warnings-as-errors': opts.warningsAsErrors = true; break;
+      case '--columns': opts.panel.columns = Math.floor(number(flag, take(), 1)); break;
+      case '--rows': opts.panel.rows = Math.floor(number(flag, take(), 1)); break;
+      case '--vcut': opts.panel.join = 'vcut'; break;
+      case '--gap': { const g = mm(number(flag, take(), 0)); opts.panel.gapX = g; opts.panel.gapY = g; break; }
+      case '--rails': opts.panel.railsY = mm(number(flag, take(), 0)); break;
+      case '--side-rails': opts.panel.railsX = mm(number(flag, take(), 0)); break;
+      case '--no-fiducials': opts.panel.fiducials = false; break;
+      case '--no-tooling': opts.panel.tooling = false; break;
+      case '--no-bites': opts.panel.bites = false; break;
       case '--json': opts.json = true; break;
       case '-q': case '--quiet': opts.quiet = true; break;
       case '-h': case '--help': help = true; break;
@@ -322,6 +345,25 @@ function cmdDrc(io: Io, t: Target, o: Options, say: (s: string) => void): number
   return r.violations.length ? 1 : 0;
 }
 
+/** panel: the board's panel as a board of its own, beside it. */
+function cmdPanel(io: Io, t: Target, house: string | undefined, o: Options, say: (s: string) => void): number {
+  const b = boardOfTarget(t);
+  if (!b) throw new UsageError(`${t.project.name}: no PCB document to make a panel of`);
+  const id = (house ?? 'generic').toLowerCase();
+  if (!PANEL_HOUSES.some((h) => h.id === id)) throw new UsageError(`${house}: not a board house (${PANEL_HOUSES.map((h) => h.id).join(', ')})`);
+  const name = panelName(b.name);
+  // (made in a copy read anew, as the program makes it: the board is left as it is)
+  const copy = readPcbDoc(writePcbDoc(b), name);
+  const made = buildPanel(copy, panelSetup(id, o.panel));
+  for (const n of made.notes.slice(1)) io.err(n);
+  if (!made.plan.outline.length) return 1;
+  const dir = o.out ?? t.dir;
+  io.write(joinPath(dir, name), writePcbDoc(copy));
+  say(`${name}: ${made.notes[0]}`);
+  say(`1 file written to ${dir}`);
+  return 0;
+}
+
 async function cmdConvert(io: Io, t: Target, format: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
   const id = (format ?? '').toLowerCase();
   const p = t.project, dir = o.out ?? joinPath(t.dir, `${stemOf(p.name)} (${id})`);
@@ -384,7 +426,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (version) { io.out(`Konium Designer ${CLI_VERSION}`); return 0; }
     if (help || !command || command === 'help') { io.out(HELP); return command || help ? 0 : 2; }
     if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
-    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, info, licences; --help says more)`);
+    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'panel', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, panel, info, licences; --help says more)`);
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
     // The paper and colours PDFs are written on (the program's Page Setup)
     Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });
@@ -397,6 +439,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
       case 'erc': return cmdErc(io, t, opts, say);
       case 'drc': return cmdDrc(io, t, opts, say);
       case 'convert': return await cmdConvert(io, t, rest[0], opts, say);
+      case 'panel': return cmdPanel(io, t, rest[0], opts, say);
       default: return cmdInfo(io, t, opts);
     }
   } catch (e) {

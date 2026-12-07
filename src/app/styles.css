@@ -2087,6 +2087,20 @@ input.ir-val { width: 110px; }
 .cb-map { display: block; border: 1px solid var(--line); }
 .copper-balance .pd-label { width: 220px; }
 .cb-said { min-height: 32px; margin: 0; }
+/* ─── Panelise Board ─── */
+.pn-cols { display: flex; gap: 16px; align-items: flex-start; }
+.pn-fields { width: 404px; flex: none; }
+.pn-fields .pd-label, .pn-fields .pd-check > span { width: 210px; }
+.pn-fields select.pd-val { width: 172px; }
+.pn-side { flex: 1; min-width: 0; }
+.pn-picture { display: block; width: 100%; height: 330px; background: var(--field); border: 1px solid var(--line); }
+.pn-panel { fill: #2f6b46; stroke: var(--text); }
+.pn-board { fill: none; stroke: #d9c27a; }
+.pn-hole { fill: var(--field); stroke: none; }
+.pn-fiducial { fill: #d9a441; stroke: #f4ead0; }
+.pn-vcut { stroke: var(--err); fill: none; }
+.pn-said { margin: 8px 0 4px; min-height: 34px; }
+.pn-notes { margin: 0 0 8px; padding-left: 18px; color: var(--warn); }
 .ai-ask { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 0 0 6px; }
 .ai-ask input { min-width: 0; width: 100%; }
 .ai-symbol-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }

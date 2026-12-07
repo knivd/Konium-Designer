@@ -22,6 +22,7 @@ import { BusRouteTool } from '../editors/pcb/BusRouteTool';
 import { LengthTuneTool } from '../editors/pcb/LengthTuneTool';
 import { CornerTool } from '../editors/pcb/CornerTool';
 import { CopperBalanceDialog } from './dialogs/CopperBalance';
+import { PaneliseDialog } from './dialogs/Panelise';
 import { cornerSpec, cutFound, cutOf, cutSelected, findCorner } from '../editors/pcb/cornerOps';
 import { ModifyBorderTool, MoveTracksTool, ReRouteTool, TwoPadTool } from '../editors/pcb/RouteEditTools';
 import { TwoPointTool } from '../editors/pcb/PcbEditTools';
@@ -389,6 +390,8 @@ export function pcbRouteCommands(): Command[] {
       }) })),
     // Tools › Copper Balance (Konium's own): each layer's copper beside its partner's, and the balancing pours
     { id: 'pcb.copperBalance', label: 'Copper Balance...', scopes: PCB, enabled: () => !!board(), run: on((e) => showDialog(CopperBalanceDialog, { ed: e })) },
+    // Tools › Panelise Board (Konium's own): copies of the board as one panel to be made, opened as a new board
+    { id: 'pcb.panelise', label: 'Panelise Board...', scopes: PCB, enabled: () => (board()?.doc.board.outline.length ?? 0) >= 3, run: on((e) => showDialog(PaneliseDialog, { ed: e })) },
     sliceCmd('ad:PCB:CutPolygonPlane'),
     sliceCmd('ad:PCB:CutSinglePolygonPlane'),
     { id: 'ad:PCB:CombinePolygons', label: 'Combine Selected Polygons', scopes: PCB, enabled: () => (board()?.selectedPolygons().length ?? 0) > 1, run: on((e) => {

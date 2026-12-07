@@ -121,7 +121,10 @@ export function ibomData(doc: PcbDocument, o: IbomOptions): IbomData {
   };
   const sides = { F: side(L.TOP, L.TOP_OVERLAY), B: side(L.BOTTOM, L.BOTTOM_OVERLAY) };
   for (const p of doc.board.outline) { whole.minX = Math.min(whole.minX, p.x); whole.minY = Math.min(whole.minY, p.y); whole.maxX = Math.max(whole.maxX, p.x); whole.maxY = Math.max(whole.maxY, p.y); }
-  const outline = doc.board.outline.length > 2 ? `M${doc.board.outline.map((p) => `${f(p.x)},${f(-p.y)}`).join('L')}Z` : '';
+  // The board's edge, and the cut-outs through it (a panel's routed slots)
+  const ring = (pts: Vec2[]): string => `M${pts.map((p) => `${f(p.x)},${f(-p.y)}`).join('L')}Z`;
+  const cuts = doc.prims.filter((p) => p.kind === 'region' && p.boardCutout && p.outline.length >= 3).map((p) => ring((p as { outline: Vec2[] }).outline));
+  const outline = doc.board.outline.length > 2 ? ring(doc.board.outline) + cuts.join('') : '';
 
   // Each part: its pads on its own side (a through-hole part's on both), the box round them, and where its first pad is
   const parts: Part[] = [];

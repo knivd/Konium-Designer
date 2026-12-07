@@ -561,6 +561,8 @@ export function drawLayer(plot: PlotSink, doc: PcbDocument, layer: LayerId, o: D
   if (layer === L.MECH1 && o.outlineOnMech1 && doc.board.outline.length > 2) {
     plot.begin?.({ fn: 'Profile' });
     plot.polyline([...doc.board.outline, doc.board.outline[0]!], 39_370); // 0.1 mm
+    // (a cut-out through the board is part of its profile: a panel's routed slots are these)
+    for (const p of doc.prims) if (p.kind === 'region' && p.boardCutout && p.outline.length >= 3) plot.polyline([...p.outline, p.outline[0]!], 39_370);
     plot.begin?.(null);
   }
 }
