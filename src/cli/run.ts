@@ -1,0 +1,356 @@
+/**
+ * The command-line tool: the program's work without its window, for a build server or a script.
+ *
+ *   node konium-cli.mjs outputs Board.PrjPcb gerber drill placement bom
+ *   node konium-cli.mjs drc Board.PrjPcb          (exit status 1 when there are violations)
+ *   node konium-cli.mjs convert Board.PrjPcb kicad
+ *
+ * It is built from the program's own source (vite.cli.config.ts): a design is held as a project
+ * whose documents are all closed (host.ts), and the functions the menus call are called on it.
+ * What it writes is therefore what File › Fabrication Outputs, an Output Job, Project › Compile,
+ * Tools › Design Rule Check and the Export Wizard write.
+ */
+import { effect } from '@preact/signals';
+import { messages as appMessages, toast } from '../app/state';
+import { compileOptions, projectSheets } from '../app/project';
+import { compileProject } from '../model/compile';
+import { containerOutputs, outputFiles, outputVariantName, statusEntry } from '../app/outjobRun';
+import { outputFolder } from '../app/dialogs/Outputs';
+import { bomFile } from '../app/dialogs/Bom';
+import { reportHtml } from '../app/dialogs/Drc';
+import { projectForExport } from '../app/exportFiles';
+import { newOutput, outJobMedia, OUTPUT_KINDS as JOB_KINDS, type OutJobDocument, type OutJobOutput } from '../formats/altium/outjob';
+import { docBaseName } from '../formats/altium/prjpcb';
+import { load, save } from '../formats/registry';
+import { EXPORTERS } from '../formats/exporters';
+import { statusReport, type StatusEntry } from '../formats/reports';
+import { zip } from '../formats/zip';
+import type { OutputFile } from '../formats/gerber/gerber';
+import { bomItems, buildBom, defaultBomSetup } from '../model/bom';
+import { readVariants, variantComponents, type Variant } from '../model/variants';
+import { drcRules, runDrc } from '../model/drc';
+import { drcSettings } from '../model/drcOptions';
+import { isCopper } from '../model/layers';
+import { UNITS_PER_MM } from '../core/units';
+import { boardOfTarget, openTarget, UsageError, type Target } from './host';
+import { baseOf, joinPath, stemOf, type Io } from './io';
+
+declare const __APP_VERSION__: string;
+export const CLI_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+/** The netlist output's type name as an Output Job file has it. */
+const NETLIST_TYPE = JOB_KINDS.find((k) => k.category === 'Netlist')!.types[0]![0];
+/** The kinds `outputs` takes, each the Output Job type the program writes it as. */
+export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string }> = {
+  gerber: { type: 'Gerber', name: 'Gerber Files', category: 'Fabrication' },
+  'gerber-x2': { type: 'Gerber X2', name: 'Gerber X2 Files', category: 'Fabrication' },
+  drill: { type: 'NC Drill', name: 'NC Drill Files', category: 'Fabrication' },
+  placement: { type: 'Pick Place', name: 'Generates pick and place files', category: 'Assembly' },
+  bom: { type: 'BOM_PartType', name: 'Bill of Materials', category: 'Report' },
+  'simple-bom': { type: 'SimpleBOM', name: 'Simple BOM', category: 'Report' },
+  netlist: { type: NETLIST_TYPE, name: 'Netlist (.NET)', category: 'Netlist' },
+  ipc2581: { type: 'IPC2581', name: 'IPC-2581 Files', category: 'Fabrication' },
+  odb: { type: 'ODB', name: 'ODB++ Files', category: 'Fabrication' },
+  step: { type: 'ExportSTEP', name: 'Export STEP', category: 'Export' },
+  testpoints: { type: 'Test Points', name: 'Test Point Report', category: 'Fabrication' },
+  'drc-report': { type: 'Design Rules Check', name: 'Design Rules Check', category: 'Validation' },
+  'erc-report': { type: 'Electrical Rules Check', name: 'Electrical Rules Check', category: 'Validation' },
+};
+const DEFAULT_KINDS = ['gerber', 'drill', 'placement', 'bom'];
+const BOM_FORMATS = ['xlsx', 'csv', 'txt', 'html'] as const;
+
+export const HELP = `Konium Designer ${CLI_VERSION}, command-line tool
+
+  node konium-cli.mjs <command> <design> [options]
+
+Commands
+  outputs <design> [kinds]    Write fabrication and assembly files. Kinds: ${Object.keys(OUTPUT_KINDS).join(', ')}.
+                              With none: ${DEFAULT_KINDS.join(', ')}.
+  outjob <project> [job]      Run the file containers of an Output Job, as Generate content does.
+  erc <design>                Compile the schematics and list what is wrong. Exit status 1 when there are errors.
+  drc <design>                Run the design rule check on the board. Exit status 1 when there are violations.
+  convert <design> <format>   Write the design in another format: ${EXPORTERS.map((e) => e.id).join(', ')};
+                              prjpcb writes the project and its documents (.PrjPcb, .SchDoc, .PcbDoc).
+  info <design>               Say what a project or a document holds.
+  licences                    The notices of the software built into this file.
+
+A design is a .PrjPcb project, a folder with one in it, a .PcbDoc or a .SchDoc, or another
+tool's files (KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, EDIF, IPC-2581), which are
+imported first.
+
+Options
+  -o, --out <folder>      Where the files go. Without it: the project's output folder
+                          ("Project Outputs for <name>") beside the design.
+  --zip                   outputs, outjob: one .zip in place of the files.
+  --variant <name>        outputs: the assembly variant the placement file and the BOM are made for.
+  --bom-format <format>   outputs: ${BOM_FORMATS.join(', ')} (xlsx without it).
+  --container <name>      outjob: that container alone.
+  --report <file>         drc: write the report (.html) as well.
+  --warnings-as-errors    erc: a warning fails the check too.
+  --json                  erc, drc, info: the result as JSON on standard output.
+  -q, --quiet             Say nothing but errors.
+  -h, --help              This text.
+  -V, --version           The version.
+
+Exit status: 0 done; 1 a check found something, or an output could not be made; 2 the command
+or a file was not understood.
+
+Konium Designer is free software under the GNU General Public License, version 3 or later,
+with no warranty. Copyright (C) 2026 Konstantin Dimitrov. https://konium.app
+`;
+
+interface Options {
+  out?: string; zip: boolean; variant?: string; bomFormat: (typeof BOM_FORMATS)[number]; container?: string; report?: string;
+  warningsAsErrors: boolean; json: boolean; quiet: boolean;
+}
+
+/** The words after the command, and the options among them. */
+export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
+  const opts: Options = { zip: false, bomFormat: 'xlsx', warningsAsErrors: false, json: false, quiet: false };
+  const words: string[] = [];
+  let help = false, version = false;
+  const value = (i: number, flag: string): string => { const v = args[i + 1]; if (v === undefined || v.startsWith('-')) throw new UsageError(`${flag} needs a value`); return v; };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    const [flag, inline] = a.startsWith('--') && a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, undefined];
+    const take = () => inline ?? value(i++, flag);
+    switch (flag) {
+      case '-o': case '--out': opts.out = take(); break;
+      case '--zip': opts.zip = true; break;
+      case '--variant': opts.variant = take(); break;
+      case '--bom-format': { const f = take().toLowerCase(); if (!BOM_FORMATS.includes(f as Options['bomFormat'])) throw new UsageError(`--bom-format: ${f} is not one of ${BOM_FORMATS.join(', ')}`); opts.bomFormat = f as Options['bomFormat']; break; }
+      case '--container': opts.container = take(); break;
+      case '--report': opts.report = take(); break;
+      case '--warnings-as-errors': opts.warningsAsErrors = true; break;
+      case '--json': opts.json = true; break;
+      case '-q': case '--quiet': opts.quiet = true; break;
+      case '-h': case '--help': help = true; break;
+      case '-V': case '--version': version = true; break;
+      default:
+        if (a.startsWith('-') && a.length > 1) throw new UsageError(`${a}: no such option`);
+        words.push(a);
+    }
+  }
+  return { words, opts, help, version };
+}
+
+const enc = new TextEncoder();
+const bytesOf = (f: OutputFile): Uint8Array => f.bytes ?? enc.encode(f.text);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Where a command's files go: the folder asked for, else the project's output folder beside the design. */
+const outDir = (t: Target, o: Options): string => o.out ?? joinPath(t.dir, ...outputFolder(t.project, t.project.name));
+
+/** Write a command's files: into the folder, or as one .zip beside it. */
+function deliver(io: Io, t: Target, o: Options, files: OutputFile[], what: string): string {
+  const dir = outDir(t, o);
+  if (o.zip) {
+    const path = /\.zip$/i.test(dir) ? dir : `${dir.replace(/[\\/]+$/, '')}${what ? ` - ${what}` : ''}.zip`;
+    io.write(path, zip(files.map((f) => ({ name: f.name, bytes: bytesOf(f) }))));
+    return path;
+  }
+  for (const f of files) io.write(joinPath(dir, f.name), bytesOf(f));
+  return dir;
+}
+
+const variantOf = (t: Target, name: string | undefined): Variant | null => {
+  if (!name) return null;
+  const v = readVariants(t.project.prj).find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (!v) throw new UsageError(`${t.project.name} has no variant called ${name}`);
+  return v;
+};
+
+/** The project compiled as Project › Compile does. */
+function compiled(t: Target) {
+  const sheets = projectSheets(t.project);
+  return sheets.length ? compileProject(sheets, compileOptions(t.project)) : null;
+}
+
+/** A BOM in a format other than the Output Job's .xlsx: the same lines, written as asked. */
+function bomIn(t: Target, format: Options['bomFormat'], variant: Variant | null, notes: string[]): OutputFile[] {
+  const res = compiled(t);
+  if (!res) { notes.push('Bill of Materials: nothing to compile'); return []; }
+  const base = stemOf(t.project.name), setup = defaultBomSetup();
+  return [bomFile(`Bill of Materials for ${t.project.name}`, base, format, setup.columns, buildBom(bomItems(variantComponents(res.components, variant)), setup))];
+}
+
+async function cmdOutputs(io: Io, t: Target, kinds: string[], o: Options, say: (s: string) => void): Promise<number> {
+  const wanted = kinds.length ? kinds.map((k) => k.toLowerCase()) : DEFAULT_KINDS;
+  const unknown = wanted.filter((k) => !OUTPUT_KINDS[k]);
+  if (unknown.length) throw new UsageError(`${unknown.join(', ')}: not ${unknown.length === 1 ? 'a kind' : 'kinds'} of output (${Object.keys(OUTPUT_KINDS).join(', ')})`);
+  const variant = variantOf(t, o.variant);
+  const notes: string[] = [], files: OutputFile[] = [], entries: StatusEntry[] = [];
+  let failed = 0;
+  for (const k of wanted) {
+    const def = OUTPUT_KINDS[k]!, out = newOutput(def.type, def.name, def.category);
+    const made = k === 'bom' && o.bomFormat !== 'xlsx' ? bomIn(t, o.bomFormat, variant, notes) : await outputFiles(t.project, out, notes, variant);
+    if (!made.length) failed++;
+    else say(`${def.name}: ${made.map((f) => f.name).join(', ')}`);
+    entries.push(statusEntry(t.project, out, made.map((f) => f.name)));
+    files.push(...made);
+  }
+  for (const n of notes) io.err(n);
+  if (files.length) {
+    const where = deliver(io, t, o, [...files, { name: 'Status Report.Txt', text: statusReport(entries, 0) }], 'Outputs');
+    say(`${plural(files.length, 'file')} written to ${where}`);
+  }
+  return failed ? 1 : 0;
+}
+
+async function cmdOutJob(io: Io, t: Target, jobName: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
+  const p = t.project;
+  const jobs = p.prj.documents.map(docBaseName).filter((n) => /\.outjob$/i.test(n));
+  // (a job of the folder that the project does not list is taken by its name too)
+  const name = jobName ? [...jobs, ...[...p.files.values()].map((f) => f.name)].find((n) => n.toLowerCase() === baseOf(jobName).toLowerCase() || stemOf(n).toLowerCase() === jobName.toLowerCase()) : jobs[0];
+  const f = name ? p.files.get(name.toLowerCase()) : undefined;
+  if (!f) throw new UsageError(jobName ? `${p.name} has no Output Job called ${jobName}` : `${p.name} has no Output Job`);
+  const job = load(f.bytes, f.name) as OutJobDocument;
+  if (job.kind !== 'OutJob') throw new UsageError(`${f.name}: not an Output Job`);
+  const media = outJobMedia(job).filter((m) => !o.container || m.name.toLowerCase() === o.container.toLowerCase());
+  if (o.container && !media.length) throw new UsageError(`${f.name} has no container called ${o.container}`);
+  const variants = readVariants(p.prj);
+  const variantFor = (out: OutJobOutput): Variant | null => { const n = outputVariantName(job, out); return n ? variants.find((v) => v.name === n) ?? null : null; };
+  const notes: string[] = [], files: OutputFile[] = [], entries: StatusEntry[] = [];
+  let failed = 0, ran = 0;
+  for (const m of media) {
+    const outs = containerOutputs(job, m.m);
+    if (m.type !== 'GeneratedFiles') {
+      // A PDF or a print job: its pages are printed from the program
+      if (outs.length) notes.push(`${m.name}: its ${plural(outs.length, 'output')} print (${m.type === 'Publish' ? 'a PDF' : 'a print job'}); the files of the Folder Structure containers are what is written here`);
+      continue;
+    }
+    for (const out of outs) {
+      ran++;
+      const made = await outputFiles(p, out, notes, variantFor(out));
+      if (!made.length) failed++;
+      else say(`${m.name}, ${out.name}: ${made.map((x) => x.name).join(', ')}`);
+      entries.push(statusEntry(p, out, made.map((x) => x.name), job));
+      files.push(...made);
+    }
+  }
+  for (const n of notes) io.err(n);
+  if (!ran) { io.err(`${f.name}: no output is enabled in ${o.container ? `the container ${o.container}` : 'a Folder Structure container'}`); return 1; }
+  if (files.length) {
+    const where = deliver(io, t, o, [...files, { name: 'Status Report.Txt', text: statusReport(entries, 0) }], stemOf(f.name));
+    say(`${plural(files.length, 'file')} written to ${where}`);
+  }
+  return failed ? 1 : 0;
+}
+
+function cmdErc(io: Io, t: Target, o: Options, say: (s: string) => void): number {
+  const res = compiled(t);
+  if (!res) throw new UsageError(`${t.project.name}: no schematic to compile`);
+  const errors = res.messages.filter((m) => m.level === 'error'), warnings = res.messages.filter((m) => m.level === 'warn');
+  const failed = errors.length > 0 || (o.warningsAsErrors && warnings.length > 0);
+  if (o.json) {
+    io.out(JSON.stringify({ project: t.project.name, components: res.components.length, nets: res.nets.length, errors: errors.length, warnings: warnings.length, passed: !failed,
+      messages: res.messages.filter((m) => m.level !== 'info').map((m) => ({ level: m.level === 'warn' ? 'warning' : m.level, sheet: m.sheet, kind: m.kind ?? '', message: m.message })) }, null, 1));
+    return failed ? 1 : 0;
+  }
+  for (const m of [...errors, ...warnings]) io.err(`${m.level === 'error' ? (m.fatal ? 'Fatal error' : 'Error') : 'Warning'}: ${m.sheet}: ${m.message}`);
+  say(`${t.project.name}: ${plural(res.components.length, 'component')}, ${plural(res.nets.length, 'net')}; ${plural(errors.length, 'error')}, ${plural(warnings.length, 'warning')}`);
+  return failed ? 1 : 0;
+}
+
+function cmdDrc(io: Io, t: Target, o: Options, say: (s: string) => void): number {
+  const b = boardOfTarget(t);
+  if (!b) throw new UsageError(`${t.project.name}: no PCB document to check`);
+  const t0 = Date.now(), r = runDrc(b), ms = Date.now() - t0;
+  const byRule = new Map<string, number>();
+  for (const v of r.violations) byRule.set(v.rule, (byRule.get(v.rule) ?? 0) + 1);
+  if (o.report) io.write(o.report, reportHtml(b.name, drcRules(b), new Set(drcRules(b).map((x) => x.bag.get('RULEKIND') ?? '')), r, ms, new Date(), drcSettings(b).subNet));
+  if (o.json) {
+    io.out(JSON.stringify({ board: b.name, violations: r.violations.length, waived: r.waived?.length ?? 0, passed: !r.violations.length, rules: Object.fromEntries(byRule), notes: r.notes,
+      list: r.violations.map((v) => ({ kind: v.kind, rule: v.rule, message: v.message, x_mm: +(v.at.x / UNITS_PER_MM).toFixed(4), y_mm: +(v.at.y / UNITS_PER_MM).toFixed(4) })) }, null, 1));
+    return r.violations.length ? 1 : 0;
+  }
+  for (const v of r.violations) io.err(`Violation: ${v.rule}: ${v.message}`);
+  for (const n of r.notes) io.err(`Note: ${n}`);
+  say(`${b.name}: ${plural(r.violations.length, 'violation')}${byRule.size ? ` (${[...byRule].map(([k, n]) => `${k}: ${n}`).join('; ')})` : ''}${r.waived?.length ? `, ${r.waived.length} waived` : ''}; ${r.stats.rules} rules checked`);
+  if (o.report) say(`Report written to ${o.report}`);
+  return r.violations.length ? 1 : 0;
+}
+
+async function cmdConvert(io: Io, t: Target, format: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
+  const id = (format ?? '').toLowerCase();
+  const p = t.project, dir = o.out ?? joinPath(t.dir, `${stemOf(p.name)} (${id})`);
+  if (id === 'prjpcb') {
+    // The project as Konium Designer holds it: its project file and its documents
+    const names = p.prj.documents.map(docBaseName).filter((n) => p.files.has(n.toLowerCase()));
+    io.write(joinPath(dir, p.name), save(p.prj));
+    for (const n of names) io.write(joinPath(dir, n), p.files.get(n.toLowerCase())!.bytes);
+    say(`${plural(names.length + 1, 'file')} written to ${dir}`);
+    return 0;
+  }
+  const ex = EXPORTERS.find((e) => e.id === id);
+  if (!ex) throw new UsageError(`${format ?? 'convert'}: name the format to write (${EXPORTERS.map((e) => e.id).join(', ')}, prjpcb)`);
+  const ep = await projectForExport(p);
+  if (!ep || (!ep.sheets.length && !ep.board && !ep.schLibs.length && !ep.pcbLibs.length)) throw new UsageError(`${p.name}: nothing in it to write`);
+  const r = ex.run(ep);
+  for (const m of r.messages) if (m.level !== 'info') io.err(`${m.level === 'error' ? 'Error' : 'Warning'}: ${m.source}: ${m.message}`);
+  for (const f of r.files) io.write(joinPath(dir, f.path), f.bytes);
+  if (r.files.length) say(`${ex.label}: ${plural(r.files.length, 'file')} written to ${dir}`);
+  return r.files.length ? 0 : 1;
+}
+
+function cmdInfo(io: Io, t: Target, o: Options): number {
+  const p = t.project, b = boardOfTarget(t), res = compiled(t);
+  const count = (k: string) => (b ? b.prims.filter((x) => x.kind === k).length : 0);
+  const xs = b ? b.board.outline.map((v) => v.x) : [], ys = b ? b.board.outline.map((v) => v.y) : [];
+  const mm = (a: number[]) => (a.length ? +((Math.max(...a) - Math.min(...a)) / UNITS_PER_MM).toFixed(2) : 0);
+  const info = {
+    project: p.name, read_as: t.from,
+    documents: p.prj.documents.map(docBaseName).map((n) => ({ name: n, found: p.files.has(n.toLowerCase()) })),
+    variants: readVariants(p.prj).map((v) => v.name),
+    schematic: res ? { sheets: projectSheets(p).length, components: res.components.length, nets: res.nets.length, errors: res.messages.filter((m) => m.level === 'error').length, warnings: res.messages.filter((m) => m.level === 'warn').length } : null,
+    board: b ? { name: b.name, width_mm: mm(xs), height_mm: mm(ys), copper_layers: b.board.copperStack.filter(isCopper).length, components: b.components.length, nets: b.nets.length,
+      pads: count('pad'), vias: count('via'), tracks: count('track'), arcs: count('arc'), polygons: b.polygons.length, rules: b.rules.length } : null,
+  };
+  if (o.json) { io.out(JSON.stringify(info, null, 1)); return 0; }
+  io.out(`${info.project} (${info.read_as})`);
+  for (const d of info.documents) io.out(`  ${d.name}${d.found ? '' : '  (not found)'}`);
+  if (info.variants.length) io.out(`Variants: ${info.variants.join(', ')}`);
+  if (info.schematic) io.out(`Schematic: ${plural(info.schematic.sheets, 'sheet')}, ${plural(info.schematic.components, 'component')}, ${plural(info.schematic.nets, 'net')}; ${plural(info.schematic.errors, 'error')}, ${plural(info.schematic.warnings, 'warning')}`);
+  if (info.board) io.out(`Board: ${info.board.name}, ${info.board.width_mm} x ${info.board.height_mm} mm, ${plural(info.board.copper_layers, 'copper layer')}, ${plural(info.board.components, 'component')}, ${plural(info.board.nets, 'net')}, ${plural(info.board.pads, 'pad')}, ${plural(info.board.vias, 'via')}, ${plural(info.board.tracks, 'track')}, ${plural(info.board.polygons, 'polygon')}, ${plural(info.board.rules, 'rule')}`);
+  return 0;
+}
+
+/**
+ * Run the tool on its arguments (those after the script's name). Gives the exit status. `notices`
+ * is the text `licences` prints (the built file carries it; main.ts reads it there).
+ */
+export async function cli(args: string[], io: Io, notices: () => string = () => ''): Promise<number> {
+  // What the program would show as a toast or put into Messages is said on standard error
+  const seen = new Set<unknown>();
+  const stop = [
+    effect(() => { const t = toast.value; if (t && !seen.has(t)) { seen.add(t); if (t.kind === 'error') io.err(t.text); } }),
+    effect(() => { for (const m of appMessages.value) if (!seen.has(m)) { seen.add(m); if (m.level !== 'info') io.err(`${m.level === 'error' ? 'Error' : 'Warning'}: ${m.doc ? `${m.doc}: ` : ''}${m.message}`); } }),
+  ];
+  try {
+    const { words, opts, help, version } = parseArgs(args);
+    const say = (s: string) => { if (!opts.quiet && !opts.json) io.out(s); };
+    const [command, design, ...rest] = words;
+    if (version) { io.out(`Konium Designer ${CLI_VERSION}`); return 0; }
+    if (help || !command || command === 'help') { io.out(HELP); return command || help ? 0 : 2; }
+    if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
+    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, info, licences; --help says more)`);
+    if (!design) throw new UsageError(`${command}: name the project, document or folder`);
+    const t = await openTarget(io, design);
+    for (const m of t.messages) if (m.level === 'error') io.err(`Error: ${m.source}: ${m.message}`);
+    if (t.from !== 'project' && t.from !== 'document') say(`${baseOf(design)}: imported (${t.from})${t.messages.some((m) => m.level === 'warn') ? `, ${plural(t.messages.filter((m) => m.level === 'warn').length, 'warning')}` : ''}`);
+    switch (command) {
+      case 'outputs': return await cmdOutputs(io, t, rest, opts, say);
+      case 'outjob': return await cmdOutJob(io, t, rest[0], opts, say);
+      case 'erc': return cmdErc(io, t, opts, say);
+      case 'drc': return cmdDrc(io, t, opts, say);
+      case 'convert': return await cmdConvert(io, t, rest[0], opts, say);
+      default: return cmdInfo(io, t, opts);
+    }
+  } catch (e) {
+    if (e instanceof UsageError) { io.err(e.message); return 2; }
+    io.err(`${(e as Error).message || e}`);
+    return 2;
+  } finally {
+    for (const s of stop) s();
+  }
+}

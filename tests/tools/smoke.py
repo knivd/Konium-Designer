@@ -9176,6 +9176,54 @@ E1 out 0 in 0 1
     check(f"…under the hero, More than Altium, item by item: five things, each with the page of Altium Designer's documentation it rests on ({len(cited222)} links, none without: {bare222}), and how it was checked; no sideways scroll ({wide222})",
           more222.count() == 6 and len(cited222) == 7 and len(set(cited222)) == 7 and bare222 == [] and "December 2026" in more222.nth(5).inner_text() and wide222)
     c.close()
+    # 26.223 (R25): the command-line tool. The file the build wrote beside the website is run with Node on the demo
+    # project's files as the program gives them: its version is the build's, the fabrication files are written into the
+    # project's output folder, what it says of the board is what the program holds, the rule check's exit status goes
+    # with what it found, and a KiCad project it wrote is worked on as a design. The site serves the file.
+    import subprocess, tempfile, shutil, urllib.request
+    c, pg = site_page("26.223-cli")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    demo223 = pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))")
+    pg.evaluate("() => { const f = window.konium.demoFiles().find(x => x.name === 'Demo.PcbDoc'); window.konium.openBatch([{ name: 'Demo.PcbDoc', bytes: f.bytes }]); }"); pg.wait_for_timeout(1500)
+    held223 = pg.evaluate(f"(() => {{ const d = {ED}.doc; const n = (k) => d.prims.filter((p) => p.kind === k).length; return [d.components.length, d.nets.length, n('pad'), n('via'), n('track')]; }})()")
+    ver223 = json.load(urllib.request.urlopen(SITE + "version.json"))["version"]
+    cli223 = os.path.join("site", "download", "konium-cli.mjs")
+    work223 = tempfile.mkdtemp(prefix="konium-cli-")
+    for f in demo223:
+        with open(os.path.join(work223, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    def run223(*args):
+        r = subprocess.run(["node", cli223, *args], capture_output=True, text=True, timeout=240)
+        return r.returncode, r.stdout, r.stderr
+    code_v, out_v, _ = run223("--version")
+    head223 = open(cli223, encoding="utf-8").read(400)
+    served223 = urllib.request.urlopen(SITE + "download/konium-cli.mjs").status
+    check(f"Command-line tool (26.223): the file the build wrote ({os.path.getsize(cli223) // 1024} KB, served by the site: {served223}) runs with Node and gives the build's version ({out_v.strip()!r}); it says at its head what it is and under what licence",
+          code_v == 0 and out_v.strip() == f"Konium Designer {ver223}" and served223 == 200 and head223.startswith("#!/usr/bin/env node") and "GNU General Public License, version 3 or later" in head223 and os.path.getsize(cli223) < 9_000_000)
+    code_o, out_o, err_o = run223("outputs", os.path.join(work223, "Demo.PrjPcb"))
+    made223 = sorted(os.listdir(os.path.join(work223, "Project Outputs for Demo"))) if os.path.isdir(os.path.join(work223, "Project Outputs for Demo")) else []
+    check(f"…outputs on the demo project: status {code_o}, {len(made223)} files in Project Outputs for Demo (Gerber, drill, placement, BOM, the status report), the last line {out_o.strip().splitlines()[-1] if out_o.strip() else ''!r}",
+          code_o == 0 and all(n in made223 for n in ["Demo.GTL", "Demo.GBL", "Demo.GTO", "Demo.TXT", "Pick Place for Demo.csv", "Demo.xlsx", "Status Report.Txt"]) and os.path.getsize(os.path.join(work223, "Project Outputs for Demo", "Demo.GTL")) > 400
+          and f"{len(made223) - 1} files written to" in out_o)
+    code_i, out_i, _ = run223("info", work223, "--json")
+    info223 = json.loads(out_i) if code_i == 0 else {}
+    b223 = info223.get("board") or {}
+    check(f"…info: the board as the program holds it ({held223}): components, nets, pads, vias, tracks {[b223.get(k) for k in ('components', 'nets', 'pads', 'vias', 'tracks')]}; every document of the project found",
+          [b223.get(k) for k in ("components", "nets", "pads", "vias", "tracks")] == held223 and all(d["found"] for d in info223.get("documents", [{"found": False}])))
+    code_d, out_d, _ = run223("drc", work223, "--json")
+    drc223 = json.loads(out_d) if out_d.strip().startswith("{") else {}
+    code_e, out_e, _ = run223("erc", work223, "--json")
+    erc223 = json.loads(out_e) if out_e.strip().startswith("{") else {}
+    check(f"…drc and erc: the exit status goes with what was found (drc {code_d} for {drc223.get('violations')} violations, erc {code_e} for {erc223.get('errors')} errors), the result as JSON",
+          code_d == (1 if drc223.get("violations") else 0) and len(drc223.get("list", [])) == drc223.get("violations", -1) and code_e == (1 if erc223.get("errors") else 0) and erc223.get("components", 0) > 3)
+    code_k, out_k, _ = run223("convert", work223, "kicad", "-o", os.path.join(work223, "k"), "-q")
+    code_g, out_g, err_g = run223("outputs", os.path.join(work223, "k"), "gerber", "drill", "-o", os.path.join(work223, "k-out"))
+    kmade223 = sorted(os.listdir(os.path.join(work223, "k-out"))) if os.path.isdir(os.path.join(work223, "k-out")) else []
+    code_x, _, err_x = run223("outputs", os.path.join(work223, "nothere.PrjPcb"))
+    check(f"…convert writes a KiCad project ({code_k}), and its fabrication files come by one line too ({code_g}: {out_g.strip().splitlines()[0] if out_g.strip() else ''!r}, {len(kmade223)} files); a file that is not there gives status {code_x} ({err_x.strip()!r})",
+          code_k == 0 and code_g == 0 and "imported (KiCad" in out_g and "Demo.GTL" in kmade223 and "Demo.TXT" in kmade223 and code_x == 2 and "no such file or folder" in err_x)
+    shutil.rmtree(work223, ignore_errors=True)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))
