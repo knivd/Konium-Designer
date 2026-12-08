@@ -70,7 +70,8 @@ describe('the home page\'s headline and its proof (26.222)', () => {
 });
 
 describe('the release itself (26.222, R24)', () => {
-  const entry = news.releases[0]! as { version: string; title: string; items: { text: string; image?: string; alt?: string }[] };
+  // (the release's own entry: later releases stand before it)
+  const entry = news.releases.find((r) => r.version === '26.222')! as { version: string; title: string; items: { text: string; image?: string; alt?: string }[] };
 
   it('the stage is on, and What\'s New opens with it: seven items, four pictures of the size the log shows', () => {
     expect(STAGE).toBeGreaterThanOrEqual(24);

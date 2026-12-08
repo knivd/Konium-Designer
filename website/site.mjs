@@ -374,7 +374,9 @@ export const FEATURES = [
     p: ['Schematic symbols and PCB footprints, the Component Wizard and library reports. Database libraries read their Excel, CSV, Access or SQLite database in the browser. The IPC footprint wizard gives a footprint its package in 3D: the body, each lead, the balls of a BGA.',
       'The Component Builder makes a footprint and a symbol from a datasheet PDF: it reads the land pattern, measures it on the drawing and checks it against it, and lays out the pin table as a symbol. A long pin table is read a few pages at a time and what is still missing is said in numbers; a large part is drawn as a symbol in several parts, by function or as you ask in the Instructions field. It uses AI, which is off until you switch it on.'] },
   { id: 'outputs', h: 'Outputs and manufacturing', img: 'whats-new/26.089-draftsman.webp', alt: 'A Draftsman document for the demo board: assembly views, the fabrication view and the tables beside them.',
-    p: ['Gerber, Gerber X2, ODB++ and IPC-2581, NC drill, pick and place, bills of materials, test points (IPC-D-356A), Smart PDF and Output Jobs. Gerber and drill files open in the CAM editor to be looked at and checked, and Tools › Panelize PCB puts copies of the board in a panel.',
+    p: ['Gerber, Gerber X2, ODB++ and IPC-2581, NC drill, pick and place, bills of materials, test points (IPC-D-356A), Smart PDF and Output Jobs. PDF files are written by the program itself, with text that can be searched and copied. Gerber and drill files open in the CAM editor to be looked at and checked.',
+      'For the board house: Files For JLCPCB and Files For PCBWay write the Gerber and drill files as one zip, with the bill of materials and the placement list in the columns each house publishes. Tools › Panelise Board makes a panel of the board, held by tabs with mouse bites or parted by V-cuts, with rails, fiducials and tooling holes, to the figures the house publishes.',
+      'For the bench: the interactive BOM, one HTML file that opens in any browser with no connection and shows where each line\'s parts sit on the board.',
       'Draftsman documents (.PCBDwf): fabrication and assembly drawings with board views, drill, layer stack and BOM tables and title blocks, opened, edited, printed and saved.'] },
   { id: 'bom', h: 'BOM documents', img: 'whats-new/26.113-bom-supply.webp', alt: 'The demo project\'s BOM document grouped by comment and footprint for a quantity of 100, with suppliers, stock and prices.',
     p: ['ActiveBOM documents with part choices for each line: from the parts\' parameters, by hand, or searched for in a public copy of JLCPCB\'s parts list or at Digi-Key and Mouser. Stock and price breaks where given, the cost for a production quantity, BOM checks and JLCPCB\'s assembly BOM.'] },
@@ -404,7 +406,10 @@ export const FEATURES = [
   { id: 'vcs', h: 'Version control', img: 'whats-new/26.142-compare.webp', alt: 'Two versions of the demo board side by side, the differences coloured and listed below.',
     p: ['A project kept as a Git repository in its own folder, readable by any Git tool, and shared with a team: in Konium\'s store, sealed with the team\'s key before it leaves the browser, or on the team\'s own Git server. Commit, update, history, soft locks, and two versions of a schematic or board compared side by side.'] },
   { id: 'scripting', h: 'Scripting', img: 'whats-new/26.146-scripts.webp', alt: 'The demo board with the Scripts panel beside it, a script that places a via fence along the selected tracks.',
-    p: ['Short JavaScript scripts that work on the board or footprint: parts placed by a rule and renumbered, stitching vias and tracks added, reports and CSV files for manufacturers. Scripts run in a sandbox with no network, and every change they make is one step to undo.'] },
+    p: ['Short JavaScript scripts that work on the board, the footprint or the schematic sheet in front: parts placed by a rule and renumbered, stitching vias and tracks added, a parameter given to every part of a kind, reports and CSV files for manufacturers. Scripts run in a sandbox with no network, and every change they make is one step to undo. The command-line tool runs the same scripts with no window.'] },
+  { id: 'commandline', h: 'The command-line tool', img: 'whats-new/26.228-cli.webp', alt: 'What the command-line tool printed when it was run on the showcase project: the fabrication files it wrote, a board house\'s set, the rule check\'s result and a panel of the board.',
+    p: ['Konium Designer without its window, for a script or a build server: one file, built from the same source as the program and run with Node. It writes a project\'s fabrication and assembly files, its PDFs and its Output Job\'s containers; runs the electrical and design rule checks and ends with a status a build can stop on; converts a design between the formats the program reads and writes; makes a panel of the board; and runs scripts.',
+      'It takes a .PrjPcb project, a board or a sheet alone, or another tool\'s files, which are imported first. The file is on the Install page with its checksum.'] },
   { id: 'layout', h: 'AI layout planning and routing', img: 'whats-new/26.195-smart-router.webp', alt: 'The Smart Router panel beside the example board it has routed by a plan: the classes in the order they were routed, each marked routed, and the result of the run.',
     p: ['The Layout Planner has the AI model you chose plan where a board\'s parts go: what belongs together, what sits at an edge, what must be close to which pin, each with its reason. A placer puts every part in its place by that plan and marks what was met.',
       'The Smart Router has the model plan the routing: net classes with their widths, layers, vias and order, the via, pours and differential pairs. The plan becomes the board\'s own classes and design rules, the autorouter carries it out, and the design rule check measures the result. The model is never asked for coordinates, every step can be undone, and Plan, Place and Route runs both with a stop at each stage.',
@@ -545,7 +550,25 @@ function download(d) {
       </table></div>
       <p>The checksum of each public release is also on the <a href="../whats-new/">What's New</a> page.</p>
     </div></section>
-
+${d.cli ? `
+    <section id="cli"><div class="wrap narrow">
+      <h2>The command-line tool</h2>
+      <p>Konium Designer without its window, for a script or a build server. It writes a project's fabrication files and PDFs, runs the electrical and design rule checks, converts between formats, makes a panel of the board and runs scripts. It is one file, built from the same source as the program, and runs with Node 22 or later on Windows, macOS and Linux.</p>
+      <p class="actions"><a class="btn" href="konium-cli.mjs" download="konium-cli.mjs">Download konium-cli.mjs</a></p>
+      <p class="fine">${esc(d.cli.mb)} MB. Version ${esc(d.version)}.</p>
+      <div class="table-wrap"><table class="plain">
+        <tbody>
+          <tr><th scope="row">A project's fabrication files</th><td><code>node konium-cli.mjs outputs Board.PrjPcb</code></td></tr>
+          <tr><th scope="row">A board house's files</th><td><code>node konium-cli.mjs outputs Board.PrjPcb jlcpcb</code></td></tr>
+          <tr><th scope="row">The design rule check</th><td><code>node konium-cli.mjs drc Board.PrjPcb</code></td></tr>
+          <tr><th scope="row">A panel of the board</th><td><code>node konium-cli.mjs panel Board.PrjPcb jlcpcb</code></td></tr>
+          <tr><th scope="row">Everything it does</th><td><code>node konium-cli.mjs --help</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Its SHA-256 checksum:</p>
+      <p><code class="hash">${esc(d.cli.sha256)}</code></p>
+    </div></section>
+` : ''}
     <section id="tab"><div class="wrap narrow">
       <h2>In a browser tab</h2>
       <p>To try it first, open <a href="../app/">konium.app/app</a>. Nothing is installed. The browser keeps a copy of the program, so after the first visit it also opens without a connection, and it takes each new version when online.</p>
@@ -562,7 +585,7 @@ function download(d) {
     </div></section>
 `;
 
-  return layout({ page: PAGES[3], depth: 1, body, title: 'Install and download: Konium Designer', description: `Konium Designer ${d.version}: install it as an app from Chrome or Edge, download it as one HTML file with its SHA-256 checksum, or try it in a browser tab. Works offline.` });
+  return layout({ page: PAGES[3], depth: 1, body, title: 'Install and download: Konium Designer', description: `Konium Designer ${d.version}: install it as an app from Chrome or Edge, download it as one HTML file with its SHA-256 checksum, or try it in a browser tab. Works offline. The command-line tool for build servers is here too.` });
 }
 
 /* ─── What's New ───────────────────────────────────────────────────────────────────── */
@@ -624,6 +647,8 @@ export const FAQ = [
       `So it competes with neither. If your designs live in KiCad or EasyEDA, stay there; Konium Designer <a href="../formats/">reads and writes their files</a> for the day a design has to cross over. If the designs you are sent, or your own archive, are Altium Designer files, and you want to open, change and return them on any computer with Chrome or Edge and without an Altium Designer licence, this is the tool for that. Checked against EasyEDA Pro's documentation in ${CHECKED}.`] },
   { id: 'online', q: 'Does Konium Designer only work online?',
     a: ['No. It runs in your browser, on your computer, and works without a connection. Opened at <a href="../app/">konium.app/app</a> once, it opens offline afterwards; installed as an app, it works offline; downloaded as one HTML file, it never needs the internet. konium.app is where it comes from, and where its optional services are (the AI tools, part searches, bug reports).'] },
+  { id: 'build-server', q: 'Can it make my fabrication files on a build server?',
+    a: ['Yes. The command-line tool is Konium Designer without its window: one file run with Node that writes a project\'s Gerber, drill, placement and BOM files, its PDFs and its Output Job\'s containers, runs the electrical and design rule checks and ends with a status a build can stop on. It reads the same .PrjPcb, .SchDoc and .PcbDoc files, and other tools\' files as the program imports them. It is on the <a href="../download/#cli">Install page</a>.'] },
   { id: 'ai-layout', q: 'Does the AI lay out my board for me?',
     a: ['It plans, and tools you can check carry the plans out. The Layout Planner asks the model you chose where the parts should go and why; a placer then places them and shows what the plan asked against what was met. The Smart Router asks the model how the nets should be routed (widths, layers, order, pours); the plan becomes ordinary net classes and design rules, the autorouter routes by them, and the design rule check measures the result. The model never gives coordinates and every step can be undone. How good a plan is depends on the model, so read it before you carry it out.'] },
   { id: 'files', q: 'Where are my files kept?',

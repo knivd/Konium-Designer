@@ -1,6 +1,46 @@
 {
  "releases": [
   {
+   "version": "26.228",
+   "title": "Automation: a command-line tool, PDFs written by the program, the interactive BOM, a board house's files in one go, panels on the board, scripts on schematics",
+   "sha256": "ca37b868daf696e6f044fe85aa0f4d6a298ca3d168c7b969b50b2fd7cf86e7c3",
+   "items": [
+    {
+     "text": "A command-line tool: Konium Designer without its window, for a script or a build server. It is one file, konium-cli.mjs, built from the same source as the program and run with Node 22 or later on Windows, macOS and Linux. outputs writes a project's Gerber, NC Drill, pick and place and BOM files, and by name Gerber X2, IPC-2581, ODB++, STEP, netlists, test points, the rule check reports and the prints as PDF; outjob runs an Output Job's Folder Structure and PDF containers; erc and drc run the checks and end with a status a build can stop on; convert writes the design in another format; info says what a design holds. It takes a .PrjPcb project, a board or a sheet alone, or another tool's files, which are imported first. The file is on the website's Install page with its checksum.",
+     "image": "whats-new/26.228-cli.webp",
+     "alt": "What the command-line tool printed when it was run on the showcase project: its version, what the project holds, the fabrication files it wrote, JLCPCB's set with the interactive BOM and the schematic as a PDF, and a panel of the board."
+    },
+    {
+     "text": "The program writes PDF files itself. Smart PDF, an Output Job's PDF container and the board printouts' Export to PDF save a file instead of opening the browser's print dialog: the drawing as lines, the text as text that can be searched and copied, the fonts inside the file (Arimo and Tinos, which have the widths of Arial and Times New Roman, in Latin, Latin Extended, Cyrillic and Greek), pictures, see-through fills, and a bookmark for each page. The command-line tool writes the same PDFs, so a project's documentation is made on a machine with no browser.",
+     "image": "whats-new/26.228-pdf.webp",
+     "alt": "The first page of the showcase project's schematic as a PDF the program wrote, as a PDF reader draws it: the sheet with its parts, wires and title block."
+    },
+    {
+     "text": "The interactive BOM. File › Assembly Outputs › Interactive BOM writes one HTML file for the bench: the bill of materials beside the board, front and back. Pointing at a line lights its parts on the board, a click on a part finds its line, Sourced and Placed ticks are kept in the browser the page is open in, and the wheel or two fingers zoom. The page is the program's own, carries the board inside it and fetches nothing, so it works with no connection, on a computer or a tablet.",
+     "image": "whats-new/26.228-ibom.webp",
+     "alt": "The interactive BOM page of the showcase board: the bill on the left with the line of 100 nF capacitors pointed at, and on the right the board with those capacitors lit in red."
+    },
+    {
+     "text": "A board house's files in one go. File › Fabrication Outputs ends with Files For JLCPCB, Files For PCBWay and Files For Another House. Each writes the Gerber layers and the drill file as one zip to upload, and for assembly the bill of materials and the placement list in the columns the house publishes: for JLCPCB the BOM with Comment, Designator, Footprint and LCSC Part # and the placement list with Designator, Mid X, Mid Y, Layer and Rotation; for PCBWay the BOM as a spreadsheet and the centroid file of the surface-mount parts. The bill holds the parts the board has placed, so it and the placement list name the same parts."
+    },
+    {
+     "text": "Panels on the board. Tools › Panelise Board makes copies of the board, in rows and columns, into one board to be made and assembled: held by tabs with mouse bites where the space between boards is routed away, or parted by V-cuts where the boards touch, with rails, three fiducials and four tooling holes. Choosing JLCPCB or PCBWay fills in the figures the house publishes, and the window draws the panel and says what the house would not take. Make The Panel opens it as a new board and leaves the board as it is.",
+     "image": "whats-new/26.228-panelise.webp",
+     "alt": "The Panelise Board window over the showcase board: JLCPCB's figures on the left; on the right a panel of two by two boards drawn with rails along the top and bottom, tabs with mouse bites between the boards, fiducials and tooling holes; under it the panel's size and what it holds."
+    },
+    {
+     "text": "The panel is a board like any other: every copy's copper, parts and silkscreen are in it, so its Gerber, drill and placement files, its interactive BOM and a board house's set are made from it as from any board. Each copy has nets of its own, so nothing asks for a connection from one board to the next, and a rule that names a net holds for every copy's. The Gerber file of a board's outline now draws the cut-outs through it, which a panel's routed slots are. The command-line tool makes the same panel with panel.",
+     "image": "whats-new/26.228-panel.webp",
+     "alt": "The panel of four showcase boards open in the PCB editor: the boards side by side and one above another with routed slots between them, joined by tabs, and rails along the top and bottom."
+    },
+    {
+     "text": "Scripts on schematic sheets, and scripts from the command line. Tools › Scripts is in the schematic editor too: a script is given the sheet, with its parts and their parameters, each pin with its net, the wires, net labels, ports and texts. It changes parts' designators, comments, descriptions, footprints and parameters and the words of labels and texts, places and removes texts and net labels, all in one step that Undo takes back. Write with AI writes a sheet's script from a sentence. The command-line tool runs a script on a design with no window (run): what it prints goes to the terminal, its files go with the outputs, and its changes are saved only when asked.",
+     "image": "whats-new/26.228-sheet-script.webp",
+     "alt": "The showcase project's MCU sheet with the Scripts panel beside it: the example that gives every resistor a Tolerance parameter has been run, the resistors it changed are selected on the sheet, and the panel says how many parts were given the parameter."
+    }
+   ]
+  },
+  {
    "version": "26.222",
    "title": "The router: push-and-shove in full, lengths tuned in time, impedance from the stack into the rules; makers' simulation models; large parts in the Component Builder; copper balance",
    "sha256": "465549461bf0b7a3da8d433914ec80ffaa24829aaef59e66129fbd3a5d635d96",

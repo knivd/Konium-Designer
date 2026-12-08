@@ -50,7 +50,10 @@ const ver = (path) => { const f = join(dist, path); return existsSync(f) ? sha(r
 // The measurements, as npm run measure keeps them (the Measured page is written from these and from nothing else)
 const kept = (name) => JSON.parse(readFileSync(join('docs', 'measurements', name), 'utf8'));
 const measured = { speed: kept('speed.json'), trips: kept('trips.json'), sim: kept('sim.json') };
-const d = { version, sha256: sha(bytes), mb: (bytes.length / 1e6).toFixed(1), releases, size, ver, measured };
+// The command-line tool the build wrote beside the Install page (vite.cli.config.ts)
+const cliFile = join(dist, 'download', 'konium-cli.mjs');
+const cli = existsSync(cliFile) ? { sha256: sha(readFileSync(cliFile)), mb: (statSync(cliFile).size / 1e6).toFixed(1) } : null;
+const d = { version, sha256: sha(bytes), mb: (bytes.length / 1e6).toFixed(1), releases, size, ver, measured, cli };
 const pages = renderSite(d);
 for (const [path, html] of [...pages, ['404.html', notFound(d)]]) {
   mkdirSync(dirname(join(dist, path)), { recursive: true });

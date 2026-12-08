@@ -95,6 +95,23 @@ their owners' trademarks. No code or artwork of any of them is used.
 Versions are the year and the build within it: 26.009 is 2026's ninth build (package.json keeps
 it as semver, 26.9.0).
 
+## The command-line tool
+
+Konium Designer without its window, for a script or a build server: one file, built from the
+same source (`npm run build` writes it to `dist/download/konium-cli.mjs`; each release has it at
+[konium.app/download](https://konium.app/download/#cli) with its checksum). It runs with Node 22
+or later and takes a .PrjPcb project, a board or a sheet alone, or another tool's files.
+
+```
+node konium-cli.mjs outputs Board.PrjPcb            Gerber, drill, pick and place and BOM files
+node konium-cli.mjs outputs Board.PrjPcb jlcpcb     a board house's files in one go
+node konium-cli.mjs drc Board.PrjPcb                the design rule check (exit status 1 on violations)
+node konium-cli.mjs convert Board.PrjPcb kicad      the design in another format
+node konium-cli.mjs panel Board.PrjPcb jlcpcb       a panel of the board
+node konium-cli.mjs run Board.PrjPcb report.js      a script on the design
+node konium-cli.mjs --help                          everything it does
+```
+
 ## Run from source
 
 Windows: double-click `start.cmd` (installs dependencies on first run, then opens the app).

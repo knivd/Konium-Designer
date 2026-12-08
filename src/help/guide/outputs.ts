@@ -550,6 +550,7 @@ export const OUTPUTS: Chapter = {
       title: 'The interactive BOM',
       blocks: [
         { p: '**File › Assembly Outputs › Interactive BOM** writes one HTML file for the bench, into the project\'s outputs folder: the bill of materials beside the board, front and back. A project with no folder on the disk (the demonstration project, or files opened one by one) has the page saved where you choose. It opens in any browser, on a computer or a tablet, and needs no connection and no program: the board\'s drawing and the page\'s workings are inside the file.' },
+        { img: 'out-interactive-bom', alt: 'The interactive BOM page of the demo board in a browser: the bill of four lines on the left with the line of U1 pointed at, and the board on the right with U1 lit in red, a box round it and a dot on its first pad.' },
         { list: [
           'Point at a line of the bill and its parts light up on the board, each with a box round it and a dot on its first pad. Click the line to keep them lit.',
           'Click a part on the board to find its line.',
@@ -580,6 +581,7 @@ export const OUTPUTS: Chapter = {
       title: 'A panel of the board',
       blocks: [
         { p: '**Tools › Panelise Board** makes copies of the board, in rows and columns, into one board to be made and assembled: a panel. The picture in the window shows the panel as it will be made, with what a house would not take listed under it. **Make The Panel** opens the panel as a new board, named after yours with -Panel, and leaves your board as it is.' },
+        { img: 'out-panel', alt: 'The Panelise Board window on the demo board: on the left the board house (JLCPCB), two columns and two rows, tabs with mouse bites, the rails and the tabs\' sizes; on the right the panel drawn with its four boards, the rails along the top and bottom with three fiducials and four tooling holes, and the tabs with their rows of holes; under it what the panel is, in a line.' },
         { table: [
           ['Board House', 'JLCPCB, PCBWay or another house. The figures the house publishes for its panels are filled in (the space between boards, the rails, the tabs and their mouse bites, the fiducials, the tooling holes), and the panel is held against the sizes the house takes.'],
           ['Columns, Rows', 'How many boards across and up.'],

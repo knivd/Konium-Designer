@@ -189,7 +189,7 @@ header .grow { flex: 1; }
 .tool { border: 1px solid var(--line); border-radius: 6px; }
 label.opt { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 main { flex: 1; min-height: 0; display: flex; }
-#bom { width: 46%; min-width: 520px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
+#bom { width: 50%; min-width: 520px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
 #find { margin: 8px; padding: 6px 9px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 #rows { flex: 1; overflow: auto; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
@@ -201,6 +201,8 @@ th.c { width: 64px; }
 th.c + th.c { width: 58px; }
 th.no { width: 38px; }
 th.q { width: 76px; }
+th.val { width: 18%; }
+th.fp { width: 25%; }
 td small { display: none; color: var(--muted); }
 tr.line { cursor: pointer; }
 tr.line:hover { background: var(--row); }
@@ -442,7 +444,7 @@ export function interactiveBom(doc: PcbDocument, o: IbomOptions): string {
   <section id="bom">
     <input id="find" type="search" placeholder="Find a designator, value or footprint" aria-label="Find in the bill">
     <div id="rows"><table>
-      <thead><tr><th class="c">Sourced</th><th class="c">Placed</th><th class="n no">#</th><th>Designators</th><th>Value</th><th class="fp">Footprint</th><th class="n q">Quantity</th></tr></thead>
+      <thead><tr><th class="c">Sourced</th><th class="c">Placed</th><th class="n no">#</th><th>Designators</th><th class="val">Value</th><th class="fp">Footprint</th><th class="n q">Quantity</th></tr></thead>
       <tbody id="lines"></tbody>
     </table></div>
     <div id="foot"><span id="count"></span><span id="tally"></span></div>

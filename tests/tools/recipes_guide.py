@@ -800,6 +800,29 @@ def _(pg):
     return '.dlg[aria-label="Fabrication Testpoint Setup"]'
 
 
+@recipe("out-panel")
+def _(pg):
+    # Tools › Panelise Board on the demo board: JLCPCB's figures, two boards by two
+    demo(pg, "Demo.PcbDoc")
+    run(pg, "pcb.panelise", 900)
+    return ".dlg.panelise"
+
+
+@recipe("out-interactive-bom")
+def _(pg):
+    # File › Assembly Outputs › Interactive BOM of the demo board: the page itself, a line pointed at and its part lit
+    demo(pg, "Demo.PcbDoc")
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { window.__saves.push(new TextDecoder().decode(b instanceof Blob ? await b.arrayBuffer() : b)); }, close: async () => {} }) }); }""")
+    run(pg, "output.interactiveBom", 300)
+    pg.wait_for_function("window.__saves.length > 0", timeout=60000)
+    html = pg.evaluate("window.__saves[0]")
+    pg.set_content(html); pg.wait_for_timeout(500)
+    pg.evaluate("document.documentElement.classList.remove('dark')")
+    pg.locator("#lines tr").nth(3).hover(); pg.wait_for_timeout(300)
+    return "SCREEN_KEEP_MOUSE"
+
+
 @recipe("out-fab-profile")
 def _(pg):
     demo_pcb(pg)

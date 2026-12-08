@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.222 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.222" in first and more == "Earlier releases (36)" and rels_all == 39 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 84
+    check(f"Help › What's New: the Home page's feature log — 26.228 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.228" in first and more == "Earlier releases (37)" and rels_all == 40 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 90
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -5131,7 +5131,7 @@ with sync_playwright() as p:
     pg.goto(SITE + "download/")
     shown = pg.locator("code.hash").first.inner_text().strip()
     with pg.expect_download() as dl:
-        pg.locator("a[download]").click()
+        pg.locator("#file a[download]").click()
     got = open(dl.value.path(), "rb").read()
     check(f"Download Konium-{ver}.html: the app's file under its version's name, its SHA-256 as the page shows it ({dl.value.suggested_filename}, {len(got)} bytes)",
           dl.value.suggested_filename == f"Konium-{ver}.html" and hashlib.sha256(got).hexdigest() == shown and got == urllib.request.urlopen(SITE + "app/index.html").read())
@@ -9482,6 +9482,39 @@ E1 out 0 in 0 1
           r227.returncode == 0 and "changed; not saved" in r227.stdout and same227 and "Demo.SchDoc.csv" in out227 and s227.returncode == 0 and "; saved" in s227.stdout
           and again227.returncode == 0 and "Demo.SchDoc: nothing changed" in again227.stdout and e227.returncode == 1 and "C1 C2 J1 U1" in e227.stdout and "line 2: Stop here. Nothing was changed." in e227.stderr)
     shutil.rmtree(work227, ignore_errors=True)
+    c.close()
+    # 26.228 (R25, public): the website. The Install page has the command-line tool: the file it gives is the one the
+    # build wrote, with the checksum the page shows, and it runs; Features has the tool's section with its picture; the
+    # FAQ answers on build servers; What's New opens with the release and its six pictures.
+    import subprocess, hashlib, urllib.request
+    c, pg = site_page("26.228-site")
+    ver228 = json.load(urllib.request.urlopen(SITE + "version.json"))["version"]
+    pg.goto(SITE + "download/"); pg.wait_for_timeout(400)
+    cli228 = pg.locator("#cli")
+    shown228 = cli228.locator("code.hash").inner_text().strip()
+    fine228 = cli228.locator("p.fine").inner_text().strip()
+    with pg.expect_download() as dl228:
+        cli228.locator("a[download]").click()
+    tool228 = open(dl228.value.path(), "rb").read()
+    built228 = open(os.path.join("site", "download", "konium-cli.mjs"), "rb").read()
+    said228 = subprocess.run(["node", dl228.value.path(), "--version"], capture_output=True, text=True, timeout=120)
+    shot(pg, "228-install-cli.png")
+    check(f"Website (26.228): the Install page's command-line tool: {dl228.value.suggested_filename} ({len(tool228) // 1024} KB; the page says {fine228!r}) is the file the build wrote, its SHA-256 as the page shows it, and it runs ({said228.stdout.strip()!r})",
+          dl228.value.suggested_filename == "konium-cli.mjs" and tool228 == built228 and hashlib.sha256(tool228).hexdigest() == shown228 and f"Version {ver228}" in fine228
+          and f"{len(tool228) / 1e6:.1f} MB" in fine228 and said228.returncode == 0 and said228.stdout.strip() == f"Konium Designer {ver228}")
+    pg.goto(SITE + "features/#commandline"); pg.wait_for_timeout(600)
+    h228 = pg.locator("#commandline h2").inner_text()
+    pg.evaluate("document.querySelector('#commandline img').scrollIntoView()"); pg.wait_for_timeout(800)
+    img228 = pg.evaluate("(() => { const i = document.querySelector('#commandline img'); return [i.naturalWidth, i.naturalHeight, i.getAttribute('alt').length]; })()")
+    out228 = pg.locator("#outputs").inner_text()
+    pg.goto(SITE + "faq/#build-server"); pg.wait_for_timeout(400)
+    faq228 = pg.locator("#build-server").inner_text()
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first228 = pg.locator("main h2").first.inner_text()
+    pics228 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.228-/.test(i.getAttribute('src') || '')).length")
+    check(f"…Features has the tool's section ({h228!r}) with its picture ({img228}), and Outputs tells of the houses' files, panels and the interactive BOM; the FAQ answers on build servers ({faq228.splitlines()[0][:60]!r}); What's New opens with {first228[:30]!r} and {pics228} pictures",
+          h228 == "The command-line tool" and img228[:2] == [1180, 760] and img228[2] > 60 and "Files For JLCPCB" in out228 and "Panelise Board" in out228 and "interactive BOM" in out228
+          and "Can it make my fabrication files on a build server?" in faq228 and "command-line tool" in faq228 and ver228 in first228 and pics228 == 6)
     c.close()
     b.close()
 

@@ -235,6 +235,14 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.228 (public, R25: automation)
+
+- Release R25 (src/core/release.ts: STAGE = 25): everything of 26.223 to 26.227 goes out. What's New 26.228 has seven items and six pictures: what the command-line tool printed when run on the showcase project (the tool's own output, set as text), the first page of the showcase schematic as a PDF the program wrote (drawn by poppler), the interactive BOM page of the showcase board, the Panelise Board window, the panel open as a board, and a sheet's script run on the showcase's MCU sheet.
+- The website (website/site.mjs, website/build.mjs). The Install page has a section for the command-line tool: the file to download (download/konium-cli.mjs, written by the build), its size and its SHA-256, and five lines to start from. Features: Outputs and manufacturing tells of the PDFs, the board houses' files, panels and the interactive BOM; Scripting of sheets and the command line; a new section, The command-line tool. The FAQ answers whether fabrication files can be made on a build server. llms.txt lists the same.
+- README: a section on the command-line tool.
+- The User Guide: pictures for The interactive BOM and A panel of the board (119 pictures).
+- The smoke's What's New check: 26.228 first, Earlier releases (37), 40 releases, 90 pictures.
+
 ## 26.227 (R25: scripts on schematic sheets, and scripts from the command line)
 
 - Tools › Scripts is in the schematic editor too. With a sheet in front a script is given `sheet` in place of `board` (src/scripting/sheetRuntime.ts): the parts placed on the sheet with their designator, comment, description, footprint, parameters and pins, each pin with its net as the project compiles it; the wires and buses; the net labels, ports, power ports and texts; the sheet's nets; what is selected. Millimetres from the sheet's lower left corner.
