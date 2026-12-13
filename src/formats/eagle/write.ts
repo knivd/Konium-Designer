@@ -1,5 +1,6 @@
 /**
- * A project as EAGLE's XML files (EAGLE 9's, which Fusion Electronics opens too): the schematic
+ * A project as EAGLE's XML files (EAGLE 9's, which Fusion Electronics opens too, or marked as
+ * EAGLE 6's for EAGLE 6 and 7: EAGLE_FILE_VERSION): the schematic
  * (.sch), the board (.brd) of the same name beside it — so EAGLE pairs them, their parts,
  * elements, nets and signals by the same names — and a library (.lbr) of what they use.
  *
@@ -85,7 +86,17 @@ function layersXml(copper: Set<number>, user: Map<number, string>): string {
   for (const [n, name] of [...user].sort((a, b) => a[0] - b[0])) rows.push(x('layer', { number: n, name, color: 7, fill: 1, visible: 'yes', active: 'yes' }));
   return x('layers', {}, rows);
 }
-const HEAD = (inner: string[]) => ['<?xml version="1.0" encoding="utf-8"?>', '<!DOCTYPE eagle SYSTEM "eagle.dtd">', x('eagle', { version: '9.6.2' }, [x('drawing', {}, inner)])].join('\n') + '\n';
+/**
+ * The version a file says it is: EAGLE refuses a file of a version newer than itself. What is written
+ * here (its elements and their attributes) is all in EAGLE 6's format already, so the files for EAGLE
+ * 6 and 7 differ from EAGLE 9's by this number alone; 6.0 is the oldest version with XML files.
+ */
+export const EAGLE_FILE_VERSION = { 9: '9.6.2', 7: '6.0' } as const;
+export type EagleTarget = keyof typeof EAGLE_FILE_VERSION;
+let fileVersion: string = EAGLE_FILE_VERSION[9];
+const HEAD = (inner: string[]) => ['<?xml version="1.0" encoding="utf-8"?>', '<!DOCTYPE eagle SYSTEM "eagle.dtd">', x('eagle', { version: fileVersion }, [x('drawing', {}, inner)])].join('\n') + '\n';
+/** The EAGLE version a kept file was written by (its first number). */
+const eagleMajor = (bytes: Uint8Array): number => Number(/<eagle\b[^>]*\bversion="(\d+)/.exec(new TextDecoder().decode(bytes.subarray(0, 2048)))?.[1] ?? 0);
 const SETTINGS = x('settings', {}, [x('setting', { alwaysvectorfont: 'no' }), x('setting', { verticaltext: 'up' })]);
 
 /* ── the library being made ── */
@@ -249,7 +260,12 @@ function packageOf(prims: PcbPrim[], lm: LayerMap, warn: (w: string) => void): {
 
 /* ── the export ── */
 
-export function exportEagle(p: ExportProject): ExportResult {
+export function exportEagle(p: ExportProject, target: EagleTarget = 9): ExportResult {
+  fileVersion = EAGLE_FILE_VERSION[target];
+  try { return exportEagleFiles(p, target); } finally { fileVersion = EAGLE_FILE_VERSION[9]; }
+}
+
+function exportEagleFiles(p: ExportProject, target: EagleTarget): ExportResult {
   const name = p.name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Project';
   const libName = eagleName(name).replace(/[^A-Z0-9_\-+.]/g, '_') || 'KONIUM';
   const files: ExportResult['files'] = [];
@@ -277,9 +293,11 @@ export function exportEagle(p: ExportProject): ExportResult {
   const brd = p.board ? writeBoard(p.board, pkgName, lm, warn, sch?.parts, sch?.values, sch?.autoNames) : null;
   // A schematic or board read from EAGLE: unchanged, the file EAGLE wrote; a board changed only by parts moved and
   // nets rerouted, EAGLE's file with those spliced in (kept.ts, splice.ts); both under the file's name, so EAGLE pairs them
-  const keptS = p.sheets.length ? keptSch(p.sheets.map((s) => s.doc)) : null;
-  const keptB = p.board ? keptBrd(p.board) : null;
-  const spliced = p.board && !keptB ? eagleSplice(p.board) : null;
+  // (for EAGLE 6 and 7 a file a newer EAGLE wrote is no use as it was: the files are written from Konium's)
+  const usable = <T extends { bytes: Uint8Array }>(k: T | null): T | null => (k && (target === 9 || eagleMajor(k.bytes) <= 7) ? k : null);
+  const keptS = usable(p.sheets.length ? keptSch(p.sheets.map((s) => s.doc)) : null);
+  const keptB = usable(p.board ? keptBrd(p.board) : null);
+  const spliced = usable(p.board && !keptB ? eagleSplice(p.board) : null);
   const srcName = keptS?.file ?? keptB?.file ?? (spliced ? p.board?.board.bag?.get('EAGLEFILE') : undefined) ?? p.board?.board.bag?.get('EAGLEFILE');
   const base = srcName ? srcName.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_') || name : name;
   if (keptS) files.push({ path: `${name}/${base}.sch`, bytes: keptS.bytes });
@@ -297,7 +315,7 @@ export function exportEagle(p: ExportProject): ExportResult {
     messages.unshift({ level: 'info', source: name, message: `${p.sheets.length ? `${sch!.stats.sheets} sheet${sch!.stats.sheets === 1 ? '' : 's'}, ${sch!.stats.parts} parts, ${sch!.stats.nets} nets` : 'no schematic'}${p.board ? `; the board: ${lm.copper.size} copper layers` : ''}; library ${libName}: ${lib.sets.size} devices, ${lib.packages.size} packages` });
     if (keptS || keptB) messages.push({ level: 'info', source: name, message: `${[keptS && 'The schematic', keptB && 'the board'].filter(Boolean).join(' and ')} unchanged since EAGLE's file was read: written as EAGLE wrote ${keptS && keptB ? 'them' : 'it'}` });
     if (spliced) messages.push({ level: 'info', source: name, message: `The board as EAGLE wrote it but for what changed: ${spliced.moved} part${spliced.moved === 1 ? '' : 's'} moved, ${spliced.rerouted} signal${spliced.rerouted === 1 ? '' : 's'} rerouted` });
-    messages.push({ level: 'info', source: name, message: 'EAGLE 9 and Fusion Electronics open the .sch and the .brd (one name, one folder: EAGLE pairs them); the .lbr holds the devices and packages' });
+    messages.push({ level: 'info', source: name, message: `${target === 9 ? 'EAGLE 9 and Fusion Electronics open' : 'EAGLE 6, EAGLE 7 and later open'} the .sch and the .brd (one name, one folder: EAGLE pairs them); the .lbr holds the devices and packages` });
   }
   return { files, messages };
 }

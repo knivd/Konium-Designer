@@ -525,13 +525,15 @@ export const OUTPUTS: Chapter = {
       blocks: [
         { p: '**File › Export Wizard** writes the open project in another design tool\'s files, for a colleague or a contractor who uses that tool. On a board, **File › Export** lists the same formats (**File › Export › KiCad Project...** and so on).' },
         { table: [
-          ['KiCad Project', 'KiCad 8 files: the project with its net classes and rules, the schematics, the board, symbol and footprint libraries, the library tables and the 3D models the board uses.'],
+          ['KiCad Project (KiCad 8 and later)', 'KiCad 8 files, which KiCad 8 and later open: the project with its net classes and rules, the schematics, the board, symbol and footprint libraries, the library tables and the 3D models the board uses.'],
+          ['KiCad Project (KiCad 7) and (KiCad 6)', 'The same project in the file version of KiCad 7 or of KiCad 6. KiCad refuses a file of a version newer than itself: choose the oldest KiCad that must open the files. The report lists what the older version has no place for.'],
           ['PADS ASCII Design Files', 'PADS Logic and PADS Layout ASCII files (PADS 9.x and later): the schematics as one design and the board.'],
           ['EasyEDA Source Files', 'EasyEDA Standard source files (.json): the schematics as one schematic, and the board.'],
           ['Specctra Design (Autorouter)', 'The board as a Specctra design (.dsn) for an outside autorouter; Route › Auto Route › Import Specctra Session... brings its routes back.'],
           ['EasyEDA Pro Project', 'An EasyEDA Pro project (.epro, which EasyEDA Pro imports with File › Import › EasyEDA Professional): a page for each sheet, the board, and the symbols, footprints and devices they use.'],
           ['OrCAD and Allegro (ASCII Files)', 'ASCII schematic and PCB files that OrCAD Capture and PCB Editor 17.2 and later import.'],
-          ['EAGLE Design Files', 'EAGLE 9 XML files: the schematic, the board and a library of the devices and packages they use. A schematic or board read from EAGLE and unchanged is written as EAGLE wrote it; a board where only parts were moved and nets rerouted is EAGLE\'s file with those changes in it.'],
+          ['EAGLE Design Files (EAGLE 9, Fusion)', 'EAGLE 9 XML files, which EAGLE 9 and Fusion Electronics open: the schematic, the board and a library of the devices and packages they use. A schematic or board read from EAGLE and unchanged is written as EAGLE wrote it; a board where only parts were moved and nets rerouted is EAGLE\'s file with those changes in it.'],
+          ['EAGLE Design Files (EAGLE 6 and 7)', 'The same files marked as EAGLE 6\'s, for EAGLE 6 and EAGLE 7, which refuse a file of a newer version.'],
           ['DipTrace XML Files', 'DipTrace XML files: the schematic (.dchxml), the board (.dipxml) and a component library (.elixml) with the patterns they use. A schematic or board read from DipTrace and unchanged is written as DipTrace wrote it.'],
           ['EDIF Schematic', 'The schematics as one EDIF 2 0 0 file.'],
         ], head: ['Type', 'What is written'] },

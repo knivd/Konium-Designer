@@ -136,20 +136,34 @@ export const bare = (s: string) => new Bare(s);
 export const L = (k: string, ...items: (WNode | Written | string | number | Bare | undefined | null | false)[]): WNode => ({ k, items: items.filter((x): x is WNode | Written | string | number | Bare => x !== undefined && x !== null && x !== false) });
 const fmt = (v: number) => { const r = Math.round(v * 1e6) / 1e6; return Object.is(r, -0) ? '0' : String(r); };
 
+/** A run longer than this is written in rows of LONG_ROW. */
+const LONG_RUN = 16, LONG_ROW = 8;
 /** KiCad's layout: a list on one line when short and flat, else its sub-lists indented by tabs. */
 export function writeSexpr(n: WNode, depth = 0): string {
   const atom = (x: string | number | Bare) => (typeof x === 'number' ? fmt(x) : x instanceof Bare ? x.s : quote(x));
   const flat = n.items.every((x) => !(typeof x === 'object' && !(x instanceof Bare)));
-  if (flat) return `(${[n.k, ...n.items.map((x) => atom(x as string | number | Bare))].join(' ')})`;
+  const tab = '\t'.repeat(depth + 1);
+  // A long run (a picture's data, a polygon's points) goes in rows: KiCad's reader stops at a line of a million
+  // characters ("Maximum line length exceeded"), which a big pour's outline on one line passes
+  const rows = (parts: string[]) => {
+    const lines: string[] = [];
+    for (let i = 0; i < parts.length; i += LONG_ROW) lines.push(tab + parts.slice(i, i + LONG_ROW).join(' '));
+    return `(${n.k}\n${lines.join('\n')}\n${'\t'.repeat(depth)})`;
+  };
+  if (flat) {
+    const atoms = n.items.map((x) => atom(x as string | number | Bare));
+    return atoms.length > LONG_RUN ? rows(atoms) : `(${[n.k, ...atoms].join(' ')})`;
+  }
+  const shortList = (x: WNode['items'][number]) => typeof x === 'object' && !(x instanceof Bare) && !(x instanceof Written) && x.items.length <= 3 && x.items.every((y) => typeof y !== 'object' || y instanceof Bare);
+  if (n.items.length > LONG_RUN && n.items.every(shortList)) return rows(n.items.map((x) => writeSexpr(x as WNode, depth + 1)));
   const head: string[] = [n.k];
   let out = '';
-  const tab = '\t'.repeat(depth + 1);
-  let inline = true;
+  let inline = true, headLen = n.k.length;
   for (const x of n.items) {
     if (typeof x === 'object' && !(x instanceof Bare)) {
       if (x instanceof Written) { inline = false; out += `\n${tab}${x.s}`; continue; }
       const sub = writeSexpr(x as WNode, depth + 1);
-      if (inline && sub.length < 60 && !sub.includes('\n') && (x as WNode).items.length <= 3 && out === '') head.push(sub);
+      if (inline && sub.length < 60 && !sub.includes('\n') && (x as WNode).items.length <= 3 && out === '' && headLen < 2000) { head.push(sub); headLen += sub.length + 1; }
       else { inline = false; out += `\n${tab}${sub}`; }
     } else if (inline) head.push(atom(x)); else out += ` ${atom(x)}`;
   }

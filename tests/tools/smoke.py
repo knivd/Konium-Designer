@@ -2633,7 +2633,7 @@ with sync_playwright() as p:
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
     check(f"Help › What's New: the Home page's feature log — 26.228 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.228" in first and more == "Earlier releases (37)" and rels_all == 40 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 90
+          wn.count() == 1 and rels == 3 and "26.229" in first and more == "Earlier releases (38)" and rels_all == 41 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 92
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -9515,6 +9515,69 @@ E1 out 0 in 0 1
     check(f"…Features has the tool's section ({h228!r}) with its picture ({img228}), and Outputs tells of the houses' files, panels and the interactive BOM; the FAQ answers on build servers ({faq228.splitlines()[0][:60]!r}); What's New opens with {first228[:30]!r} and {pics228} pictures",
           h228 == "The command-line tool" and img228[:2] == [1180, 760] and img228[2] > 60 and "Files For JLCPCB" in out228 and "Panelise Board" in out228 and "interactive BOM" in out228
           and "Can it make my fabrication files on a build server?" in faq228 and "command-line tool" in faq228 and ver228 in first228 and pics228 == 6)
+    c.close()
+    # 26.229 (public): exports the older versions of another program open. The Export Wizard has a KiCad type for
+    # KiCad 8 and later, for KiCad 7 and for KiCad 6, and an EAGLE type for EAGLE 6 and 7: each writes that
+    # version's files (a track's net a number alone in all of them). The files are opened by KiCad itself in
+    # tests/tools/kicadOpen.py, not here.
+    import io, re, zipfile
+    c, pg = site_page("26.229-exports")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.run('file.exportKicad')"); pg.wait_for_timeout(500)
+    ew229 = pg.locator(".dlg", has_text="Export Wizard")
+    types229 = ew229.locator("[role=option]").all_inner_texts()
+    on229 = ew229.locator("[role=option][aria-selected=true]").inner_text()
+    shot(pg, "229-export-wizard.png")
+    check(f"26.229: File › Export › KiCad Project opens the wizard on the KiCad 8 type, and the list names the versions ({[t for t in types229 if 'KiCad' in t or 'EAGLE' in t]})",
+          on229 == "KiCad Project (KiCad 8 and later)" and all(t in types229 for t in ["KiCad Project (KiCad 7)", "KiCad Project (KiCad 6)", "EAGLE Design Files (EAGLE 9, Fusion)", "EAGLE Design Files (EAGLE 6 and 7)"])
+          and "refuses" in ew229.locator("fieldset").first.inner_text())
+    pg.evaluate("""window.__zip = null; window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({
+      write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); window.__zip = Array.from(u); },
+      close: async () => {} }) }); true""")
+    def export229(label):
+        """The wizard's zip for one type, as {name: text}."""
+        if not pg.locator(".dlg", has_text="Export Wizard").count(): pg.evaluate("window.konium.run('file.exportWizard')"); pg.wait_for_timeout(500)
+        dlg = pg.locator(".dlg", has_text="Export Wizard")
+        dlg.get_by_role("option", name=label, exact=True).click(); pg.wait_for_timeout(200)
+        if dlg.get_by_role("button", name="None", exact=True).count(): dlg.get_by_role("button", name="None", exact=True).click(); pg.wait_for_timeout(150)
+        pg.evaluate("window.__zip = null"); dlg.get_by_role("button", name="Export", exact=True).click()
+        for _ in range(80):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("window.__zip !== null"): break
+        out = {}
+        try:
+            z = zipfile.ZipFile(io.BytesIO(bytes(pg.evaluate("window.__zip") or [])))
+            out = {n: z.read(n).decode("utf8", "replace") for n in z.namelist() if not n.endswith("/") and re.search(r"\.(kicad_\w+|sch|brd|lbr)$|lib-table$", n)}
+        except Exception as e: print("zip:", e)
+        pg.wait_for_timeout(300)
+        return out
+    def one229(files, end): return next((t for n, t in files.items() if n.endswith(end)), "")
+    k8 = export229("KiCad Project (KiCad 8 and later)"); k7 = export229("KiCad Project (KiCad 7)"); k6 = export229("KiCad Project (KiCad 6)")
+    named229 = [len(re.findall(r'\((?:segment|via|arc) [^\n]*\(net \d+ "', one229(f, ".kicad_pcb"))) for f in (k8, k7, k6)]
+    plain229 = [len(re.findall(r'\((?:segment|via|arc) [^\n]*\(net \d+\)', one229(f, ".kicad_pcb"))) for f in (k8, k7, k6)]
+    ver229 = [re.search(r"\(version (\d+)\)", one229(f, ".kicad_pcb")[:200]) for f in (k8, k7, k6)]
+    ver229 = [m.group(1) if m else "" for m in ver229]
+    check(f"…a track's, a via's and an arc's net is its number alone in each ({plain229}, none with a name: {named229}); the boards say KiCad 8's, 7's and 6's versions {ver229}",
+          named229 == [0, 0, 0] and min(plain229) > 10 and len(set(plain229)) == 1 and ver229 == ["20240108", "20221018", "20211014"])
+    b7, s7, b6, r6 = one229(k7, ".kicad_pcb"), one229(k7, "Demo.kicad_sch"), one229(k6, ".kicad_pcb"), one229(k6, "Demo.kicad_sch")
+    check("…KiCad 7's files: tstamp for uuid, the reference a footprint text, nothing KiCad 8 added; KiCad 6's: line widths for strokes, numbered fields, the symbols' designators listed in the root sheet, tables without a version",
+          "(tstamp " in b7 and "(uuid " not in b7 and "(fp_text reference " in b7 and "generator_version" not in b7 + s7 and "exclude_from_sim" not in s7 and "(version 20230121)" in s7
+          and "(stroke " not in b6 and "(version 20211123)" in r6 and "(symbol_instances" in r6 and '(reference "U1")' in r6 and "(instances" not in r6 and "(id 0)" in r6
+          and "version" not in one229(k6, "fp-lib-table") and "(version 7)" in one229(k7, "fp-lib-table") and len(k7) == len(k8) == len(k6))
+    e9 = export229("EAGLE Design Files (EAGLE 9, Fusion)"); e7 = export229("EAGLE Design Files (EAGLE 6 and 7)")
+    marks229 = [sorted(set(re.findall(r'<eagle version="([^"]*)"', "".join(f.values())))) for f in (e9, e7)]
+    same229 = sorted(e9) == sorted(e7) and all(re.sub(r'<eagle version="[^"]*"', "", e9[n]) == re.sub(r'<eagle version="[^"]*"', "", e7[n]) for n in e9)
+    check(f"…EAGLE's files for EAGLE 9 and for EAGLE 6 and 7: the same {len(e7)} files, marked {marks229}", marks229 == [["9.6.2"], ["6.0"]] and len(e7) == 3 and same229)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first229 = pg.locator("main h2").first.inner_text()
+    pics229 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.229-/.test(i.getAttribute('src') || '')).length")
+    pg.goto(SITE + "formats/"); pg.wait_for_timeout(600)
+    feat229 = pg.locator("main").inner_text()
+    check(f"…the website: What's New begins with {first229!r} ({pics229} pictures), and the formats table names the versions written",
+          "26.229" in first229 and pics229 == 2 and "Files for KiCad 8 and later, for KiCad 7 or for KiCad 6" in feat229 and "Files for EAGLE 9 and Fusion, or for EAGLE 6 and 7" in feat229)
     c.close()
     b.close()
 

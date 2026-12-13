@@ -48,10 +48,18 @@ export interface Exporter {
 }
 
 const kicad: Exporter = {
-  id: 'kicad', label: 'KiCad Project',
-  note: 'KiCad 8 files (KiCad 8 and later open them): the project (.kicad_pro with the net classes and design rules), the schematics, the board, a symbol library of the symbols placed and one per schematic library, a footprint library (.pretty) of the board\'s footprints and the PCB libraries\', the library tables and the 3D models the board uses. Harnesses, directives, images, extruded 3D bodies and dimensions have no KiCad counterpart and are left out (the report lists what was).',
+  id: 'kicad', label: 'KiCad Project (KiCad 8 and later)',
+  note: 'KiCad 8 files, which KiCad 8 and later open and an older KiCad refuses (for KiCad 7 or KiCad 6 choose that version\'s type; a project read from KiCad 9 or 10 keeps what those versions added and needs that KiCad or later): the project (.kicad_pro with the net classes and design rules), the schematics, the board, a symbol library of the symbols placed and one per schematic library, a footprint library (.pretty) of the board\'s footprints and the PCB libraries\', the library tables and the 3D models the board uses. Harnesses, directives, images, extruded 3D bodies and dimensions have no KiCad counterpart and are left out (the report lists what was).',
   run: (p) => exportKicad(p),
 };
+/** The same project in an older KiCad's file version (KiCad refuses a file newer than itself). */
+const kicadOlder = (v: 7 | 6): Exporter => ({
+  id: `kicad${v}`, label: `KiCad Project (KiCad ${v})`,
+  note: `The KiCad project in KiCad ${v}'s file version, which KiCad ${v} and later open: the files the KiCad 8 type writes, in the older version's words. ${v === 7
+    ? 'KiCad 7 keeps no nets on copper drawings, so they are written without.'
+    : 'KiCad 6 has no text boxes, no net class directives, no pictures on a board and only lines on a sheet: text boxes are written as texts, a sheet\'s rectangles, circles and arcs as polylines, copper drawings without their nets, and the rest is left out.'} The report lists what was left out.`,
+  run: (p) => exportKicad({ ...p, target: v }),
+});
 
 const pads: Exporter = {
   id: 'pads', label: 'PADS ASCII Design Files',
@@ -78,9 +86,14 @@ const cadence: Exporter = {
 };
 
 const eagle: Exporter = {
-  id: 'eagle', label: 'EAGLE Design Files',
-  note: 'EAGLE 9 XML files (EAGLE 9 and Fusion Electronics open them): the schematic (.sch) and the board (.brd) of one name, so EAGLE pairs them, and a library (.lbr) of the devices and packages they use. Parts are devices — each library reference a device set, its parts gates, each footprint a package — with every pin connected to its pads; power ports supply symbols; every net named as the project compiles it (EAGLE joins nets by name); ports, sheet entries and off-sheet connectors cross-reference labels. The board: copper layers, outline and cut-outs, elements, tracks, vias, polygon pours (EAGLE pours them), keep-outs as restrict layers, slots as milling, the design rules. A schematic or board read from EAGLE and unchanged is written as EAGLE wrote it; a board changed only by parts moved and nets rerouted is EAGLE\'s file with those changes in it. A multi-channel sheet is written once for each channel; harnesses, images and directives have no EAGLE counterpart and are left out (the report lists what was).',
+  id: 'eagle', label: 'EAGLE Design Files (EAGLE 9, Fusion)',
+  note: 'EAGLE 9 XML files, which EAGLE 9 and Fusion Electronics open and an older EAGLE refuses (for EAGLE 6 or 7 choose that type): the schematic (.sch) and the board (.brd) of one name, so EAGLE pairs them, and a library (.lbr) of the devices and packages they use. Parts are devices — each library reference a device set, its parts gates, each footprint a package — with every pin connected to its pads; power ports supply symbols; every net named as the project compiles it (EAGLE joins nets by name); ports, sheet entries and off-sheet connectors cross-reference labels. The board: copper layers, outline and cut-outs, elements, tracks, vias, polygon pours (EAGLE pours them), keep-outs as restrict layers, slots as milling, the design rules. A schematic or board read from EAGLE and unchanged is written as EAGLE wrote it; a board changed only by parts moved and nets rerouted is EAGLE\'s file with those changes in it. A multi-channel sheet is written once for each channel; harnesses, images and directives have no EAGLE counterpart and are left out (the report lists what was).',
   run: (p) => exportEagle(p),
+};
+const eagleOlder: Exporter = {
+  id: 'eagle7', label: 'EAGLE Design Files (EAGLE 6 and 7)',
+  note: 'The EAGLE files marked as EAGLE 6\'s, which EAGLE 6, EAGLE 7 and later open (EAGLE refuses a file of a version newer than itself): the schematic, the board and the library as the EAGLE 9 type writes them, which use nothing newer than EAGLE 6\'s format. A schematic or board read from EAGLE 8 or later is written anew, not as that EAGLE wrote it.',
+  run: (p) => exportEagle(p, 7),
 };
 
 const diptrace: Exporter = {
@@ -101,4 +114,4 @@ const edif: Exporter = {
   run: (p) => exportEdif(p),
 };
 
-export const EXPORTERS: Exporter[] = [kicad, pads, easyeda, easyedaPro, cadence, eagle, diptrace, specctra, edif];
+export const EXPORTERS: Exporter[] = [kicad, kicadOlder(7), kicadOlder(6), pads, easyeda, easyedaPro, cadence, eagle, eagleOlder, diptrace, specctra, edif];

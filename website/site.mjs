@@ -445,12 +445,12 @@ ${FEATURES.map((f, i) => `    <section id="${f.id}" class="feature"><div class="
 
 /** Other design tools: what Konium Designer reads, what it writes, and what comes back. */
 export const TOOLS = [
-  ['KiCad', 'Version 6 and later: projects, schematics, boards and libraries', 'KiCad 8 files', 'Unchanged objects come back setting for setting, with their identifiers.'],
+  ['KiCad', 'Version 6 and later: projects, schematics, boards and libraries', 'Files for KiCad 8 and later, for KiCad 7 or for KiCad 6', 'Unchanged objects come back setting for setting, with their identifiers.'],
   ['PADS', 'PADS Logic and PADS Layout ASCII files', 'PADS ASCII files', 'Unchanged, the file PADS wrote, byte for byte. Changed, that file with the changes written in (parts moved, nets rerouted, texts, drawings, copper and pours), in its own units and format version.'],
   ['EasyEDA', 'Standard and Pro projects and libraries', 'Standard source files, or a Pro project (.epro)', 'Read back in, a Pro export keeps every part, net, pad, via, pour and routed length. Not yet tried in EasyEDA Pro itself.'],
   ['OrCAD Capture', 'Designs and libraries (.dsn, .olb)', 'ASCII files that Cadence\'s translators read', 'Unchanged, the file Capture wrote, byte for byte.'],
   ['Allegro and OrCAD PCB Editor', 'Boards (.brd)', 'ASCII files that Cadence\'s translators read', 'Unchanged, the file Allegro wrote, byte for byte.'],
-  ['EAGLE', 'Version 6 and later: schematics, boards and libraries (.sch, .brd, .lbr)', 'EAGLE 9 files', 'Unchanged, the files EAGLE wrote, byte for byte. A board with parts moved or nets rerouted is EAGLE\'s own file with those changes written in.'],
+  ['EAGLE', 'Version 6 and later: schematics, boards and libraries (.sch, .brd, .lbr)', 'Files for EAGLE 9 and Fusion, or for EAGLE 6 and 7', 'Unchanged, the files EAGLE wrote, byte for byte. A board with parts moved or nets rerouted is EAGLE\'s own file with those changes written in.'],
   ['DipTrace', 'XML files: schematics (.dchxml), boards (.dipxml), component and pattern libraries', 'DipTrace XML files', 'Unchanged, the files DipTrace wrote, byte for byte. Read back in, an export keeps every net, part, pad, via, pour and routed length. Not yet tried in DipTrace itself.'],
   ['IPC-2581', 'Revisions A to C: the board with its layers, stack-up, parts, nets and copper, and its footprints', 'IPC-2581 files (a fabrication output)', ''],
   ['Specctra autorouters (Freerouting)', 'Sessions (.ses): the router\'s routes', 'Designs (.dsn)', 'Each pin goes where Freerouting\'s own code places it. A full round through Freerouting has yet to be tried.'],

@@ -18,6 +18,7 @@ import { boardSettings, exportBoard, type KicadBoardSettings } from './exportPcb
 import { boardRules } from './board';
 import { projectSettings } from './project';
 import { kicadName } from './write';
+import { downLevel, holdsNewerKicad, type KicadTarget } from './downLevel';
 import { writeSexpr, L } from './sexpr';
 import { newEntry } from '../cfb/cfb';
 import { Diagnostics } from '../../model/common';
@@ -34,6 +35,8 @@ export interface KicadExportInput {
   hierarchyMode?: number;
   channelFormat?: string;
   channelSeparator?: string;
+  /** The oldest KiCad that must open the files: 8 (KiCad 8's files, the default), 7 or 6. */
+  target?: KicadTarget;
   /** Project parameters: KiCad's text variables. */
   variables?: { name: string; value: string }[];
   /** Linked models found (embedded ones are read from the board). */
@@ -59,7 +62,9 @@ export function exportKicad(i: KicadExportInput): KicadExportResult {
   const dir = `${name}/`;
   const files: KicadExportResult['files'] = [];
   const messages: ImportMessage[] = [];
-  const put = (path: string, text: string | Uint8Array) => files.push({ path: dir + path, bytes: typeof text === 'string' ? enc.encode(text) : text });
+  // Texts are held until the end: an older KiCad's files are rewritten from all of them together
+  const written: { path: string; text?: string; bytes?: Uint8Array }[] = [];
+  const put = (path: string, text: string | Uint8Array) => written.push(typeof text === 'string' ? { path: dir + path, text } : { path: dir + path, bytes: text });
   const info = (message: string) => messages.push({ level: 'info', source: name, message });
   const warn = (lines: string[], source = name) => { for (const message of lines) messages.push({ level: 'warn', source, message }); };
   const symbolLibs: string[] = [];
@@ -117,6 +122,19 @@ export function exportKicad(i: KicadExportInput): KicadExportResult {
   // (custom rules and local settings as KiCad had them: Konium makes nothing of them)
   if (i.kicad?.dru) { put(`${name}.kicad_dru`, i.kicad.dru); info(`${name}.kicad_dru: KiCad's custom rules as they were`); }
   if (i.kicad?.prl) put(`${name}.kicad_prl`, i.kicad.prl);
+  // For KiCad 7 or 6 the same files in the older version's words. KiCad 8's are written as they are: what a project
+  // read from KiCad 9 or 10 keeps of theirs stays (it goes back to the KiCad it came from whole), and is said
+  const target = i.target ?? 8;
+  const texts = written.filter((w): w is { path: string; text: string } => w.text !== undefined);
+  if (target === 8) {
+    if (holdsNewerKicad(texts)) warn(['The project was read from a newer KiCad and keeps what that version added: the KiCad it came from and later open these files, KiCad 8 may refuse them. For an older KiCad choose the KiCad 7 type']);
+  } else {
+    const older = downLevel(texts, target);
+    older.files.forEach((f, n) => { texts[n]!.text = f.text; });
+    info(`Written as KiCad ${target} files`);
+    warn(older.left, `KiCad ${target}`);
+  }
+  for (const w of written) files.push({ path: w.path, bytes: w.bytes ?? enc.encode(w.text!) });
   return { files, messages };
 }
 

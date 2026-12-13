@@ -151,8 +151,9 @@ EasyEDA designs, OrCAD Capture designs and libraries, Allegro boards, EAGLE desi
 DipTrace designs and libraries, EDIF schematics, IPC-2581 boards and diagrams: Add Folder takes a project's folder (its schematics, board and libraries come
 with it), Import converts and opens it as an AD project, saved into the output folder if one is
 chosen. Opening or dropping such files does the same. **File › Export Wizard** goes the other
-way: the open project as a KiCad project (KiCad 8's files), PADS ASCII, EasyEDA source, OrCAD and
-Allegro ASCII, EAGLE, DipTrace or EDIF files, into a folder or as a zip.
+way: the open project as a KiCad project (for KiCad 8 and later, for KiCad 7 or for KiCad 6), PADS
+ASCII, EasyEDA source, OrCAD and Allegro ASCII, EAGLE (for EAGLE 9, or for EAGLE 6 and 7), DipTrace
+or EDIF files, into a folder or as a zip.
 
 Konium edits one model, the desktop software's documents; the other formats are converted on the
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes

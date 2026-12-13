@@ -1,6 +1,7 @@
 /**
  * What the KiCad writers share: the file versions written (KiCad 8's, which KiCad 8 and later
- * read), deterministic UUIDs (the same design exports the same files), millimetres from AD's
+ * read; for KiCad 7 and 6 the written files are put into those versions' words afterwards, by
+ * downLevel.ts), deterministic UUIDs (the same design exports the same files), millimetres from AD's
  * units, AD's text conventions in KiCad's (overbars, net-name slashes) and names KiCad takes
  * for libraries and their items.
  */

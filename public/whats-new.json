@@ -1,6 +1,35 @@
 {
  "releases": [
   {
+   "version": "26.229",
+   "title": "Exports that open: a KiCad project for KiCad 8 and later, for KiCad 7 or for KiCad 6, and EAGLE files for EAGLE 6 and 7",
+   "sha256": "b3de1f60ce8e9571d1c185e9725b6445412869f05b326ed457b88b3f8aa5f8e2",
+   "items": [
+    {
+     "text": "A KiCad project for the KiCad you have. File › Export Wizard now has three KiCad types: KiCad Project (KiCad 8 and later), KiCad Project (KiCad 7) and KiCad Project (KiCad 6). KiCad refuses a file of a version newer than itself, so choose the oldest KiCad that must open the files. For KiCad 7 and KiCad 6 the same project is written in that version's file format. What the older version has no place for is written with what it has or left out, and the report lists it: KiCad 7 keeps no nets on copper drawings, and KiCad 6 has no text boxes (they become texts), no net class directives, no pictures on a board, and only lines on a sheet (rectangles, circles and arcs are drawn with lines).",
+     "image": "whats-new/26.229-export-wizard.webp",
+     "alt": "The Export Wizard over the showcase board. Its list of file types has KiCad Project (KiCad 8 and later), KiCad Project (KiCad 7), which is chosen, and KiCad Project (KiCad 6), and further down two EAGLE types; under the list is what the chosen type writes."
+    },
+    {
+     "text": "A fault put right: a board exported for KiCad was refused by KiCad. Tracks, vias and arcs were written with their net's name after its number, which KiCad takes only on pads, and it stopped at the first track with \"Expecting ')'\". They are now written as KiCad writes them. A second fault found the same way is gone too: the outline of a large pour went on one line, and KiCad 9 and older stop at a line of a million characters; long runs of points are now written in rows."
+    },
+    {
+     "text": "Opened by KiCad itself. Before this release the showcase and demo projects were written in each of the three forms, and every file was opened by each KiCad the form is for: by the command-line tools of KiCad 7.0.11, 8.0.9, 9.0.9 and 10.0.9 (boards, schematics, symbol libraries and footprint libraries), and the KiCad 6 form by KiCad 6.0.2 as well, which loaded the boards and footprints and opened the schematics in its own editor. KiCad 7 to 10 made the same netlist from every form, and for the showcase project that netlist has the same nets on the same pins as the program's own. The check is in the source (tests/tools/kicadOpen.py), to be run again whenever the exporters change.",
+     "image": "whats-new/26.229-kicad.webp",
+     "alt": "Two plots made by KiCad 7.0.11 from the files written for KiCad 7: on the left the showcase board with its tracks, pours, pads and silkscreen, on the right a part of its Power sheet with the connector, the regulators and the resistors, their designators and values."
+    },
+    {
+     "text": "EAGLE files for EAGLE 6 and 7. A second EAGLE type, EAGLE Design Files (EAGLE 6 and 7), writes the same schematic, board and library marked as EAGLE 6's, which EAGLE 6, EAGLE 7 and later open. EAGLE too refuses a file of a version newer than itself, and nothing in these files is newer than EAGLE 6's format. No EAGLE could be run to open them: they were checked against the format definition published with EAGLE 7.2, without an error, and KiCad's EAGLE importer read the board."
+    },
+    {
+     "text": "A project read from KiCad 9 or 10 and exported with the KiCad 8 type keeps what those versions added, so that it goes back whole to the KiCad it came from. The report now says that an older KiCad may refuse such files, and names the KiCad 7 type for that."
+    },
+    {
+     "text": "From the command line, convert writes the same types: kicad, kicad7, kicad6, eagle and eagle7."
+    }
+   ]
+  },
+  {
    "version": "26.228",
    "title": "Automation: a command-line tool, PDFs written by the program, the interactive BOM, a board house's files in one go, panels on the board, scripts on schematics",
    "sha256": "ca37b868daf696e6f044fe85aa0f4d6a298ca3d168c7b969b50b2fd7cf86e7c3",

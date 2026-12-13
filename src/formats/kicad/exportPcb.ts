@@ -206,7 +206,11 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   };
   // Nets by their KiCad names (a net read from KiCad and left as it was keeps its own)
   const netName = doc.nets.map((n) => kicadNetName(n) ?? o.netNames?.get(n.name) ?? n.name);
-  const netOf = (n: number) => (n === NO_NET || n < 0 || !doc.nets[n] ? null : L('net', n + 1, netName[n]!));
+  // A pad names its net after the number; a track, a via and a copper graphic give the number alone
+  // (KiCad refuses the board at a name there: "Expecting ')'").
+  const hasNet = (n: number) => n !== NO_NET && n >= 0 && !!doc.nets[n];
+  const netOf = (n: number) => (hasNet(n) ? L('net', n + 1) : null);
+  const padNet = (n: number) => (hasNet(n) ? L('net', n + 1, netName[n]!) : null);
 
   // Where the board sits on KiCad's page: centred, AD's origin on whole millimetres
   const shape = doc.board.outline.length >= 3 ? doc.board.outline : doc.prims.flatMap((p) => ('at' in p ? [p.at] : 'a' in p ? [p.a, p.b] : []));
@@ -392,7 +396,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (keptDrill && drill && sameNumbers(keptDrill, drill)) drill = toWNode(keptDrill);
     if (keptRatio && st.shape === 'roundrect' && !custom && Math.round(Number(keptRatio.items[0]) * 200) === Math.round(st.cornerPct)) extra[0] = L('roundrect_rratio', Number(keptRatio.items[0]));
     const node = L('pad', p.name, bare(type), bare(shape), L('at', ...f.pt(p.at), f.ang(p.rotation)), L('size', mm(w), mm(h)), drill, L('layers', ...layers), ...extra,
-      p.layer === LY.MULTI && type === 'thru_hole' ? L('remove_unused_layers', bare('no')) : null, withNet ? netOf(p.net) : null,
+      p.layer === LY.MULTI && type === 'thru_hole' ? L('remove_unused_layers', bare('no')) : null, withNet ? padNet(p.net) : null,
       custom ? L('options', L('clearance', bare(custom.clearance)), L('anchor', bare(st.shape === 'round' ? 'circle' : 'rect'))) : null,
       custom ? L('primitives', ...custom.prims) : null, L('uuid', withNet ? idFor(padUuid(p), uid) : kuuid(uid)));
     return withExtras(node, kept?.filter((x) => x.k !== 'drill' && x.k !== 'roundrect_rratio'));
