@@ -42,6 +42,8 @@ import { Viewer3D } from '../../render/gl3d/Viewer3D';
 import type { AutoPan } from '../../render/Viewport';
 import { componentsIn, editRooms, roomsOf } from '../../model/rooms';
 import { componentUnion, unionMembers, unionOf } from '../../model/unions';
+import { tuningOf, type Tuning } from '../../model/tuning';
+import { TuningGripTool, tuningGrips } from './TuningGripTool';
 import { padShapeGroup } from '../../model/padShapes';
 import { selects, type SelectionKind } from './selectionFilter';
 import { readGrids, readGuides, snapToGuide, snapToLocalGrid, type Guide, type LocalGrid } from '../../model/gridGuides';
@@ -1811,7 +1813,25 @@ export class PcbEditor extends Editor {
     }
     return null;
   }
+  /** The length tuning that is the whole selection (a click on any of its tracks selects all of it), where it can be worked on as one object. */
+  private tuningMemo: { prims: PcbPrim[]; first: string; n: number; t: Tuning | null } | null = null;
+  soleTuning(): Tuning | null {
+    const n = this.selection.size;
+    if (n < 2 || this.planning) return null;
+    const first = this.selection.values().next().value as string;
+    const m = this.tuningMemo;
+    if (m && m.prims === this.doc.prims && m.first === first && m.n === n) return m.t;
+    let t: Tuning | null = null;
+    const p = this.primByKey(first);
+    const found = p ? tuningOf(this.doc, p) : null;
+    if (found && found.prims.length === n && !found.prims.some((q) => q.locked) && found.prims.every((q) => this.selection.has(primKey(q)))) t = found;
+    this.tuningMemo = { prims: this.doc.prims, first, n, t };
+    return t;
+  }
   override grips(): Grip[] {
+    // A length tuning: its two ends and its height
+    const tuning = this.soleTuning();
+    if (tuning) { const key = primKey(tuning.prims[0]!); return tuningGrips(tuning).map((at, index) => ({ at, key, index })); }
     // Board Planning Mode: a split or bending line's ends
     if (this.planning) {
       const keys = [...this.selection], k = keys[0];
@@ -1845,6 +1865,8 @@ export class PcbEditor extends Editor {
   private startGrip(g: Grip, at: Vec2): void {
     if (this.planning && g.key.startsWith('region:')) { this.setTool(new RegionVertexTool(this, Number(g.key.slice(7)), g.index)); return; }
     if (this.planning) { this.setTool(new LineEndTool(this, g.key, g.index as 0 | 1)); return; }
+    const tuning = this.soleTuning();
+    if (tuning) { this.setTool(new TuningGripTool(this, tuning, g.index, at)); return; }
     const s = this.soleSelection();
     if (s) this.setTool(new PcbGripTool(this, s, g.index, at));
   }

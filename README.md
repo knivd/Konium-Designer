@@ -155,6 +155,11 @@ way: the open project as a KiCad project (for KiCad 8 and later, for KiCad 7 or 
 ASCII, EasyEDA source, OrCAD and Allegro ASCII, EAGLE (for EAGLE 9, or for EAGLE 6 and 7), DipTrace
 or EDIF files, into a folder or as a zip.
 
+**Lengths on the board.** A length tuning stays one object, with handles for its stretch and its
+height and its own properties. **Reports › Measure Path Between Pads** gives the
+length between two pads along the copper, and **Design › xSignals** keeps such a path by name, over
+one net or through series parts, for the Length and Matched Lengths rules to check.
+
 Konium edits one model, the desktop software's documents; the other formats are converted on the
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes
 nothing of is kept in the converted files (KICAD… keys, a kept store, the PrjPcb's [KiCad] section)

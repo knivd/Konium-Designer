@@ -252,7 +252,7 @@ export function cutSides(p: Vec2, a: SideGeom, b: SideGeom, spec: CornerSpec): C
 /** One side of a corner of copper or lines on the board: a track by one of its ends, or an arc by one of its. */
 export type CornerSide = { kind: 'track'; t: PcbTrack; end: 'a' | 'b' } | { kind: 'arc'; arc: PcbArc; end: 'start' | 'end' };
 /** Two tracks, lines or arcs that end on one point and make a corner there. */
-export interface CopperCorner { p: Vec2; s1: CornerSide; s2: CornerSide; d: number }
+export interface CopperCorner { p: Vec2; s1: CornerSide; s2: CornerSide; d: number; /** One of its sides is locked (given only when asked for with `locked`). */ locked?: boolean }
 
 const arcPoint = (q: PcbArc, end: 'start' | 'end'): Vec2 => { const a = q[end] * RAD; return { x: q.c.x + q.r * Math.cos(a), y: q.c.y + q.r * Math.sin(a) }; };
 const arcSweep = (q: PcbArc): number => ((((q.end - q.start) % 360) + 360) % 360) || 360;
@@ -269,7 +269,7 @@ export function sideGeom(s: CornerSide): SideGeom {
  * layer that end on one point, with nothing else of theirs there and no pad or via on it. Two
  * tracks, a track and an arc, or two arcs. The first side is the one the place is nearer.
  */
-export function copperCornerAt(prims: readonly PcbPrim[], where: Vec2, tol: number, shown: (layer: number) => boolean = () => true): CopperCorner | null {
+export function copperCornerAt(prims: readonly PcbPrim[], where: Vec2, tol: number, shown: (layer: number) => boolean = () => true, locked = false): CopperCorner | null {
   const freeT = (t: PcbPrim): t is PcbTrack => t.kind === 'track' && t.component === NO_NET && t.polygon === NO_NET;
   const freeA = (t: PcbPrim): t is PcbArc => t.kind === 'arc' && t.component === NO_NET && t.polygon === NO_NET && arcSweep(t) < 360;
   const ends: { s: CornerSide; p: Vec2; d: number }[] = [];
@@ -296,13 +296,15 @@ export function copperCornerAt(prims: readonly PcbPrim[], where: Vec2, tol: numb
     }
     if (blocked || others.length !== 1) continue;
     const o = others[0]!, other = prim(o);
-    if (me.locked || other.locked || other.keepout !== me.keepout) continue;
+    // (a locked side: no corner to cut, unless the caller takes locked ones too)
+    const isLocked = me.locked || other.locked;
+    if ((isLocked && !locked) || other.keepout !== me.keepout) continue;
     // The corner's point: a track's own end where there is one (exact), else the arc's
     const corner = e.s.kind === 'track' ? e.s.t[e.s.end] : o.kind === 'track' ? o.t[o.end] : p;
     // (the first side: the one the place is nearer, by the way each leaves the corner)
     const u1 = leaving(corner, sideGeom(e.s)).u, u2 = leaving(corner, sideGeom(o)).u;
     const second = (where.x - corner.x) * u2.x + (where.y - corner.y) * u2.y > (where.x - corner.x) * u1.x + (where.y - corner.y) * u1.y;
-    return second ? { p: corner, s1: o, s2: e.s, d: e.d } : { p: corner, s1: e.s, s2: o, d: e.d };
+    return { ...(second ? { p: corner, s1: o, s2: e.s, d: e.d } : { p: corner, s1: e.s, s2: o, d: e.d }), ...(isLocked ? { locked: true } : {}) };
   }
   return null;
 }

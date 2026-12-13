@@ -1670,6 +1670,7 @@ input.ir-val { width: 110px; }
 .dp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-bottom: 6px; }
 /* 26.038 routing tools */
 .tune-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.tune-says { margin: 10px 2px 4px; }
 /* Tools › Teardrops: what to do, how, and each kind of joint with its drawing and sizes */
 .td-top { display: grid; grid-template-columns: 230px 1fr; gap: 10px; align-items: stretch; }
 .td-what { display: grid; grid-template-rows: 1fr 1fr; gap: 10px; }

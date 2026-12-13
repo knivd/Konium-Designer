@@ -6,7 +6,7 @@ import {
 } from './drc';
 import { NO_NET, inPour, slotEnds, type PcbDocument, type PcbPad, type PcbPrim, type PcbText } from './pcb';
 import { L, layerName, type LayerId } from './layers';
-import { connectLength, connectValue, ruleDescription as ruleDescriptionOf, ruleLength, ruleName, type PcbRule } from '../formats/altium/rules';
+import { connectLength, connectValue, ruleDescription as ruleDescriptionOf, ruleLength, ruleName, ruleScope1, type PcbRule } from '../formats/altium/rules';
 import { UNITS_PER_MIL, UNITS_PER_MM, mil, parseLength, trimNum } from '../core/units';
 import { arcChords, arcPoints, pointInPoly, type BBox, type Vec2 } from '../core/geom';
 import { solderMask } from '../formats/gerber/gerber';
@@ -20,12 +20,14 @@ import { TEXT, get as getField } from '../formats/altium/pcbLayouts';
 import { barcodeShape } from './barcode';
 import { readStack } from './pcbStack';
 import { conductorShares, planeCopper, reliefDirs, splitPlanes } from './planes';
-import { drcUnits, ruleFor } from './drc';
+import { drcUnits, ruleFor, ruleTakesXSignal } from './drc';
 import { featureOn } from '../core/release';
 import { SI_CHECKED, ruleLimits, stimulusOf, siNum, type SiLimit, type SiLimits, type Stimulus } from '../si/rules';
 import { boardNetwork } from '../si/topology';
 import { screenNet, siProvided } from '../si/analyse';
 import { wireLinkPads } from './wireLink';
+import { isPath } from './netPath';
+import { XSIGNAL_STATE, namesXSignal, xsignalInfo } from './xsignals';
 import { acuteCorners, boxOfSeg, copperParts, depthIn, describePiece, padOutline, signalLayers, trackPieces, type CopperPart, type TrackPiece } from './drcCopper';
 
 /**
@@ -445,9 +447,43 @@ export function netLengths(doc: PcbDocument): Map<number, number> {
   return m;
 }
 
+/** A rule whose scope names an xSignal or a class of them: it is about xSignals, not about nets as such. */
+export const isXSignalRule = (r: PcbRule): boolean => namesXSignal(ruleScope1(r));
+
+/**
+ * The board's xSignals that have a path, each with the first of these rules (by priority) whose
+ * scope takes it; `held` counts those a scope could not be decided for.
+ */
+function xsignalsUnder(c: Ctx, list: Scoped[]): { k: number; name: string; length: number; first: number; rule: Scoped | undefined }[] {
+  const { doc } = c, info = xsignalInfo(doc);
+  const out: ReturnType<typeof xsignalsUnder> = [];
+  info.list.forEach((x, k) => {
+    const path = info.paths[k]!;
+    if (!isPath(path)) { if (list.length) c.notes.push(`xSignal ${x.name}: ${XSIGNAL_STATE[path]}; its length is not checked`); return; }
+    let rule: Scoped | undefined, held = false;
+    for (const r of list) {
+      const v = ruleTakesXSignal(doc, r.rule, k, path.prims);
+      if (v === true) { rule = r; break; }
+      if (v === null) { held = true; break; }
+    }
+    if (held) { c.held.n++; return; }
+    out.push({ k, name: x.name, length: path.length, first: path.prims[0]!, rule });
+  });
+  return out;
+}
+
 function lengths(c: Ctx): void {
   const { doc } = c;
-  const list = rules(c, 'Length');
+  const every = rules(c, 'Length'), xs = every.filter((r) => isXSignalRule(r.rule)), list = every.filter((r) => !isXSignalRule(r.rule));
+  // xSignals: the path's length, pad to pad
+  for (const x of xs.length ? xsignalsUnder(c, xs) : []) {
+    if (!x.rule) continue;
+    if (x.rule.rule.bag.bool('USEDELAYUNITS')) { c.notes.push(`Length rule "${ruleName(x.rule.rule)}" is in delay units: xSignals are checked by length only, so xSignal ${x.name} is not checked`); continue; }
+    const min = len(x.rule.rule, 'MINLIMIT', '0mil'), max = len(x.rule.rule, 'MAXLIMIT', '100000mil');
+    if (x.length >= min - T && x.length <= max + T) continue;
+    push(c, { kind: 'Length', rule: ruleName(x.rule.rule), prims: [x.first], at: firstAt(doc, [x.first]),
+      message: `Length Constraint (Min=${boardLength(doc, min)}) (Max=${boardLength(doc, max)}): xSignal ${x.name} Signal Length = ${boardLength(doc, x.length)}` });
+  }
   const nets = primsByNet(doc), L0 = netLengths(doc);
   let delay = 0, D0: Map<number, number> | undefined;
   for (const [net, idx] of nets) {
@@ -491,6 +527,16 @@ function matchedLengths(c: Ctx): void {
   const inPair = new Set(pairs.flatMap((x) => [x.pos, x.neg]));
   let D0: Map<number, number> | undefined;
   for (const r of list) {
+    // A rule about xSignals: those it takes match the longest of them, by the paths' lengths
+    if (isXSignalRule(r.rule)) {
+      const group = xsignalsUnder(c, [r]).filter((x) => x.rule);
+      if (r.rule.bag.bool('USEDELAYUNITS')) { if (group.length) c.notes.push(`Matched Lengths rule "${ruleName(r.rule)}" is in delay units: xSignals are matched by length only, so its ${group.length} are not checked`); continue; }
+      const tol = len(r.rule, 'TOLERANCE', '1000mil');
+      const longest = group.reduce((m, x) => (x.length > m.length ? x : m), group[0]!);
+      if (group.length > 1) for (const x of group) if (longest.length - x.length > tol + T) push(c, { kind: 'MatchedLengths', rule: ruleName(r.rule), prims: [x.first, longest.first], at: firstAt(doc, [x.first]),
+        message: `Matched Lengths Constraint (Tolerance=${boardLength(doc, tol)}): xSignal ${x.name} Length = ${boardLength(doc, x.length)}, ${boardLength(doc, longest.length - x.length)} shorter than xSignal ${longest.name} (${boardLength(doc, longest.length)})` });
+      continue;
+    }
     // In delay units: delays from the stack and the tolerance in ps; else lengths
     const byDelay = r.rule.bag.bool('USEDELAYUNITS');
     const D = byDelay ? (D0 ??= netDelays(doc)) : null;

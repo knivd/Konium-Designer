@@ -488,7 +488,10 @@ export interface Settings {
   pcbTuneAmplitudeInc: number;
   pcbTuneSpaceInc: number;
   /** The target: typed (Manual, mil), another net's length (From Net), or the Length / Matched Lengths rules (From Rules). */
-  pcbTuneTarget: 'manual' | 'net' | 'rules';
+  pcbTuneTarget: 'manual' | 'net' | 'rules' | 'xsignal';
+  /** Tuning to an xSignal's length: its name, and the length it is to have (mil). */
+  pcbTuneXSignal: string;
+  pcbTuneXSignalLength: number;
   pcbTuneManual: number;
   pcbTuneFromNet: string;
   /** The target as a time: Manual in picoseconds (pcbTuneManualPs), From Net by that net's delay. From Rules follows the rule's own units. */
@@ -782,6 +785,8 @@ export const DEFAULTS: Settings = {
   pcbTuneTarget: 'rules',
   pcbTuneManual: 1000,
   pcbTuneFromNet: '',
+  pcbTuneXSignal: '',
+  pcbTuneXSignalLength: 1000,
   pcbTuneUnits: 'length',
   pcbTuneManualPs: 500,
   pcbBalanceLimit: 10,

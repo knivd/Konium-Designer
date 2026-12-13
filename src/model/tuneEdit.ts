@@ -18,6 +18,8 @@ import { NO_NET, type PcbDocument, type PcbTrack } from './pcb';
 import { settings } from '../core/settings';
 import { RouteWorld, noPending } from './router';
 import { accordion, arcAngles, matchedNets, matchedRules, netLength, ruleTarget, type Piece, type TunePattern, type TuneTarget } from './lengthTune';
+import { isPath } from './netPath';
+import { xsignalInfo } from './xsignals';
 import { delayPerUnit, netTiming, netTimings } from '../analysis/delay';
 import { ruleFor } from './drc';
 import { ruleEnabled, ruleKind, type PcbRule } from '../formats/altium/rules';
@@ -45,6 +47,12 @@ export function tuneTarget(doc: PcbDocument, net: number): TuneTarget | null {
   if (settings.pcbTuneTarget === 'net') {
     const n = doc.nets.findIndex((x) => x.name === settings.pcbTuneFromNet);
     return n >= 0 ? { target: netMeasure(doc, n, ps), why: `net ${settings.pcbTuneFromNet}`, ...(ps ? { ps: true } : {}) } : null;
+  }
+  if (settings.pcbTuneTarget === 'xsignal') {
+    // An xSignal through this net, to a length: the net is to gain what the xSignal lacks (by length, whatever the units)
+    const info = xsignalInfo(doc), k = info.list.findIndex((x) => x.name === settings.pcbTuneXSignal), path = info.paths[k];
+    if (k < 0 || !isPath(path) || !path.nets.includes(net)) return null;
+    return { target: netLength(doc, net) + (mil(settings.pcbTuneXSignalLength) - path.length), why: `xSignal ${settings.pcbTuneXSignal}` };
   }
   return ruleTarget(doc, net) ?? manual('Manual (no Length or Matched Lengths rule)');
 }

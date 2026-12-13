@@ -301,7 +301,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
           <div>
             <h2>What is in it</h2>
             <ul class="ticks">
-              <li>Interactive routing that walks round obstacles or pushes whole bundles out of the way, differential pairs, length tuning by length or by time, and ActiveRoute.</li>
+              <li>Interactive routing that walks round obstacles or pushes whole bundles out of the way, differential pairs, length tuning by length or by time, path lengths and xSignals, and ActiveRoute.</li>
               <li>AI layout planning: a model plans placement and routing; a placer, the autorouter and the design rule check carry the plans out and measure them.</li>
               <li>Free-flowing routes: tracks at any angle that curve round what they pass, as well as 45° and 90° corners.</li>
               <li>Polygon pours, rooms, design rules and the design rule check.</li>
@@ -364,6 +364,7 @@ export const FEATURES = [
   { id: 'pcb', h: 'PCB layout', img: 'assets/img/pcb-editor.webp', alt: 'The showcase board in the PCB editor.',
     p: ['Interactive routing that walks round obstacles or pushes them, differential pairs, length tuning, polygon pours, rooms, unions, design rules and the design rule check. The Layer Stack Manager, rigid-flex boards and Board Planning Mode.',
       'Push Obstacles pushes in full: tracks at the least pitch give way one behind another, vias move with their tracks on every layer they stand on, a differential pair is pushed as a pair, and multi-routing and pair routing push too. Lengths are tuned to a length or to a time in picoseconds: a net\'s delay is worked out from the layer stack by the field solver, through its vias as well. The same solver gives each layer\'s track width for an impedance, and the Width and Differential Pairs Routing rules keep it layer by layer, so a route changes width as it changes layer.',
+      'A length tuning stays one object: selected, it has handles for its stretch and its height, and a double click opens its own properties. Reports › Measure Path Between Pads gives the length between two pads along the copper, which on a net with branches is not the net\'s length. xSignals keep such a path under a name, over one net or through series parts such as a resistor, and a Length or a Matched Lengths rule that names them checks it.',
       'Edit › Fillet Corners and Chamfer Corners round or cut the corners of tracks, arcs, polygons and the board\'s own shape, one at a click or all at once. Tools › Copper Balance sets each copper layer\'s share of copper beside the layer it faces across the stack, and brings the one that falls short up to its partner with a hatched pour.',
       'ActiveRoute routes the selected connections in one go on the layers you choose, optionally along a route guide you draw. For a whole board, Route › Auto Route › Export Specctra Design... writes it for Freerouting, and Import Specctra Session... brings its routes back.',
       'Design › Netlist › Load a Netlist brings a board to a netlist file from another tool, as an engineering change order. Tools › Calculators has the everyday sums (dividers, LED resistors, RC and LC, standard values) and the board\'s own: a track\'s width for a current by IPC-2221, a via, the spacing for a voltage and a track\'s impedance.'] },

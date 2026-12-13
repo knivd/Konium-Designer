@@ -28,8 +28,8 @@ export function cornerSpec(units: 'mil' | 'mm'): CornerSpec {
 export type FoundCorner = { polygon: number; k: number; swap: boolean } | { board: true; k: number; swap: boolean } | { copper: CopperCorner };
 
 /** The corner at a place, within a distance: a corner of tracks before a polygon's or the board's, and of those the nearer. */
-export function findCorner(ed: PcbEditor, where: Vec2, tol: number): FoundCorner | null {
-  const t = copperCornerAt(ed.doc.prims, where, tol, (l) => ed.layerVisible(l));
+export function findCorner(ed: PcbEditor, where: Vec2, tol: number, locked = false): FoundCorner | null {
+  const t = copperCornerAt(ed.doc.prims, where, tol, (l) => ed.layerVisible(l), locked);
   let best: { f: FoundCorner; d: number } | null = null;
   ed.doc.polygons.forEach((poly, i) => {
     if (!ed.layerVisible(poly.layer)) return;
@@ -41,6 +41,13 @@ export function findCorner(ed: PcbEditor, where: Vec2, tol: number): FoundCorner
   if (t && (!b || t.d <= b.d) && (!board || t.d <= board.d)) return { copper: t };
   if (board && (!b || board.d < b.d)) return { board: true, k: board.k, swap: board.swap };
   return b ? b.f : null;
+}
+
+/** The corner of tracks at a place that is left alone because one of its tracks is locked (nothing that can be cut is nearer). */
+export function lockedCornerAt(ed: PcbEditor, where: Vec2, tol: number): { copper: CopperCorner } | null {
+  if (findCorner(ed, where, tol)) return null;
+  const f = findCorner(ed, where, tol, true);
+  return f && 'copper' in f && f.copper.locked ? f : null;
 }
 
 /** The corner as it would be cut (a polygon's or the board's: with the outline's new vertices). */
@@ -115,7 +122,7 @@ export function cutFound(ed: PcbEditor, f: FoundCorner, spec: CornerSpec): boole
   return true;
 }
 
-export interface AllCorners { cut: number; left: number; objects: number }
+export interface AllCorners { cut: number; left: number; objects: number; /** Corners of tracks left as they are because a track there is locked. */ locked: number }
 
 /**
  * Every corner of an outline at once (a polygon's, or the board's shape), as one step of undo.
@@ -123,7 +130,7 @@ export interface AllCorners { cut: number; left: number; objects: number }
  */
 export function cutOutline(ed: PcbEditor, which: { polygon: number } | { board: true }, spec: CornerSpec): AllCorners {
   const doc = ed.doc, r = allCornerVertices('board' in which ? doc.board.vertices : doc.polygons[which.polygon]!.vertices, spec);
-  if (!r.cut) return { cut: 0, left: r.left, objects: 0 };
+  if (!r.cut) return { cut: 0, left: r.left, objects: 0, locked: 0 };
   const tidy = tidyVertices(r.vertices);
   ed.undo.transact(spec.style === 'fillet' ? 'Fillet corners' : 'Chamfer corners', (tx) => {
     if ('board' in which) { tx.add(setBoardShape(doc, tidy)); return; }
@@ -133,29 +140,41 @@ export function cutOutline(ed: PcbEditor, which: { polygon: number } | { board: 
     if (settings.pcbRepourAfterModification) tx.add(repour(doc, which.polygon));
   });
   ed.invalidate();
-  return { cut: r.cut, left: r.left, objects: 1 };
+  return { cut: r.cut, left: r.left, objects: 1, locked: 0 };
 }
 
-/**
- * Every corner of what is selected, as one step of undo: each selected polygon's corners, and
- * each corner where two of the selected tracks, lines and arcs meet.
- */
-export function cutSelected(ed: PcbEditor, spec: CornerSpec): AllCorners {
-  const doc = ed.doc, set = ed.moveSet();
-  const out: AllCorners = { cut: 0, left: 0, objects: 0 };
-  // The corners of the selected tracks and arcs, by their points (the objects are made anew by every cut)
-  const picked = new Set(set.prims.filter((q) => q.kind === 'track' || q.kind === 'arc'));
-  const points: Vec2[] = [];
+/** The corners of the selected tracks, lines and arcs, by their points: those that can be cut, and those with a locked track. */
+function selectedCorners(ed: PcbEditor): { free: Vec2[]; locked: Vec2[] } {
+  const doc = ed.doc, picked = new Set(ed.moveSet().prims.filter((q) => q.kind === 'track' || q.kind === 'arc'));
+  const free: Vec2[] = [], locked: Vec2[] = [];
+  const seen = (p: Vec2) => [...free, ...locked].some((o) => Math.abs(o.x - p.x) < 4 && Math.abs(o.y - p.y) < 4);
   for (const q of picked) {
     const ends: Vec2[] = q.kind === 'track' ? [q.a, q.b]
       : q.kind === 'arc' ? [q.start, q.end].map((a) => ({ x: q.c.x + q.r * Math.cos((a * Math.PI) / 180), y: q.c.y + q.r * Math.sin((a * Math.PI) / 180) })) : [];
     for (const p of ends) {
-      if (points.some((o) => Math.abs(o.x - p.x) < 4 && Math.abs(o.y - p.y) < 4)) continue;
-      const c = copperCornerAt(doc.prims, p, 3);
+      if (seen(p)) continue;
+      const c = copperCornerAt(doc.prims, p, 3, undefined, true);
       // (a corner of the selection: both of its sides are selected)
-      if (c && [c.s1, c.s2].every((s) => picked.has(s.kind === 'track' ? s.t : s.arc))) points.push(c.p);
+      if (c && [c.s1, c.s2].every((s) => picked.has(s.kind === 'track' ? s.t : s.arc))) (c.locked ? locked : free).push(c.p);
     }
   }
+  return { free, locked };
+}
+/** How many corners of the selection have a locked track: Fillet and Chamfer Selected Corners leave them unless told otherwise. */
+export const lockedSelectedCorners = (ed: PcbEditor): number => selectedCorners(ed).locked.length;
+
+/**
+ * Every corner of what is selected, as one step of undo: each selected polygon's corners, and
+ * each corner where two of the selected tracks, lines and arcs meet. A corner with a locked track
+ * is left and counted, unless `locked` says to cut those too.
+ */
+export function cutSelected(ed: PcbEditor, spec: CornerSpec, locked = false): AllCorners {
+  const doc = ed.doc, set = ed.moveSet();
+  const out: AllCorners = { cut: 0, left: 0, objects: 0, locked: 0 };
+  // The corners of the selected tracks and arcs, by their points (the objects are made anew by every cut)
+  const found = selectedCorners(ed);
+  const points = locked ? [...found.free, ...found.locked] : found.free;
+  if (!locked) out.locked = found.locked.length;
   if (!set.polygons.length && !points.length) return out;
   ed.undo.transact(spec.style === 'fillet' ? 'Fillet corners' : 'Chamfer corners', (tx) => {
     for (const pi of set.polygons) {
@@ -171,7 +190,7 @@ export function cutSelected(ed: PcbEditor, spec: CornerSpec): AllCorners {
       out.cut += r.cut; out.objects++;
     }
     for (const p of points) {
-      const c = copperCornerAt(doc.prims, p, 3);
+      const c = copperCornerAt(doc.prims, p, 3, undefined, locked);
       const cut = c ? cutCopperCorner(c, spec) : null;
       const changes = c && cut?.ok ? copperChanges(ed, c, cut) : null;
       if (!changes) { if (!cut || cut.ok || cut.why !== 'straight') out.left++; continue; }

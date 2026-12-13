@@ -23,7 +23,7 @@ import { LengthTuneTool } from '../editors/pcb/LengthTuneTool';
 import { CornerTool } from '../editors/pcb/CornerTool';
 import { CopperBalanceDialog } from './dialogs/CopperBalance';
 import { PaneliseDialog } from './dialogs/Panelise';
-import { cornerSpec, cutFound, cutOf, cutSelected, findCorner } from '../editors/pcb/cornerOps';
+import { cornerSpec, cutFound, cutOf, cutSelected, findCorner, lockedCornerAt, lockedSelectedCorners } from '../editors/pcb/cornerOps';
 import { ModifyBorderTool, MoveTracksTool, ReRouteTool, TwoPadTool } from '../editors/pcb/RouteEditTools';
 import { TwoPointTool } from '../editors/pcb/PcbEditTools';
 import { PickTool } from '../editors/Editor';
@@ -368,19 +368,36 @@ export function pcbRouteCommands(): Command[] {
     ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}SelectedCorners`, label: style === 'fillet' ? 'Fillet Selected Corners' : 'Chamfer Selected Corners', scopes: PCB,
       enabled: () => { const e = board(); if (!e) return false; const m = e.moveSet(); return m.polygons.length > 0 || m.prims.filter((q) => q.kind === 'track' || q.kind === 'arc').length > 1; },
       run: on((e) => {
-        const r = cutSelected(e, { ...cornerSpec(e.units()), style });
         const n = (k: number) => `${k} corner${k === 1 ? '' : 's'}`;
-        if (!r.cut && !r.left) { notify('The selection has no corner to cut: select a polygon, or tracks, lines or arcs that meet end to end', 'error'); return; }
-        notify(r.cut ? `${n(r.cut)} ${style === 'fillet' ? 'rounded' : 'cut'}${r.left ? `, ${n(r.left)} left as ${r.left === 1 ? 'it is' : 'they are'}: the sides there are too short for it` : ''}`
-          : `None of the selection's ${n(r.left)} has room for it: the sides are too short. Edit › ${style === 'fillet' ? 'Fillet' : 'Chamfer'} Corners and Tab set a smaller size`, r.cut ? 'ok' : 'error');
+        const go = (locked: boolean) => {
+          const r = cutSelected(e, { ...cornerSpec(e.units()), style }, locked);
+          // Corners with a locked track that were left: said, with why
+          const kept = r.locked ? `${n(r.locked)} left as ${r.locked === 1 ? 'it is' : 'they are'}: a track there is locked${settings.pcbProtectLocked ? ' (Preferences › PCB Editor › Protect Locked Objects)' : ''}` : '';
+          if (!r.cut && !r.left) { notify(kept ? `Nothing changed. ${kept[0]!.toUpperCase()}${kept.slice(1)}` : 'The selection has no corner to cut: select a polygon, or tracks, lines or arcs that meet end to end', 'error'); return; }
+          notify(r.cut ? `${n(r.cut)} ${style === 'fillet' ? 'rounded' : 'cut'}${r.left ? `, ${n(r.left)} left as ${r.left === 1 ? 'it is' : 'they are'}: the sides there are too short for it` : ''}${kept ? `, ${kept}` : ''}`
+            : `None of the selection's ${n(r.left)} has room for it: the sides are too short. Edit › ${style === 'fillet' ? 'Fillet' : 'Chamfer'} Corners and Tab set a smaller size${kept ? `. ${kept[0]!.toUpperCase()}${kept.slice(1)}` : ''}`, r.cut ? 'ok' : 'error');
+        };
+        // With locked objects not protected, corners with a locked track are asked about first (as one step with the rest)
+        const lockedN = settings.pcbProtectLocked ? 0 : lockedSelectedCorners(e);
+        if (!lockedN) { go(false); return; }
+        showDialog(ConfirmDialog, { title: 'Locked Tracks', message: `${n(lockedN)} of the selection ${lockedN === 1 ? 'has' : 'have'} a locked track. ${style === 'fillet' ? 'Round' : 'Cut'} ${lockedN === 1 ? 'it' : 'them'} too?`,
+          detail: 'No leaves the locked tracks as they are and changes the rest.', onYes: () => go(true), onNo: () => go(false) });
       }) })),
     // Right-click on a corner: Fillet This Corner, Chamfer This Corner (shown only there), at the sizes last set
     ...(['fillet', 'chamfer'] as const).map((style): Command => ({ id: `edit.${style}CornerWithContext`, label: style === 'fillet' ? 'Fillet This Corner' : 'Chamfer This Corner', scopes: PCB,
-      enabled: () => { const e = board(); return !!e && !!findCorner(e, e.contextAt, 10 / (e.viewport?.cam.scale ?? 1)); },
+      enabled: () => { const e = board(); if (!e) return false; const tol = 10 / (e.viewport?.cam.scale ?? 1); return !!findCorner(e, e.contextAt, tol) || !!lockedCornerAt(e, e.contextAt, tol); },
       run: on((e) => {
-        const f = findCorner(e, e.contextAt, 10 / (e.viewport?.cam.scale ?? 1));
-        if (!f) return;
+        const tol = 10 / (e.viewport?.cam.scale ?? 1);
         const spec = { ...cornerSpec(e.units()), style }, u = e.units();
+        const f = findCorner(e, e.contextAt, tol);
+        if (!f) {
+          // A corner with a locked track: left and said while locked objects are protected, else asked about
+          const l = lockedCornerAt(e, e.contextAt, tol);
+          if (!l) return;
+          if (settings.pcbProtectLocked) { notify('A track of this corner is locked: it is left as it is (Preferences › PCB Editor › Protect Locked Objects)', 'error'); return; }
+          showDialog(ConfirmDialog, { title: 'Locked Tracks', message: `A track of this corner is locked. ${style === 'fillet' ? 'Round' : 'Cut'} the corner anyway?`, onYes: () => { if (!cutFound(e, l, spec)) notify('The corner could not be cut', 'error'); } });
+          return;
+        }
         if (cutFound(e, f, spec)) return;
         const { cut } = cutOf(e, f, spec);
         notify(cut.ok ? 'The corner could not be cut' : cut.why === 'short'

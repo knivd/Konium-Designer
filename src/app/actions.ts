@@ -58,6 +58,8 @@ import { editInPlace } from './inPlace';
 import { DimensionDialog } from './dialogs/Dimension';
 import { PcbComponentDialog } from './dialogs/PcbComponentDialog';
 import { PadDialog } from './dialogs/PadDialog';
+import { TuningPropertiesDialog } from './dialogs/RouteTools';
+import { tuningOf } from '../model/tuning';
 import { primDialog } from './dialogs/PrimDialogs';
 import { isDeviceSheet } from './deviceSheets';
 import { newSheet } from './newSheet';
@@ -120,6 +122,9 @@ export function editObject(e: Editor, key: string): void {
     // Preferences › PCB Editor › Double Click Runs Inspector
     if (settings.pcbDoubleClickInspector) { if (!e.selection.has(key)) e.select(e.keysFor(key)); showPanel('inspector'); return; }
     const p = e.primByKey(key);
+    // A length tuning opens as the tuning it is (a track of it chosen alone, from the popup of overlapping objects, as the track)
+    const tuning = p && !(e.selection.size === 1 && e.selection.has(key)) ? tuningOf(e.doc, p) : null;
+    if (tuning) { e.select(e.unionKeys(tuning.union)); showDialog(TuningPropertiesDialog, { ed: e, tuning }); return; }
     const comp = p && 'component' in p && p.component !== 0xffff ? e.doc.components[p.component] : undefined;
     const ownText = p?.kind === 'text' && (p.isDesignator || p.isComment);
     // (a pad chosen on its own, from the popup of overlapping objects or with Components off in the Selection Filter, opens as a pad)

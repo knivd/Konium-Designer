@@ -24,6 +24,9 @@ import { diffPairsOf, setDiffPairs } from '../../model/diffPairs';
 import { CreatePairsFromNetsDialog, DiffPairDialog, DiffPairRuleWizardDialog } from '../dialogs/DiffPairDialogs';
 import { NO_NET, type PcbDocument, type PcbPrim } from '../../model/pcb';
 import { formatCoord, parseLength } from '../../core/units';
+import { isPath } from '../../model/netPath';
+import { XSIGNAL_STATE, xsignalClasses, xsignalInfo, type XSignalState } from '../../model/xsignals';
+import { deleteXSignals, editXSignal, pathText, xsignalBetweenPads, xsignalsThroughSelected } from '../xsignalActions';
 import { replaceRecords, setNetProps } from '../../model/pcbEdit';
 import { ColourDialog } from '../dialogs/Pickers';
 import { PAD, VIA, put } from '../../formats/altium/pcbLayouts';
@@ -31,11 +34,52 @@ import { affectedWidth, boardRegions, polyArea, substacks } from '../../model/ri
 import { BendingLineDialog, BoardRegionDialog } from '../dialogs/RigidFlex';
 import { UNITS_PER_MM, trimNum } from '../../core/units';
 
-type Mode = 'nets' | 'components' | 'polygons' | 'holes' | 'models' | 'diffpairs' | 'regions';
-const MODES: [Mode, string][] = [['nets', 'Nets'], ['components', 'Components'], ['polygons', 'Polygons'], ['holes', 'Hole Size Editor'], ['models', '3D Models'], ['diffpairs', 'Differential Pairs Editor'], ['regions', 'Layer Stack Regions']];
+type Mode = 'nets' | 'components' | 'polygons' | 'holes' | 'models' | 'diffpairs' | 'xsignals' | 'regions';
+const MODES: [Mode, string][] = [['nets', 'Nets'], ['components', 'Components'], ['polygons', 'Polygons'], ['holes', 'Hole Size Editor'], ['models', '3D Models'], ['diffpairs', 'Differential Pairs Editor'], ['xsignals', 'xSignals'], ['regions', 'Layer Stack Regions']];
 const mode = signal<Mode>('nets');
+/**
+ * xSignals: signal paths from pad to pad, over one net or through series parts, with the length
+ * of each (model/xsignals). The classes are the ones the xSignals name; a click shows a path on
+ * the board, a double click opens its name and class.
+ */
+function XSignalsView({ e }: { e: PcbEditor }) {
+  void tick.value; // signals skip prop-less re-renders otherwise
+  const doc = e.doc, u = e.units();
+  const info = xsignalInfo(doc);
+  const classes = [ALL, ...xsignalClasses(info.list)];
+  const [cls, setCls] = useState<Set<number>>(new Set([0]));
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const allowed = [...cls].map((i) => classes[i]).filter((c): c is string => c !== undefined);
+  const rows = info.list.map((x, k) => ({ x, k, path: info.paths[k]! })).filter((r) => allowed.includes(ALL) || allowed.includes(r.x.cls));
+  const picked = [...sel].map((i) => rows[i]).filter((r): r is NonNullable<typeof r> => !!r);
+  const onRows = (s: Set<number>) => {
+    setSel(s);
+    showKeys(e, [...s].flatMap((i) => { const p = rows[i]?.path; return isPath(p) ? p.prims.map((j) => e.keyOf(j)).filter((key): key is string => !!key) : []; }));
+  };
+  const netsOf = (p: XSignalState) => (isPath(p) ? p.nets.map((n) => doc.nets[n]?.name ?? '').join(', ') : '');
+  return <>
+    <SelTable label="xSignal Classes" rows={classes} sel={cls} onSel={(s) => { setCls(s); setSel(new Set()); }}
+      cols={[{ label: `xSignal Classes (${classes.length})`, get: (c) => (c === ALL ? '<All xSignals>' : c) }]} />
+    <SelTable label="xSignals" rows={rows} sel={sel} onSel={onRows} onOpen={(i) => { const r = rows[i]; if (r) editXSignal(e, r.k); }} wide
+      cols={[{ label: `xSignals (${rows.length})`, get: (r) => r.x.name, width: 'minmax(86px, 1fr)' },
+        { label: `Length (${u})`, get: (r) => (isPath(r.path) ? formatCoord(Math.round(r.path.length), u, 2).replace(/[a-z]+$/, '') : <span class="muted" title={XSIGNAL_STATE[r.path]}>none</span>), width: '76px', right: true },
+        { label: 'From', get: (r) => r.x.from, width: '58px' }, { label: 'To', get: (r) => r.x.to, width: '58px' },
+        { label: 'Nets', get: (r) => netsOf(r.path), width: 'minmax(90px, 1fr)' }]} />
+    <div class="pcbp-buttons">
+      <button class="btn" title="Click two pads: an xSignal is made from the first to the second" onClick={() => xsignalBetweenPads(e)}>Between Pads</button>
+      <button class="btn" title="An xSignal through each selected series part, from the pads on its one side to the pads on its other" disabled={!e.moveSet().components.length} onClick={() => xsignalsThroughSelected(e)}>Through Parts</button>
+      <button class="btn" disabled={picked.length !== 1} onClick={() => editXSignal(e, picked[0]!.k)}>Edit</button>
+      <button class="btn" disabled={!picked.length} onClick={() => { deleteXSignals(e, picked.map((r) => r.k)); setSel(new Set()); }}>Delete</button>
+    </div>
+    {picked.length === 1 && <p class="muted small">{isPath(picked[0]!.path) ? pathText(e, picked[0]!.path) : `${picked[0]!.x.name} has no length: ${XSIGNAL_STATE[picked[0]!.path as keyof typeof XSIGNAL_STATE]}.`}</p>}
+    <p class="muted small">A Length or a Matched Lengths rule checks an xSignal when its scope names it, InxSignal('Name'), or its class, InxSignalClass('Class').</p>
+  </>;
+}
+
 /** Board Planning Mode shows the panel's Layer Stack Regions, as AD17 does. */
 export const showRegionsMode = () => { mode.value = 'regions'; };
+/** Design › xSignals…: the panel on the board's xSignals. */
+export const showXSignalsMode = () => { mode.value = 'xsignals'; };
 const highlight = signal<'normal' | 'mask' | 'dim'>('mask');
 const opts = signal({ select: true, zoom: true, clear: true });
 
@@ -46,8 +90,8 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 /** Show these objects on the board as the panel's options say. */
-function show(e: PcbEditor, objs: PcbObj[]): void {
-  const keys = objs.flatMap((o) => o.keys);
+function show(e: PcbEditor, objs: PcbObj[]): void { showKeys(e, objs.flatMap((o) => o.keys)); }
+function showKeys(e: PcbEditor, keys: string[]): void {
   const h = highlight.value, o = opts.value;
   if (h === 'normal') e.setMask(null); else e.setMask(keys, h === 'dim');
   if (o.select) e.select(keys, !o.clear);
@@ -113,6 +157,7 @@ export function PcbPanel() {
         {mode.value === 'holes' && <HolesView e={e} />}
         {mode.value === 'models' && <ModelsView e={e} />}
         {mode.value === 'diffpairs' && <DiffPairsView e={e} />}
+        {mode.value === 'xsignals' && <XSignalsView e={e} />}
         {mode.value === 'regions' && <RegionsView e={e} />}
       </div>
     </section>

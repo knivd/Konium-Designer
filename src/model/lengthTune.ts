@@ -8,8 +8,10 @@
  */
 import type { Vec2 } from '../core/geom';
 import { NO_NET, type PcbDocument, type PcbPrim, type PcbTrack } from './pcb';
-import { ruleFor } from './drc';
-import { ruleEnabled, ruleKind, ruleLength, type PcbRule } from '../formats/altium/rules';
+import { ruleFor, ruleTakesXSignal, scoped } from './drc';
+import { isPath } from './netPath';
+import { namesXSignal, xsignalInfo } from './xsignals';
+import { ruleEnabled, ruleKind, ruleLength, ruleScope1, type PcbRule } from '../formats/altium/rules';
 import { offsetPolyline } from './busRoute';
 import { netTimings } from '../analysis/delay';
 
@@ -64,6 +66,8 @@ export interface TuneTarget { target: number; why: string; ps?: boolean }
  * with no Matched Lengths rule, gives its own maximum).
  */
 export function ruleTarget(doc: PcbDocument, net: number): TuneTarget | null {
+  const x = xsignalTarget(doc, net);
+  if (x) return x;
   let target = Infinity, why = '', ps: boolean | undefined;
   const m = ruleFor(doc, 'MatchedLengths', probe(net));
   if (m) {
@@ -83,6 +87,42 @@ export function ruleTarget(doc: PcbDocument, net: number): TuneTarget | null {
     }
   }
   return Number.isFinite(target) ? { target, why, ...(ps ? { ps: true } : {}) } : null;
+}
+
+/**
+ * The target for a net an xSignal passes, where a rule about xSignals takes that xSignal: the
+ * longest xSignal matched with it, capped by its Length rule's maximum, given as a length of
+ * this net (what the xSignal lacks is what the net is to gain). Rules in delay units are passed
+ * over: xSignals are measured by length. Of several xSignals through the net, the least target.
+ */
+function xsignalTarget(doc: PcbDocument, net: number): TuneTarget | null {
+  const info = xsignalInfo(doc), mine = info.byNet.get(net);
+  if (!mine?.length) return null;
+  const about = (kind: string) => scoped(doc, kind, []).map((r) => r.rule).filter((r) => namesXSignal(ruleScope1(r)) && !r.bag.bool('USEDELAYUNITS'));
+  const matched = about('MatchedLengths'), length = about('Length');
+  if (!matched.length && !length.length) return null;
+  const now = netLength(doc, net);
+  let best: TuneTarget | null = null;
+  for (const k of mine) {
+    const path = info.paths[k]!;
+    if (!isPath(path)) continue;
+    let target = Infinity, why = '';
+    const m = matched.find((r) => ruleTakesXSignal(doc, r, k, path.prims) === true);
+    if (m) {
+      let longest = 0;
+      info.paths.forEach((p, j) => { if (isPath(p) && ruleTakesXSignal(doc, m, j, p.prims) === true) longest = Math.max(longest, p.length); });
+      if (longest > 0) { target = longest; why = `${m.bag.get('NAME') ?? 'MatchedLengths'}, xSignal ${info.list[k]!.name}`; }
+    }
+    const l = length.find((r) => ruleTakesXSignal(doc, r, k, path.prims) === true);
+    if (l) {
+      const max = ruleLength(l, 'MAXLIMIT', '100000mil');
+      if (max < target) { target = max; why = `${l.bag.get('NAME') ?? 'Length'}, xSignal ${info.list[k]!.name}`; }
+    }
+    if (!Number.isFinite(target)) continue;
+    const mineTarget = now + (target - path.length);
+    if (!best || mineTarget < best.target) best = { target: mineTarget, why };
+  }
+  return best;
 }
 
 /** Matched Lengths rules that are on. */

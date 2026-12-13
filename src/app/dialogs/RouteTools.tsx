@@ -4,7 +4,7 @@
  * while routing them), Add Stitching to Net, Add Shielding to Net, Chamfered
  * Path, Shove Depth, Resize Polygon, and Configure Pin Swapping.
  */
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { netRouting } from '../../model/autoroute';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
@@ -15,7 +15,10 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import type { BusRouteTool } from '../../editors/pcb/BusRouteTool';
 import { Check, LenInput, NetSelect, Row } from './pcbFields';
 import { NO_NET, type PcbPad } from '../../model/pcb';
-import { ruleTarget } from '../../model/lengthTune';
+import { netLength, ruleTarget, type TunePattern } from '../../model/lengthTune';
+import { isPath } from '../../model/netPath';
+import { xsignalInfo } from '../../model/xsignals';
+import { rebuildTuning, ruleLengthTarget, straightenTuning, tuningOutcome, type Tuning, type TuningShape } from '../../model/tuning';
 import { delayText } from '../../analysis/delay';
 import { padsOf, partSwapOn, pinSwapOn, swapInfo, withSwapInfo, type SwapInfo } from '../../model/pinSwap';
 import { replaceRecords, setComponentProps } from '../../model/pcbEdit';
@@ -39,10 +42,15 @@ export function LengthTuningDialog({ ed, net, onDone }: { ed: PcbEditor; net: nu
   const put = (p: Partial<Settings>) => setS({ ...s, ...p });
   const rule = net !== NO_NET ? ruleTarget(ed.doc, net) : null;
   const nets = [...ed.doc.nets].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // The xSignals that can be tuned by this net: those that pass it (any with a path, before a net is picked)
+  const xinfo = xsignalInfo(ed.doc);
+  const xs = xinfo.list.flatMap((x, k) => { const p = xinfo.paths[k]; return isPath(p) && (net === NO_NET || p.nets.includes(net)) ? [{ name: x.name, length: p.length }] : []; });
+  const xsName = xs.some((x) => x.name === s.pcbTuneXSignal) ? s.pcbTuneXSignal : xs[0]?.name ?? '';
+  const xsNow = xs.find((x) => x.name === xsName);
   const ok = () => {
     const layers = { ...settings.pcbTuneLayers };
     if (all) delete layers[layer]; else layers[layer] = { style: s.pcbTuneStyle, amplitude: s.pcbTuneAmplitude, space: s.pcbTuneSpace, miter: s.pcbTuneMiter };
-    updateSettings({ pcbTuneTarget: s.pcbTuneTarget, pcbTuneManual: s.pcbTuneManual, pcbTuneFromNet: s.pcbTuneFromNet, pcbTuneUnits: s.pcbTuneUnits, pcbTuneManualPs: s.pcbTuneManualPs,
+    updateSettings({ pcbTuneTarget: s.pcbTuneTarget === 'xsignal' && !xsName ? 'rules' : s.pcbTuneTarget, pcbTuneManual: s.pcbTuneManual, pcbTuneFromNet: s.pcbTuneFromNet, pcbTuneXSignal: xsName, pcbTuneXSignalLength: s.pcbTuneXSignalLength, pcbTuneUnits: s.pcbTuneUnits, pcbTuneManualPs: s.pcbTuneManualPs,
       pcbTuneAmplitudeInc: s.pcbTuneAmplitudeInc, pcbTuneSpaceInc: s.pcbTuneSpaceInc, pcbTuneLayers: layers,
       // (a pattern for this layer alone leaves the common one as it was)
       ...(all ? { pcbTuneStyle: s.pcbTuneStyle, pcbTuneAmplitude: s.pcbTuneAmplitude, pcbTuneSpace: s.pcbTuneSpace, pcbTuneMiter: s.pcbTuneMiter } : {}) });
@@ -67,6 +75,11 @@ export function LengthTuningDialog({ ed, net, onDone }: { ed: PcbEditor; net: nu
             <option value="">(choose)</option>{nets.map((n) => <option key={n.index}>{n.name}</option>)}</select></Row>
           <label class="pd-radio"><input type="radio" name="tt" checked={s.pcbTuneTarget === 'rules'} onChange={() => put({ pcbTuneTarget: 'rules' })} /> From Rules</label>
           <p class="muted small">{rule ? `${rule.ps ? delayText(rule.target) : formatCoord(rule.target, ed.units())} (${rule.why})` : 'No Length or Matched Lengths rule applies.'}</p>
+          <label class="pd-radio"><input type="radio" name="tt" checked={s.pcbTuneTarget === 'xsignal'} disabled={!xs.length} onChange={() => put({ pcbTuneTarget: 'xsignal', pcbTuneXSignal: xsName })} /> An xSignal's Length</label>
+          <Row label="xSignal"><select aria-label="xSignal" value={xsName} disabled={!xs.length} onChange={(e) => put({ pcbTuneXSignal: (e.target as HTMLSelectElement).value })}>
+            {!xs.length && <option value="">(none)</option>}{xs.map((x) => <option key={x.name}>{x.name}</option>)}</select></Row>
+          {len('xSignal Length', 'pcbTuneXSignalLength', 1)}
+          <p class="muted small">{xsNow ? `${xsNow.name} is ${formatCoord(Math.round(xsNow.length), ed.units())} now, measured by length.` : net !== NO_NET ? 'No xSignal passes this net (Design › xSignals makes them).' : 'The board has no xSignal with a path.'}</p>
         </fieldset>
         <fieldset class="pd-group"><legend>Accordion Pattern</legend>
           <Check label="Apply to all layers" checked={all} onChange={setAll} />
@@ -81,6 +94,72 @@ export function LengthTuningDialog({ ed, net, onDone }: { ed: PcbEditor; net: nu
           {len('Space Increment', 'pcbTuneSpaceInc', 1)}
         </fieldset>
       </div>
+    </Dialog>
+  );
+}
+
+/**
+ * A length tuning's own properties (a double click on it; right-click › Properties): how its bumps
+ * are made, which side they are on and what the net is tuned to. What they would make of it is said
+ * as they change; OK makes the tuning again from them, in one step, and Straighten puts the plain
+ * track back in its place.
+ */
+export function TuningPropertiesDialog({ ed, tuning }: { ed: PcbEditor; tuning: Tuning }) {
+  const doc = ed.doc, u = ed.units();
+  const now = useMemo(() => netLength(doc, tuning.net), []);
+  const rule = useMemo(() => ruleLengthTarget(doc, tuning.net), []);
+  const timed = useMemo(() => !rule && !!ruleTarget(doc, tuning.net)?.ps, []);
+  const [pat, setPat] = useState<TunePattern>(tuning.pattern);
+  const [flip, setFlip] = useState(false);
+  // (as it opens it would make the tuning again at the length the net has)
+  const [to, setTo] = useState<'length' | 'rules' | 'fill'>('length');
+  const [length, setLength] = useState(Math.round(now));
+  const shape: TuningShape = { pattern: pat, side: flip ? (tuning.side === 1 ? -1 : 1) : tuning.side, u0: tuning.u0, u1: tuning.u1, target: to === 'fill' ? null : to === 'rules' ? rule?.target ?? null : length, grow: true };
+  const out = useMemo(() => tuningOutcome(doc, tuning, shape), [pat.style, pat.amplitude, pat.space, pat.miter, flip, to, length]);
+  const short = shape.target !== null && out.after < shape.target - mil(0.5);
+  // (nothing changed since it opened: OK leaves the tuning as it is)
+  const asItIs = !flip && to === 'length' && length === Math.round(now) && pat.style === tuning.pattern.style && pat.amplitude === tuning.pattern.amplitude && pat.space === tuning.pattern.space && pat.miter === tuning.pattern.miter;
+  const ok = () => {
+    if (asItIs) { closeDialog(); return; }
+    if (!out.result.bumps) { notify('No bump fits with these figures: the tuning is left as it is', 'error'); return; }
+    ed.undo.transact('Change length tuning', (tx) => rebuildTuning(doc, tuning, out.result.pieces, (c) => tx.add(c)));
+    ed.select(ed.unionKeys(tuning.union));
+    closeDialog(); ed.invalidate();
+  };
+  const straighten = () => {
+    ed.undo.transact('Straighten length tuning', (tx) => straightenTuning(doc, tuning, (c) => tx.add(c)));
+    ed.select([]);
+    closeDialog(); ed.invalidate();
+    notify(`${doc.nets[tuning.net]?.name ?? 'The net'}: the tuning is taken out and the straight track is back (${formatCoord(now - tuning.length + tuning.straight, u)})`);
+  };
+  const len = (label: string, k: 'amplitude' | 'space') => <Row label={label}><LenInput ed={ed} label={label} value={pat[k]} min={mil(1)} onChange={(v) => setPat({ ...pat, [k]: Math.max(mil(1), Math.round(v)) })} /></Row>;
+  return (
+    <Dialog title="Length Tuning" width={560} onClose={closeDialog} onAccept={() => { ok(); return false; }}
+      footer={<><button class="btn" onClick={straighten} title="Take the bumps out and put the straight track back">Straighten</button><span class="spacer" /><button class="btn default" onClick={ok}>OK</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      <div class="tune-grid">
+        <fieldset class="pd-group"><legend>Tuned To</legend>
+          <Row label="Net"><span class="pd-val">{doc.nets[tuning.net]?.name ?? '(no net)'}</span></Row>
+          <Row label="Layer"><span class="pd-val">{ed.layerLabel(tuning.layer)}</span></Row>
+          <label class="pd-radio"><input type="radio" name="tp" checked={to === 'length'} onChange={() => setTo('length')} /> A Length Of The Net</label>
+          <Row label="Net Length"><LenInput ed={ed} label="Net Length" value={length} min={1} onChange={(v) => { setLength(Math.round(v)); setTo('length'); }} /></Row>
+          <label class="pd-radio"><input type="radio" name="tp" checked={to === 'rules'} disabled={!rule} onChange={() => setTo('rules')} /> From Rules</label>
+          <p class="muted small">{rule ? `${formatCoord(rule.target, u)} (${rule.why})` : timed ? 'The rule for this net is in time: tune to it with Route › Interactive Length Tuning.' : 'No Length or Matched Lengths rule applies.'}</p>
+          <label class="pd-radio"><input type="radio" name="tp" checked={to === 'fill'} onChange={() => setTo('fill')} /> As Many Bumps As Fit</label>
+        </fieldset>
+        <fieldset class="pd-group"><legend>Accordion Pattern</legend>
+          <Row label="Style"><select aria-label="Style" value={pat.style} onChange={(e) => setPat({ ...pat, style: (e.target as HTMLSelectElement).value as TunePattern['style'] })}>
+            <option value="mitered">Mitered Lines</option><option value="arcs">Mitered Arcs</option><option value="rounded">Rounded</option></select></Row>
+          <Row label="Miter"><input type="number" class="pd-val" aria-label="Miter" min={0} max={100} value={pat.miter} onKeyDown={(e) => e.stopPropagation()}
+            onChange={(e) => setPat({ ...pat, miter: Math.max(0, Math.min(100, numIn(e, pat.miter))) })} /> %</Row>
+          {len('Amplitude', 'amplitude')}
+          {len('Space', 'space')}
+          <Check label="On The Other Side Of The Track" checked={flip} onChange={setFlip} />
+        </fieldset>
+      </div>
+      <p class="tune-says">The net is {formatCoord(now, u)} long with {tuning.bumps} {tuning.bumps === 1 ? 'bump' : 'bumps'}. {asItIs ? 'Nothing is changed yet: OK leaves the tuning as it is.'
+        : `Made again like this: ${formatCoord(out.after, u)} with ${out.result.bumps} ${out.result.bumps === 1 ? 'bump' : 'bumps'}${short ? `, ${formatCoord(shape.target! - out.after, u)} short of its target: the track has room for no more` : ''}.`}</p>
+      {tuning.smart && <p class="muted small">This tuning came from the desktop software. Made again here it is this program's own: the desktop software will then see it as a union of tracks under the same name, as it sees the tunings made here.</p>}
+      {tuning.both && <p class="muted small">Its bumps are on both sides of the track. Made again here they are on one side.</p>}
     </Dialog>
   );
 }

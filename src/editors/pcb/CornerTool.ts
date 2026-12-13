@@ -5,7 +5,7 @@ import { hexToRgb, settings } from '../../core/settings';
 import { layerColour } from '../../model/layers';
 import type { CornerSpec } from '../../model/corners';
 import type { PcbEditor } from './PcbEditor';
-import { cornerSpec, cutFound, cutOf, cutOutline, findCorner, type FoundCorner } from './cornerOps';
+import { cornerSpec, cutFound, cutOf, cutOutline, findCorner, lockedCornerAt, type FoundCorner } from './cornerOps';
 
 export { cornerSpec } from './cornerOps';
 
@@ -28,6 +28,10 @@ export class CornerTool implements Tool {
 
   private spec(): CornerSpec { return cornerSpec(this.ed.units()); }
 
+  /** A corner of tracks under the pointer that is left alone because one of them is locked. */
+  private lockedHere(): ReturnType<typeof lockedCornerAt> {
+    return this.at ? lockedCornerAt(this.ed, this.at, 10 / (this.ed.viewport?.cam.scale ?? 1)) : null;
+  }
   /** The corner under the pointer. */
   private find(): FoundCorner | null {
     return this.at ? findCorner(this.ed, this.at, 10 / (this.ed.viewport?.cam.scale ?? 1)) : null;
@@ -39,6 +43,7 @@ export class CornerTool implements Tool {
     const rest = 'Tab sets the style and the size, right-click or Esc ends';
     if (this.said) return `${what}: ${this.said}. ${rest}`;
     const f = this.find();
+    if (!f && this.lockedHere()) return `${what}: a track of this corner is locked. ${settings.pcbProtectLocked ? 'It is left as it is (Preferences › PCB Editor › Protect Locked Objects)' : 'Click to be asked whether to change it'}. ${rest}`;
     if (!f) return `${what}: click the corner of a polygon or of the board's shape, or the corner where two tracks, lines or arcs meet. ${rest}`;
     const { cut } = cutOf(this.ed, f, s);
     const outline = !('copper' in f);
@@ -56,8 +61,13 @@ export class CornerTool implements Tool {
     if (p.button !== 0) return;
     this.at = p.raw; this.said = '';
     const f = this.find();
-    if (!f) return;
     const ed = this.ed, s = this.spec();
+    if (!f) {
+      // A corner with a locked track: left alone while locked objects are protected, else asked about
+      const l = this.lockedHere();
+      if (l && !settings.pcbProtectLocked) ed.confirm(`A track of this corner is locked. ${s.style === 'fillet' ? 'Round' : 'Cut'} the corner anyway?`, () => { if (!cutFound(ed, l, s)) ed.invalidateOverlay(); });
+      return;
+    }
     if (p.shift && !('copper' in f)) {
       const r = cutOutline(ed, 'board' in f ? { board: true } : { polygon: f.polygon }, s);
       const n = (k: number) => `${k} corner${k === 1 ? '' : 's'}`;

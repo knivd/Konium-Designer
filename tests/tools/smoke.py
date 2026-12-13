@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.228 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.229" in first and more == "Earlier releases (38)" and rels_all == 41 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 92
+    check(f"Help › What's New: the Home page's feature log — 26.232 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.232" in first and more == "Earlier releases (38)" and rels_all == 41 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 96
           and not re.search(r"\b20\d\d\b", wn.inner_text()))
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -9511,12 +9511,14 @@ E1 out 0 in 0 1
     faq228 = pg.locator("#build-server").inner_text()
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
     first228 = pg.locator("main h2").first.inner_text()
+    # A build with nothing to tell has no entry of its own: the page opens with the newest release that has one
+    newest228 = json.load(open("public/whats-new.json", encoding="utf-8"))["releases"][0]["version"]
     pics228 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.228-/.test(i.getAttribute('src') || '')).length")
     check(f"…Features has the tool's section ({h228!r}) with its picture ({img228}), and Outputs tells of the houses' files, panels and the interactive BOM; the FAQ answers on build servers ({faq228.splitlines()[0][:60]!r}); What's New opens with {first228[:30]!r} and {pics228} pictures",
           h228 == "The command-line tool" and img228[:2] == [1180, 760] and img228[2] > 60 and "Files For JLCPCB" in out228 and "Panelise Board" in out228 and "interactive BOM" in out228
-          and "Can it make my fabrication files on a build server?" in faq228 and "command-line tool" in faq228 and ver228 in first228 and pics228 == 6)
+          and "Can it make my fabrication files on a build server?" in faq228 and "command-line tool" in faq228 and first228.startswith(newest228) and pics228 == 6)
     c.close()
-    # 26.229 (public): exports the older versions of another program open. The Export Wizard has a KiCad type for
+    # 26.229: exports the older versions of another program open. The Export Wizard has a KiCad type for
     # KiCad 8 and later, for KiCad 7 and for KiCad 6, and an EAGLE type for EAGLE 6 and 7: each writes that
     # version's files (a track's net a number alone in all of them). The files are opened by KiCad itself in
     # tests/tools/kicadOpen.py, not here.
@@ -9571,13 +9573,214 @@ E1 out 0 in 0 1
     same229 = sorted(e9) == sorted(e7) and all(re.sub(r'<eagle version="[^"]*"', "", e9[n]) == re.sub(r'<eagle version="[^"]*"', "", e7[n]) for n in e9)
     check(f"…EAGLE's files for EAGLE 9 and for EAGLE 6 and 7: the same {len(e7)} files, marked {marks229}", marks229 == [["9.6.2"], ["6.0"]] and len(e7) == 3 and same229)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
-    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
-    first229 = pg.locator("main h2").first.inner_text()
-    pics229 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.229-/.test(i.getAttribute('src') || '')).length")
     pg.goto(SITE + "formats/"); pg.wait_for_timeout(600)
     feat229 = pg.locator("main").inner_text()
-    check(f"…the website: What's New begins with {first229!r} ({pics229} pictures), and the formats table names the versions written",
-          "26.229" in first229 and pics229 == 2 and "Files for KiCad 8 and later, for KiCad 7 or for KiCad 6" in feat229 and "Files for EAGLE 9 and Fusion, or for EAGLE 6 and 7" in feat229)
+    check("…the website's Formats table names the versions written",
+          "Files for KiCad 8 and later, for KiCad 7 or for KiCad 6" in feat229 and "Files for EAGLE 9 and Fusion, or for EAGLE 6 and 7" in feat229)
+    c.close()
+    # 26.230 (R25a): a length tuning as an object, and corners with a locked track. A tuning made on the demo board
+    # is selected by a click on any of its tracks and has three handles: the top dragged makes it higher and the net
+    # longer, an end dragged in takes bumps away; a double click opens its own properties, which make it again at a
+    # length typed and straighten it. Fillet Selected Corners says how many corners with a locked track it left, and
+    # with locked objects not protected asks first.
+    c, pg = site_page("26.230-tuning")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    VIN230 = f"{ED}.doc.prims.filter(p => (p.kind === 'track' || p.kind === 'arc') && {ED}.doc.nets[p.net]?.name === 'VIN').reduce((s, t) => s + (t.kind === 'track' ? Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) : ((((t.end - t.start) % 360) + 360) % 360 || 360) * Math.PI / 180 * t.r), 0)"
+    l0 = pg.evaluate(VIN230)
+    pg.evaluate(f"window.konium.prefs.set({{ pcbTuneTarget: 'manual', pcbTuneManual: {l0 / 1e4 + 60}, pcbTuneStyle: 'mitered', pcbTuneAmplitude: 40, pcbTuneSpace: 20, pcbTuneUnits: 'length' }})")
+    pg.evaluate("window.konium.run('route.length')")
+    tr = pg.evaluate(f"(() => {{ const t = {ED}.doc.prims.find(p => p.kind === 'track' && p.a.y === p.b.y && {ED}.doc.nets[p.net]?.name === 'VIN' && Math.abs(p.b.x - p.a.x) > 4000000); return [t.a.x, t.b.x, t.a.y]; }})()")
+    x0, y0 = pg.evaluate(TO_SCREEN, [tr[0] + (tr[1] - tr[0]) * 0.15, tr[2]]); x1, y1 = pg.evaluate(TO_SCREEN, [tr[0] + (tr[1] - tr[0]) * 0.6, tr[2] - 300000])
+    pg.mouse.move(x0, y0); pg.mouse.click(x0, y0); pg.wait_for_timeout(150)
+    pg.mouse.move(x1, y1); pg.wait_for_timeout(200); pg.mouse.click(x1, y1); pg.wait_for_timeout(300)
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    l1 = pg.evaluate(VIN230)
+    # A click on one of its tracks: the whole tuning, with its three handles
+    leg = pg.evaluate(f"(() => {{ const ed = {ED}; const t = ed.doc.prims.find(p => p.kind === 'track' && ed.doc.nets[p.net]?.name === 'VIN' && p.a.x === p.b.x && Math.abs(p.a.y - p.b.y) > 50000 && Math.abs(p.a.y - {tr[2]}) < 500000 && Math.abs(p.b.y - {tr[2]}) < 500000 && p.a.x > {min(tr[0], tr[1])} && p.a.x < {max(tr[0], tr[1])}); return t ? [(t.a.x + t.b.x) / 2, (t.a.y + t.b.y) / 2] : null; }})()")
+    lx, ly = pg.evaluate(TO_SCREEN, leg)
+    pg.mouse.move(lx, ly); pg.mouse.click(lx, ly); pg.wait_for_timeout(300)
+    sel230 = pg.evaluate(f"{ED}.selection.size"); grips = pg.evaluate(f"{ED}.grips().map(g => [g.at.x, g.at.y])")
+    shot(pg, "230-tuning-selected.png")
+    check(f"26.230: a length tuning of VIN on the demo board ({(l1 - l0) / 1e4:.1f} mil added); a click on one of its tracks selects all {sel230} of them, with three handles",
+          abs(l1 - l0 - 600000) < 10000 and sel230 > 4 and len(grips) == 3)
+    # The top handle dragged away from the track: higher bumps, a longer net, one undo
+    gx, gy = pg.evaluate(TO_SCREEN, grips[2]); away = -1 if grips[2][1] < tr[2] else 1
+    tx, ty = pg.evaluate(TO_SCREEN, [grips[2][0], grips[2][1] + away * 300000])
+    pg.mouse.move(gx, gy); pg.mouse.down(); pg.mouse.move((gx + tx) / 2, (gy + ty) / 2, steps=4); pg.mouse.move(tx, ty, steps=4); pg.wait_for_timeout(200)
+    hint230 = pg.evaluate(f"{ED}.tool.hint ? {ED}.tool.hint() : ''")
+    shot(pg, "230-tuning-drag.png")
+    pg.mouse.up(); pg.wait_for_timeout(300)
+    l2 = pg.evaluate(VIN230); sel2 = pg.evaluate(f"{ED}.selection.size")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(250)
+    l2u = pg.evaluate(VIN230)
+    pg.keyboard.press("Control+y"); pg.wait_for_timeout(250)
+    check(f"…its top handle dragged makes the bumps higher: the status bar says so ({hint230[:60]!r}), VIN is {(l2 - l1) / 1e4:.1f} mil longer, it is still selected whole ({sel2}); undo takes it back in one step and redo makes it again",
+          hint230.startswith("Height ") and "bump" in hint230 and l2 > l1 + 100000 and sel2 > 4 and abs(l2u - l1) < 2 and abs(pg.evaluate(VIN230) - l2) < 2)
+    # An end handle dragged in: fewer bumps
+    pg.mouse.move(lx, ly - 1); pg.wait_for_timeout(100)
+    grips = pg.evaluate(f"{ED}.grips().map(g => [g.at.x, g.at.y])")
+    ends = sorted(grips[:2], key=lambda g: g[0]); span = ends[1][0] - ends[0][0]
+    ex, ey = pg.evaluate(TO_SCREEN, ends[1]); ix, iy = pg.evaluate(TO_SCREEN, [ends[1][0] - span * 0.5, ends[1][1]])
+    n3 = pg.evaluate(f"{ED}.selection.size")
+    pg.mouse.move(ex, ey); pg.mouse.down(); pg.mouse.move((ex + ix) / 2, ey, steps=4); pg.mouse.move(ix, iy, steps=4); pg.wait_for_timeout(200); pg.mouse.up(); pg.wait_for_timeout(300)
+    l3 = pg.evaluate(VIN230); n4 = pg.evaluate(f"{ED}.selection.size")
+    check(f"…an end handle dragged half way in: fewer tracks in the tuning ({n3} → {n4}) and VIN {(l2 - l3) / 1e4:.1f} mil shorter", n4 < n3 and l3 < l2 - 100000 and n4 > 4)
+    # A double click: the tuning's own properties
+    # (on its longest piece, the straight run beside the bumps: away from the handles)
+    one = pg.evaluate(f"(() => {{ const ed = {ED}; const p = [...ed.selection].map(k => ed.primByKey(k)).filter(p => p && p.kind === 'track').sort((x, y) => Math.hypot(y.b.x - y.a.x, y.b.y - y.a.y) - Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y))[0]; return [(p.a.x + p.b.x) / 2, (p.a.y + p.b.y) / 2]; }})()")
+    ox, oy = pg.evaluate(TO_SCREEN, one)
+    pg.mouse.dblclick(ox, oy); pg.wait_for_timeout(500)
+    dlg = pg.locator(".dlg", has_text="Accordion Pattern")
+    title230 = dlg.locator(".dlg-title").inner_text() if dlg.count() else ""
+    said230 = dlg.locator(".tune-says").inner_text() if dlg.count() else ""
+    style230 = dlg.locator("select[aria-label='Style']").input_value() if dlg.count() else ""
+    shot(pg, "230-tuning-properties.png")
+    check(f"…a double click opens {title230!r}: the net and layer, what it is tuned to, its pattern read from the copper (style {style230}), and what it would make ({said230[:70]!r})",
+          title230.split("\n")[0] == "Length Tuning" and all(t in dlg.inner_text() for t in ["VIN", "A Length Of The Net", "From Rules", "As Many Bumps As Fit", "Amplitude", "Space", "On The Other Side Of The Track", "Straighten"])
+          and style230 == "mitered" and "OK leaves the tuning as it is" in said230)
+    dlg.locator("select[aria-label='Style']").select_option("rounded"); pg.wait_for_timeout(200)
+    want230 = l0 + 1500000
+    fld = dlg.locator("input[aria-label='Net Length']"); fld.fill(f"{want230 / 1e4:.3f}mil"); fld.press("Tab"); pg.wait_for_timeout(300)
+    said2 = dlg.locator(".tune-says").inner_text()
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(400)
+    l4 = pg.evaluate(VIN230); arcs230 = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'arc' && {ED}.doc.nets[p.net]?.name === 'VIN').length")
+    check(f"…Rounded and a net length of {want230 / 1e4:.1f} mil: OK makes it again with arcs ({arcs230}) and VIN lands on it ({l4 / 1e4:.2f} mil); the dialog said so first ({said2[-60:]!r})",
+          abs(l4 - want230) < 10000 and arcs230 >= 4 and "short of" not in said2)
+    pg.mouse.dblclick(*pg.evaluate(TO_SCREEN, pg.evaluate(f"(() => {{ const ed = {ED}; const p = [...ed.selection].map(k => ed.primByKey(k)).filter(p => p && p.kind === 'track').sort((x, y) => Math.hypot(y.b.x - y.a.x, y.b.y - y.a.y) - Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y))[0]; return [(p.a.x + p.b.x) / 2, (p.a.y + p.b.y) / 2]; }})()"))); pg.wait_for_timeout(500)
+    dlg = pg.locator(".dlg", has_text="Accordion Pattern")
+    if dlg.count(): dlg.locator(".dlg-foot .btn", has_text="Straighten").click(); pg.wait_for_timeout(400)
+    l5 = pg.evaluate(VIN230)
+    check(f"…Straighten puts the plain track back: VIN is as long as before any tuning ({l5 / 1e4:.2f} of {l0 / 1e4:.2f} mil) and no arc of it is left",
+          abs(l5 - l0) < 2 and pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'arc' && {ED}.doc.nets[p.net]?.name === 'VIN').length") == 0)
+    # Corners with a locked track: two tracks of the board that meet at a corner, one of them locked
+    CORNER230 = f"""(() => {{ const ed = {ED}; const P = ed.doc.prims; const same = (a, b) => a.x === b.x && a.y === b.y;
+      for (let i = 0; i < P.length; i++) {{ const t = P[i]; if (t.kind !== 'track' || t.component !== 0xffff || t.polygon !== 0xffff || t.net === 0xffff) continue;
+        for (const e of ['a', 'b']) {{ const p = t[e];
+          const others = P.filter((q, k) => k !== i && q.kind === 'track' && q.layer === t.layer && q.component === 0xffff && (same(q.a, p) || same(q.b, p)));
+          if (others.length !== 1 || P.some((q) => (q.kind === 'pad' || q.kind === 'via') && same(q.at, p)) || P.some((q) => q.kind === 'arc' && q.layer === t.layer)) continue;
+          const o = others[0], far1 = t[e === 'a' ? 'b' : 'a'], far2 = same(o.a, p) ? o.b : o.a;
+          const cross = (far1.x - p.x) * (far2.y - p.y) - (far1.y - p.y) * (far2.x - p.x);
+          if (Math.abs(cross) < 1e9 || Math.hypot(far1.x - p.x, far1.y - p.y) < 400000 || Math.hypot(far2.x - p.x, far2.y - p.y) < 400000) continue;
+          return [i, P.indexOf(o), p.x, p.y]; }} }}
+      return null; }})()"""
+    cn = pg.evaluate(CORNER230)
+    ARCS230 = f"{ED}.doc.prims.filter(p => p.kind === 'arc' && p.component === 0xffff).length"
+    pg.evaluate("window.konium.prefs.set({ pcbCornerStyle: 'fillet', pcbCornerRadius: 10, pcbProtectLocked: true })")
+    pg.evaluate(f"(() => {{ const ed = {ED}; ed.select([ed.keyOf({cn[0]})]); }})()"); pg.evaluate("window.konium.run('ad:PCB:TogglePrimitiveLock')"); pg.wait_for_timeout(300)
+    locked230 = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && p.locked).length")
+    PICK230 = f"(() => {{ const ed = {ED}; const at = (q) => (q.a.x === {cn[2]} && q.a.y === {cn[3]}) || (q.b.x === {cn[2]} && q.b.y === {cn[3]}); ed.select(ed.doc.prims.map((q, k) => (q.kind === 'track' && at(q) ? ed.keyOf(k) : null)).filter(Boolean)); return ed.selection.size; }})()"
+    picked230 = pg.evaluate(PICK230); a0 = pg.evaluate(ARCS230)
+    pg.evaluate("window.konium.run('edit.filletSelectedCorners')"); pg.wait_for_timeout(500)
+    toast230 = " ".join(pg.locator(".toast").all_inner_texts()); a1 = pg.evaluate(ARCS230)
+    check(f"Fillet Selected Corners on two tracks with one locked ({locked230} locked, {picked230} selected): the corner is left and the message says why ({toast230[-110:]!r})",
+          locked230 == 1 and picked230 == 2 and a1 == a0 and "1 corner left as it is: a track there is locked" in toast230 and "Protect Locked Objects" in toast230)
+    # With locked objects not protected it asks first; Yes cuts the corner, one undo takes it back
+    pg.evaluate("window.konium.prefs.set({ pcbProtectLocked: false })")
+    pg.evaluate(PICK230); pg.evaluate("window.konium.run('edit.filletSelectedCorners')"); pg.wait_for_timeout(500)
+    ask = pg.locator(".dlg.confirm")
+    asked230 = ask.inner_text() if ask.count() else ""
+    shot(pg, "230-locked-corner-question.png")
+    if ask.count(): ask.locator(".btn", has_text="Yes").click(); pg.wait_for_timeout(500)
+    a2 = pg.evaluate(ARCS230); still230 = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && p.locked).length")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
+    a3 = pg.evaluate(ARCS230)
+    pg.evaluate("window.konium.prefs.set({ pcbProtectLocked: true })")
+    check(f"…with Protect Locked Objects off it asks first ({' '.join(asked230.split())[:90]!r}); Yes rounds the corner ({a2 - a1} arc, the locked track still locked: {still230}), and one undo takes it back",
+          "1 corner of the selection has a locked track. Round it too?" in " ".join(asked230.split()) and "Locked Tracks" in asked230 and a2 == a1 + 1 and still230 == 1 and a3 == a1)
+    c.close()
+    # 26.231 (R25a): the routed length between two pads, and xSignals. On the demo board Reports › Measure Path
+    # Between Pads gives the way from a connector pin to a capacitor on the same net, shorter than the net; a path
+    # that changes layer says so. An xSignal made between two pads is listed in the PCB panel with its length, takes
+    # a class, is undone in one step, and Interactive Length Tuning offers it as a target.
+    c, pg = site_page("26.231-paths")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    VIN231 = f"{ED}.doc.prims.filter(p => (p.kind === 'track' || p.kind === 'arc') && {ED}.doc.nets[p.net]?.name === 'VIN').reduce((s, t) => s + (t.kind === 'track' ? Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) : ((((t.end - t.start) % 360) + 360) % 360 || 360) * Math.PI / 180 * t.r), 0)"
+    HINT231 = f"{ED}.tool.hint ? {ED}.tool.hint() : ''"
+    def pad231(label):
+        at = pg.evaluate(f"(() => {{ const ed = {ED}; const p = ed.doc.prims.find(p => p.kind === 'pad' && (ed.doc.components[p.component]?.designator + '-' + p.name) === '{label}'); return [p.at.x, p.at.y]; }})()")
+        x, y = pg.evaluate(TO_SCREEN, at)
+        pg.mouse.move(x, y); pg.mouse.click(x, y); pg.wait_for_timeout(300)
+    vin = pg.evaluate(VIN231) / 1e4
+    pg.evaluate("window.konium.run('reports.measurePath')"); pg.wait_for_timeout(200)
+    h0 = pg.evaluate(HINT231)
+    pad231("J1-1"); h1 = pg.evaluate(HINT231)
+    pad231("C1-1"); h2 = pg.evaluate(HINT231)
+    m231 = re.match(r"Path J1-1 to C1-1: ([0-9.]+)mil", h2)
+    near231 = float(m231.group(1)) if m231 else -1
+    sel231 = pg.evaluate(f"[...{ED}.selection].map(k => {ED}.primByKey(k)?.kind).sort().join(' ')")
+    toast231 = " ".join(pg.locator(".toast").all_inner_texts())
+    shot(pg, "231-path.png")
+    check(f"26.231: Reports › Measure Path Between Pads on the demo board: {h0!r}, then {h1[:44]!r}; from J1-1 to C1-1 the way is {near231} mil of the net's {vin:.0f}, selected ({sel231}) and said in a note",
+          h0 == "Measure Path: click the first pad" and h1.startswith("Measure Path: from J1-1; click the second pad") and 0 < near231 < vin - 100 and sel231.startswith("pad pad track") and "Path J1-1 to C1-1" in toast231)
+    pad231("C1-2"); pad231("U1-1"); h3 = pg.evaluate(HINT231)
+    pad231("J1-1"); pad231("J1-1"); h4 = pg.evaluate(HINT231)
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    check(f"…a path that changes layer says what it is made of ({h3[:110]!r}); the same pad twice is refused ({h4[:60]!r})",
+          re.match(r"Path C1-2 to U1-1: [0-9.]+mil \(tracks and arcs [0-9.]+mil, .*2 layer changes [0-9.]+mil\)", h3) is not None and "The same pad was picked twice" in h4)
+    # An xSignal between two pads, in the PCB panel
+    pg.evaluate("window.konium.run('design.xsignalBetweenPads')"); pg.wait_for_timeout(200)
+    pad231("C1-1"); pad231("U1-3"); h5 = pg.evaluate(HINT231)
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    kept231 = pg.evaluate(f"{ED}.doc.board.bag.get('KONIUMXSIGNAL0')")
+    pg.evaluate("window.konium.run('design.xsignals')"); pg.wait_for_timeout(400)
+    mode231 = pg.evaluate("document.querySelector('.pcbpanel select.pcbp-mode')?.selectedOptions[0]?.textContent")
+    xrow = pg.locator(".pcbpanel .pcbp-table[aria-label='xSignals'] .pcbp-body .pcbp-row")
+    row231 = xrow.first.inner_text().replace("\n", " | ") if xrow.count() else ""
+    xrow.first.dispatch_event("mousedown"); pg.wait_for_timeout(300)
+    picked231 = pg.evaluate(f"{ED}.selection.size")
+    said231 = " ".join(pg.locator(".pcbpanel p.muted").all_inner_texts())
+    check(f"…Create xSignal Between Two Pads: {h5[:70]!r}, kept in the board's own record ({kept231!r}); Design › xSignals… opens the PCB panel on them ({mode231!r}) with the row {row231!r}; a click shows its path ({picked231} objects) and says it",
+          h5.startswith("xSignal VIN made: C1-1 to U1-3: ") and kept231 == "name=VIN;from=C1-1;to=U1-3" and mode231 == "xSignals" and re.match(r"VIN \| [0-9.]+ \| C1-1 \| U1-3 \| VIN$", row231) is not None and picked231 >= 3 and "C1-1 to U1-3: " in said231)
+    xrow.first.dispatch_event("dblclick"); pg.wait_for_timeout(300)
+    dlg231 = pg.locator(".dlg.prompt")
+    title231 = dlg231.locator(".dlg-title").inner_text().split("\n")[0] if dlg231.count() else ""
+    dlg231.locator("input").nth(1).fill("PWR"); dlg231.locator("button", has_text="OK").click(); pg.wait_for_timeout(300)
+    classes231 = [t.replace("\n", " ") for t in pg.locator(".pcbpanel .pcbp-table[aria-label='xSignal Classes'] .pcbp-body .pcbp-row").all_inner_texts()]
+    shot(pg, "231-xsignals-panel.png")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(250)
+    after_undo = pg.evaluate(f"{ED}.doc.board.bag.get('KONIUMXSIGNAL0')")
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(250)
+    gone231 = pg.evaluate(f"{ED}.doc.board.bag.has('KONIUMXSIGNAL0')")
+    pg.keyboard.press("Control+y"); pg.keyboard.press("Control+y"); pg.wait_for_timeout(300)
+    check(f"…a double click opens its name and class ({title231!r}); given the class PWR the panel lists the classes {classes231}; undo takes the class away ({after_undo!r}), then the xSignal, and redo brings both back",
+          title231 == "xSignal" and classes231 == ["<All xSignals>", "PWR"] and after_undo == "name=VIN;from=C1-1;to=U1-3" and gone231 is False and pg.evaluate(f"{ED}.doc.board.bag.get('KONIUMXSIGNAL0')") == "name=VIN;from=C1-1;to=U1-3;cls=PWR")
+    # Interactive Length Tuning offers the xSignal as a target
+    pg.evaluate("window.konium.run('route.length')"); pg.wait_for_timeout(200)
+    x231, y231 = pg.evaluate(TO_SCREEN, pg.evaluate(f"(() => {{ const p = {ED}.doc.prims.find(p => p.kind === 'pad'); return [p.at.x, p.at.y]; }})()"))
+    pg.mouse.move(x231, y231); pg.keyboard.press("Tab"); pg.wait_for_timeout(400)
+    tdlg = pg.locator(".dlg", has_text="Interactive Length Tuning")
+    radio231 = tdlg.locator("label.pd-radio", has_text="An xSignal's Length")
+    opts231 = tdlg.locator("select[aria-label='xSignal'] option").all_inner_texts() if tdlg.count() else []
+    now231 = " ".join(t for t in tdlg.locator("p.muted").all_inner_texts() if "now" in t) if tdlg.count() else ""
+    radio231.locator("input").check(); pg.wait_for_timeout(150)
+    shot(pg, "231-tuning-target.png")
+    tdlg.locator("button", has_text="OK").click(); pg.wait_for_timeout(250)
+    target231 = pg.evaluate("[window.konium.prefs.get().pcbTuneTarget, window.konium.prefs.get().pcbTuneXSignal]")
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.evaluate("window.konium.prefs.set({ pcbTuneTarget: 'rules' })")
+    check(f"…Interactive Length Tuning offers An xSignal's Length with the xSignals that have a path ({opts231}), saying what the one picked measures ({now231!r}); chosen, it is the target kept ({target231})",
+          opts231 == ["VIN"] and now231.startswith("VIN is ") and "now, measured by length" in now231 and target231 == ["xsignal", "VIN"])
+    c.close()
+    # 26.232 (R25a, public): the website tells of the release. What's New opens with it and its six pictures, the
+    # Features page has the tuning, the path and the xSignals in the board's section, and the first picture loads.
+    c, pg = site_page("26.232-site")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first232 = pg.locator("main h2").first.inner_text()
+    pics232 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.232-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
+    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size232 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight]; })()")
+    shot(pg, "232-whats-new.png")
+    pg.goto(SITE + "features/#pcb"); pg.wait_for_timeout(500)
+    pcb232 = pg.locator("#pcb").inner_text()
+    check(f"Website (26.232): What's New opens with {first232[:44]!r} and its pictures {pics232}, the first of them loaded ({size232}); Features tells of the tuning, the path between pads and xSignals",
+          first232.startswith("26.232") and pics232 == ["26.232-tuning.webp", "26.232-tuning-properties.webp", "26.232-path.webp", "26.232-xsignals.webp", "26.232-export-wizard.webp", "26.232-kicad.webp"]
+          and size232 == [1180, 760] and "A length tuning stays one object" in pcb232 and "Measure Path Between Pads" in pcb232 and "xSignals" in pcb232)
     c.close()
     b.close()
 

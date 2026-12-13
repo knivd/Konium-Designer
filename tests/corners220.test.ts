@@ -249,7 +249,7 @@ describe('the rest of the corner tool on a board (26.220)', () => {
     ed.selection = new Set([...idx.slice(0, 3).map((i) => ed.keyOf(i)!), 'poly:0']);
     const n = ed.doc.polygons[0]!.vertices.length;
     const r = cutSelected(ed, fillet(mm(1)));
-    expect(r).toEqual({ cut: n + 2, left: 0, objects: 2 });
+    expect(r).toEqual({ cut: n + 2, left: 0, objects: 2, locked: 0 });
     expect(mech(ed).filter((q) => q.kind === 'arc')).toHaveLength(2);
     expect(ed.doc.polygons[0]!.vertices.filter((v) => v.arc)).toHaveLength(n);
     // The corner at (80, 70), where the fourth line is not selected, stands
@@ -260,7 +260,7 @@ describe('the rest of the corner tool on a board (26.220)', () => {
     expect(ed.doc.polygons[0]!.vertices).toHaveLength(n);
     // A radius with no room anywhere cuts nothing and says how many it left
     ed.selection = new Set(idx.slice(0, 3).map((i) => ed.keyOf(i)!));
-    expect(cutSelected(ed, fillet(mm(30)))).toEqual({ cut: 0, left: 2, objects: 1 });
+    expect(cutSelected(ed, fillet(mm(30)))).toEqual({ cut: 0, left: 2, objects: 1, locked: 0 });
     expect(ed.undo.canUndo).toBe(false);
   });
 

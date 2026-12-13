@@ -1010,6 +1010,17 @@ export function representatives(doc: PcbDocument, idx: number[]): number[] {
   return out;
 }
 
+/**
+ * Whether a rule's first scope takes an xSignal (its index among the board's): asked of the
+ * first primitives of its path, on its behalf (model/xsignals). Null: not decided.
+ */
+export function ruleTakesXSignal(doc: PcbDocument, rule: PcbRule, k: number, path: number[]): boolean | null {
+  let t: (p: PcbPrim) => boolean | null;
+  try { t = scopeTest(ruleScope1(rule), { ...queryContext(doc), xsignal: k }); } catch { return null; }
+  const v = path.slice(0, 5).map((i) => t(doc.prims[i]!));
+  return v.includes(true) ? true : v.includes(null) ? null : false;
+}
+
 /** The highest-priority enabled rule of a kind whose first scope matches (unsupported scopes are skipped). */
 export function ruleFor(doc: PcbDocument, kind: string, prim: PcbPrim): PcbRule | undefined {
   return scoped(doc, kind, []).find((r) => r.s1(prim) === true)?.rule;

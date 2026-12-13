@@ -132,6 +132,23 @@ export function viaDelay(doc: PcbDocument): (a: LayerId, b: LayerId) => number {
   };
 }
 
+/** A via's height between two copper layers, in board units: the dielectrics and the copper layers between them (0 when the stack does not say). */
+export function viaHeight(doc: PcbDocument): (a: LayerId, b: LayerId) => number {
+  const rows = rowsOf(doc);
+  const row = (l: LayerId) => rows.findIndex((r) => r.layer === l && (r.kind === 'signal' || r.kind === 'plane'));
+  return (a, b) => {
+    const ia = row(a), ib = row(b);
+    if (ia < 0 || ib < 0 || ia === ib) return 0;
+    let h = 0;
+    for (let k = Math.min(ia, ib) + 1; k < Math.max(ia, ib); k++) {
+      const r = rows[k]!;
+      if (r.kind === 'dielectric') h += Math.max(0, r.height);
+      else if (r.kind === 'signal' || r.kind === 'plane') h += Math.max(0, r.copper);
+    }
+    return h;
+  };
+}
+
 /** A net's routed length (board units) and its delay (ps): along its tracks and arcs, and through the vias it changes layer by. */
 export interface NetTiming { length: number; delay: number; vias: number; viaDelay: number }
 

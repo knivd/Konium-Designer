@@ -318,7 +318,7 @@ export const PCB: Chapter = {
         { p: 'Right-click an object › Applicable Unary Rules... or Applicable Binary Rules... lists the rules that apply to it. **Design › Fab-House Profile...** compares your rules with a board house\'s standard capabilities (rules that allow less than the house can make are shown in red); Check Board runs a check against the house\'s limits and Apply to General Rules puts them into your rules.' },
         { p: "Classes group objects so one rule can cover them all, such as InNetClass('Power') in the demo's Clearance_Power rule. **Design › Classes...** opens the Object Class Explorer:" },
         { list: [
-          'The tree lists the kinds: Net Classes, Component Classes, Layer Classes, Pad Classes, From To Classes, Differential Pair Classes, Design Channel Classes, Polygon Classes, Structure Classes, xSignal Classes.',
+          'The tree lists the kinds: Net Classes, Component Classes, Layer Classes, Pad Classes, From To Classes, Differential Pair Classes, Design Channel Classes, Polygon Classes, Structure Classes. The class of an xSignal is kept with the xSignal, in the PCB panel set to xSignals (see [path lengths and xSignals](#pcb-xsignals)).',
           'Right-click a kind or class for Add Class, Delete Class and Rename Class.',
           'Pick a class to see its Non-Members and Members; move them across with >, >>, < and <<.',
           'The All ... classes and the generated component classes are shown but not edited.',
@@ -472,10 +472,41 @@ export const PCB: Chapter = {
           [', / .', 'Smaller / larger amplitude'],
         ] },
         { table: [
-          ['Target', '**Measured By**: Length, or Time (delay). Manual (the Target Length you type, or the Target Delay in picoseconds), From Net (as long, or as slow, as another net), or From Rules (the longest net of its Matched Lengths rule, capped by its Length rule: in the rule\'s own units, so a rule in Delay Units gives a time).'],
+          ['Target', '**Measured By**: Length, or Time (delay). Manual (the Target Length you type, or the Target Delay in picoseconds), From Net (as long, or as slow, as another net), From Rules (the longest net of its Matched Lengths rule, capped by its Length rule: in the rule\'s own units, so a rule in Delay Units gives a time; for a net an xSignal passes, the rules about that xSignal), or **An xSignal\'s Length** (an xSignal that passes the net, and the length it is to have: see [path lengths and xSignals](#pcb-xsignals)).'],
           ['Accordion Pattern', 'Style (Mitered Lines, Mitered Arcs, Rounded), Miter, Max Amplitude, Space, Amplitude Increment, Space Increment. With **Apply to all layers** unticked the pattern is kept for the layer being tuned alone, and the 1 to 4, comma and full stop keys change that layer\'s pattern.'],
         ], head: ['Group', 'Settings'] },
         { p: '**Route › Interactive Diff Pair Length Tuning** tunes a pair together, keeping its gap through the bumps. **Tools › Equalise Net Lengths** tunes every net of each Matched Lengths rule up to the longest one, then every net that is under its Length rule\'s minimum up to that minimum, and shows a report. A rule in Delay Units is worked in picoseconds: each net is tuned to the time, by the delay of the layers it runs on, so nets on different layers end at one time and not at one length. **Tools › Convert › Explode Length Tuning To Free Primitives** turns accordions into plain tracks.' },
+        { p: '**A tuning stays one object.** A click on any of its tracks selects all of it, and it then has three handles: one at each end of the stretch its bumps take, and one in the middle of its top. Drag an end along the track to make the stretch longer or shorter, which adds or takes away bumps; drag the top to make the bumps higher or lower, and past the track to turn them over to its other side. The tuning is drawn again as the pointer moves, with the net\'s length beside it, and where a rule gives the net a length it stops there. Releasing keeps it as one step of undo; Esc puts it back. This works on tunings read from the desktop software\'s files as on those made here.' },
+        { p: '**A double click on a tuning** (or right-click › Properties) opens **Length Tuning**, the tuning\'s own properties, in place of one track\'s:' },
+        { table: [
+          ['Tuned To', '**A Length Of The Net**: the length the net is to have, which opens at the length it has now. **From Rules**: the length its Matched Lengths and Length rules give. **As Many Bumps As Fit**: the stretch filled with bumps of the height set. For a length, a tuning that needs more room takes more of its track.'],
+          ['Accordion Pattern', 'Style, Miter, Amplitude and Space, read from the tuning as it is, and **On The Other Side Of The Track**.'],
+        ], head: ['Group', 'Settings'] },
+        { p: 'Under them the dialog says what the net measures now and, once something is changed, what it would measure made again like this, with the number of bumps, and how far short of its target it would be if the track has no more room. **OK** makes the tuning again; **Straighten** takes the bumps out and puts the plain track back. A tuning that came from the desktop software and is made again here becomes this program\'s own: the desktop software then sees it as a union of tracks under the same name, as it sees the tunings made here. A tuning of a differential pair, and one with a locked track, has no handles and opens as its tracks.' },
+      ],
+    },
+    {
+      id: 'pcb-xsignals',
+      title: 'Path lengths and xSignals',
+      blocks: [
+        { p: 'A net\'s length is the sum of its tracks and arcs. On a net with a branch that is not the length a signal travels between two of its pads, and a signal that passes a series resistor travels over two nets. Both are measured as a path: the shortest way along the copper from one pad to another.' },
+        { p: '**Reports › Measure Path Between Pads**: click a pad, then another. The way between them is selected and drawn on the board, and its length is said in the status line, in a note and in the Messages panel. The tool then waits for the next pair; right-click or Esc ends it.' },
+        { table: [
+          ['Tracks and arcs', 'Each by the stretch that is walked. A loop is taken by its shorter side, and copper laid twice over the same stretch counts once.'],
+          ['Inside pads and vias', 'Where a track stops short of the centre of a pad or a via, the straight line from its end to the centre.'],
+          ['Layer changes', 'A via, or a through-hole pad that is entered on one layer and left on another, by its height between the two layers: the dielectrics and copper layers between them in the Layer Stack Manager. A through-hole pad at an end of the path costs nothing, whichever side it is left on.'],
+          ['Series parts', 'Two pads on different nets have a path when a chain of series parts leads from one net to the other: parts whose pads have two names and are on two nets, such as a resistor, a capacitor or a ferrite, four at most. The part itself counts nothing: the path goes in at one pad and out at the other.'],
+        ], head: ['What', 'How it counts'] },
+        { p: 'Pours and planes are not walked: where the only way from one pad to the other is through one, the tool says that no track leads all the way.' },
+        { p: '**xSignals.** An xSignal is such a path kept under a name: its two pads, and a class if you give it one. Its length is worked out from the board as it is, so it follows the routing. Make them from **Design › xSignals**:' },
+        { table: [
+          ['Create xSignal Between Two Pads', 'Click the two pads. The xSignal is named after its nets (A, or A_B across a series part) and can be made before the pads are routed together.'],
+          ['Create xSignals Through Selected Parts', 'For each selected series part, an xSignal from every other pad of the net on its one side to every other pad of the net on its other side. A part whose net has more than four other pads is left out and named, so a pull-up to a supply does not make a path of the supply.'],
+          ['xSignals...', 'Opens the PCB panel set to xSignals: the classes, and the xSignals with Length, From, To and Nets, with the buttons Between Pads, Through Parts, Edit and Delete. A click shows the path on the board; a double click, or Edit, opens the name and the class; Delete removes the xSignal and leaves the copper alone.'],
+        ], head: ['Command', 'What it does'] },
+        { p: '**Rules.** A Length or a Matched Lengths rule is about xSignals when its scope names one, `InxSignal(\'A_B\')`, or a class of them, `InxSignalClass(\'DDR\')`; `InxSignalClass(\'All xSignals\')` takes them all. A Length rule then checks each xSignal\'s path against its minimum and maximum, and a Matched Lengths rule matches the xSignals it takes to the longest of them within its tolerance. The nets themselves are not checked by such a rule. xSignals are measured by length: a rule about them in Delay Units is not checked, and the report says so. In other rules the same two functions take the tracks, arcs, vias and pads on an xSignal\'s path.' },
+        { p: '**Tuning.** Interactive Length Tuning with the target From Rules tunes a net an xSignal passes until the xSignal reaches what its rules ask: the net is to gain what the xSignal lacks. **An xSignal\'s Length** in the same dialog does it without a rule: pick the xSignal and type the length it is to have. The bumps must go on a track the path walks; a track on a branch off the path makes the net longer and leaves the xSignal as it was.' },
+        { p: 'The xSignals made here are kept in the board\'s file in this program\'s own records. The desktop software does not show them, and the xSignals of a board it saved are not read here. A rule whose scope names an xSignal or a class that is not among the ones made here is held back, and the report counts it.' },
       ],
     },
     {
@@ -655,6 +686,7 @@ export const PCB: Chapter = {
           'Click. The corner is cut, and the tool stays for the next one. Shift+click on a corner of a polygon or of the board\'s shape cuts every corner of it at once. Right-click or Esc ends.',
         ] },
         { p: 'Two more ways, both at the sizes last set. **Right-click a corner** with no tool running: **Fillet This Corner** and **Chamfer This Corner** are the first two entries of the menu, and are there only when the pointer is on a corner. **Edit › Fillet Selected Corners** and **Edit › Chamfer Selected Corners** cut every corner of what is selected in one step: all the corners of each selected polygon, and each corner where two of the selected tracks, lines and arcs meet (a corner with only one of its sides selected is left). A message says how many were cut and how many had no room.' },
+        { p: '**Locked tracks.** A corner with a locked track is left as it is, and the message says how many were. With **Preferences › PCB Editor › Protect Locked Objects** off, the program asks first whether to cut those too: Yes cuts them with the rest in the same step, No leaves them and cuts the rest. The corner tool says in the status bar when the corner under the pointer has a locked track, and a click on it asks the same question.' },
         { img: 'pcb-corners', alt: 'The demo board with Fillet Corners running and the Corners dialog open over it: Style set to Fillet beside Chamfer, a Radius field, and a small sketch of a square corner with the arc that replaces it marked R. Behind the dialog two corners of the board\'s pour are already rounded, and the status bar reads Fillet Corners with the radius.' },
         { table: [
           ['A fillet', 'An arc of the radius that touches both sides of the corner. Between two tracks it is an arc of their layer, net and width, and the tracks are shortened to where it starts and ends; on a polygon or the board\'s shape it is an arc edge of the outline.'],
@@ -901,7 +933,7 @@ export const PCB: Chapter = {
       id: 'pcb-panel',
       title: 'The PCB panel',
       blocks: [
-        { p: 'The PCB panel (**View › Workspace Panels › PCB › PCB**) browses the board by kind. The list at the top chooses what it shows: Nets, Components, Polygons, Hole Size Editor, 3D Models, Differential Pairs Editor or Layer Stack Regions.' },
+        { p: 'The PCB panel (**View › Workspace Panels › PCB › PCB**) browses the board by kind. The list at the top chooses what it shows: Nets, Components, Polygons, Hole Size Editor, 3D Models, Differential Pairs Editor, xSignals or Layer Stack Regions.' },
         { p: 'Picking an item shows its objects on the board as the options under the list say: Normal, Mask or Dim for the rest of the board, Select, Zoom, and Clear Existing. **Clear** takes it all back.' },
         { img: 'pcb-panel', alt: 'The PCB panel set to Nets for the demo board: the Net Classes list with <All Nets> and Power, the Nets list with +3V3, GND and VIN and their Node Count and Routed length, GND picked, and below it the list of the primitives of GND with their type, name and layer.', caption: 'The PCB panel, Nets' },
         { table: [
@@ -911,6 +943,7 @@ export const PCB: Chapter = {
           ['Hole Size Editor', 'The holes grouped by size, with Count, Hole Type, Plated and Object (pad or via). Double-click a size and type a new one to change every hole of that size.'],
           ['3D Models', 'The 3D bodies with their component, type and side.'],
           ['Differential Pairs Editor', 'Pair classes and pairs, with Add, Delete, Edit, Create From Nets and Rule Wizard (see [differential pairs](#pcb-diff-pairs)).'],
+          ['xSignals', 'The classes and the xSignals with Length, From, To and Nets, with Between Pads, Through Parts, Edit and Delete (see [path lengths and xSignals](#pcb-xsignals)).'],
           ['Layer Stack Regions', 'For rigid-flex boards: the layer stacks, the regions on them, the bending lines and the Fold State slider.'],
         ], head: ['Mode', 'What it lists'] },
         { p: 'In the lists, Ctrl+click adds or removes an item and Shift+click picks a run of them.' },

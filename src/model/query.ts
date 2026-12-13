@@ -8,7 +8,7 @@
  * HoleDiameter, PadXSize, Width, AsMils(…), AsMM(…)), joined by And, Or, Not and parentheses.
  *
  * Evaluation has three outcomes: true, false and unknown (a function Konium can't evaluate, such
- * as InxSignalClass). And / Or / Not follow Kleene's logic, so a scope with an unknown part is
+ * as InFromTo, or an xSignal named that is not among the ones made here). And / Or / Not follow Kleene's logic, so a scope with an unknown part is
  * still decided when the rest decides it; the DRC holds back what an unknown scope might cover
  * rather than reporting it under a lower rule (AD would have applied the unknown one).
  */
@@ -18,6 +18,7 @@ import { NO_NET, copperNet, inPour, type PcbDocument, type PcbPrim } from './pcb
 import { netInPair, netInPairClass } from './diffPairs';
 import { membersOf } from './pcbClasses';
 import { roomsOf } from './rooms';
+import { ALL_XSIGNALS, xsignalInfo } from './xsignals';
 import { UNITS_PER_MIL, UNITS_PER_MM } from '../core/units';
 import { pointInPoly, type Vec2 } from '../core/geom';
 
@@ -114,7 +115,11 @@ export function parseQuery(src: string): Node {
 }
 
 /** `asComponent`: the scope is a component-level rule's (Height, Component Clearance …), asked of the component's primitives, so IsComponent holds. */
-export interface QueryContext { doc: PcbDocument; polygonNames: Map<number, string>; asComponent?: boolean }
+export interface QueryContext {
+  doc: PcbDocument; polygonNames: Map<number, string>; asComponent?: boolean;
+  /** The scope is asked on behalf of this xSignal (its index among the board's): InxSignal and InxSignalClass answer for it alone. */
+  xsignal?: number;
+}
 
 /** Polygons' names by index (InNamedPolygon and the like). */
 export function queryContext(doc: PcbDocument, asComponent = false): QueryContext {
@@ -204,6 +209,23 @@ const len = (v: number): Len => ({ len: v });
 const layerFn = (test: (l: LayerId, p: PcbPrim, ctx: QueryContext) => boolean): Fn => (_a, p, ctx) => { const l = layerOf(p); return l !== undefined && test(l, p, ctx); };
 const kindIs = (...k: PcbPrim['kind'][]): Fn => (_a, p) => k.includes(p.kind);
 const unknown: Fn = () => UNKNOWN;
+/**
+ * InxSignal, InxSignalClass: on the path of an xSignal made here that has the name, or is of the
+ * class. A name none of them has is not decided: the xSignals of a file the desktop software
+ * saved are not read, and it may be one of those.
+ */
+const inXSignal = (byClass: boolean): Fn => (args, p, ctx) => {
+  const info = xsignalInfo(ctx.doc);
+  const mine = ctx.xsignal !== undefined ? [ctx.xsignal] : info.of.get(p) ?? [];
+  let notKnown = false;
+  const r = anyOf(args, p, ctx, (a) => {
+    if (byClass && like(a, ALL_XSIGNALS)) { if (!info.list.length) notKnown = true; return mine.length > 0; }
+    const named = info.list.flatMap((x, k) => ((byClass ? x.cls !== '' && like(a, x.cls) : like(a, x.name)) ? [k] : []));
+    if (!named.length) { notKnown = true; return false; }
+    return named.some((k) => mine.includes(k));
+  });
+  return r === true ? true : notKnown ? UNKNOWN : r;
+};
 
 const roomCache = new WeakMap<object, ReturnType<typeof roomsOf>>();
 function roomTest(mode: 'within' | 'touches'): Fn {
@@ -239,8 +261,9 @@ const FNS: Record<string, Fn> = {
   indifferentialpairclass: (a, p, ctx) => { const n = netName(p, ctx); return !!n && anyOf(a, p, ctx, (x) => netInPairClass(ctx.doc, n, x)); },
   withinroom: roomTest('within'), inroom: roomTest('within'), touchesroom: roomTest('touches'),
   inregion: (a, p, ctx) => regionTest(a, p, ctx, false), inregionabsolute: (a, p, ctx) => regionTest(a, p, ctx, true),
-  // xSignals, from-tos, unions and structures: not evaluated (the DRC holds back what they might cover)
-  inxsignal: unknown, inxsignalclass: unknown, infromto: unknown, infromtoclass: unknown, inunion: unknown, instructureclass: unknown, inlayerclass: unknown,
+  inxsignal: inXSignal(false), inxsignalclass: inXSignal(true),
+  // From-tos, unions and structures: not evaluated (the DRC holds back what they might cover)
+  infromto: unknown, infromtoclass: unknown, inunion: unknown, instructureclass: unknown, inlayerclass: unknown,
   /* object kinds */
   ispad: kindIs('pad'), isvia: kindIs('via'), istrack: kindIs('track'), isarc: kindIs('arc'), isfill: kindIs('fill'), isregion: kindIs('region'), istext: kindIs('text'),
   ispolygon: (_a, p) => inPoly(p), ispoly: (_a, p) => inPoly(p), inpoly: (_a, p) => inPoly(p),

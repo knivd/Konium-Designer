@@ -90,7 +90,8 @@ function withLock(rec: PcbRawRecord, locked: boolean): PcbRawRecord {
   const k = flagsSub(rec);
   const subs = rec.subs.map((x, i) => (i === k ? x.slice() : x));
   const s = subs[k]!;
-  if (s.length > 1) s[1] = locked ? (s[1]! | 0x04) : (s[1]! & ~0x04);
+  // (the bit says "not locked": pcbLayouts.ts, isLocked)
+  if (s.length > 1) s[1] = locked ? (s[1]! & ~0x04) : (s[1]! | 0x04);
   return { tag: rec.tag, subs };
 }
 

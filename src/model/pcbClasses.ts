@@ -1,7 +1,10 @@
 /**
  * Object classes (Classes6): AD17's Object Class Explorer works on these. Each class has a kind
- * (net, component, from-to, pad, layer, design channel, differential pair, polygon, structure,
- * xSignal [est: the last three's numbers]) and members by name (M0…Mn). "All …" classes are
+ * (net, component, from-to, pad, layer, design channel, differential pair, polygon, structure
+ * [est: structure's number]) and members by name (M0…Mn). xSignal classes are not here: a
+ * board the desktop software saved keeps them in a storage of their own (SignalClasses, KIND 10:
+ * read from one such file, which had the 'All xSignals' class alone), and the xSignals made here
+ * carry their class themselves (model/xsignals). "All …" classes are
  * superclasses (every object of the kind); the component classes AD17 generates (Top Side
  * Components …) have their members worked out, not listed.
  */
@@ -24,7 +27,6 @@ export const CLASS_KINDS: { kind: number; group: string; one: string; all: strin
   { kind: 5, group: 'Design Channel Classes', one: 'Design Channel Class', all: 'All Design Channels' },
   { kind: 7, group: 'Polygon Classes', one: 'Polygon Class', all: 'All Polygons' },
   { kind: 8, group: 'Structure Classes', one: 'Structure Class', all: 'All Structures' },
-  { kind: 9, group: 'xSignal Classes', one: 'xSignal Class', all: 'All xSignals' },
 ];
 
 const HEAD: [string, string][] = [['SELECTION', 'FALSE'], ['LAYER', 'MULTILAYER'], ['LOCKED', 'FALSE'], ['POLYGONOUTLINE', 'FALSE'], ['USERROUTED', 'TRUE'], ['KEEPOUT', 'FALSE'], ['UNIONINDEX', '0']];

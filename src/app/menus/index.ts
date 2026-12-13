@@ -56,6 +56,23 @@ for (const bar of Object.values(MENUBAR)) {
   }
 }
 
+/**
+ * Design › xSignals (Konium's own): after the Netlist menu. Reports › Measure Path Between Pads: after Measure Primitives.
+ */
+{
+  const design = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Design' && Array.isArray(s[1]));
+  if (design && !design[1].some((s) => Array.isArray(s) && s[0] === '&xSignals')) {
+    const at = design[1].findIndex((s) => Array.isArray(s) && s[0] === '&Netlist');
+    design[1].splice(at < 0 ? design[1].length : at + 1, 0, ['&xSignals', [['Create xSignal &Between Two Pads', 'design.xsignalBetweenPads'], ['Create xSignals &Through Selected Parts', 'design.xsignalsThroughParts'], 0,
+      ['&xSignals...', 'design.xsignals']]] as unknown as MenuSpec);
+  }
+  const reports = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Reports' && Array.isArray(s[1]));
+  if (reports && !reports[1].some((s) => Array.isArray(s) && s[1] === 'reports.measurePath')) {
+    const at = reports[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:PCB:MeasurePrimitives');
+    reports[1].splice(at < 0 ? reports[1].length : at + 1, 0, ['Measure Path Between P&ads', 'reports.measurePath'] as MenuSpec);
+  }
+}
+
 /** Route › ActiveRoute (AD 18 and later): after Interactive Multi-Routing. */
 {
   const route = (MENUBAR.pcb ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === 'Ro&ute' && Array.isArray(s[1]));

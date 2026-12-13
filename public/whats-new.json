@@ -1,13 +1,39 @@
 {
  "releases": [
   {
-   "version": "26.229",
-   "title": "Exports that open: a KiCad project for KiCad 8 and later, for KiCad 7 or for KiCad 6, and EAGLE files for EAGLE 6 and 7",
-   "sha256": "b3de1f60ce8e9571d1c185e9725b6445412869f05b326ed457b88b3f8aa5f8e2",
+   "version": "26.232",
+   "title": "Length tunings that stay objects, the length between two pads, xSignals; and exports that the older KiCad and EAGLE open",
+   "sha256": "3c6d0caf01fe235de716910f2044cd55ebcf13f4d6afe1d78834ae34dcfc98b7",
    "items": [
     {
+     "text": "A length tuning stays one object. A click on any track of an accordion selects all of it, and it then has three handles: one at each end of the stretch its bumps take, and one on its top. Drag an end along the track for more or fewer bumps; drag the top for higher or lower ones, and past the track to turn them over to its other side. The tuning is drawn again as the pointer moves, with the net's length beside it, and where a rule gives the net a length it stops there. Releasing keeps it as one step of undo. This works on tunings read from the desktop software's files as on those made here.",
+     "image": "whats-new/26.232-tuning.webp",
+     "alt": "The demo board with a length tuning on its VIN track selected: an accordion of four bumps with three small square handles, one at each end of the stretch its bumps take and one on the middle of its top."
+    },
+    {
+     "text": "A double click on a tuning opens Length Tuning, the tuning's own properties, in place of one track's: a length for the net, From Rules, or as many bumps as fit, and the style, miter, amplitude, space and side of its bumps. The window says what the net measures now and what it would measure made again like this. OK makes the tuning again in one step, and Straighten puts the plain track back.",
+     "image": "whats-new/26.232-tuning-properties.webp",
+     "alt": "The Length Tuning window over the demo board: Tuned To with the net, the layer and the three choices A Length Of The Net, From Rules and As Many Bumps As Fit; Accordion Pattern with Style, Miter, Amplitude, Space and On The Other Side Of The Track; a line that says what the net would measure; the buttons Straighten, OK and Cancel."
+    },
+    {
+     "text": "The length between two pads. Reports › Measure Path Between Pads: click a pad, then another, and the shortest way along the copper between them is selected, drawn and measured. On a net with branches this is the length a signal travels, which the net's total is not. A via counts by its height between the two layers it joins, and a track that stops short of a pad's centre by the rest of the way to it. Two pads on different nets are measured through a series part between them, such as a resistor.",
+     "image": "whats-new/26.232-path.webp",
+     "alt": "The demo board with the path from pin 1 of the connector J1 to pad 1 of the capacitor C1 selected and drawn along its two tracks, and a note that says Path J1-1 to C1-1: 337mil. The net goes on from the capacitor to the regulator."
+    },
+    {
+     "text": "xSignals: a signal's path kept under a name, from one pad to another over one net or through series parts. Design › xSignals makes them between two pads or through the selected series parts, and the PCB panel set to xSignals lists them with their lengths. A Length or a Matched Lengths rule whose scope names an xSignal, InxSignal('A_B'), or a class of them, InxSignalClass('DDR'), checks those paths, and Interactive Length Tuning tunes a net until the xSignal that passes it reaches what its rules ask, or a length you type. These xSignals are this program's own: the desktop software does not show them, and the xSignals of a board it saved are not read.",
+     "image": "whats-new/26.232-xsignals.webp",
+     "alt": "The PCB panel set to xSignals beside the demo board: the classes All xSignals and PWR, the xSignal VIN with its length of 915.35 mil, From C1-1 and To U1-3, the buttons Between Pads, Through Parts, Edit and Delete, and the path shown on the board with the rest dimmed."
+    },
+    {
+     "text": "Fillet and Chamfer Selected Corners no longer pass over locked tracks in silence. The message says how many corners were left as they are because a track there is locked, and with Preferences › PCB Editor › Protect Locked Objects off the program asks whether to cut those too. The corner tool and Fillet This Corner say and ask the same."
+    },
+    {
+     "text": "A fault put right: Edit › Toggle Primitive Lock set the lock the wrong way round, so it locked nothing. It now locks and unlocks."
+    },
+    {
      "text": "A KiCad project for the KiCad you have. File › Export Wizard now has three KiCad types: KiCad Project (KiCad 8 and later), KiCad Project (KiCad 7) and KiCad Project (KiCad 6). KiCad refuses a file of a version newer than itself, so choose the oldest KiCad that must open the files. For KiCad 7 and KiCad 6 the same project is written in that version's file format. What the older version has no place for is written with what it has or left out, and the report lists it: KiCad 7 keeps no nets on copper drawings, and KiCad 6 has no text boxes (they become texts), no net class directives, no pictures on a board, and only lines on a sheet (rectangles, circles and arcs are drawn with lines).",
-     "image": "whats-new/26.229-export-wizard.webp",
+     "image": "whats-new/26.232-export-wizard.webp",
      "alt": "The Export Wizard over the showcase board. Its list of file types has KiCad Project (KiCad 8 and later), KiCad Project (KiCad 7), which is chosen, and KiCad Project (KiCad 6), and further down two EAGLE types; under the list is what the chosen type writes."
     },
     {
@@ -15,7 +41,7 @@
     },
     {
      "text": "Opened by KiCad itself. Before this release the showcase and demo projects were written in each of the three forms, and every file was opened by each KiCad the form is for: by the command-line tools of KiCad 7.0.11, 8.0.9, 9.0.9 and 10.0.9 (boards, schematics, symbol libraries and footprint libraries), and the KiCad 6 form by KiCad 6.0.2 as well, which loaded the boards and footprints and opened the schematics in its own editor. KiCad 7 to 10 made the same netlist from every form, and for the showcase project that netlist has the same nets on the same pins as the program's own. The check is in the source (tests/tools/kicadOpen.py), to be run again whenever the exporters change.",
-     "image": "whats-new/26.229-kicad.webp",
+     "image": "whats-new/26.232-kicad.webp",
      "alt": "Two plots made by KiCad 7.0.11 from the files written for KiCad 7: on the left the showcase board with its tracks, pours, pads and silkscreen, on the right a part of its Power sheet with the connector, the regulators and the resistors, their designators and values."
     },
     {
