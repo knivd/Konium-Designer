@@ -89,10 +89,10 @@ function removeDuplicates(e: SchLibEditor): void {
 
 /* ─── PCB library ───────────────────────────────────────────────────────────────────── */
 
-/** The footprint shown, as the board side sees a library footprint. */
+/** The footprint shown, as the board side sees a library footprint (the STEP models of its bodies are in the library's file). */
 function shownFootprint(e: PcbLibEditor): Footprint {
   const x = e.entry;
-  return { name: x.name, storage: x.storage ?? '', description: x.description, height: x.height, records: footprintRecords(x.doc), prims: x.doc.prims };
+  return { name: x.name, storage: x.storage ?? '', description: x.description, height: x.height, records: footprintRecords(x.doc), prims: x.doc.prims, libraryRoot: e.lib.lib?.cfb.root };
 }
 
 function pcbComponentReport(e: PcbLibEditor): string {
@@ -125,7 +125,7 @@ function updatePcbs(e: PcbLibEditor, all: boolean): void {
     const swaps: { index: number; f: Footprint }[] = [];
     for (const i of fps) {
       const x = e.lib.footprints[i]!;
-      const f: Footprint = { name: x.name, storage: x.storage ?? '', description: x.description, height: x.height, records: footprintRecords(x.doc), prims: x.doc.prims };
+      const f: Footprint = { name: x.name, storage: x.storage ?? '', description: x.description, height: x.height, records: footprintRecords(x.doc), prims: x.doc.prims, libraryRoot: e.lib.lib?.cfb.root };
       for (const c of ed.doc.components) if (c.pattern.toLowerCase() === x.name.toLowerCase()) swaps.push({ index: c.index, f });
     }
     if (!swaps.length) continue;

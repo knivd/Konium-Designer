@@ -124,7 +124,7 @@ export function OutJobView({ od }: { od: OpenDoc }) {
   };
   const desc = (o: OutJobOutput) => (o.type === 'BOM_PartType' ? 'Bill of Materials' : o.type === 'Protel' ? 'Netlist (.NET)' : o.type);
   const source = (o: OutJobOutput) => {
-    const pcb = (PRINT_TYPES[o.type] && PRINT_TYPES[o.type] !== 'sch') || /^(Gerber|Gerber X2|IPC2581|NC Drill|Pick Place|Test Points|Design Rules Check|ODB|ExportSTEP|PCB 3D Print|AutoCAD dwg\/dxf PCB)$/.test(o.type);
+    const pcb = (PRINT_TYPES[o.type] && PRINT_TYPES[o.type] !== 'sch') || /^(Gerber|Gerber X2|IPC2581|NC Drill|Pick Place|Test Points|Design Rules Check|ODB|ExportSTEP|ExportVRML|ExportGLTF|ExportIDF|PDF3D|PCB 3D Print|AutoCAD dwg\/dxf PCB)$/.test(o.type);
     if (!pcb) return <span class="muted">[Project Physical Documents]</span>;
     return (
       <select aria-label={`${o.name} data source`} value={o.document} onChange={(e) => { const list = outJobOutputs(job); list.find((y) => y.n === o.n)!.document = (e.target as HTMLSelectElement).value; save(list); }}>

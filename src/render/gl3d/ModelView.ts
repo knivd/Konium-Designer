@@ -21,13 +21,22 @@ const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-/** A mesh of a part (its id), and how its surface takes the light in studio shading. */
-export interface PartMesh extends Mesh { key: string; material?: Material }
+/**
+ * A mesh of a part (its id), and how its surface takes the light in studio shading. A face that
+ * carries a picture (`texture`, with its `uv`) is drawn with it in studio shading once the
+ * pictures are given (setTextures). `receives`: a flat face on which the parts standing on that
+ * side of it cast a soft shadow in a picture (a board's top, or its underside); `ground`: part of
+ * what the others stand on, so it casts no such shadow itself.
+ */
+export interface PartMesh extends Mesh { key: string; material?: Material; receives?: 'above' | 'below'; ground?: boolean }
+/** A face's picture: 8-bit red, green, blue and alpha, rows from the top. */
+export interface FacePicture { width: number; height: number; rgba: Uint8Array }
 export interface ModelHit { p: V3; n: V3; vertex: V3; key: string }
-interface GpuMesh { vao: WebGLVertexArrayObject; count: number; colour: RGBA; key: string; bufs: WebGLBuffer[]; material: Material; pos: Float32Array }
+interface GpuMesh { vao: WebGLVertexArrayObject; count: number; colour: RGBA; key: string; bufs: WebGLBuffer[]; material: Material; pos: Float32Array; tex?: string; receives?: 'above' | 'below'; ground?: boolean }
 /** A picture of the parts: its size (pixels), background (of the lighting's room), whether they cast a shadow, from which side (else as the view sees them), and parts left out. */
 export interface PictureOptions { width: number; height: number; background: PictureBackground; shadow: boolean; view?: ModelViewKind | null; hide?: string[] }
-export type ModelViewKind = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
+/** `under`: from below as a board is turned over to be looked at, left to right, so what is printed there reads the right way up (`bottom` turns it over top to bottom). */
+export type ModelViewKind = 'iso' | 'top' | 'bottom' | 'under' | 'front' | 'back' | 'left' | 'right';
 
 /** Where every program takes a mesh's corners, normals and texture coordinates. */
 const ATTR: Record<string, number> = { aPos: 0, aNrm: 1, aUv: 2 };
@@ -66,7 +75,7 @@ export class ModelView {
   selected = new Set<string>();
   readonly failed: boolean;
 
-  constructor(parent: HTMLElement, private on: { click?: (hit: ModelHit | null, e: PointerEvent) => void; navigate?: () => void } = {}, private opts: { axes?: boolean; pickable?: (key: string) => boolean; studio?: boolean } = {}) {
+  constructor(parent: HTMLElement, private on: { click?: (hit: ModelHit | null, e: PointerEvent) => void; navigate?: () => void } = {}, private opts: { axes?: boolean; pickable?: (key: string) => boolean; studio?: boolean; /** Studio shading: the light comes from the eye's side of the floor, so a thing seen from below is lit as from above (a board has two faces to show). */ lightFollowsEye?: boolean } = {}) {
     this.host = document.createElement('div');
     this.host.className = 'modelview';
     this.canvas = document.createElement('canvas');
@@ -89,6 +98,7 @@ export class ModelView {
     try { ((this.host.ownerDocument.defaultView ?? window) as typeof window).cancelAnimationFrame(this.frame); } catch { /* its window closed */ }
     this.ro.disconnect();
     this.free(this.meshes); this.free(this.extras);
+    for (const t of this.textures.values()) this.gl?.deleteTexture(t);
     this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
     this.host.remove();
   }
@@ -98,10 +108,32 @@ export class ModelView {
     if (!this.gl) return;
     this.free(this.meshes);
     this.meshes = [];
-    for (const m of meshes) this.upload(m, this.meshes, m.key, m.material);
+    for (const m of meshes) this.upload(m, this.meshes, m.key, m.material, m);
     this.pickables = meshes.map((m) => ({ pos: m.pos, idx: m.idx, key: m.key }));
     if (bounds) { this.lo = bounds.min; this.hi = bounds.max; }
     this.setAxes();
+    this.requestRender();
+  }
+  /** The pictures the faces carry in studio shading, by the name a mesh's `texture` gives (drawn again). */
+  private textures = new Map<string, WebGLTexture>();
+  setTextures(pictures: Record<string, FacePicture | undefined>): void {
+    const gl = this.gl;
+    if (!gl) return;
+    for (const t of this.textures.values()) gl.deleteTexture(t);
+    this.textures.clear();
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    for (const [name, p] of Object.entries(pictures)) {
+      if (!p || p.width > max || p.height > max) continue;
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, p.width, p.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, p.rgba);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
+      this.textures.set(name, t);
+    }
     this.requestRender();
   }
   /** Marks drawn over the model (a measurement): meshes in mm. */
@@ -125,7 +157,7 @@ export class ModelView {
     if (!gl) return;
     for (const m of list) { gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.deleteBuffer(b); }
   }
-  private upload(m: Mesh, into: GpuMesh[], key: string, material: Material = SATIN): void {
+  private upload(m: Mesh, into: GpuMesh[], key: string, material: Material = SATIN, part?: PartMesh): void {
     const gl = this.gl!;
     if (!m.idx.length) return;
     const vao = gl.createVertexArray()!;
@@ -144,12 +176,13 @@ export class ModelView {
     };
     attr('aPos', m.pos, 3);
     attr('aNrm', m.nrm, 3);
+    if (m.uv) attr('aUv', m.uv, 2);
     const ib = gl.createBuffer()!;
     bufs.push(ib);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    into.push({ vao, count: m.idx.length, colour: m.colour, key, bufs, material, pos: m.pos });
+    into.push({ vao, count: m.idx.length, colour: m.colour, key, bufs, material, pos: m.pos, tex: m.uv && m.texture ? m.texture : undefined, receives: part?.receives, ground: part?.ground });
   }
   private initGl(gl: WebGL2RenderingContext): void {
     const sh = (type: number, src: string) => {
@@ -162,7 +195,7 @@ export class ModelView {
     this.link = link;
     this.prog = link(VS, FS);
     this.studio = link(STUDIO_VS, STUDIO_FS);
-    for (const u of ['uMvp', 'uColour', 'uEye', 'uMat', 'uKey', 'uFill', 'uRim', 'uKeyI', 'uAmb', 'uEnvTop', 'uEnvBottom', 'uHue']) this.loc[`s${u}`] = gl.getUniformLocation(this.studio, u);
+    for (const u of ['uMvp', 'uColour', 'uEye', 'uMat', 'uKey', 'uFill', 'uRim', 'uKeyI', 'uAmb', 'uEnvTop', 'uEnvBottom', 'uHue', 'uTex', 'uSampler', 'uUp']) this.loc[`s${u}`] = gl.getUniformLocation(this.studio, u);
     for (const u of ['uMvp', 'uColour', 'uTex', 'uSampler', 'uEye', 'uSee', 'uUnder']) this.loc[u] = gl.getUniformLocation(this.prog, u);
     const b = link(BG_VS, BG_FS);
     if (gl.getProgramParameter(b, gl.LINK_STATUS)) { this.bgProg = b; this.bgVao = gl.createVertexArray(); this.loc.uTop = gl.getUniformLocation(b, 'uTop'); this.loc.uBottom = gl.getUniformLocation(b, 'uBottom'); }
@@ -213,7 +246,7 @@ export class ModelView {
   /** Standard views (Z up): iso from the front left above, top, bottom, front (from −Y), back, left (from −X), right. */
   view(kind: ModelViewKind): void {
     const r = Math.PI / 180;
-    const v: Record<ModelViewKind, [number, number]> = { iso: [-30, 55], top: [0, 0], bottom: [0, 180], front: [0, 90], back: [180, 90], left: [-90, 90], right: [90, 90] };
+    const v: Record<ModelViewKind, [number, number]> = { iso: [-30, 55], top: [0, 0], bottom: [0, 180], under: [180, 180], front: [0, 90], back: [180, 90], left: [-90, 90], right: [90, 90] };
     [this.yaw, this.pitch] = [v[kind][0] * r, v[kind][1] * r];
     this.fit();
   }
@@ -254,9 +287,13 @@ export class ModelView {
     if (!studio) { gl.uniform1i(this.loc.uTex!, 0); gl.uniform1f(this.loc.uUnder!, lightUnder(this.basis().back[2])); }
     else {
       const u = lightUniforms(this.lighting);
-      gl.uniform3fv(L('uKey'), u.key); gl.uniform3fv(L('uFill'), u.fill); gl.uniform3fv(L('uRim'), u.rim);
+      // (seen from below with the light following the eye: the lights, and the room's bright ceiling, are under it too)
+      const flip = !!this.opts.lightFollowsEye && this.basis().back[2] < 0;
+      const dir = (d: V3): V3 => (flip ? [d[0], d[1], -d[2]] : d);
+      gl.uniform3fv(L('uKey'), dir(u.key)); gl.uniform3fv(L('uFill'), dir(u.fill)); gl.uniform3fv(L('uRim'), dir(u.rim));
       gl.uniform1f(L('uKeyI'), u.strength); gl.uniform1f(L('uAmb'), u.ambient);
       gl.uniform3fv(L('uEnvTop'), u.top); gl.uniform3fv(L('uEnvBottom'), u.bottom); gl.uniform3fv(L('uHue'), u.hue);
+      gl.uniform1f(L('uUp'), flip ? -1 : 1);
     }
     const [sr, sg, sb] = hexRgb(settings.selectionColour);
     const tint = (m: GpuMesh): RGBA => (tinted && this.selected.has(m.key) ? [m.colour[0] * 0.45 + (sr / 255) * 0.55, m.colour[1] * 0.45 + (sg / 255) * 0.55, m.colour[2] * 0.45 + (sb / 255) * 0.55, m.colour[3]] : m.colour);
@@ -264,8 +301,12 @@ export class ModelView {
       const see = m.colour[3] < 1;
       // See-through over see-through (a picture's clear background): the alpha kept as covered
       if (see) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
-      if (studio) gl.uniform4f(L('uMat'), m.material.spec, m.material.shine, m.material.metal, m.material.fuzz);
-      else gl.uniform1f(this.loc.uSee!, see ? 1 : 0);
+      if (studio) {
+        gl.uniform4f(L('uMat'), m.material.spec, m.material.shine, m.material.metal, m.material.fuzz);
+        const t = m.tex ? this.textures.get(m.tex) : undefined;
+        gl.uniform1i(L('uTex'), t ? 1 : 0);
+        if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(L('uSampler'), 0); }
+      } else gl.uniform1f(this.loc.uSee!, see ? 1 : 0);
       gl.uniform4fv(L('uColour'), tint(m));
       gl.bindVertexArray(m.vao);
       gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
@@ -377,9 +418,11 @@ export class ModelView {
     return this.picP;
   }
   /** The parts seen from straight above, each point as dark as it is near the floor, blurred: the shadow they cast, over a box round them. */
-  private shadowTexture(list: GpuMesh[], lo: V3, hi: V3, made: Made): { tex: WebGLTexture; box: [number, number, number, number]; z0: number } {
-    const gl = this.gl!, P = this.picPrograms(), S = 512;
-    const span = Math.max(1, hi[0] - lo[0], hi[1] - lo[1]), m = span * 0.35 + 2;
+  private shadowTexture(list: GpuMesh[], lo: V3, hi: V3, made: Made, on?: { z0: number; h: number; soft: number }): { tex: WebGLTexture; box: [number, number, number, number]; z0: number } {
+    // (on a face, `on`: what stands on it darkens it from the face's height over the parts' height, signed, with a
+    // narrower blur and a finer picture than the floor's)
+    const gl = this.gl!, P = this.picPrograms(), S = on ? 1024 : 512;
+    const span = Math.max(1, hi[0] - lo[0], hi[1] - lo[1]), m = on ? on.soft * 4 + 1 : span * 0.35 + 2;
     const box: [number, number, number, number] = [lo[0] - m, lo[1] - m, hi[0] + m, hi[1] + m];
     const target = (): [WebGLTexture, WebGLFramebuffer] => {
       const t = gl.createTexture()!; made.tex.push(t);
@@ -402,17 +445,36 @@ export class ModelView {
     mvp[5] = 2 / (box[3] - box[1]); mvp[13] = -(box[3] + box[1]) / (box[3] - box[1]);
     mvp[15] = 1;
     gl.uniformMatrix4fv(P.loc.shadowMvp!, false, mvp);
-    gl.uniform1f(P.loc.uZ0!, lo[2]); gl.uniform1f(P.loc.uH!, Math.max(1, hi[2] - lo[2]));
+    gl.uniform1f(P.loc.uZ0!, on ? on.z0 : lo[2]); gl.uniform1f(P.loc.uH!, on ? on.h : Math.max(1, hi[2] - lo[2]));
     for (const q of list) { if (q.colour[3] < 0.2) continue; gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, 0); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
     // Blurred across and up, twice: soft, a little wider than the parts
     gl.useProgram(P.blur);
     const vao = gl.createVertexArray()!; made.vaos.push(vao); gl.bindVertexArray(vao);
-    const step = (span * 0.11) / 12;
+    const step = (on ? on.soft : span * 0.11) / 12;
     const pass = (src: WebGLTexture, dst: WebGLFramebuffer, dx: number, dy: number) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(P.loc.uSrc!, 0); gl.uniform2f(P.loc.uStep!, dx, dy); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     for (let k = 0; k < 2; k++) { pass(a, fb, step / (box[2] - box[0]), 0); pass(b, fa, 0, step / (box[3] - box[1])); }
     gl.bindVertexArray(null);
-    return { tex: a, box, z0: lo[2] };
+    return { tex: a, box, z0: on ? on.z0 : lo[2] };
+  }
+  /**
+   * The soft shadow of what stands on a face, laid on that face: the face's own triangles drawn again, just
+   * in front of themselves, as dark as the blurred shadow is there (so it stops at the face's edge and holes).
+   */
+  private drawFaceShadow(face: GpuMesh, sh: { tex: WebGLTexture; box: [number, number, number, number] }): void {
+    const gl = this.gl!, P = this.picPrograms();
+    gl.useProgram(P.ground);
+    gl.uniformMatrix4fv(P.loc.groundMvp!, false, this.mvp());
+    gl.uniform4f(P.loc.uBox!, ...sh.box);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sh.tex); gl.uniform1i(P.loc.uShadow!, 0);
+    gl.uniform1f(P.loc.uStrength!, 0.5);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.bindVertexArray(face.vao);
+    gl.drawElements(gl.TRIANGLES, face.count, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthFunc(gl.LESS); gl.depthMask(true);
+    gl.bindVertexArray(null);
   }
   /** The floor under the parts with their shadow on it (just under their lowest point). */
   private drawGround(sh: { tex: WebGLTexture; box: [number, number, number, number]; z0: number }, made: Made): void {
@@ -463,6 +525,23 @@ export class ModelView {
       for (const m of list) for (let i = 0; i < m.pos.length; i += 3) for (let k = 0; k < 3; k++) { const v = m.pos[i + k]!; if (v < lo[k]!) lo[k] = v; if (v > hi[k]!) hi[k] = v; }
       // No floor seen from under it
       const shadow = o.shadow && list.length > 0 && this.basis().back[2] > 0.02 ? this.shadowTexture(list, lo, hi, made) : null;
+      // What stands on a face casts on it: on the face turned to the eye, from the parts on that side of it
+      const above = this.basis().back[2] > 0;
+      const faces = o.shadow ? list.filter((m) => m.receives === (above ? 'above' : 'below')) : [];
+      const onFaces = faces.map((face) => {
+        const z = face.pos[2] ?? 0;
+        let far = 0;
+        const parts = list.filter((m) => {
+          if (m.ground || m.colour[3] < 0.2) return false;
+          let reach = 0;
+          for (let i = 2; i < m.pos.length; i += 3) reach = Math.max(reach, above ? m.pos[i]! - z : z - m.pos[i]!);
+          if (reach > 0.05) far = Math.max(far, reach);
+          return reach > 0.05;
+        });
+        if (!parts.length) return null;
+        const soft = Math.min(1.6, Math.max(0.35, far * 0.35));
+        return { face, sh: this.shadowTexture(parts, lo, hi, made, { z0: z, h: above ? far : -far, soft }) };
+      });
       const rb = (fmt: number) => { const r = gl.createRenderbuffer()!; made.rbs.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, fmt, RW, RH); return r; };
       const ms = gl.createFramebuffer()!; made.fbs.push(ms);
       gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
@@ -481,6 +560,7 @@ export class ModelView {
       }
       if (shadow) this.drawGround(shadow, made);
       this.drawParts(list, true, false);
+      for (const f of onFaces) if (f) this.drawFaceShadow(f.face, f.sh);
       // Resolved into a plain target and read back
       const out = gl.createFramebuffer()!; made.fbs.push(out);
       const orb = gl.createRenderbuffer()!; made.rbs.push(orb);

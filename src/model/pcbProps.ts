@@ -6,7 +6,7 @@
  */
 import type { Vec2 } from '../core/geom';
 import type { Change } from '../core/undo';
-import { formatCoord, parseLength } from '../core/units';
+import { formatCoord, parseLength, parseLengthIn } from '../core/units';
 import { ARC, FILL, PAD, TEXT, TRACK, VIA, get, put, setViaDiameter, type Field } from '../formats/altium/pcbLayouts';
 import { toV7 } from '../formats/altium/pcbdoc';
 import type { PcbRawRecord } from '../formats/altium/framing';
@@ -49,7 +49,7 @@ const isTrue = (v: string) => /^(true|t|1|yes)$/i.test(v.trim());
 export function pcbProps(o: PcbObj, x: PcbPropCtx): PcbProp[] {
   const { doc } = x, u = x.units;
   const f = (c: number) => formatCoord(c, u, u === 'mil' ? 3 : 4);
-  const len = (v: string) => { const t = v.trim(); return parseLength(/^-?[0-9]*\.?[0-9]+$/.test(t) ? `${t}${u}` : t); };
+  const len = (v: string) => { const t = v.trim(); return parseLengthIn(t, u); };
   const lname = (l: LayerId) => x.layerLabel?.(l) ?? doc.board.layerNames.get(l) ?? layerName(l);
   const layerOptions = [...new Set([...doc.board.copperStack, L.TOP_OVERLAY, L.BOTTOM_OVERLAY, L.TOP_PASTE, L.BOTTOM_PASTE, L.TOP_SOLDER, L.BOTTOM_SOLDER, L.KEEPOUT, L.MECH1, L.MECH1 + 12, L.MECH1 + 14, L.DRILL_GUIDE, L.DRILL_DRAWING] as LayerId[])];
   const layerFrom = (v: string) => layerOptions.find((l) => lname(l).toLowerCase() === v.trim().toLowerCase());

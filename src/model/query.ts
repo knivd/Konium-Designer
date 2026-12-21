@@ -271,6 +271,8 @@ const FNS: Record<string, Fn> = {
   iscomponent: (_a, _p, ctx) => !!ctx.asComponent, isdimension: () => false, iscoordinate: () => false, isroom: () => false,
   issmtpad: (_a, p) => p.kind === 'pad' && p.hole === 0, issmdpad: (_a, p) => p.kind === 'pad' && p.hole === 0,
   isthrupad: (_a, p) => p.kind === 'pad' && p.hole > 0, isthpad: (_a, p) => p.kind === 'pad' && p.hole > 0, isthruholepad: (_a, p) => p.kind === 'pad' && p.hole > 0,
+  // (IsSMTPin and IsThruPin are the desktop software's own words for the same two: a pad without a hole, a pad with one)
+  issmtpin: (_a, p) => p.kind === 'pad' && p.hole === 0, isthrupin: (_a, p) => p.kind === 'pad' && p.hole > 0,
   isplated: (_a, p) => (p.kind === 'pad' ? p.hole > 0 && p.plated : p.kind === 'via'),
   iskeepout: (_a, p) => 'keepout' in p && !!p.keepout,
   isboardcutout: (_a, p) => p.kind === 'region' && !!p.boardCutout,

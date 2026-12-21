@@ -160,6 +160,12 @@ height and its own properties. **Reports › Measure Path Between Pads** gives t
 length between two pads along the copper, and **Design › xSignals** keeps such a path by name, over
 one net or through series parts, for the Length and Matched Lengths rules to check.
 
+**The board for the mechanical side.** **File › Export** writes the board as STEP, STL, glTF or VRML
+(with the pictures of its two faces), as an IDF pair, as a picture with shadows (**3D Picture**), and
+as a PDF with the board on its page as a 3D model (**PDF3D**: U3D, each component a part under its
+designator, for a reader that plays 3D in PDFs). A part placed from a library brings the STEP models
+of its bodies onto the board.
+
 Konium edits one model, the desktop software's documents; the other formats are converted on the
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes
 nothing of is kept in the converted files (KICAD… keys, a kept store, the PrjPcb's [KiCad] section)

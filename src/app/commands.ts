@@ -82,6 +82,7 @@ import { DrcDialog } from './dialogs/Drc';
 import { cmdUpdatePcb } from './eco';
 import { DrillSetupDialog, GerberSetupDialog, PickPlaceSetupDialog } from './dialogs/Outputs';
 import { Ipc2581Dialog, OdbSetupDialog, StepExportDialog } from './dialogs/FabOutputs';
+import { showBoardPicture } from './boardPictureDialog';
 import { clipboard } from '../editors/clipboard';
 import { AreaSelectTool, PickTool, ToggleSelectTool } from '../editors/Editor';
 import { MoveByDialog } from './dialogs/MoveBy';
@@ -374,6 +375,15 @@ commands.register(
   { id: 'file.exportStep', label: 'STEP 3D', scopes: ['pcb', 'pcblib'], run: () => { const e = active.value?.editor; if (e instanceof PcbEditor) showDialog(StepExportDialog, { ed: e }); }, enabled: () => active.value?.editor instanceof PcbEditor },
   // Konium's own: the same 3D as an STL mesh
   { id: 'file.exportStl', label: 'STL 3D', scopes: ['pcb', 'pcblib'], run: () => { const e = active.value?.editor; if (e instanceof PcbEditor) showDialog(StepExportDialog, { ed: e, format: 'stl' as const }); }, enabled: () => active.value?.editor instanceof PcbEditor },
+  // …as glTF, for viewers, renderers and the web, and as VRML, for the older mechanical tools and KiCad's models
+  { id: 'file.exportGltf', label: 'glTF 3D', scopes: ['pcb', 'pcblib'], run: () => { const e = active.value?.editor; if (e instanceof PcbEditor) showDialog(StepExportDialog, { ed: e, format: 'gltf' as const }); }, enabled: () => active.value?.editor instanceof PcbEditor },
+  { id: 'file.exportVrml', label: 'VRML 3D', scopes: ['pcb', 'pcblib'], run: () => { const e = active.value?.editor; if (e instanceof PcbEditor) showDialog(StepExportDialog, { ed: e, format: 'vrml' as const }); }, enabled: () => active.value?.editor instanceof PcbEditor },
+  // A picture of the board to show: studio light, materials, soft shadows, at a size
+  { id: 'file.exportPicture3d', label: '3D Picture', scopes: ['pcb'], run: () => { const e = pcb(); if (e) void showBoardPicture(e); }, enabled: () => !!pcb() },
+  // …and as a PDF whose page holds the board as a 3D model to turn
+  { id: 'file.exportPdf3d', label: 'PDF3D', scopes: ['pcb'], run: () => { const e = pcb(); if (e) showDialog(StepExportDialog, { ed: e, format: 'pdf3d' as const }); }, enabled: () => !!pcb() },
+  // …and as IDF, the board file and the library file the mechanical programs have read longest
+  { id: 'file.exportIdf', label: 'IDF 3D', scopes: ['pcb'], run: () => { const e = pcb(); if (e) showDialog(StepExportDialog, { ed: e, format: 'idf' as const }); }, enabled: () => !!pcb() },
   { id: 'output.gerber', label: 'Gerber Files', scopes: ['pcb'], run: () => { const e = pcb(); if (e) showDialog(GerberSetupDialog, { ed: e }); }, enabled: () => !!pcb() },
   { id: 'output.drill', label: 'NC Drill Files', scopes: ['pcb'], run: () => { const e = pcb(); if (e) showDialog(DrillSetupDialog, { ed: e }); }, enabled: () => !!pcb() },
   { id: 'output.pnp', label: 'Generates pick and place files', scopes: ['pcb'], run: () => { const e = pcb(); if (e) showDialog(PickPlaceSetupDialog, { ed: e }); }, enabled: () => !!pcb() },
@@ -580,7 +590,7 @@ registerMenuProvider('@fabOutputs', () => [
   // Konium Designer's own: a board house's files in one go (model/fabSets)
   item('J', 'output.boardHouse.jlcpcb', 'Files For JLCPCB', true), item('W', 'output.boardHouse.pcbway', 'Files For PCBWay'), item('H', 'output.boardHouse.generic', 'Files For Another House'),
 ]);
-registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
+registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('F', 'file.exportGltf', 'glTF 3D'), item('V', 'file.exportVrml', 'VRML 3D'), item('I', 'file.exportIdf', 'IDF 3D'), item('3', 'file.exportPdf3d', 'PDF3D'), item('U', 'file.exportPicture3d', '3D Picture...'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
 registerMenuProvider('@assemblyOutputs', () => [item('A', 'output.assemblyDrawings', 'Assembly Drawings'), item('G', 'output.pnp', 'Generates pick and place files'), item('T', 'output.testPoint', 'Test Point Report'), item('I', 'output.interactiveBom', 'Interactive BOM')]);
 const harnessKindOfActive = () => active.value?.doc.kind === 'SchDoc' && !!harnessKind(active.value.doc as SchDocument);
 registerMenuProvider('@reports', () => [

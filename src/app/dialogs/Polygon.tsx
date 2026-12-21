@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { formatAltiumLength, formatCoord, parseLength, type DisplayUnit } from '../../core/units';
+import { formatAltiumLength, formatCoord, parseLength, type DisplayUnit, parseLengthIn } from '../../core/units';
 import { isSignal, layerName } from '../../model/layers';
 import { layerToName } from '../../formats/altium/pcbdoc';
 import { PropertyBag } from '../../formats/altium/props';
@@ -43,7 +43,7 @@ export function PolygonDialog({ doc, units: u, bag: src, onOk }: PolygonDialogPr
     const v = parseLength(b.get(key)) ?? parseLength(def)!;
     return (
       <input type="text" class="pd-val" aria-label={label} disabled={disabled} value={formatCoord(v, u, u === 'mil' ? 3 : 4)}
-        onChange={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLength(/^-?[0-9.]+$/.test(t) ? `${t}${u}` : t); if (c !== undefined) set(key, formatAltiumLength(c)); }}
+        onChange={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLengthIn(t, u); if (c !== undefined) set(key, formatAltiumLength(c)); }}
         onKeyDown={(e) => e.stopPropagation()} />
     );
   };
@@ -133,7 +133,7 @@ function OutlineVertices({ b, u, bump }: { b: PropertyBag; u: DisplayUnit; bump:
   for (let i = 0; b.has(`VX${i}`); i++) rows.push(i);
   const fmt = (k: string) => formatCoord(parseLength(b.get(k)) ?? 0, u, u === 'mil' ? 3 : 4);
   const edit = (i: number, axis: 'X' | 'Y', t: string) => {
-    const c = parseLength(/^-?[0-9.]+$/.test(t.trim()) ? `${t.trim()}${u}` : t.trim());
+    const c = parseLengthIn(t.trim(), u);
     if (c === undefined) return;
     const last = rows.at(-1)!;
     // The closing vertex repeats the first: it moves with it

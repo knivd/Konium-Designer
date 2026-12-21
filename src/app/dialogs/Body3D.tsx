@@ -8,7 +8,7 @@ import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 import { addPrimRecords, removePrims } from '../../model/pcbEdit';
 import { bodyCandidates, bodyDescription, bodyRecord, defaultBody, editBody, hexOfColorRef, outlineKey, polygonArea, type BodySpec, type BodyType } from '../../model/bodies';
 import { L, type LayerId } from '../../model/layers';
-import { formatCoord, mil, mm, parseLength, trimNum } from '../../core/units';
+import { formatCoord, mil, mm, parseLength, trimNum, parseLengthIn } from '../../core/units';
 import type { Change } from '../../core/undo';
 import type { Vec2 } from '../../core/geom';
 import type { PcbBody, PcbDocument, PcbPrim } from '../../model/pcb';
@@ -16,7 +16,7 @@ import { FootprintPreview } from './FootprintPreview';
 import { pickFile } from '../../platform/fs';
 import { rememberModel } from '../../platform/modelFolders';
 
-const len = (v: string, u: string) => parseLength(/^\s*-?[\d.]+\s*$/.test(v) ? `${v.trim()}${u}` : v);
+const len = (v: string, u: string) => parseLengthIn(v, u);
 const MECH = Array.from({ length: 16 }, (_, i) => L.MECH1 + i);
 
 /** The 3D body settings, shared by Place › 3D Body and the body managers. */

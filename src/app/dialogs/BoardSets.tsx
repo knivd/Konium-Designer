@@ -10,7 +10,7 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { isSignal, L, type LayerId } from '../../model/layers';
 import { editBoard } from '../../model/pcbBoard';
 import { readDrillPairs, readLayerSets, setLabel, writeDrillPairs, writeLayerSets, type DrillPair, type LayerSet } from '../../model/layerSets';
-import { formatCoord, parseLength, mil } from '../../core/units';
+import { formatCoord, mil, parseLengthIn } from '../../core/units';
 import { notify } from '../state';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -107,7 +107,7 @@ export function DrillSymbolsDialog({ ed }: { ed: PcbEditor }) {
       </fieldset>
       <label class="dlg-field"><span>Symbol Size</span>
         <input type="text" aria-label="Symbol Size" value={text ?? formatCoord(size, u, 3)} onInput={(e) => setText((e.target as HTMLInputElement).value)}
-          onBlur={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLength(/^[0-9.]+$/.test(t) ? `${t}${u}` : t); if (c && c > 0) setSize(Math.round(c)); setText(null); }}
+          onBlur={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLengthIn(t, u); if (c && c > 0) setSize(Math.round(c)); setText(null); }}
           onKeyDown={(e) => e.stopPropagation()} /></label>
       <p class="muted small">Drill Drawings mark each hole size with these (prints and Gerber drill drawings).</p>
     </Dialog>

@@ -17,7 +17,7 @@
  */
 import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import { pointInPoly, type Vec2 } from '../../core/geom';
-import { addTracks, repour, replaceRecords } from '../../model/pcbEdit';
+import { addTracks, repourMany, replaceRecords } from '../../model/pcbEdit';
 import type { TrackFields } from '../../formats/altium/pcbdoc';
 import { transformRecord } from '../../formats/altium/pcbTransform';
 import { TRACK, put } from '../../formats/altium/pcbLayouts';
@@ -303,7 +303,7 @@ export class PcbDragTool implements Tool {
     ed.undo.transact(this.prim.kind === 'via' ? 'Drag Via' : 'Drag Track', (tx) => {
       if (edits.length) tx.add(replaceRecords(doc, edits));
       if (plan.added.length) tx.add(addTracks(doc, plan.added));
-      for (const i of pours) tx.add(repour(doc, i));
+      tx.add(repourMany(doc, pours));
     });
     ed.invalidate();
   }

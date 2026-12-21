@@ -8,9 +8,9 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { mechEnabled, setBoardProps } from '../../model/pcbBoard';
 import { routeToolLayer } from '../../model/routeToolPath';
 import { isMech, layerName, mechLayer } from '../../model/layers';
-import { formatAltiumLength, formatCoord, mil, parseLength } from '../../core/units';
+import { formatAltiumLength, formatCoord, mil, parseLength, parseLengthIn } from '../../core/units';
 
-const len = (v: string, u: string) => parseLength(/^\s*-?[\d.]+\s*$/.test(v) ? `${v.trim()}${u}` : v);
+const len = (v: string, u: string) => parseLengthIn(v, u);
 
 /**
  * Design › Board Options: Measurement Unit, Designator Display, Snap Options and Sheet Position,

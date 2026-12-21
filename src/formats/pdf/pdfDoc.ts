@@ -113,10 +113,10 @@ export class PdfDoc {
     return name;
   }
 
-  /** A page of the given size in points, showing `content` (drawing operators), bookmarked by `name`. */
-  async page(width: number, height: number, content: string, name: string): Promise<void> {
+  /** A page of the given size in points, showing `content` (drawing operators), bookmarked by `name`; `extra`: more entries of its dictionary (its annotations). */
+  async page(width: number, height: number, content: string, name: string, extra = ''): Promise<void> {
     const body = await this.stream('', ascii(content));
-    const ref = this.add(`<< /Type /Page /Parent ${this.pagesRef} 0 R /MediaBox [0 0 ${num(width)} ${num(height)}] /Resources ${this.resourcesRef} 0 R /Contents ${body} 0 R >>`);
+    const ref = this.add(`<< /Type /Page /Parent ${this.pagesRef} 0 R /MediaBox [0 0 ${num(width)} ${num(height)}] /Resources ${this.resourcesRef} 0 R /Contents ${body} 0 R${extra ? ` ${extra}` : ''} >>`);
     this.pages.push({ ref, name });
   }
 

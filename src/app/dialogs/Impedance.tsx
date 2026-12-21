@@ -11,7 +11,7 @@ import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
 import { notify } from '../state';
 import { openMenuAt } from '../MenuBar';
-import { mil, mm, parseLength, trimNum } from '../../core/units';
+import { mil, mm, trimNum, parseLengthIn } from '../../core/units';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import type { StackLayer } from '../../model/pcbStack';
 import { DEFAULT_FORMULAS, FORMULA_VARIABLES, boardFormulas, checkFormula, impedanceOf, setFormulas, stackGeometry, widthFor, type ImpedanceFormulas } from '../../model/impedance';
@@ -25,7 +25,7 @@ export function ImpedanceDialog({ ed, rows, metric }: { ed: PcbEditor; rows: Sta
   const [width, setWidth] = useState(metric ? '0.2' : '8');
   const geo = stackGeometry(rows);
   const num = (v: number) => (Number.isFinite(v) ? trimNum((v / (metric ? mm(1) : mil(1))).toFixed(metric ? 4 : 3)) : '—');
-  const w = parseLength(/^\s*[\d.]+\s*$/.test(width) ? `${width.trim()}${unit}` : width);
+  const w = parseLengthIn(width, unit);
   const z = Number(ohms);
   const keys = tab === 'microstrip' ? (['microstripZ', 'microstripW'] as const) : (['striplineZ', 'striplineW'] as const);
   // By the field solver (analysis/stackImpedance.ts): a pair as well as a single track, and the delay
@@ -33,7 +33,7 @@ export function ImpedanceDialog({ ed, rows, metric }: { ed: PcbEditor; rows: Sta
   const [ohmsPair, setOhmsPair] = useState('100');
   const [solved, setSolved] = useState<{ of: string; rows: LayerFigures[] } | null>(null);
   const [busy, setBusy] = useState('');
-  const g = parseLength(/^\s*[\d.]+\s*$/.test(gap) ? `${gap.trim()}${unit}` : gap), zp = Number(ohmsPair);
+  const g = parseLengthIn(gap, unit), zp = Number(ohmsPair);
   const asked = `${width} ${unit}, ${gap} ${unit}, ${ohms} Ω, ${ohmsPair} Ω`;
   const solve = async () => {
     if (busy) return;

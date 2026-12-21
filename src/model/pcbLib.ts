@@ -21,6 +21,7 @@ import { binToBytes } from '../formats/text';
 import { Diagnostics } from './common';
 import { L } from './layers';
 import type { PcbDocument, PrimStream } from './pcb';
+import { modelsOf } from './modelCarry';
 
 export interface FootprintEntry {
   name: string;
@@ -168,7 +169,8 @@ export function writePcbLibDoc(d: PcbLibDocument): Uint8Array {
 /**
  * Design › Make PCB Library: one footprint per distinct pattern on the board, taken from its
  * first instance, turned back to 0° and moved to the origin; designator and comment texts and
- * net assignments are left behind.
+ * net assignments are left behind. The STEP models its bodies name come with it, as the board
+ * lists them.
  */
 export function footprintsFromBoard(doc: PcbDocument): FootprintDef[] {
   const out: FootprintDef[] = [];
@@ -188,7 +190,7 @@ export function footprintsFromBoard(doc: PcbDocument): FootprintDef[] {
       const rec = doc.streams.get(p.src.storage)?.records[p.src.index];
       if (rec) records.push(placeRecord(transformRecord(rec, map, rot, { mirror: bottom, flip: bottom, storage: p.src.storage }), 0, 0, 0xffff));
     }
-    out.push({ name: c.pattern, description: c.bag.get('FOOTPRINTDESCRIPTION') ?? '', height: c.bag.get('HEIGHT') ?? '0mil', records });
+    out.push({ name: c.pattern, description: c.bag.get('FOOTPRINTDESCRIPTION') ?? '', height: c.bag.get('HEIGHT') ?? '0mil', records, models: modelsOf(records, doc.cfb.root) });
   }
   return out;
 }

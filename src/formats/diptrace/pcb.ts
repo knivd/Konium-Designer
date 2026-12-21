@@ -16,7 +16,7 @@ import { formatAltiumLength, mil, mm, UNITS_PER_MM } from '../../core/units';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import type { PolyVertex } from '../../model/pcb';
 import { footprintsFromBoard } from '../../model/pcbLib';
-import { repour } from '../../model/pcbEdit';
+import { repourMany } from '../../model/pcbEdit';
 import { PAD_SHAPE_KEY } from '../../model/padShapes';
 import { newBoardRecord } from '../altium/board6';
 import { assemblePcbDoc, applyStackLayers, type StackCopper, type StackDielectric } from '../altium/assemble';
@@ -616,7 +616,7 @@ export function convertDipTracePcb(doc: DtDoc, name: string, opts: { stem?: stri
   applyStackLayers(pcbDoc, copper, diels.length === layList.length - 1 ? diels : []);
   if (layList.some((l, i) => l.attrs.Type === 'Plane' && (i === 0 || i === layList.length - 1))) warnOnce('Plane layers on the outside made signal layers');
   for (const [m, nm] of mechNames) pcbDoc.board.layerNames.set(mechLayer(m), nm);
-  for (let i = 0; i < polygons.length; i++) repour(pcbDoc, i).apply();
+  repourMany(pcbDoc, polygons.map((_, i) => i), true).apply();
   if (polygons.length && !opts.patterns) warnings.push(`${polygons.length} copper pour${polygons.length === 1 ? '' : 's'} poured with the board's rules (DipTrace's XML keeps no poured copper)`);
   for (const [k2, c] of tally) warnings.push(`Left out: ${k2} (${c})`);
   const footprints = footprintsFromBoard(pcbDoc);

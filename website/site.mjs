@@ -309,7 +309,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
               <li>SPICE simulation, live on the sheet as you draw or as full analyses, with makers' models as they come, and signal integrity.</li>
               <li>Power, thermal and EMC analysis of the board, supply impedance, copper balance, and a field solver that gives each layer's track width for an impedance.</li>
               <li>Antenna analysis: a printed antenna's match, efficiency, gain and pattern, from the board's copper.</li>
-              <li>3D with STEP models and STEP export, and an enclosure designer for 3D printing.</li>
+              <li>3D with STEP models, export as STEP, glTF, VRML, IDF and 3D PDF, and an enclosure designer for 3D printing.</li>
               <li>A starter library, there from the first start: generic parts found by words such as "10k 0603", and 224 footprints of the standard packages.</li>
               <li>A world parts library: a part found by its exact number, with its symbol and footprint, published by the people who use it and given to the public domain.</li>
               <li>Multi-board and harness design, requirements, diagrams, version control and scripting.</li>
@@ -369,7 +369,8 @@ export const FEATURES = [
       'ActiveRoute routes the selected connections in one go on the layers you choose, optionally along a route guide you draw. For a whole board, Route › Auto Route › Export Specctra Design... writes it for Freerouting, and Import Specctra Session... brings its routes back.',
       'Design › Netlist › Load a Netlist brings a board to a netlist file from another tool, as an engineering change order. Tools › Calculators has the everyday sums (dividers, LED resistors, RC and LC, standard values) and the board\'s own: a track\'s width for a current by IPC-2221, a via, the spacing for a voltage and a track\'s impedance.'] },
   { id: '3d', h: '3D and enclosures', img: 'whats-new/26.135-enclosure.webp', alt: 'The demo board\'s enclosure in the enclosure designer: a box with a lid, the board inside, the tools down the left and the box\'s settings on the right.',
-    p: ['The board in 3D with STEP models, rigid-flex boards folded, STEP and STL export.',
+    p: ['The board in 3D with STEP models, rigid-flex boards folded. A part placed from a library brings the STEP models of its bodies onto the board.',
+      'For the mechanical side the board is written as STEP and STL, as glTF and VRML with the pictures of its two faces, and as an IDF pair. File › Export › 3D Picture gives a picture of the board with shadows, and File › Export › PDF3D a PDF with the board on its page as a 3D model, each component a part of it under its designator, for a reader that plays 3D in PDFs; a reader that does not shows a picture of the board.',
       'The enclosure designer makes a box for the board to be 3D printed: base and lid or two shells, press fit, snap catches or screws, standoffs, and openings found for the parts at the board\'s edge. It writes STL, 3MF and STEP.'] },
   { id: 'libraries', h: 'Libraries and the Component Builder', img: 'whats-new/26.082-ai-builder.webp', alt: 'The Component Builder on a USB-C receptacle\'s datasheet: the variants it found, the land pattern read from the drawing, and the footprint made from it.',
     p: ['Schematic symbols and PCB footprints, the Component Wizard and library reports. Database libraries read their Excel, CSV, Access or SQLite database in the browser. The IPC footprint wizard gives a footprint its package in 3D: the body, each lead, the balls of a BGA.',
@@ -502,7 +503,7 @@ ${TOOLS.map(([t, r, w, n]) => `          <tr><th scope="row">${esc(t)}</th><td>$
         <tbody>
           <tr><th scope="row">Fabrication</th><td>Gerber, Gerber X2, ODB++, IPC-2581, NC drill, test points (IPC-D-356A, text, CSV)</td></tr>
           <tr><th scope="row">Assembly</th><td>Pick and place, bills of materials, JLCPCB assembly BOM, Smart PDF, Draftsman drawings</td></tr>
-          <tr><th scope="row">3D</th><td>STEP models read and placed; boards written as STEP and STL; enclosures as STL, 3MF and STEP</td></tr>
+          <tr><th scope="row">3D</th><td>STEP models read and placed; boards written as STEP, STL, glTF, VRML, IDF and 3D PDF (U3D); enclosures as STL, 3MF and STEP</td></tr>
           <tr><th scope="row">Simulation</th><td>SPICE netlists (.nsx, .cir), models and subcircuits (.mdl, .ckt), results (.sdf)</td></tr>
           <tr><th scope="row">Diagrams</th><td>.DgmDoc (Konium Designer's own); .drawio and Visio .vsdx opened and saved; PNG and SVG export</td></tr>
           <tr><th scope="row">Requirements</th><td>.ReqDoc (Konium Designer's own); Excel and CSV in and out; the compliance report as HTML</td></tr>

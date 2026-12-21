@@ -17,7 +17,8 @@ import { PropertyBag } from '../formats/altium/props';
 import { PAD, TEXT, put } from '../formats/altium/pcbLayouts';
 import { PCB_TAG, type PcbRawRecord } from '../formats/altium/framing';
 import { componentFromBag, encodeText, rebuildPrims } from '../formats/altium/pcbdoc';
-import { footprintBounds, placeRecord, placeable, storageFor, type Footprint } from '../formats/altium/pcblib';
+import { footprintBounds, placeRecord, storageFor, type Footprint } from '../formats/altium/pcblib';
+import { carryModels, goesOnBoard, modelsOf, type ListedModel } from './modelCarry';
 import { binToBytes } from '../formats/text';
 import { placement, transformRecord } from '../formats/altium/pcbTransform';
 import { bodyComponent, newNetBag, removeComponents, replaceRules } from './pcbEdit';
@@ -261,18 +262,23 @@ export function componentBag(at: Vec2, f: FoundFootprint, c: { designator: strin
 
 /**
  * Place › Component on a board: the footprint as a component at the origin with its designator
- * above and comment below (hidden), ready to follow the cursor like a paste.
+ * above and comment below (hidden), ready to follow the cursor like a paste. `models`: the STEP
+ * models its bodies name, to go into the board with it.
  */
-export function footprintComponent(f: FoundFootprint, designator: string, comment: string): { bag: PropertyBag; records: { storage: string; rec: PcbRawRecord }[] } {
+export function footprintComponent(f: FoundFootprint, designator: string, comment: string): { bag: PropertyBag; records: { storage: string; rec: PcbRawRecord }[]; models: ListedModel[] } {
   const bag = componentBag({ x: 0, y: 0 }, f, { designator });
   const b = footprintBounds(f.footprint);
-  const records = f.footprint.records.filter(placeable).map((r) => ({ storage: storageFor(r.tag), rec: placeRecord(r, 0, 0, 0) }));
+  const models = footprintModels(f.footprint), have = new Set(models.map((m) => m.id));
+  const records = f.footprint.records.filter((r) => goesOnBoard(r, have)).map((r) => ({ storage: storageFor(r.tag), rec: placeRecord(r, 0, 0, 0) }));
   // Preferences › Defaults › Component: the strings' sizes
   const cd = bagDefaults('Component'), h = lenOf(cd.DESIGNATORHEIGHT, mil(60)), w = lenOf(cd.DESIGNATORWIDTH, mil(10)), ch = lenOf(cd.COMMENTHEIGHT, mil(60)), cw = lenOf(cd.COMMENTWIDTH, mil(10));
   records.push({ storage: 'Texts6', rec: encodeText({ layer: L.TOP_OVERLAY, at: { x: b.minX, y: b.maxY + mil(15) }, height: h, strokeWidth: w, text: designator, component: 0, isDesignator: true }) });
   records.push({ storage: 'Texts6', rec: encodeText({ layer: L.TOP_OVERLAY, at: { x: b.minX, y: b.minY - mil(15) - ch }, height: ch, strokeWidth: cw, text: comment, component: 0, isComment: true }) });
-  return { bag, records };
+  return { bag, records, models };
 }
+
+/** The STEP models a library footprint's bodies name, as its library lists them. */
+export const footprintModels = (f: Footprint): ListedModel[] => modelsOf(f.records, f.libraryRoot, 'Library/');
 
 function recordsOf(doc: PcbDocument, storage: string): PcbRawRecord[] {
   let s = doc.streams.get(storage);
@@ -304,15 +310,18 @@ export function itemChange(doc: PcbDocument, it: PcbEcoItem, find: FootprintFind
       const bag = componentBag(at, f, c);
       const b = footprintBounds(f.footprint);
       const added = new Map<string, number>();
-      const restore = dirtyGuard(doc, ['Components6', 'Pads6', 'Tracks6', 'Arcs6', 'Fills6', 'Texts6', 'Regions6', 'Vias6']);
+      const restore = dirtyGuard(doc, ['Components6', 'Pads6', 'Tracks6', 'Arcs6', 'Fills6', 'Texts6', 'Regions6', 'Vias6', 'ComponentBodies6']);
+      // The footprint's STEP models come into the board with it (once a model)
+      const models = footprintModels(f.footprint), have = new Set(models.map((m) => m.id)), carry = carryModels(doc.cfb.root, models);
       return {
         apply() {
+          carry.apply();
           const index = doc.components.length;
           doc.components.push(componentFromBag(bag, index));
           doc.dirty.add('Components6');
           const push = (storage: string, rec: PcbRawRecord) => { recordsOf(doc, storage).push(rec); added.set(storage, (added.get(storage) ?? 0) + 1); doc.dirty.add(storage); };
           for (const rec of f.footprint.records) {
-            if (!placeable(rec)) continue;
+            if (!goesOnBoard(rec, have)) continue;
             push(storageFor(rec.tag), placeRecord(rec, at.x, at.y, index));
           }
           // Designator above the footprint, comment below it (hidden: COMMENTON=FALSE), as Altium adds them
@@ -326,6 +335,7 @@ export function itemChange(doc: PcbDocument, it: PcbEcoItem, find: FootprintFind
           for (const [storage, n] of added) { const r = recordsOf(doc, storage); r.splice(r.length - n, n); }
           added.clear();
           restore();
+          carry.revert();
           rebuildPrims(doc);
         },
       };
@@ -446,7 +456,9 @@ export function componentTextChange(doc: PcbDocument, index: number, which: (t: 
  * A placed component takes another footprint (ECO Change Component Footprints, the library
  * editor's Update PCB With Footprint): its pads and graphics come from the footprint, placed
  * where and how the component is (rotation, bottom side), pads keeping the nets they had by
- * name; the designator and comment stay as they are. 3D bodies of the old footprint go.
+ * name; the designator and comment stay as they are. 3D bodies of the old footprint go (a model
+ * of theirs stays listed in the board: another component may name it); the new footprint's STEP
+ * models come with it.
  */
 export function swapFootprint(doc: PcbDocument, index: number, f: FoundFootprint): Change {
   const comp = doc.components[index];
@@ -462,8 +474,9 @@ export function swapFootprint(doc: PcbDocument, index: number, f: FoundFootprint
   const rot = bottom ? comp.rotation + 180 : comp.rotation;
   const map = placement({ x: 0, y: 0 }, rot, comp.at, bottom);
   const added: { storage: string; rec: PcbRawRecord }[] = [];
+  const models = footprintModels(f.footprint), have = new Set(models.map((m) => m.id)), carry = carryModels(doc.cfb.root, models);
   for (const rec of f.footprint.records) {
-    if (!placeable(rec)) continue;
+    if (!goesOnBoard(rec, have)) continue;
     const storage = storageFor(rec.tag);
     const name = rec.tag === PCB_TAG.PAD ? padName(rec) : '';
     const placed = placeRecord(rec, 0, 0, index, rec.tag === PCB_TAG.PAD ? nets.get(name) ?? NO_NET : NO_NET);
@@ -479,6 +492,7 @@ export function swapFootprint(doc: PcbDocument, index: number, f: FoundFootprint
   if (f.library) newBag.set('SOURCEFOOTPRINTLIBRARY', f.library);
   return {
     apply() {
+      carry.apply();
       for (const st of storages) {
         const s = doc.streams.get(st) ?? (() => { const n = { storage: st, records: [] as PcbRawRecord[] }; doc.streams.set(st, n); return n; })();
         before.set(st, s.records);
@@ -492,6 +506,7 @@ export function swapFootprint(doc: PcbDocument, index: number, f: FoundFootprint
     revert() {
       for (const [st, recs] of before) { doc.streams.get(st)!.records = recs; if (!was.has(st)) doc.dirty.delete(st); }
       doc.components[index] = componentFromBag(oldBag.clone(), index);
+      carry.revert();
       rebuildPrims(doc);
     },
   };

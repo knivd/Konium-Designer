@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(1000, 700); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd8dadf);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 2.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(1, 2, 1.5); scene.add(d);
+const camera = new THREE.PerspectiveCamera(35, 1000 / 700, 0.001, 10);
+new GLTFLoader().load(q.get('f'), (g) => {
+  scene.add(g.scene);
+  const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length();
+  const v = q.get('v') === 'bottom' ? -1 : 1;
+  if (v < 0) d.position.set(1, -2, 1.5);
+  camera.position.set(c.x + s * 0.25, c.y + v * s * 0.95, c.z + s * 0.75); camera.lookAt(c);
+  renderer.render(scene, camera);
+  window.__done = { size: box.getSize(new THREE.Vector3()).toArray(), min: box.min.toArray(), max: box.max.toArray(), parts: g.scene.children[0].children.map((x) => x.name) };
+}, undefined, (e) => { window.__done = { error: String(e) }; });
+</script>

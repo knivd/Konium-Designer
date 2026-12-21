@@ -12,7 +12,7 @@ import type { Change } from '../../core/undo';
 import { UNITS_PER_MM } from '../../core/units';
 import { L, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbDocument, type PcbPrim } from '../../model/pcb';
-import { addTracks, addVias, removePrims, repour } from '../../model/pcbEdit';
+import { addTracks, addVias, removePrims, repourMany } from '../../model/pcbEdit';
 import { ruleEnabled, ruleKind, ruleLength, ruleScope1, ruleScope2 } from '../altium/rules';
 import { isList, kid, kids, parseSexpr, type SList } from '../kicad/sexpr';
 import { readViaName, specctraLayers } from './dsn';
@@ -136,7 +136,7 @@ export function applySession(doc: PcbDocument, ses: Session): SessionApplied {
         steps[0]!.apply();
         steps.push(addTracks(doc, tracks)); steps[1]!.apply();
         steps.push(addVias(doc, vias)); steps[2]!.apply();
-        for (const i of pours) { const c = repour(doc, i); c.apply(); steps.push(c); }
+        { const c = repourMany(doc, pours); c.apply(); steps.push(c); }
         return;
       }
       for (const s of steps) s.apply();

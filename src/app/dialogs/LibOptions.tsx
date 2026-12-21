@@ -5,7 +5,7 @@ import { ColourDialog } from './Pickers';
 import { notify, units } from '../state';
 import type { SchLibEditor } from '../../editors/sch/SchLibEditor';
 import type { PropertyBag } from '../../formats/altium/props';
-import { SCH_UNIT, formatCoord, parseLength } from '../../core/units';
+import { SCH_UNIT, formatCoord, parseLengthIn } from '../../core/units';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { rederive, schCoord, setSchCoord } from '../../model/sch';
 import { bgrOf, fmtCoord, hexOf, parseCoord } from '../../model/schProps';
@@ -142,7 +142,7 @@ export function PcbLibOptionsDialog({ ed }: { ed: PcbEditor }) {
   const num = (c: number) => formatCoord(c, unit).replace(/[a-z]+$/, '');
   const [sx, setSx] = useState(num(sh0.rect.minX - ed.doc.board.origin.x)), [sy, setSy] = useState(num(sh0.rect.minY - ed.doc.board.origin.y));
   const [sw, setSw] = useState(num(sh0.rect.maxX - sh0.rect.minX)), [shh, setShh] = useState(num(sh0.rect.maxY - sh0.rect.minY));
-  const len = (v: string) => parseLength(/^\s*-?[\d.]+\s*$/.test(v) ? `${v.trim()}${unit}` : v);
+  const len = (v: string) => parseLengthIn(v, unit);
   const ok = () => {
     const g = len(grid), x = len(sx), y = len(sy), w = len(sw), h = len(shh);
     if (x === undefined || y === undefined || !w || !h || w <= 0 || h <= 0) { notify('Check the sheet\'s lengths: one of them isn\u2019t a length', 'error'); return; }

@@ -25,7 +25,7 @@ import { commitMove } from '../editors/pcb/PcbMoveTool';
 import { PickTool } from '../editors/Editor';
 import { placement } from '../formats/altium/pcbTransform';
 import { PAD, VIA, get, put } from '../formats/altium/pcbLayouts';
-import { addArcs, addNet, addTracks, addVias, removePrims, repour, replaceRecords, retarget, renameNet } from '../model/pcbEdit';
+import { addArcs, addNet, addTracks, addVias, removePrims, repourMany, replaceRecords, retarget, renameNet } from '../model/pcbEdit';
 import { reflow, trackKey, tracksByKey } from '../model/reflow';
 import { setBoardProps } from '../model/pcbBoard';
 import { autoroute, fanout, outerRows, poursAround, smdPads, type RouteJob } from '../model/autoroute';
@@ -97,7 +97,7 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
       e.undo.transact(`Auto Route ${what}`, (tx) => {
         if (r.tracks.length) tx.add(addTracks(e.doc, r.tracks));
         if (r.vias.length) tx.add(addVias(e.doc, r.vias));
-        if (settings.pcbRepourAfterModification) for (const i of poursAround(e.doc, r)) tx.add(repour(e.doc, i));
+        if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, r)));
       });
     }
     // Preferences › PCB Editor › Interactive Routing › Routing Style, Free-Flowing: what was routed is reshaped now that it is all there
@@ -111,7 +111,7 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
           tx.add(removePrims(e.doc, f.remove));
           if (f.tracks.length) tx.add(addTracks(e.doc, f.tracks));
           if (f.arcs.length) tx.add(addArcs(e.doc, f.arcs));
-          if (settings.pcbRepourAfterModification) for (const i of poursAround(e.doc, { tracks: [...r.tracks, ...f.tracks], vias: [], arcs: f.arcs })) tx.add(repour(e.doc, i));
+          if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, { tracks: [...r.tracks, ...f.tracks], vias: [], arcs: f.arcs })));
         });
         e.undo.mergeSince(at, `Auto Route ${what}`);
         flowed = f.reshaped;
@@ -150,7 +150,7 @@ async function runReflow(e: PcbEditor): Promise<void> {
       tx.add(removePrims(e.doc, f.remove));
       if (f.tracks.length) tx.add(addTracks(e.doc, f.tracks));
       if (f.arcs.length) tx.add(addArcs(e.doc, f.arcs));
-      if (settings.pcbRepourAfterModification) for (const i of poursAround(e.doc, { tracks: f.tracks, vias: [], arcs: f.arcs })) tx.add(repour(e.doc, i));
+      if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, { tracks: f.tracks, vias: [], arcs: f.arcs })));
     });
     e.selection = new Set();
     const shorter = (f.before - f.after) / 393700.787;
@@ -220,7 +220,7 @@ export async function activeRoute(e: PcbEditor, guide?: RouteGuide): Promise<voi
         if (r.tracks.length) tx.add(addTracks(e.doc, r.tracks));
         if (r.vias.length) tx.add(addVias(e.doc, r.vias));
         if (settings.activeRouteMeander && !guide) tuned = equaliseNetLengths(e.doc, (c) => tx.add(c), undefined, new Set(r.tracks.map((t) => t.net!).filter((n) => n !== undefined)));
-        if (settings.pcbRepourAfterModification) for (const i of poursAround(e.doc, r)) tx.add(repour(e.doc, i));
+        if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, r)));
       });
     }
     const t = tuned as ReturnType<typeof equaliseNetLengths> | null;
@@ -262,7 +262,7 @@ function runFanout(e: PcbEditor, pads: PcbPad[], label: string, c?: FanoutChoice
   e.undo.transact(label, (tx) => {
     tx.add(addTracks(e.doc, r.tracks));
     tx.add(addVias(e.doc, r.vias));
-    if (settings.pcbRepourAfterModification) for (const i of poursAround(e.doc, r)) tx.add(repour(e.doc, i));
+    if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, r)));
   });
   notify(`${plural(r.done, 'pad')} fanned out${c?.escape ? `, ${r.escaped} with an escape route` : ''}${r.failed.length ? `, ${r.failed.length} with no room` : ''}`);
   e.invalidate();

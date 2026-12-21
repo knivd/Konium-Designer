@@ -9,13 +9,15 @@ import { defaultString, type StringTemplate, type ViaTemplate } from './PcbPlace
 import { connectedCopper, connectionLines, jumperLinks, runDrc, type DrcReport, type DrcViolation } from '../../model/drc';
 import { drcSettings } from '../../model/drcOptions';
 import { DEG, capsule, distToArc, distToSegment, pointInPoly, rotate, triangulate, triangulateWithHoles, type BBox, type Vec2 } from '../../core/geom';
-import { PCB_GRIDS, mil, formatCoord, type DisplayUnit } from '../../core/units';
+import { PCB_GRIDS, mil, formatCoord, type DisplayUnit, parseLengthIn } from '../../core/units';
 import { PAT, Scene, css, rgba, type DrawGroup, type Pattern } from '../../render/Scene';
 import { hex4, type GridSpec, type Tint } from '../../render/gl/Renderer';
 import { L, drawOrder, drawZ, isMech, isPlane, kindZ, layerColour, isSignal, layerName, stackOrder, transparencyKey, type LayerId } from '../../model/layers';
 import { barcodeShape } from '../../model/barcode';
 import { NO_NET, copperNet, netName, slotEnds, type PadStackLayer, type PcbDocument, type PcbPrim } from '../../model/pcb';
-import { ownerOf, removeComponents, removePolygons, removePrims, repour, replaceRecords, setComponentProps, setPolygon } from '../../model/pcbEdit';
+import { modelsOf } from '../../model/modelCarry';
+import { ownerOf, removeComponents, removePolygons, removePrims, repour, repourMany, replaceRecords, setComponentProps, setPolygon } from '../../model/pcbEdit';
+import { pouredBefore } from '../../model/pour';
 import { PcbDragTool, drags } from './PcbDragTool';
 import { PcbMoveTool, commitMove, type PcbMoveMode, type PcbMoveSet } from './PcbMoveTool';
 import { alignDeltas, type AlignKind } from '../align';
@@ -2023,7 +2025,7 @@ export class PcbEditor extends Editor {
     // A text's WideStrings6 entry stays with this board: the copy takes its words instead
     const rec = (p: PcbPrim) => { const r = doc.streams.get(p.src.storage)!.records[p.src.index]!; return { storage: p.src.storage, rec: p.kind === 'text' ? detachedText(r, p.text) : r }; };
     const bodies = doc.streams.get('ComponentBodies6')?.records ?? [];
-    return {
+    const clip: PcbClip = {
       kind: 'pcb', ref,
       records: set.prims.filter((p) => !('component' in p) || p.component === NO_NET || !doc.components[p.component]).map(rec),
       components: set.components.map((c) => ({
@@ -2037,6 +2039,9 @@ export class PcbEditor extends Editor {
       polygons: set.polygons.map((i) => doc.polygons[i]!.bag.clone()),
       nets: new Map(doc.nets.map((n) => [n.index, n.name])),
     };
+    // The STEP models the copied bodies name: a paste into another board brings them along
+    clip.models = modelsOf([...clip.records, ...clip.components.flatMap((c) => c.records)].map((r) => r.rec), doc.cfb.root);
+    return clip;
   }
   paste(stamp = false): void {
     if (clipboard?.kind !== 'pcb') return;
@@ -2050,7 +2055,28 @@ export class PcbEditor extends Editor {
   /** Tools › Polygon Pours › Repour All / Repour Selected. */
   repourPolygons(which: number[] = this.doc.polygons.map((p) => p.index)): void {
     if (!which.length) return;
-    this.undo.transact(which.length === 1 ? `Repour ${this.doc.polygons[which[0]!]!.name}` : `Repour ${which.length} polygons`, (tx) => { for (const i of which) tx.add(repour(this.doc, i)); });
+    this.undo.transact(which.length === 1 ? `Repour ${this.doc.polygons[which[0]!]!.name}` : `Repour ${which.length} polygons`, (tx) => { tx.add(repourMany(this.doc, which)); });
+  }
+  /** The pours in pour order: where two of different nets overlap, the earlier takes the copper. */
+  pourOrder(): number[] { return this.doc.polygons.map((p) => p.index).sort((a, b) => (pouredBefore(this.doc, a, b) ? -1 : 1)); }
+  /**
+   * The pour order set to this list (Polygon Manager; Bring to front, Send to back): every pour
+   * takes its place as its POURINDEX, and the pours on the layers of those that moved are poured
+   * again in the new order. One undo step.
+   */
+  setPourOrder(order: number[], label: string): void {
+    const was = this.pourOrder();
+    if (order.length !== was.length || order.every((i, k) => i === was[k])) return;
+    const layers = new Set(order.filter((i, k) => i !== was[k]).map((i) => this.doc.polygons[i]!.layer));
+    this.undo.transact(label, (tx) => {
+      order.forEach((i, k) => {
+        const g = this.doc.polygons[i]!;
+        if (g.bag.int('POURINDEX', -1) === k) return;
+        const b = g.bag.clone(); b.set('POURINDEX', String(k));
+        tx.add(setPolygon(this.doc, i, b));
+      });
+      tx.add(repourMany(this.doc, order.filter((i) => layers.has(this.doc.polygons[i]!.layer) && !this.doc.polygons[i]!.bag.bool('SHELVED'))));
+    });
   }
   /** Tools › Polygon Pours › Shelve / Restore: a shelved pour keeps only its outline (copper removed). */
   shelvePolygons(which: number[], shelve: boolean): void {
@@ -2095,7 +2121,7 @@ export class PcbEditor extends Editor {
   /** A length typed in the Properties panel: a bare number is in the current units. */
   parseLen(v: string): number | undefined {
     const t = v.trim();
-    return parseLength(/^-?[0-9]*\.?[0-9]+$/.test(t) ? `${t}${this.units()}` : t);
+    return parseLengthIn(t, this.units());
   }
 
   properties(): PropSection[] {

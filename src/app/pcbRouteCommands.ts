@@ -38,7 +38,7 @@ import { encodeRegion } from '../formats/altium/pcbdoc';
 import { setPolygonName } from '../formats/altium/polygonProps';
 import { autoPolygonName } from './dialogs/Polygon';
 import {
-  addPolygon, addPrimRecords, addVias, removePolygons, removePrims, repour, replaceRecords, setComponentProps, setNetProps, setPolygon,
+  addPolygon, addPrimRecords, addVias, removePolygons, removePrims, repour, repourMany, replaceRecords, setComponentProps, setNetProps, setPolygon,
 } from '../model/pcbEdit';
 import { chamferedPaths, cleanNets, gloss, replaceTracks, retrace, strayCopper } from '../model/trackOps';
 import { equaliseNetLengths } from '../model/tuneEdit';
@@ -326,7 +326,7 @@ export function pcbRouteCommands(): Command[] {
     { id: 'ad:PCB:ViaStitchingFlood', label: 'Add Stitching to Net...', scopes: PCB, enabled: () => !!board()?.doc.board.outline.length, run: on((e) => showDialog(StitchingDialog, { ed: e, onOk: (o: Parameters<typeof planStitching>[1]) => {
       const vias = planStitching(e.doc, o);
       if (!vias.length) { notify('No room for stitching vias', 'error'); return; }
-      e.undo.transact('Add stitching to net', (tx) => { tx.add(addVias(e.doc, vias)); for (const p of e.doc.polygons) tx.add(repour(e.doc, p.index)); });
+      e.undo.transact('Add stitching to net', (tx) => { tx.add(addVias(e.doc, vias)); tx.add(repourMany(e.doc, e.doc.polygons.map((p) => p.index))); });
       notify(`${plural(vias.length, 'stitching via')} added`);
     } })) },
     { id: 'ad:PCB:ViaShielding', label: 'Add Shielding to Net...', scopes: PCB, enabled: () => !!board(), run: on((e) => {
@@ -334,7 +334,7 @@ export function pcbRouteCommands(): Command[] {
       showDialog(ShieldingDialog, { ed: e, shielded: t?.net ?? NO_NET, onOk: (o: Parameters<typeof planShielding>[1]) => {
         const vias = planShielding(e.doc, o);
         if (!vias.length) { notify('No room for shielding vias', 'error'); return; }
-        e.undo.transact('Add shielding to net', (tx) => { tx.add(addVias(e.doc, vias)); for (const p of e.doc.polygons) tx.add(repour(e.doc, p.index)); });
+        e.undo.transact('Add shielding to net', (tx) => { tx.add(addVias(e.doc, vias)); tx.add(repourMany(e.doc, e.doc.polygons.map((p) => p.index))); });
         notify(`${plural(vias.length, 'shielding via')} added`);
       } });
     }) },
@@ -453,16 +453,13 @@ export function pcbRouteCommands(): Command[] {
     }) },
     ...([['ad:PCB:BringPolygonsToFront', 'Bring to front', true], ['ad:PCB:SendPolygonsToBack', 'Send to back', false]] as const).map(([id, label, front]): Command => ({
       id, label, scopes: PCB, enabled: () => !!board()?.selectedPolygons().length, run: on((e) => {
-        const order = pourOrder(e.doc, new Set(e.selectedPolygons()), front);
-        e.undo.transact(label, (tx) => {
-          for (const [i, k] of order) {
-            if (e.doc.polygons[i]!.bag.int('POURINDEX', -1) === k) continue;
-            const b = e.doc.polygons[i]!.bag.clone(); b.set('POURINDEX', String(k));
-            tx.add(setPolygon(e.doc, i, b));
-          }
-          // Repoured in the new order
-          for (const i of [...order].sort((a, b) => a[1] - b[1]).map(([i]) => i)) tx.add(repour(e.doc, i));
-        });
+        // To the front: poured first, so it takes the copper where it overlaps a pour of another net; to the back: poured last, around the others
+        const picked = e.selectedPolygons(), order = pourOrder(e.doc, new Set(picked), front);
+        const was = e.pourOrder(), next = [...order].sort((a, b) => a[1] - b[1]).map(([i]) => i);
+        const names = picked.map((i) => e.doc.polygons[i]!.name).join(', ');
+        if (next.every((i, k) => i === was[k])) { notify(`${names}: already poured ${front ? 'first' : 'last'}`); return; }
+        e.setPourOrder(next, label);
+        notify(`${names}: poured ${front ? 'first now, so it takes the copper where it overlaps a pour of another net' : 'last now, around the other pours'}`);
       }),
     })),
     { id: 'ad:PCB:RepourModified', label: 'Repour Modified', scopes: PCB, enabled: () => !!board()?.doc.polygons.length, run: on((e) => {

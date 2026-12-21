@@ -56,12 +56,30 @@ export function matchedNets(doc: PcbDocument, rule: PcbRule): number[] {
   return doc.nets.map((_, i) => i).filter((i) => ruleFor(doc, 'MatchedLengths', probe(i)) === rule);
 }
 
+/**
+ * The nets a Matched Lengths rule matches with one another, by its ticks, as the rule check reads
+ * them (model/drcMore): the nets of its scope that are in no differential pair (Group Matched
+ * Lengths, CHECKOTHERS: on where the file does not say); the two nets of each pair
+ * (CHECKNETSINDIFFPAIR); the nets of all its pairs (CHECKDIFFPAIRVSDIFFPAIR). Each list is
+ * matched to the longest in it.
+ */
+export function matchedGroups(doc: PcbDocument, rule: PcbRule): number[][] {
+  const pairs = (doc.diffPairs ?? []).map((d) => [doc.nets.findIndex((n) => n.name === d.get('POSITIVENETNAME')), doc.nets.findIndex((n) => n.name === d.get('NEGATIVENETNAME'))]).filter(([a, c]) => a! >= 0 && c! >= 0) as [number, number][];
+  const inPair = new Set(pairs.flat()), taken = matchedNets(doc, rule);
+  const out: number[][] = [];
+  if (rule.bag.bool('CHECKOTHERS', true)) { const g = taken.filter((n) => !inPair.has(n)); if (g.length) out.push(g); }
+  const mine = pairs.filter((x) => taken.includes(x[0]) || taken.includes(x[1]));
+  if (rule.bag.bool('CHECKNETSINDIFFPAIR')) for (const x of mine) out.push([...x]);
+  if (rule.bag.bool('CHECKDIFFPAIRVSDIFFPAIR') && mine.length > 1) out.push(mine.flat());
+  return out;
+}
+
 /** A target to tune to: a length (board units), or with `ps` a delay in picoseconds. */
 export interface TuneTarget { target: number; why: string; ps?: boolean }
 
 /**
- * The target From Rules: the longest net matched with this one, capped by its Length rule's
- * maximum. In the units of the Matched Lengths rule: a rule in delay units gives the greatest
+ * The target From Rules: the longest net its Matched Lengths rule matches this one with (by the
+ * rule's ticks: the group, the pair, pair against pair), capped by its Length rule's maximum. In the units of the Matched Lengths rule: a rule in delay units gives the greatest
  * delay among its nets, in picoseconds. A Length rule caps it when it is in the same units (or,
  * with no Matched Lengths rule, gives its own maximum).
  */
@@ -71,11 +89,12 @@ export function ruleTarget(doc: PcbDocument, net: number): TuneTarget | null {
   let target = Infinity, why = '', ps: boolean | undefined;
   const m = ruleFor(doc, 'MatchedLengths', probe(net));
   if (m) {
-    const nets = matchedNets(doc, m);
+    // (a rule ticked for pairs alone asks nothing of a net that is in no pair)
+    const with_ = matchedGroups(doc, m).filter((g) => g.includes(net)).flat();
     ps = m.bag.bool('USEDELAYUNITS');
-    const timings = ps ? netTimings(doc, new Set(nets)) : null;
-    const longest = Math.max(0, ...nets.map((n) => (timings ? timings.get(n)?.delay ?? 0 : netLength(doc, n))));
-    if (longest > 0) { target = longest; why = m.bag.get('NAME') ?? 'MatchedLengths'; }
+    const timings = ps ? netTimings(doc, new Set(with_)) : null;
+    const longest = Math.max(0, ...with_.map((n) => (timings ? timings.get(n)?.delay ?? 0 : netLength(doc, n))));
+    if (longest > 0) { target = longest; why = m.bag.get('NAME') ?? 'MatchedLengths'; } else ps = undefined;
   }
   const l = ruleFor(doc, 'Length', probe(net));
   if (l) {

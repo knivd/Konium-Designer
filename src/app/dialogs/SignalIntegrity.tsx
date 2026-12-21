@@ -10,7 +10,7 @@ import { signal } from '@preact/signals';
 import { Dialog, Grid } from '../Dialog';
 import { closeDialog } from './index';
 import { notify, units } from '../state';
-import { formatCoord, parseLength } from '../../core/units';
+import { formatCoord, parseLengthIn } from '../../core/units';
 import { natural } from '../../model/compile';
 import { SI_RULES, siNum, siShow, siText, type SiLimit, type Stimulus } from '../../si/rules';
 import { TECHNOLOGIES, ibisToIc, readIbis, technology, type IcModel } from '../../si/models';
@@ -52,7 +52,7 @@ export function SiSetupDialog({ onDone }: { onDone?: () => void }) {
   const st = s.stimulus;
   const setSt = (p: Partial<Stimulus>) => setS({ ...s, stimulus: { ...st, ...p } });
   const ok = () => {
-    const zz = Number(z), ll = parseLength(/^[\d.]+$/.test(len.trim()) ? `${len.trim()}${u}` : len);
+    const zz = Number(z), ll = parseLengthIn(len, u);
     const next = { ...s, trackZ: zz > 0 ? zz : s.trackZ, avgLength: ll !== undefined && ll > 0 ? ll : s.avgLength };
     saveSiSetup(t?.project ?? null, next, t?.name ?? '');
     forgetPrepared();

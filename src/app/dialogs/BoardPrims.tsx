@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { formatCoord, parseLength, type DisplayUnit } from '../../core/units';
+import { formatCoord, type DisplayUnit, parseLengthIn } from '../../core/units';
 import { L, layerName, mechLayer, type LayerId } from '../../model/layers';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 
@@ -13,7 +13,7 @@ export function BoardPrimsDialog({ ed, units, onOk }: { ed: PcbEditor; units: Di
   const layers = [...new Set([...Array.from({ length: 16 }, (_, i) => mechLayer(i + 1)), L.KEEPOUT, L.TOP_OVERLAY, L.BOTTOM_OVERLAY, ...ed.layers()])];
   const [layer, setLayer] = useState<LayerId>(mechLayer(1));
   const [width, setWidth] = useState(formatCoord(50_000, units));
-  const w = parseLength(/^\s*[-\d.]+\s*$/.test(width) ? `${width}${units}` : width);
+  const w = parseLengthIn(width, units);
   const ok = () => { if (w === undefined || w <= 0) return; closeDialog(); onOk(layer, w); };
   return (
     <Dialog title="Line/Arc Primitives From Board Shape" width={380} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="prompt"

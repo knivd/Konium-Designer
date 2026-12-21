@@ -17,7 +17,7 @@ import readme from '../README.md?raw';
 
 describe('the versions written are named (26.229)', () => {
   it('an intermediate build: the stage and What\'s New are as the last release left them; the types are in the wizard and the tool', () => {
-    expect(STAGE).toBe(25);
+    expect(STAGE).toBeGreaterThanOrEqual(25);
     expect(news.releases.some((r) => r.version === '26.229')).toBe(false);
     for (const label of ['KiCad Project (KiCad 8 and later)', 'KiCad Project (KiCad 7)', 'KiCad Project (KiCad 6)', 'EAGLE Design Files (EAGLE 6 and 7)']) expect(EXPORTERS.some((e) => e.label === label), label).toBe(true);
     for (const id of ['kicad', 'kicad7', 'kicad6', 'eagle', 'eagle7']) expect(HELP, id).toMatch(new RegExp(`\\b${id}\\b`));

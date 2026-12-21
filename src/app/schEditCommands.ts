@@ -6,7 +6,7 @@
  */
 import type { Command, Scope } from '../core/commands';
 import type { Vec2 } from '../core/geom';
-import { parseLength, formatCoord } from '../core/units';
+import { formatCoord, parseLengthIn } from '../core/units';
 import { PickTool } from '../editors/Editor';
 import { LassoTool } from '../editors/LassoTool';
 import { ZoomAreaTool } from '../editors/Editor';
@@ -183,7 +183,7 @@ export function schEditCommands(): Command[] {
     { id: 'ad:Sch:SetSnapGrid', label: 'Set Snap Grid...', scopes: SCH_ALL, run: run((e) => showDialog(PromptDialog, {
       title: 'Choose a snap grid size', fields: [{ label: `Snap grid (${units.value})`, value: formatCoord(e.gridSize(), units.value).replace(/[a-z]+$/, '') }],
       onOk: ([v]: string[]) => {
-        const n = parseLength(/^\s*[\d.]+\s*$/.test(v ?? '') ? `${(v ?? '').trim()}${units.value}` : v ?? '');
+        const n = parseLengthIn(v ?? '', units.value);
         if (!n || n <= 0) { notify(`"${v}" isn't a length`, 'error'); return; }
         e.setGrid(Math.round(n)); notify(`Snap grid ${formatCoord(Math.round(n), units.value)}`);
       } })), enabled: has },

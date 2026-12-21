@@ -20,7 +20,7 @@ import { formatAltiumLength, mil, mm, UNITS_PER_MM } from '../../core/units';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import type { PcbPolygon, PolyVertex } from '../../model/pcb';
 import { footprintsFromBoard } from '../../model/pcbLib';
-import { repour } from '../../model/pcbEdit';
+import { repourMany } from '../../model/pcbEdit';
 import { resizePolygon } from '../../model/polygonOps';
 import { newBoardRecord } from '../altium/board6';
 import { assemblePcbDoc, applyStackLayers, type StackCopper } from '../altium/assemble';
@@ -702,7 +702,7 @@ export function convertEagleBrd(doc: EagleDoc, name: string, opts: { stem?: stri
   applyStackLayers(pcbDoc, copper, diels);
   if (copperNums.length > 2) warnOnce('The layer stack\'s dielectrics left at the defaults (EAGLE\'s layer setup not read)');
   for (const [m, nm] of mechNames) pcbDoc.board.layerNames.set(mechLayer(m), nm);
-  for (let i = 0; i < polygons.length; i++) repour(pcbDoc, i).apply();
+  repourMany(pcbDoc, polygons.map((_, i) => i), true).apply();
   if (polygons.length && !opts.packages) warnings.push(`${polygons.length} polygon${polygons.length === 1 ? '' : 's'} poured with the board's rules (EAGLE's files keep no poured copper)`);
   for (const [k, c] of tally) warnings.push(`Left out: ${k} (${c})`);
   const footprints = footprintsFromBoard(pcbDoc);

@@ -11,7 +11,9 @@ import type { PropertyBag } from '../../formats/altium/props';
 
 /**
  * Tools › Polygon Pours › Polygon Manager: every pour on the board with its layer, net, fill
- * mode and state; repour, shelve, restore, edit or delete the selected ones, or zoom to them.
+ * mode and state, listed in pour order; repour, shelve, restore, edit or delete the selected
+ * ones, or zoom to them. The pour order is changed here: Move Up, Move Down and Smallest First.
+ * Where two pours of different nets overlap, the one higher in the list takes the copper.
  */
 export function PolygonManagerDialog({ ed }: { ed: PcbEditor }) {
   void tick.value;
@@ -40,6 +42,22 @@ export function PolygonManagerDialog({ ed }: { ed: PcbEditor }) {
     const p = polys[i]!;
     showDialog(PolygonDialog, { doc: ed.doc, units: u, bag: p.bag, title: `Polygon Pour [${p.name}]`, onOk: (b: PropertyBag) => { ed.updatePolygon(i, b); refresh(); } });
   };
+  const order = ed.pourOrder();
+  const place = new Map(order.map((i, k) => [i, k]));
+  /** The chosen pours one place up or down the order, keeping their own order among themselves. */
+  const move = (by: -1 | 1) => {
+    const next = [...order], mine = new Set(chosen);
+    for (let k = by < 0 ? 1 : next.length - 2; k >= 0 && k < next.length; k -= by) {
+      const t = k + by;
+      if (mine.has(next[k]!) && !mine.has(next[t]!)) [next[k], next[t]] = [next[t]!, next[k]!];
+    }
+    ed.setPourOrder(next, by < 0 ? 'Move up the pour order' : 'Move down the pour order');
+    refresh();
+  };
+  const outlineArea = (i: number) => { const o = polys[i]!.outline; return Math.abs(o.reduce((s, v, k) => { const n = o[(k + 1) % o.length]!; return s + v.x * n.y - n.x * v.y; }, 0) / 2); };
+  const smallestFirst = () => { ed.setPourOrder([...order].sort((a, b) => outlineArea(a) - outlineArea(b) || place.get(a)! - place.get(b)!), 'Pour order: smallest first'); refresh(); };
+  const canUp = chosen.some((i) => { const k = place.get(i)!; return k > 0 && !sel.has(order[k - 1]!); });
+  const canDown = chosen.some((i) => { const k = place.get(i)!; return k < order.length - 1 && !sel.has(order[k + 1]!); });
   const del = () => {
     ed.select(chosen.map((k) => `poly:${k}`));
     ed.deleteSelection();
@@ -47,7 +65,7 @@ export function PolygonManagerDialog({ ed }: { ed: PcbEditor }) {
     refresh();
   };
   return (
-    <Dialog title="Polygon Pour Manager" width={900} height={460} onClose={closeDialog} class="polymgr"
+    <Dialog title="Polygon Pour Manager" width={900} height={500} onClose={closeDialog} class="polymgr"
       footer={<>
         <button class="btn" disabled={!chosen.length} onClick={() => { ed.repourPolygons(chosen); refresh(); }}>Repour Selected</button>
         <button class="btn" disabled={!polys.length} onClick={() => { ed.repourPolygons(); refresh(); }}>Repour All</button>
@@ -59,13 +77,20 @@ export function PolygonManagerDialog({ ed }: { ed: PcbEditor }) {
         <span class="spacer" />
         <button class="btn default" onClick={closeDialog}>Close</button>
       </>}>
-      <div class="grid" style={{ '--cols': '28px minmax(140px, 1.3fr) 110px 100px 130px 150px 70px 110px 70px' } as Record<string, string>}>
-        <div class="grid-row grid-head"><span>#</span><span>Name</span><span>Layer</span><span>Net</span><span>Fill Mode</span><span>Pour Over</span><span>State</span><span>Area</span><span>Copper</span></div>
+      <div class="polymgr-order">
+        <span class="polymgr-order-label">Pour Order</span>
+        <button class="btn" disabled={!canUp} onClick={() => move(-1)}>Move Up</button>
+        <button class="btn" disabled={!canDown} onClick={() => move(1)}>Move Down</button>
+        <button class="btn" disabled={polys.length < 2} title="The pour with the smallest outline first, the largest last: an island inside a larger pour keeps its copper" onClick={smallestFirst}>Smallest First</button>
+        <span class="small muted">Poured from the top of the list down. Where two pours of different nets overlap, the one higher up takes the copper.</span>
+      </div>
+      <div class="grid" style={{ '--cols': '46px minmax(130px, 1.3fr) 100px 90px 104px 140px 64px 112px 58px' } as Record<string, string>}>
+        <div class="grid-row grid-head"><span>Order</span><span>Name</span><span>Layer</span><span>Net</span><span>Fill Mode</span><span>Pour Over</span><span>State</span><span>Area</span><span>Copper</span></div>
         <div class="grid-body">
           {!polys.length && <p class="grid-empty">No polygon pours. Place › Polygon Pour (P, G) adds one.</p>}
-          {polys.map((p) => (
+          {order.map((i) => polys[i]!).map((p) => (
             <div key={p.index} class={`grid-row${sel.has(p.index) ? ' on' : ''}`} onClick={(e) => pick(p.index, e as unknown as MouseEvent)} onDblClick={() => edit(p.index)}>
-              <span>{p.index}</span>
+              <span>{place.get(p.index)! + 1}</span>
               <span>{p.name}</span>
               <span>{ed.layerLabel(p.layer)}</span>
               <span>{netName(ed.doc, p.net)}</span>

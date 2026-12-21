@@ -27,6 +27,7 @@ import { activeProject, projectSheets, whenMounted } from './project';
 import { compileProject } from '../model/compile';
 import { symbolsFromSheets } from '../model/makeLib';
 import { footprintsFromBoard } from '../model/pcbLib';
+import { footprintModels } from '../model/pcbEco';
 import { writeSchLib } from '../formats/altium/schlib';
 import { writePcbLib, type FootprintDef } from '../formats/altium/pcblib';
 import { packIntLib } from '../formats/altium/intlib';
@@ -214,7 +215,7 @@ async function makeIntLib(): Promise<void> {
     const k = f.footprint.name.toLowerCase();
     if (!used.has(k) || seen.has(k)) continue;
     seen.add(k);
-    defs.push({ name: f.footprint.name, description: f.footprint.description, height: f.footprint.height, records: f.footprint.records });
+    defs.push({ name: f.footprint.name, description: f.footprint.description, height: f.footprint.height, records: f.footprint.records, models: footprintModels(f.footprint) });
   }
   const board = p ? projectBoard(p) : null;
   if (board?.doc.kind === 'PcbDoc') for (const d of footprintsFromBoard(board.doc as PcbDocument)) if (used.has(d.name.toLowerCase()) && !seen.has(d.name.toLowerCase())) { seen.add(d.name.toLowerCase()); defs.push(d); }

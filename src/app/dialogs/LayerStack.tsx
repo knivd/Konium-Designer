@@ -6,7 +6,7 @@ import { DrillPairManagerDialog } from './BoardSets';
 import { openMenuAt } from '../MenuBar';
 import { notify, units } from '../state';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
-import { mil, mm, parseLength, trimNum } from '../../core/units';
+import { mil, mm, trimNum, parseLengthIn } from '../../core/units';
 import { L } from '../../model/layers';
 import { DIEL_TYPES, STACK_PRESETS, STACK_STYLES, addCoverlay, addStackLayer, applyStyle, deleteStackLayer, moveStackLayer, presetStack, readStack, readStackFile, readStackStyle, setStack, stackFile, stackThickness, type StackLayer } from '../../model/pcbStack';
 import { pickFile, saveFileAs } from '../../platform/fs';
@@ -112,7 +112,7 @@ export function LayerStackDialog({ ed }: { ed: PcbEditor }) {
   const set = (i: number, p: Partial<StackLayer>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const unit = metric ? 'mm' : 'mil';
   const num = (v: number) => trimNum((v / (metric ? mm(1) : mil(1))).toFixed(metric ? 4 : 3));
-  const lenIn = (v: string) => parseLength(/^\s*-?[\d.]+\s*$/.test(v) ? `${v.trim()}${unit}` : v);
+  const lenIn = (v: string) => parseLengthIn(v, unit);
   const cell = (i: number, key: 'copper' | 'height' | 'pullback' | 'coverlay', label: string) => (
     <input type="text" class="lsm-cell" aria-label={label} value={num(rows[i]![key])}
       onChange={(e) => { const v = lenIn((e.target as HTMLInputElement).value); if (v !== undefined && v >= 0) set(i, { [key]: Math.round(v) }); else notify(`${label}: give a length`, 'error'); }} />

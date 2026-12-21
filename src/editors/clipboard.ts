@@ -15,6 +15,8 @@ export interface PcbClip {
   components: { bag: PropertyBag; records: { storage: string; rec: PcbRawRecord }[] }[];
   /** Polygon pour definitions (repoured where they land). */
   polygons: PropertyBag[];
+  /** The STEP models the copied bodies name, as their file lists them: they go into the board pasted into, where it lacks them. */
+  models?: import('../model/modelCarry').ListedModel[];
   /** Net names by the copied document's net index, so a paste into another board finds its nets. */
   nets: Map<number, string>;
 }

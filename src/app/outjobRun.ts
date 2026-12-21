@@ -28,6 +28,11 @@ import { gerberX2Files } from '../formats/gerber/gerberX2';
 import { ipc2581 } from '../formats/ipc2581';
 import { odbArchive } from '../formats/odb';
 import { exportStep, leftOutWords } from '../formats/step/write';
+import { scene3dFile, standInWords } from '../formats/scene3d';
+import { exportIdf } from '../formats/idf/write';
+import { pdf3dFile } from '../formats/u3d';
+import { boardPoster } from '../render/gl3d/boardPicture';
+import { exportColours, jpegFaces, paintedFaces } from '../render/gl3d/exportFaces';
 import { embeddedModels } from '../render/gl3d/stepBodies';
 import { print3dPages } from '../render/gl3d/print3d';
 import { drillFiles } from '../formats/gerber/drill';
@@ -94,7 +99,7 @@ export function boardHouseFiles(p: Project | null, b: PcbDocument, house: string
 }
 
 /** Output types that write files (Folder Structure). */
-export const FILE_TYPES = new Set(['Gerber', 'Gerber X2', 'IPC2581', 'ODB', 'ExportSTEP', 'NC Drill', 'Pick Place', 'Test Points', 'BOM_PartType', 'SimpleBOM', 'Design Rules Check', 'Electrical Rules Check', 'Protel']);
+export const FILE_TYPES = new Set(['Gerber', 'Gerber X2', 'IPC2581', 'ODB', 'ExportSTEP', 'ExportVRML', 'ExportGLTF', 'ExportIDF', 'PDF3D', 'NC Drill', 'Pick Place', 'Test Points', 'BOM_PartType', 'SimpleBOM', 'Design Rules Check', 'Electrical Rules Check', 'Protel']);
 
 /** The board an output takes its data from: its OutputDocumentPath, else the project's first PCB. */
 export function outputBoard(p: Project | null, o: OutJobOutput): PcbDocument | null {
@@ -131,6 +136,36 @@ export async function outputFiles(p: Project | null, o: OutJobOutput, notes: str
       const text = await exportStep(b, { models: embeddedModels(b.cfb.root), leftOut });
       if (leftOut.length) notify(`${name}: ${leftOutWords(leftOut)}`, 'error');
       return [{ name, text }];
+    }
+    // A PDF with the board as a 3D model on its page; the page's picture and the faces' pictures where there is a browser to draw them
+    case 'PDF3D': {
+      const b = board();
+      if (!b) return [];
+      const models = embeddedModels(b.cfb.root);
+      const poster = typeof document !== 'undefined' ? await boardPoster(b, models).catch(() => undefined) : undefined;
+      const r = await pdf3dFile(b, { models, colours: exportColours(), poster, pictures: await jpegFaces(b, 2048).catch(() => ({})) });
+      if (r.scene.leftOut.length) notify(`${r.name}: ${standInWords(r.scene.leftOut)}`, 'error');
+      notes.push(...r.scene.notes.map((n) => `${o.name}: ${n}`));
+      return [{ name: r.name, text: '', bytes: r.bytes }];
+    }
+    // IDF 3.0: the board file and the library file
+    case 'ExportIDF': {
+      const b = board();
+      if (!b) return [];
+      const r = exportIdf(b);
+      notes.push(...r.notes.map((n) => `${o.name}: ${n}`));
+      return [r.board, r.library];
+    }
+    // The board as triangles, each part named: VRML 97, and binary glTF (this program's own output type).
+    // The faces carry their pictures where there is a canvas to paint them (not from the command line).
+    case 'ExportVRML': case 'ExportGLTF': {
+      const b = board();
+      if (!b) return [];
+      const vrml = o.type === 'ExportVRML';
+      const r = await scene3dFile(b, vrml ? 'vrml' : 'glb', { models: embeddedModels(b.cfb.root), colours: exportColours(), textures: vrml ? paintedFaces(b, 512, false) : paintedFaces(b, 2048), maxTexture: 512 });
+      if (r.scene.leftOut.length) notify(`${r.name}: ${standInWords(r.scene.leftOut)}`, 'error');
+      notes.push(...r.scene.notes.map((n) => `${o.name}: ${n}`));
+      return [{ name: r.name, text: '', bytes: r.bytes }];
     }
     case 'NC Drill': { const b = board(); return b ? drillFiles(b, drillFromConfig(cfg)) : []; }
     case 'Pick Place': { const b = board(); return b ? [pnpFile(b, pnpFromConfig(cfg), p ? `${p.folder ?? ''}\\${p.name}` : '', new Date(), variant ? { name: variant.name, notFitted: notFitted() } : undefined)] : []; }

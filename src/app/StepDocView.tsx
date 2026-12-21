@@ -23,7 +23,7 @@ import { PcbLibEditor } from '../editors/pcb/PcbLibEditor';
 import { placeModelOnFootprint } from './pcbEditCommands';
 import { bar, marker } from '../render/gl3d/Viewer3D';
 import { hexRgb } from '../core/view3d';
-import { UNITS_PER_MM, parseLength } from '../core/units';
+import { UNITS_PER_MM, parseLengthIn } from '../core/units';
 
 /* ── each part's model, read once (by its text) ── */
 const models = new Map<string, StepModel | null>();
@@ -78,7 +78,7 @@ export function StepDocView({ od }: { od: OpenDoc }) {
   const fmt = (v: number) => (u === 'mm' ? `${v.toFixed(3)} mm` : `${(v / 0.0254).toFixed(2)} mil`);
   const num = (v: number) => (u === 'mm' ? v.toFixed(3) : (v / 0.0254).toFixed(2));
   /** A length typed (in the current unit unless it says), in mm. */
-  const lenIn = (s: string): number | null => { const c = parseLength(/^\s*-?[\d.]+\s*$/.test(s) ? `${s.trim()}${u}` : s); return c === undefined ? null : Math.round((c / UNITS_PER_MM) * 1e6) / 1e6; };
+  const lenIn = (s: string): number | null => { const c = parseLengthIn(s, u); return c === undefined ? null : Math.round((c / UNITS_PER_MM) * 1e6) / 1e6; };
 
   // Read each part's model (in the background); redraw as they come
   useEffect(() => {

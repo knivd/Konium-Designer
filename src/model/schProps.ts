@@ -9,7 +9,7 @@
  * shown read-only rather than guessed at.
  */
 import type { Change } from '../core/undo';
-import { SCH_UNIT, formatCoord, formatSchField, parseLength, parseSchField, type Coord, type DisplayUnit } from '../core/units';
+import { SCH_UNIT, formatCoord, formatSchField, parseSchField, type Coord, type DisplayUnit, parseLengthIn } from '../core/units';
 import { PropertyBag } from '../formats/altium/props';
 import { libPinSwapGroup } from '../formats/altium/schlib';
 import { fromBgr, toBgr } from './common';
@@ -153,7 +153,7 @@ export const fmtCoord = (c: Coord, u: SchUnits) => (typeof u === 'number' ? form
 export function parseCoord(v: string, u: SchUnits): Coord | undefined {
   if (typeof u === 'number') return parseSchField(v, u);
   const t = v.trim();
-  return parseLength(/^-?[0-9]*\.?[0-9]+$/.test(t) ? `${t}${u}` : t);
+  return parseLengthIn(t, u);
 }
 export const hexOf = (bgr: number) => `#${fromBgr(bgr).toString(16).padStart(6, '0')}`;
 export const bgrOf = (hex: string): number | undefined => (/^#[0-9a-f]{6}$/i.test(hex.trim()) ? toBgr(parseInt(hex.trim().slice(1), 16)) : undefined);

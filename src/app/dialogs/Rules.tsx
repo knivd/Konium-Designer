@@ -13,7 +13,7 @@ import { RuleWizardDialog } from './AutoTools';
 import { CHECKED_KINDS, widthOnLayer } from '../../model/drc';
 import { readStack } from '../../model/pcbStack';
 import { layerFigures, signalRows, type LayerFigures } from '../../analysis/stackImpedance';
-import { formatAltiumLength, formatCoord, parseLength, type DisplayUnit } from '../../core/units';
+import { formatAltiumLength, formatCoord, parseLength, type DisplayUnit, parseLengthIn } from '../../core/units';
 import { siNum, siShow, siText, stimulusOf, stimulusProps, type SiUnit, type Stimulus } from '../../si/rules';
 import { L, isSignal, layerName, type LayerId } from '../../model/layers';
 import type { PcbDocument } from '../../model/pcb';
@@ -39,7 +39,7 @@ const lengthIn = (u: DisplayUnit) => (s: string | undefined) => {
 /** A typed length: a bare number is in the dialog's units. */
 function parseInput(v: string, u: DisplayUnit): string | null {
   const t = v.trim();
-  const c = parseLength(/^-?[0-9.]+$/.test(t) ? `${t}${u}` : t);
+  const c = parseLengthIn(t, u);
   return c === undefined ? null : formatAltiumLength(c);
 }
 

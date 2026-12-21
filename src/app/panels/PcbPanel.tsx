@@ -23,7 +23,7 @@ import { membersOf } from '../../model/pcbClasses';
 import { diffPairsOf, setDiffPairs } from '../../model/diffPairs';
 import { CreatePairsFromNetsDialog, DiffPairDialog, DiffPairRuleWizardDialog } from '../dialogs/DiffPairDialogs';
 import { NO_NET, type PcbDocument, type PcbPrim } from '../../model/pcb';
-import { formatCoord, parseLength } from '../../core/units';
+import { formatCoord, parseLengthIn } from '../../core/units';
 import { isPath } from '../../model/netPath';
 import { XSIGNAL_STATE, xsignalClasses, xsignalInfo, type XSignalState } from '../../model/xsignals';
 import { deleteXSignals, editXSignal, pathText, xsignalBetweenPads, xsignalsThroughSelected } from '../xsignalActions';
@@ -303,7 +303,7 @@ function HolesView({ e }: { e: PcbEditor }) {
   const [editing, setEditing] = useState<number | null>(null);
   const resize = (g: typeof rows[number], v: string) => {
     setEditing(null);
-    const t = v.trim(), c = parseLength(/^-?[0-9.]+$/.test(t) ? `${t}${u}` : t);
+    const t = v.trim(), c = parseLengthIn(t, u);
     if (!c || c <= 0 || c === g.size) return;
     const edits = g.prims.flatMap((p) => {
       const rec = doc.streams.get(p.src.storage)?.records[p.src.index];

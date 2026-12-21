@@ -16,7 +16,7 @@ import { formatAltiumLength, mil, mm } from '../../core/units';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import type { PolyVertex } from '../../model/pcb';
 import { footprintsFromBoard } from '../../model/pcbLib';
-import { repour } from '../../model/pcbEdit';
+import { repourMany } from '../../model/pcbEdit';
 import { newBoardRecord } from '../altium/board6';
 import { assemblePcbDoc, applyStackLayers } from '../altium/assemble';
 import { encodeArc, encodePad, encodeRegion, encodeText, encodeTrack, encodeVia, layerToName, writePcbDoc, writeVertices, type PadFields } from '../altium/pcbdoc';
@@ -385,7 +385,7 @@ export function convertEasyedaPcb(doc: Record<string, unknown>, fileName: string
   applyStackLayers(pcb, copperOrder.map((id) => ({ name: layerName.get(id) || undefined })), []);
   for (const [m, nm] of mechNames) pcb.board.layerNames.set(mechLayer(m), nm);
   const unpoured = pourOrder.filter((p) => !p.poured);
-  for (const p of unpoured) repour(pcb, p.index).apply();
+  repourMany(pcb, unpoured.map((p) => p.index), true).apply();
   if (unpoured.length) warnings.push(`${unpoured.length} copper area${unpoured.length === 1 ? '' : 's'} not poured in the file: poured with the board's rules`);
   for (const [k, n] of tally) warnings.push(`Left out: ${k} (${n})`);
   const footprints = footprintsFromBoard(pcb);

@@ -15,7 +15,7 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import { diffPairBag, diffPairsOf, pairWizardRules, pairsFromNets, setDiffPairs } from '../../model/diffPairs';
 import { membersOf, setClasses, classBag } from '../../model/pcbClasses';
 import { replaceRules } from '../../model/pcbEdit';
-import { formatCoord, parseLength } from '../../core/units';
+import { formatCoord, parseLengthIn } from '../../core/units';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -116,7 +116,7 @@ export function DiffPairRuleWizardDialog({ ed }: { ed: PcbEditor }) {
   const f = (c: number) => formatCoord(c, u, u === 'mil' ? 3 : 4);
   const field = (label: string, k: keyof typeof vals) => (
     <label class="dlg-field"><span>{label}</span><input type="text" aria-label={label} defaultValue={f(vals[k])} onKeyDown={(e) => e.stopPropagation()}
-      onChange={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLength(/^[0-9.]+$/.test(t) ? `${t}${u}` : t); if (c !== undefined && c >= 0) setVals({ ...vals, [k]: c }); }} /></label>
+      onChange={(e) => { const t = (e.target as HTMLInputElement).value.trim(); const c = parseLengthIn(t, u); if (c !== undefined && c >= 0) setVals({ ...vals, [k]: c }); }} /></label>
   );
   // Widths from the stack for a differential impedance: each signal layer solved for the preferred gap (analysis/stackImpedance.ts)
   const [zd, setZd] = useState('100');

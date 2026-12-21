@@ -65,14 +65,16 @@ export function availablePcbLibraries(): { name: string; footprints: Footprint[]
     if (d.doc.kind !== 'PcbLib') continue;
     const lib = d.doc as PcbLibDocument;
     seen.add(d.name.toLowerCase());
-    out.push({ name: d.name, footprints: lib.footprints.map((e) => (e.loaded === false && e.original && e.name === e.original.name ? e.original : entryFootprint(e))) });
+    out.push({ name: d.name, footprints: lib.footprints.map((e) => (e.loaded === false && e.original && e.name === e.original.name ? e.original : entryFootprint(e, lib))) });
   }
   // (not the database libraries' own: their parts list under their tables)
   for (const lib of projectLibraries(activeProject(), false)) if (!seen.has(lib.name.toLowerCase())) { seen.add(lib.name.toLowerCase()); out.push(lib); }
   return out;
 }
-const entryFootprint = (e: FootprintEntry): Footprint => {
+const entryFootprint = (e: FootprintEntry, lib: PcbLibDocument): Footprint => {
   const f = { name: e.name, storage: e.storage ?? '', description: e.description, height: e.height } as Footprint;
+  // (the STEP models of an open library's footprints are in the library's own file)
+  Object.defineProperty(f, 'libraryRoot', { enumerable: false, value: lib.lib?.cfb.root });
   Object.defineProperty(f, 'records', { enumerable: true, get: () => footprintRecords(e.doc) });
   Object.defineProperty(f, 'prims', { enumerable: true, get: () => e.doc.prims });
   return f;

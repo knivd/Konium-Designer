@@ -11,7 +11,7 @@ import { islandAreaOf, pourOverOf } from '../formats/altium/polygonProps';
 import * as ClipperNS from 'clipper-lib';
 import type { Vec2 } from '../core/geom';
 import { L, type LayerId } from './layers';
-import { NO_NET, type PcbDocument, type PcbPolygon, type PcbPrim } from './pcb';
+import { NO_NET, inPour, type PcbDocument, type PcbPolygon, type PcbPrim } from './pcb';
 import { boardIndex, clearanceGap, ruleBetween, ruleFor, type Shape } from './drc';
 import { parseLength } from '../core/units';
 import { connectLength, connectValue, ruleLength } from '../formats/altium/rules';
@@ -152,21 +152,64 @@ export interface PourResult {
 const len = (v: string | undefined, def: string) => parseLength(v) ?? parseLength(def)!;
 
 /** A stand-in primitive for the pour itself, for rule scopes (InPolygon, InNet, OnLayer …). */
+/**
+ * A pour's place in the pour order: the lower its POURINDEX the earlier it is poured, and of two
+ * with the same the one that comes first in the file. Where two pours of different nets overlap,
+ * the earlier takes the copper and the later is poured around it.
+ */
+export const pourRank = (doc: PcbDocument, i: number): number => doc.polygons[i]?.bag.int('POURINDEX', i) ?? i;
+/** Whether pour `a` is poured before pour `b`. */
+export const pouredBefore = (doc: PcbDocument, a: number, b: number): boolean => { const ra = pourRank(doc, a), rb = pourRank(doc, b); return ra < rb || (ra === rb && a < b); };
+
+/**
+ * The pours to pour again when these are: these, and every pour later in the order on the same
+ * layer whose outline's box meets one of them (or one taken for that reason), since it is poured
+ * around them. A pour's box is its outline's and that of the copper it has now. Shelved pours
+ * are passed over. In pour order.
+ */
+export function pourList(doc: PcbDocument, which: Iterable<number>): number[] {
+  const box = (i: number) => doc.polygons[i]!.outline.reduce((a, v) => [Math.min(a[0]!, v.x), Math.min(a[1]!, v.y), Math.max(a[2]!, v.x), Math.max(a[3]!, v.y)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const meets = (a: number[], b: number[]) => a[0]! <= b[2]! && b[0]! <= a[2]! && a[1]! <= b[3]! && b[1]! <= a[3]!;
+  const taken = new Map<number, number[]>();
+  for (const i of which) if (doc.polygons[i]) taken.set(i, box(i));
+  // (a pour that was made smaller or moved gives up what its copper still covers: that counts as its box too)
+  for (const p of doc.prims) {
+    if (!('polygon' in p) || !inPour(p)) continue;
+    const b = taken.get(p.polygon);
+    if (!b) continue;
+    const pts = p.kind === 'region' ? p.outline : p.kind === 'track' ? [p.a, p.b] : p.kind === 'arc' ? [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }] : [];
+    for (const v of pts) { b[0] = Math.min(b[0]!, v.x); b[1] = Math.min(b[1]!, v.y); b[2] = Math.max(b[2]!, v.x); b[3] = Math.max(b[3]!, v.y); }
+  }
+  const others = doc.polygons.filter((q) => !taken.has(q.index) && !q.bag.bool('SHELVED') && q.outline.length >= 3).map((q) => ({ i: q.index, layer: q.layer, box: box(q.index) }));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const o of others) {
+      if (taken.has(o.i)) continue;
+      for (const [i, b] of taken) if (doc.polygons[i]!.layer === o.layer && pouredBefore(doc, i, o.i) && meets(b, o.box)) { taken.set(o.i, o.box); grew = true; break; }
+    }
+  }
+  return [...taken.keys()].sort((a, b) => (pouredBefore(doc, a, b) ? -1 : 1));
+}
+
 export function pourPrim(poly: PcbPolygon): PcbPrim {
   return { kind: 'region', src: { storage: 'Regions6', index: -1 }, layer: poly.layer, net: poly.net, polygon: poly.index, component: NO_NET,
     outline: poly.outline, holes: [], regionKind: 0, boardCutout: false, keepout: false, locked: false } as unknown as PcbPrim;
 }
 
-export function computePour(doc: PcbDocument, poly: PcbPolygon): PourResult {
-  if (poly.outline.length < 3) return pourAbout(doc, poly);
+/**
+ * A pour's copper. `aroundAll`: around the copper of every other pour that is there, whatever the
+ * pour order (for a pour made among pours that are not to be poured again, as when a file is read).
+ */
+export function computePour(doc: PcbDocument, poly: PcbPolygon, aroundAll = false): PourResult {
+  if (poly.outline.length < 3) return pourAbout(doc, poly, aroundAll);
   const was = [OX, OY, S];
   const xs = poly.outline.map((p) => p.x), ys = poly.outline.map((p) => p.y);
   OX = Math.round((Math.min(...xs) + Math.max(...xs)) / 2); OY = Math.round((Math.min(...ys) + Math.max(...ys)) / 2);
   S = scaleFor([poly.outline, doc.board.outline]);
-  try { return pourAbout(doc, poly); } finally { [OX, OY, S] = was as [number, number, number]; }
+  try { return pourAbout(doc, poly, aroundAll); } finally { [OX, OY, S] = was as [number, number, number]; }
 }
 
-function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
+function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): PourResult {
   const b = poly.bag;
   // A shelved pour keeps its outline and nothing else (Tools › Polygon Pours › Shelve)
   if (b.bool('SHELVED')) return { regions: [], tracks: [], removed: 0 };
@@ -203,6 +246,8 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon): PourResult {
   for (const s of near) {
     const p = doc.prims[s.prim]!;
     if ('polygon' in p && p.polygon === poly.index) continue;
+    // The copper of a pour that is poured after this one is not in its way: that pour is poured around this one
+    if (!aroundAll && 'polygon' in p && inPour(p) && doc.polygons[p.polygon] && pouredBefore(doc, poly.index, p.polygon)) continue;
     const same = net !== NO_NET && s.net === net;
     if (!same) {
       obstacle(s, clearanceGap(doc, self, p) || len('10mil', '10mil'));

@@ -22,7 +22,7 @@ import { lineClip } from '../model/smartPaste';
 import { splitPcbLib, splitSchLib, type SplitFile } from '../model/libSplit';
 import { zip } from '../formats/zip';
 import { saveFileAs } from '../platform/fs';
-import { formatCoord, mil, mm, parseLength, SCH_UNIT } from '../core/units';
+import { formatCoord, mil, mm, SCH_UNIT, parseLengthIn } from '../core/units';
 
 const SCHLIB: Scope[] = ['schlib'];
 const PCBLIB: Scope[] = ['pcblib'];
@@ -38,7 +38,7 @@ const SNAP: [string, number][] = [['1Mil', mil(1)], ['5Mil', mil(5)], ['10Mil', 
 function askLength(title: string, label: string, value: number, then: (v: number) => void): void {
   const u = units.value;
   showDialog(PromptDialog, { title, fields: [{ label: `${label} (${u})`, value: formatCoord(value, u).replace(/[a-z]+$/, '') }], onOk: ([v]: string[]) => {
-    const n = parseLength(/^\s*-?[\d.]+\s*$/.test(v ?? '') ? `${(v ?? '').trim()}${u}` : v ?? '');
+    const n = parseLengthIn(v ?? '', u);
     if (n === undefined) { notify(`"${v}" isn't a length`, 'error'); return; }
     then(Math.round(n));
   } });
@@ -118,7 +118,7 @@ export function libEditCommands(): Command[] {
         fields: [{ label: 'Item Count', value: '8' }, { label: 'Primary Increment', value: '1' }, { label: 'Secondary Increment', value: '1' },
           { label: `Horizontal Spacing (${u})`, value: '0' }, { label: `Vertical Spacing (${u})`, value: formatCoord(-10 * SCH_UNIT, u).replace(/[a-z]+$/, '') }],
         onOk: ([n, p, s, dx, dy]: string[]) => {
-          const len = (v: string | undefined) => parseLength(/^\s*-?[\d.]+\s*$/.test(v ?? '') ? `${(v ?? '').trim()}${u}` : v ?? '') ?? 0;
+          const len = (v: string | undefined) => parseLengthIn(v ?? '', u) ?? 0;
           const arr = lineClip(clip, Number(n) || 1, { x: Math.round(len(dx)), y: Math.round(len(dy)) }, Number(p) || 0, Number(s) || 0);
           e.setTool(new SchPasteTool(e, arr, false, { id: 'paste-array', what: `${Number(n) || 1} copies`, once: true }));
         },

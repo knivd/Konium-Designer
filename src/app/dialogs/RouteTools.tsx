@@ -114,15 +114,22 @@ export function TuningPropertiesDialog({ ed, tuning }: { ed: PcbEditor; tuning: 
   // (as it opens it would make the tuning again at the length the net has)
   const [to, setTo] = useState<'length' | 'rules' | 'fill'>('length');
   const [length, setLength] = useState(Math.round(now));
-  const shape: TuningShape = { pattern: pat, side: flip ? (tuning.side === 1 ? -1 : 1) : tuning.side, u0: tuning.u0, u1: tuning.u1, target: to === 'fill' ? null : to === 'rules' ? rule?.target ?? null : length, grow: true };
+  // A wave (the desktop software's Rounded tuning): its gap and its maximum amplitude; its stretch is its box
+  const wave = tuning.wave;
+  const [maxAmp, setMaxAmp] = useState(wave?.maxAmplitude ?? 0);
+  const target = to === 'fill' ? null : to === 'rules' ? rule?.target ?? null : length;
+  const shape: TuningShape = wave ? { pattern: pat, side: tuning.side, u0: 0, u1: tuning.straight, target, anchor: 'start' }
+    : { pattern: pat, side: flip ? (tuning.side === 1 ? -1 : 1) : tuning.side, u0: tuning.u0, u1: tuning.u1, target, grow: true };
   const out = useMemo(() => tuningOutcome(doc, tuning, shape), [pat.style, pat.amplitude, pat.space, pat.miter, flip, to, length]);
-  const short = shape.target !== null && out.after < shape.target - mil(0.5);
+  // (a wave gains by whole arcs: short of its target by less than one is as near as it comes)
+  const short = shape.target !== null && out.after < shape.target - (wave ? (Math.PI / 2 - 1) * (pat.space + tuning.width) + mil(0.5) : mil(0.5));
   // (nothing changed since it opened: OK leaves the tuning as it is)
-  const asItIs = !flip && to === 'length' && length === Math.round(now) && pat.style === tuning.pattern.style && pat.amplitude === tuning.pattern.amplitude && pat.space === tuning.pattern.space && pat.miter === tuning.pattern.miter;
+  const asItIs = !flip && to === 'length' && length === Math.round(now) && pat.style === tuning.pattern.style && pat.amplitude === tuning.pattern.amplitude && pat.space === tuning.pattern.space && pat.miter === tuning.pattern.miter
+    && (!wave || maxAmp === wave.maxAmplitude);
   const ok = () => {
     if (asItIs) { closeDialog(); return; }
-    if (!out.result.bumps) { notify('No bump fits with these figures: the tuning is left as it is', 'error'); return; }
-    ed.undo.transact('Change length tuning', (tx) => rebuildTuning(doc, tuning, out.result.pieces, (c) => tx.add(c)));
+    if (!out.result.bumps) { notify(`No ${wave ? 'arc' : 'bump'} fits with these figures: the tuning is left as it is`, 'error'); return; }
+    ed.undo.transact('Change length tuning', (tx) => rebuildTuning(doc, tuning, out.result.pieces, (c) => tx.add(c), wave && out.result.box ? { box: out.result.box, gap: pat.space, maxAmplitude: maxAmp } : undefined));
     ed.select(ed.unionKeys(tuning.union));
     closeDialog(); ed.invalidate();
   };
@@ -144,9 +151,14 @@ export function TuningPropertiesDialog({ ed, tuning }: { ed: PcbEditor; tuning: 
           <Row label="Net Length"><LenInput ed={ed} label="Net Length" value={length} min={1} onChange={(v) => { setLength(Math.round(v)); setTo('length'); }} /></Row>
           <label class="pd-radio"><input type="radio" name="tp" checked={to === 'rules'} disabled={!rule} onChange={() => setTo('rules')} /> From Rules</label>
           <p class="muted small">{rule ? `${formatCoord(rule.target, u)} (${rule.why})` : timed ? 'The rule for this net is in time: tune to it with Route › Interactive Length Tuning.' : 'No Length or Matched Lengths rule applies.'}</p>
-          <label class="pd-radio"><input type="radio" name="tp" checked={to === 'fill'} onChange={() => setTo('fill')} /> As Many Bumps As Fit</label>
+          <label class="pd-radio"><input type="radio" name="tp" checked={to === 'fill'} onChange={() => setTo('fill')} /> {wave ? 'As Many Arcs As Fit' : 'As Many Bumps As Fit'}</label>
         </fieldset>
-        <fieldset class="pd-group"><legend>Accordion Pattern</legend>
+        {wave ? <fieldset class="pd-group"><legend>Accordion Pattern</legend>
+          <Row label="Style"><span class="pd-val">Rounded</span></Row>
+          <Row label="Max Amplitude"><LenInput ed={ed} label="Max Amplitude" value={maxAmp} min={mil(1)} onChange={(v) => setMaxAmp(Math.max(mil(1), Math.round(v)))} /></Row>
+          <Row label="Gap"><LenInput ed={ed} label="Gap" value={pat.space} min={mil(1)} onChange={(v) => setPat({ ...pat, space: Math.max(mil(1), Math.round(v)), amplitude: Math.round((Math.max(mil(1), Math.round(v)) + tuning.width) / 2) })} /></Row>
+          <p class="muted small">A wave about the track's own line, as the desktop software makes its Rounded tunings: half circles to one side and the other, their size set by the gap. The maximum amplitude sets the tuning's box and nothing else{wave.clip ? '; its Clip To Target Length is on, so its handles stop at a length the rules give' : ''}.</p>
+        </fieldset> : <fieldset class="pd-group"><legend>Accordion Pattern</legend>
           <Row label="Style"><select aria-label="Style" value={pat.style} onChange={(e) => setPat({ ...pat, style: (e.target as HTMLSelectElement).value as TunePattern['style'] })}>
             <option value="mitered">Mitered Lines</option><option value="arcs">Mitered Arcs</option><option value="rounded">Rounded</option></select></Row>
           <Row label="Miter"><input type="number" class="pd-val" aria-label="Miter" min={0} max={100} value={pat.miter} onKeyDown={(e) => e.stopPropagation()}
@@ -154,11 +166,12 @@ export function TuningPropertiesDialog({ ed, tuning }: { ed: PcbEditor; tuning: 
           {len('Amplitude', 'amplitude')}
           {len('Space', 'space')}
           <Check label="On The Other Side Of The Track" checked={flip} onChange={setFlip} />
-        </fieldset>
+        </fieldset>}
       </div>
-      <p class="tune-says">The net is {formatCoord(now, u)} long with {tuning.bumps} {tuning.bumps === 1 ? 'bump' : 'bumps'}. {asItIs ? 'Nothing is changed yet: OK leaves the tuning as it is.'
-        : `Made again like this: ${formatCoord(out.after, u)} with ${out.result.bumps} ${out.result.bumps === 1 ? 'bump' : 'bumps'}${short ? `, ${formatCoord(shape.target! - out.after, u)} short of its target: the track has room for no more` : ''}.`}</p>
-      {tuning.smart && <p class="muted small">This tuning came from the desktop software. Made again here it is this program's own: the desktop software will then see it as a union of tracks under the same name, as it sees the tunings made here.</p>}
+      <p class="tune-says">The net is {formatCoord(now, u)} long with {tuning.bumps} {wave ? (tuning.bumps === 1 ? 'arc' : 'arcs') : tuning.bumps === 1 ? 'bump' : 'bumps'}. {asItIs ? 'Nothing is changed yet: OK leaves the tuning as it is.'
+        : `Made again like this: ${formatCoord(out.after, u)} with ${out.result.bumps} ${wave ? (out.result.bumps === 1 ? 'arc' : 'arcs') : out.result.bumps === 1 ? 'bump' : 'bumps'}${short ? `, ${formatCoord(shape.target! - out.after, u)} short of its target: ${wave ? 'whole arcs come no nearer, or its box has room for no more' : 'the track has room for no more'}` : ''}.`}</p>
+      {wave && <p class="muted small">This tuning came from the desktop software and is kept as it makes them: its record in the file is written again with it, so it stays a tuning there.</p>}
+      {tuning.smart && !wave && <p class="muted small">This tuning came from the desktop software. Made again here it is this program's own: the desktop software will then see it as a union of tracks under the same name, as it sees the tunings made here.</p>}
       {tuning.both && <p class="muted small">Its bumps are on both sides of the track. Made again here they are on one side.</p>}
     </Dialog>
   );

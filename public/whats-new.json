@@ -1,6 +1,47 @@
 {
  "releases": [
   {
+   "version": "26.241",
+   "title": "A board for the mechanical side: a 3D PDF, glTF, VRML and IDF, a picture of the board, and STEP models that come with their footprints",
+   "sha256": "534e57eb36f4739fe45c6c802b94600125f8fbef210eeba7c7422ccd9267f815",
+   "items": [
+    {
+     "text": "The board as a 3D PDF. File › Export › PDF3D writes a PDF with the board on its page as a 3D model, for a reader that plays 3D in PDFs, as Adobe Acrobat Reader does once 3D content is allowed there. So somebody without a CAD program can be sent the board to turn. Each component is a part of the model under its designator, the two faces carry their copper, open pads and silkscreen as pictures (1024, 2048 or 4096 pixels), and the list of views has the board from above, from below and from its four sides beside the view it opens in. A reader that plays no 3D, as most web browsers, shows a picture of the board in its place. The model is U3D, the format a PDF holds 3D in, written by Konium Designer itself. Checked here: the model is the same, byte for byte, as the reference encoder of the U3D sample software writes for the same board, but for the pictures' own JPEG data, which each encoder makes for itself; qpdf finds no fault in the file; and the cameras of the views are set as LaTeX's media9 package sets them for the same views (the view from below is turned half round, so that the board lies as it does from above). Also an Output Job output (PDF3D, among the Documentation Outputs) and pdf3d on the command line.",
+     "image": "whats-new/26.241-pdf3d.webp",
+     "alt": "The page of the demo board's 3D PDF as a reader that plays no 3D shows it: a white page with a frame, and in the frame the picture of the board seen from the front left above, with its pin header, two capacitors and regulator on the green board."
+    },
+    {
+     "text": "A picture of the board. File › Export › 3D Picture... opens Picture of the Board: the board as it would lie in a studio, with soft shadows, plating and pins that look like metal, and the sheen of the solder mask. It is seen from an angle, from above, from below or from a side, in a room of a colour you pick with a shaded or a flat background, or with none (a PNG with a see-through background), under one of four set-ups of light. Sizes run from 1200 × 800 to 4K, or one of your own.",
+     "image": "whats-new/26.241-picture.webp",
+     "alt": "The Picture of the Board window over the board editor: a preview of the demo board on a shaded background; Size, set to 1920 × 1080 (Full HD), and View, set to Isometric; Room with a row of colours and the backgrounds Shaded, Flat and None; Light with the set-ups Studio, Soft, Bright and Dramatic, sliders for From, Height, Key light and Ambient, and a tick for soft shadows; the buttons Save... and Cancel."
+    },
+    {
+     "text": "glTF and VRML. File › Export › glTF 3D writes a .glb, or a .gltf with its files beside it, for viewers, web pages and rendering programs: the board drilled, its two faces with their pictures, and each component a named part with its bodies, a STEP model as triangles. VRML 3D writes a .wrl in millimetres, metres, inches or tenths of an inch. Checked here: the Khronos validator finds no errors, warnings or notes in the demo board's .glb, and KiCad draws the .wrl as a footprint's model. Both are Output Job outputs too, and gltf and vrml on the command line.",
+     "image": "whats-new/26.241-gltf.webp",
+     "alt": "The demo board's .glb file drawn by another program, three.js, seen at an angle from above: the green board with its lettering and tracks, the pin header with its two gold pins, the black regulator and two capacitors."
+    },
+    {
+     "text": "IDF. File › Export › IDF 3D writes the two files a mechanical CAD program takes for a board (.emn and .emp, IDF 3.0), in millimetres or thousandths of an inch: the outline with its arcs and cut-outs, the holes, and each component as the outline of its bodies at its height, on its side of the board. Checked here: KiCad's own IDF tool puts every part of a test board, one of them on the underside and turned, where the board has it."
+    },
+    {
+     "text": "A footprint's STEP model comes with it. A part placed from a library brings the STEP models of its 3D bodies onto the board: in Design › Update PCB Document, in Place › Component and when a footprint is changed for another. A model is copied once however many parts use it, and Undo takes it out again. A component pasted into another board takes its models along, and a library made from a board (Design › Make PCB Library) has them too. Until now such a body was left behind when its footprint was placed, and only the simple shapes came.",
+     "image": "whats-new/26.241-models.webp",
+     "alt": "The demo board in 3D Layout Mode, seen at an angle, with two new parts, C3 and C4, placed from the library Modelled.PcbLib that is open in a tab beside the board: each stands on its pads with the small flat block that is its STEP model."
+    },
+    {
+     "text": "The order pours are poured in. Where two pours of different nets overlap, the one poured first takes the copper. Bring to front and Send to back now set that order for polygons and pour the layer again, and the Polygon Pour Manager lists the pours in their order with Move Up, Move Down and Smallest First, which is the order an island inside a larger pour needs. Before, pouring in another order gave the same copper, so a pour placed inside another stayed empty.",
+     "image": "whats-new/26.241-pour-order.webp",
+     "alt": "The Polygon Pour Manager over the demo board: a row Pour Order with the buttons Move Up, Move Down and Smallest First and a line saying that the list is poured from the top down; below it the two pours of the bottom layer in their order, VIN_L2_P001 first and GND_L2_P000 second, each with its layer, net, fill mode, state, area and copper."
+    },
+    {
+     "text": "Length tuning on boards from the desktop software, from readers' notes on the last release. A tuning with rounded bumps made there is read as the wave it is, with a handle at each end, and stays that program's object when it is changed here. Touching a handle of a low rounded tuning no longer changes its pattern. The end in the hand is the end that grows. A Matched Lengths rule's ticks decide what a net is matched against: the group's longest net, the other net of its pair, or pair against pair."
+    },
+    {
+     "text": "Rule scopes and queries know IsThruPin and IsSMTPin, a pad with a hole and a pad without one. A comma is read as the decimal sign in a typed length, so 0,5mm is half a millimetre."
+    }
+   ]
+  },
+  {
    "version": "26.232",
    "title": "Length tunings that stay objects, the length between two pads, xSignals; and exports that the older KiCad and EAGLE open",
    "sha256": "3c6d0caf01fe235de716910f2044cd55ebcf13f4d6afe1d78834ae34dcfc98b7",

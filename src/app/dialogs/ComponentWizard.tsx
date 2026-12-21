@@ -7,7 +7,7 @@ import type { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 import { WIZARD_PATTERNS, wizardDefaults, wizardName, wizardRecords, type WizardPattern, type WizardSpec } from '../../model/footprintWizard';
 import { decodePrim } from '../../formats/altium/pcbdoc';
 import { storageFor } from '../../formats/altium/pcblib';
-import { formatCoord, parseLength } from '../../core/units';
+import { formatCoord, parseLengthIn } from '../../core/units';
 import type { PcbPrim } from '../../model/pcb';
 
 type LenKey = 'padX' | 'padY' | 'hole' | 'pitch' | 'span' | 'outline';
@@ -25,7 +25,7 @@ export function ComponentWizardDialog({ ed }: { ed: PcbLibEditor }) {
   const pick = (p: WizardPattern) => { const d = wizardDefaults(p); setSpec(d); setText(lens(d, u)); setName(null); };
   const setLen = (k: LenKey, v: string) => {
     setText({ ...text, [k]: v });
-    const n = parseLength(/^\s*[\d.]+\s*$/.test(v) ? `${v.trim()}${u}` : v);
+    const n = parseLengthIn(v, u);
     if (n !== undefined && n >= 0) setSpec({ ...spec, [k]: Math.round(n) });
   };
   const two = spec.pattern === 'res' || spec.pattern === 'cap' || spec.pattern === 'diode';

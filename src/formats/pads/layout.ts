@@ -29,7 +29,7 @@ import { pointInPoly, type Vec2 } from '../../core/geom';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import type { PolyVertex } from '../../model/pcb';
 import { footprintsFromBoard } from '../../model/pcbLib';
-import { repour } from '../../model/pcbEdit';
+import { repourMany } from '../../model/pcbEdit';
 import { altiumFloat } from '../altium/pcbTransform';
 import { strokeTextWidth } from '../gerber/stroke';
 import type { FootprintDef } from '../altium/pcblib';
@@ -1014,7 +1014,7 @@ export function convertPadsLayout(text: string, fileName: string, source?: Uint8
   // Pours the file keeps no copper for (not flooded, or planes' areas PADS floods for its outputs): poured by the board's rules
   const flooded = new Set(b.pours.filter((p) => p.type === 'HATOUT').map((p) => p.owner));
   const unpoured = order.filter((po) => pourIndex.has(po.name) && !flooded.has(po.name));
-  for (const po of unpoured) repour(pcb, pourIndex.get(po.name)!).apply();
+  repourMany(pcb, unpoured.map((po) => pourIndex.get(po.name)!), true).apply();
   if (unpoured.length) warnings.push(`${unpoured.length} pour${unpoured.length === 1 ? '' : 's'} had no copper in the file (not flooded, or a plane's areas): poured with the board's rules`);
   const footprints = footprintsFromBoard(pcb);
   let bytes = writePcbDoc(pcb);

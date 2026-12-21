@@ -185,7 +185,7 @@ export function placeComponent(f: FoundFootprint, designator: string, comment: s
   const e = pcb();
   if (!e) return;
   let d = designator;
-  const clip = (): PcbClip => ({ kind: 'pcb', ref: { x: 0, y: 0 }, records: [], components: [footprintComponent(f, d, comment)], polygons: [], nets: new Map() });
+  const clip = (): PcbClip => { const c = footprintComponent(f, d, comment); return { kind: 'pcb', ref: { x: 0, y: 0 }, records: [], components: [{ bag: c.bag, records: c.records }], polygons: [], models: c.models, nets: new Map() }; };
   e.setTool(new PcbPasteTool(e, clip(), true, { id: 'place.component', what: `component ${f.footprint.name}`, next: () => { d = nextName(d); return clip(); } }));
 }
 

@@ -6,7 +6,7 @@ import { TRACK, get, put } from '../src/formats/altium/pcbLayouts';
 import { addTracks, replaceRecords } from '../src/model/pcbEdit';
 import { L } from '../src/model/layers';
 import { NO_NET, type PcbDocument, type PcbTrack } from '../src/model/pcb';
-import { accordion, netLength, type TunePattern } from '../src/model/lengthTune';
+import { accordion, netLength, piecesLength, type TunePattern } from '../src/model/lengthTune';
 import { tuneChanges } from '../src/model/tuneEdit';
 import { setUnionMeta, unionMembers, unionOf } from '../src/model/unions';
 import { isTuningUnion, lengthWithout, readTuning, rebuildTuning, shapeOf, straightenTuning, tuningOf, tuningOutcome, tuningPieces, type Tuning } from '../src/model/tuning';
@@ -48,6 +48,21 @@ function tuned(doc: PcbDocument, pat: TunePattern, need = mil(600), u0 = mil(500
 const read = (doc: PcbDocument, u: number): Tuning => { const t = readTuning(doc, u); if (typeof t === 'string') throw new Error(t); return t; };
 
 describe('a tuning read back from its copper (26.230)', () => {
+  // 26.233 (a forum comment of 14 Dec): a bump lower than its pitch has no legs, and was read back at the wrong pitch,
+  // so taking a handle drew it again finer. Read back, every style gives the gap and the height it was made with.
+  for (const style of ['mitered', 'arcs', 'rounded'] as const) for (const [amplitude, space] of [[20, 20], [12, 30], [50, 20], [30, 10]] as const) {
+    it(`${style}, ${amplitude} mil high with ${space} mil between: made again from what is read, it is the same copper`, () => {
+      const doc = board();
+      const pat: TunePattern = { style, amplitude: mil(amplitude), space: mil(space), miter: 100 };
+      const u = tuned(doc, pat, Infinity, mil(500), mil(2500));
+      const t = read(doc, u);
+      expect(Math.abs(t.pattern.amplitude - pat.amplitude)).toBeLessThanOrEqual(2);
+      expect(Math.abs(t.pattern.space - pat.space)).toBeLessThanOrEqual(4);
+      const again = tuningPieces(doc, t, shapeOf(t));
+      expect(again.bumps).toBe(t.bumps);
+      expect(Math.abs(piecesLength(again.pieces) - t.length)).toBeLessThan(mil(0.5));
+    });
+  }
   for (const style of ['mitered', 'arcs', 'rounded'] as const) {
     it(`${style}: its track, side, stretch, height, gap, corners and bumps`, () => {
       const doc = board(), before = netLength(doc, 0);

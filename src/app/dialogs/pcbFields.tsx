@@ -7,7 +7,7 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
-import { formatCoord, parseLength } from '../../core/units';
+import { formatCoord, parseLength, parseLengthIn } from '../../core/units';
 import type { LayerId } from '../../model/layers';
 import { NO_NET, type PcbPrim } from '../../model/pcb';
 import { replaceRecords } from '../../model/pcbEdit';
@@ -24,7 +24,7 @@ export function fmtLen(ed: PcbEditor, c: number): string {
 }
 export function parseLen(ed: PcbEditor, v: string): number | undefined {
   const t = v.trim();
-  return parseLength(/^-?[0-9]*\.?[0-9]+$/.test(t) ? `${t}${ed.units()}` : t);
+  return parseLengthIn(t, ed.units());
 }
 
 /**

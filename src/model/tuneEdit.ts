@@ -17,7 +17,7 @@ import { encodeArc, encodeTrack } from '../formats/altium/pcbdoc';
 import { NO_NET, type PcbDocument, type PcbTrack } from './pcb';
 import { settings } from '../core/settings';
 import { RouteWorld, noPending } from './router';
-import { accordion, arcAngles, matchedNets, matchedRules, netLength, ruleTarget, type Piece, type TunePattern, type TuneTarget } from './lengthTune';
+import { accordion, arcAngles, matchedGroups, matchedRules, netLength, ruleTarget, type Piece, type TunePattern, type TuneTarget } from './lengthTune';
 import { isPath } from './netPath';
 import { xsignalInfo } from './xsignals';
 import { delayPerUnit, netTiming, netTimings } from '../analysis/delay';
@@ -135,8 +135,7 @@ export function equaliseNetLengths(doc: PcbDocument, apply: (c: Change) => void,
     report.nets.push({ name: doc.nets[net]?.name ?? '', before, after, target: said, ...(ps ? { ps: true } : {}) });
     if (target - after > tol) report.short++;
   };
-  for (const rule of matchedRules(doc)) {
-    const nets = matchedNets(doc, rule);
+  for (const rule of matchedRules(doc)) for (const nets of matchedGroups(doc, rule)) {
     if (nets.length < 2) continue;
     const ps = rule.bag.bool('USEDELAYUNITS');
     const tol = ps ? Number(rule.bag.get('DELAYTOLERANCE') ?? '0') || 0 : ruleLength(rule, 'TOLERANCE', '1000mil');

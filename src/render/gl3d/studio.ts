@@ -28,10 +28,10 @@ export function finishMaterial(finish: string): { material: Material; alpha: num
 export const SATIN: Material = finishMaterial('satin').material;
 
 export const STUDIO_VS = `#version 300 es
-in vec3 aPos; in vec3 aNrm;
+in vec3 aPos; in vec3 aNrm; in vec2 aUv;
 uniform mat4 uMvp;
-out vec3 vN; out vec3 vP;
-void main() { vN = aNrm; vP = aPos; gl_Position = uMvp * vec4(aPos, 1.0); }`;
+out vec3 vN; out vec3 vP; out vec2 vUv;
+void main() { vN = aNrm; vP = aPos; vUv = aUv; gl_Position = uMvp * vec4(aPos, 1.0); }`;
 
 /**
  * The light on the parts: the room's colour (sRGB 0 … 1), where the key light comes from (degrees
@@ -58,8 +58,9 @@ export function lightUniforms(l: Lighting): { key: V3; fill: V3; rim: V3; streng
 
 export const STUDIO_FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vP;
+in vec3 vN; in vec3 vP; in vec2 vUv;
 uniform vec4 uColour; uniform vec3 uEye; uniform vec4 uMat;
+uniform int uTex; uniform sampler2D uSampler; uniform float uUp;
 uniform vec3 uKey; uniform vec3 uFill; uniform vec3 uRim; uniform float uKeyI; uniform float uAmb;
 uniform vec3 uEnvTop; uniform vec3 uEnvBottom; uniform vec3 uHue;
 out vec4 o;
@@ -81,12 +82,16 @@ void main() {
     n = normalize(n + uMat.w * 2.0 * g);
     if (dot(n, v) < 0.05) n = normalize(n + v * 0.6);
   }
-  vec3 base = pow(uColour.rgb, vec3(2.2));
+  // A face with a picture (a board's): the picture is its colour, and where it is see-through (a hole) there is nothing
+  vec4 col = uColour;
+  if (uTex == 1) { vec4 t = texture(uSampler, vUv); if (t.a < 0.5) discard; col = vec4(t.rgb, uColour.a); }
+  vec3 base = pow(col.rgb, vec3(2.2));
   float spec = uMat.x, shine = uMat.y, metal = uMat.z;
   // The key light, a fill and a rim turning with it; the room's light from all round, brighter from above, in its hue
   vec3 l1 = normalize(uKey), l2 = normalize(uFill), l3 = normalize(uRim);
   float d1 = max(dot(n, l1), 0.0), d2 = max(dot(n, l2), 0.0), d3 = max(dot(n, l3), 0.0);
-  vec3 sky = mix(vec3(1.0), uHue, 0.45) * mix(0.16, 0.42, n.z * 0.5 + 0.5) * uAmb;
+  // (uUp: 1, or -1 where the light follows an eye under the floor: then the room's bright side is down)
+  vec3 sky = mix(vec3(1.0), uHue, 0.45) * mix(0.16, 0.42, n.z * uUp * 0.5 + 0.5) * uAmb;
   vec3 diffuse = base * (sky + uKeyI * (0.95 * d1 + 0.32 * d2 + 0.22 * d3));
   vec3 sc = mix(vec3(1.0), base, metal);
   float k = (shine + 8.0) / 32.0;
@@ -94,11 +99,11 @@ void main() {
   vec3 highlight = sc * spec * k * hl * uKeyI;
   // What the surface mirrors: the room, its ceiling bright and its floor dark, more at grazing angles (all of it on metal)
   vec3 r = reflect(-v, n);
-  vec3 room = mix(uEnvBottom * 0.12, uEnvTop * 1.1, smoothstep(-0.25, 0.85, r.z)) * (0.35 + 0.65 * uAmb);
+  vec3 room = mix(uEnvBottom * 0.12, uEnvTop * 1.1, smoothstep(-0.25, 0.85, r.z * uUp)) * (0.35 + 0.65 * uAmb);
   float fres = mix(0.04, 1.0, pow(1.0 - max(dot(n, v), 0.0), 5.0));
   vec3 mirror = sc * room * mix(spec * fres * 0.5, 0.85, metal);
   vec3 c = diffuse * (1.0 - 0.85 * metal) + highlight + mirror;
-  o = vec4(pow(aces(c * 1.05), vec3(1.0 / 2.2)), uColour.a);
+  o = vec4(pow(aces(c * 1.05), vec3(1.0 / 2.2)), col.a);
 }`;
 
 /** The parts seen from above, each point as dark as it is near the floor (the darkest kept). */

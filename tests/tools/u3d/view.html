@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// A U3D model as pdf3d.py read it back (u3d/model.json and its pictures), drawn by three.js: another program's drawing of it.
+// A picture's v runs up from its bottom row, as U3D has it (and as three.js has it for a picture it loads). The view `first`
+// is the PDF's own, and so is a view asked for by the name the PDF gives it (Top, Bottom, Front …): the camera stands where
+// the view's matrix says, looks the way its third axis points, its second axis up. `under` is this page's own look from below.
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), which = q.get('v') || 'first';
+const s = await (await fetch('u3d/model.json')).json();
+const W = 1000, H = Math.round(W * (s.rect[3] - s.rect[1]) / (s.rect[2] - s.rect[0]));
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe8ebee);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sun);
+const loader = new THREE.TextureLoader(), pictures = {};
+const picture = (name) => new Promise((done) => loader.load(`u3d/${name.replaceAll(' ', '-')}.jpg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; done(t); }));
+for (const t of s.textures) pictures[t.name] = await picture(t.name);
+const world = (n) => { const m = new THREE.Matrix4().fromArray(n.matrix); const p = s.nodes.find((x) => x.name === n.parent); return p ? world(p).multiply(m) : m; };
+const parts = [];
+for (const n of s.nodes) {
+  if (!n.mesh) continue;
+  const m = s.meshes.find((x) => x.name === n.mesh), group = new THREE.Group(); group.name = n.name;
+  for (let k = 0; k < m.shadings; k++) {
+    const pos = [], uv = [], shader = s.shaders.find((x) => x.name === (n.shaders || [])[k]), mat = shader && s.materials.find((x) => x.name === shader.material);
+    const map = shader && shader.texture && m.textured && m.textured[k] ? pictures[shader.texture] : null;
+    for (let f = 0; f < m.shading.length; f++) if (m.shading[f] === k) for (let c = 0; c < 3; c++) {
+      const i = m.faces[f * 3 + c]; pos.push(m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]);
+      if (map) { const t = m.faceTex[f * 3 + c]; uv.push(m.texcoords[t * 2], m.texcoords[t * 2 + 1]); }
+    }
+    if (!pos.length) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (map) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    const d = mat ? mat.diffuse : [0.6, 0.6, 0.6];
+    group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(d[0], d[1], d[2], THREE.SRGBColorSpace), map, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.05, transparent: mat && mat.opacity < 1, opacity: mat ? mat.opacity : 1 })));
+  }
+  group.applyMatrix4(world(n)); scene.add(group); parts.push(n.name);
+}
+const box = new THREE.Box3().setFromObject(scene), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+let camera;
+const named = which === 'first' ? s.view : (s.views || []).find((v) => v.name.toLowerCase() === which.toLowerCase());
+if (named) {
+  const m = named.c2w, eye = new THREE.Vector3(m[9], m[10], m[11]);
+  camera = new THREE.PerspectiveCamera(named.fov, W / H, 0.1, 100000);
+  camera.position.copy(eye); camera.up.set(m[3], m[4], m[5]); camera.lookAt(eye.clone().add(new THREE.Vector3(m[6], m[7], m[8])));
+  sun.position.copy(eye).add(new THREE.Vector3(m[3], m[4], m[5]).multiplyScalar(named.distance));
+} else {
+  // Straight down on the board, or straight up at its underside, +Y up in the picture
+  const far = Math.max(size.x / (W / H), size.y) / 2 / Math.tan(Math.PI / 12) * 1.15, sign = which === 'under' ? -1 : 1;
+  camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 100000);
+  camera.position.set(c.x, c.y, c.z + sign * far); camera.up.set(0, 1, 0); camera.lookAt(c);
+  sun.position.set(c.x - far / 3, c.y + far / 3, c.z + sign * far);
+}
+renderer.render(scene, camera);
+window.__done = { size: [W, H], box: [box.min.toArray(), box.max.toArray()], parts, pictures: Object.keys(pictures), view: named ? named.name || 'first' : which, views: (s.views || []).map((v) => v.name) };
+</script>

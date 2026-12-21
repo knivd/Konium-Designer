@@ -63,7 +63,7 @@ const SCH_STEP: Record<number, number> = { 0: UNITS_PER_MIL, 1: UNITS_PER_MM, 2:
 
 /** A schematic length typed in a field: a bare number is in the document's unit (Dxp Defaults: 10 mil units); mil, mm, cm, in, m as written. */
 export function parseSchField(v: string, code: number): Coord | undefined {
-  const m = /^\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*(mil|mm|cm|in|m)?\s*$/i.exec(v);
+  const m = /^\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*(mil|mm|cm|in|m)?\s*$/i.exec(decimalComma(v));
   if (!m) return undefined;
   const n = Number.parseFloat(m[1]!);
   const unit = m[2]?.toLowerCase();
@@ -81,12 +81,21 @@ export function trimNum(s: string): string {
 }
 
 /**
+ * A typed number with a comma for its decimal sign read as one with a point: "0,5" and "0,5mm"
+ * are 0.5 and 0.5mm. Only where there is one comma, no point and digits after it, so that a list
+ * ("10, 20") and a number that has both signs are left as they are.
+ */
+export function decimalComma(s: string): string {
+  return /^\s*-?[0-9]*,[0-9]+(?:[eE][-+]?[0-9]+)?\s*[a-zA-Zµ%°]*\s*$/.test(s) ? s.replace(',', '.') : s;
+}
+
+/**
  * Parse an Altium PCB text-property length, e.g. "1234.5678mil", "1.5mm", "0mil".
- * A bare number is taken as mil. Returns undefined if unparseable.
+ * A bare number is taken as mil. A comma may stand for the point (decimalComma). Returns undefined if unparseable.
  */
 export function parseLength(s: string | undefined): Coord | undefined {
   if (s == null) return undefined;
-  const m = /^\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*(mil|mm|in)?\s*$/i.exec(s);
+  const m = /^\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*(mil|mm|in)?\s*$/i.exec(decimalComma(s));
   if (!m) return undefined;
   const v = parseFloat(m[1]!);
   switch ((m[2] ?? 'mil').toLowerCase()) {
@@ -99,7 +108,7 @@ export function parseLength(s: string | undefined): Coord | undefined {
 /** A length typed into a field: a bare number is in the unit shown (`unit`), else as written (10mil, 0.25mm). */
 export function parseLengthIn(s: string | undefined, unit: string): Coord | undefined {
   if (s == null) return undefined;
-  const t = s.trim();
+  const t = decimalComma(s.trim());
   return parseLength(/^-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?$/.test(t) ? `${t}${unit}` : t);
 }
 

@@ -8,7 +8,7 @@ import { addRegion, boardRegions, isAdvanced, setRigidFlex, splitLines, withRegi
 import { coverlayLayers, customCoverlayShapes, regionHasCoverlay } from '../model/coverlay';
 import type { Command, Scope } from '../core/commands';
 import { emptyBox, extend, type Vec2 } from '../core/geom';
-import { parseLength } from '../core/units';
+import { parseLengthIn } from '../core/units';
 import { active, notify, units } from './state';
 import { showDialog } from './dialogs';
 import { PromptDialog } from './dialogs/Confirm';
@@ -51,7 +51,7 @@ const PCB: Scope[] = ['pcb'];
 const DOCS: Scope[] = ['sch', 'pcb'];
 
 /** A length typed in a box: a bare number is in the current units. */
-const typed = (s: string): number | undefined => parseLength(/^\s*-?[\d.]+\s*$/.test(s) ? `${s.trim()}${units.value}` : s);
+const typed = (s: string): number | undefined => parseLengthIn(s, units.value);
 
 /** Jump: the cursor goes there and the view centres on it. */
 const jumpTo = (e: Editor, p: Vec2) => { e.pushView(); e.viewport?.cursorTo(p, true); };

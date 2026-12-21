@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
 import { notify, units } from '../state';
-import { formatAltiumLength, formatCoord, parseLength } from '../../core/units';
+import { formatAltiumLength, formatCoord, parseLength, parseLengthIn } from '../../core/units';
 import { BAG_FIELDS, bagDefaults, setBagDefaults, type BagKind } from '../../model/bagDefaults';
 
 /**
@@ -20,7 +20,7 @@ export function BagDefaultsDialog({ kind, onDone }: { kind: BagKind; onDone?: ()
     for (const f of BAG_FIELDS[kind]) {
       const x = (v[f.key] ?? '').trim();
       if (f.kind === 'len') {
-        const c = parseLength(/^-?[\d.]+$/.test(x) ? `${x}${u}` : x);
+        const c = parseLengthIn(x, u);
         if (c === undefined || c < 0) { notify(`${f.label}: give a length`, 'error'); return; }
         out[f.key] = formatAltiumLength(Math.round(c));
       } else if (f.kind === 'int') {

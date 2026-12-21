@@ -16,7 +16,7 @@ import { formatAltiumLength, mil, mm } from '../../core/units';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import type { PolyVertex } from '../../model/pcb';
 import { footprintsFromBoard } from '../../model/pcbLib';
-import { repour } from '../../model/pcbEdit';
+import { repourMany } from '../../model/pcbEdit';
 import { newBoardRecord } from '../altium/board6';
 import { assemblePcbDoc, applyStackLayers, type StackCopper, type StackDielectric } from '../altium/assemble';
 import { encodeArc, encodePad, encodeRegion, encodeText, encodeTrack, encodeVia, layerToName, writePcbDoc, writeVertices, type PadFields } from '../altium/pcbdoc';
@@ -641,7 +641,7 @@ export function convertProPcb(p: ProProject, pcb: ProDoc, name: string): ProPcbR
   applyStackLayers(pcbDoc, copper, diels.length === copperOrder.length - 1 ? diels : []);
   for (const [m, nm] of mechNames) pcbDoc.board.layerNames.set(mechLayer(m), nm);
   const unpoured = pourOrder.filter((q) => !q.poured);
-  for (const q of unpoured) repour(pcbDoc, q.index).apply();
+  repourMany(pcbDoc, unpoured.map((q) => q.index), true).apply();
   if (unpoured.length && poured.length) warnings.push(`${unpoured.length} pour${unpoured.length === 1 ? '' : 's'} not poured in the file: poured with the board's rules`);
   else if (unpoured.length) warnings.push(`The file holds no poured copper: its ${unpoured.length} pour${unpoured.length === 1 ? '' : 's'} poured with the board's rules`);
   for (const [k, c] of tally) warnings.push(`Left out: ${k} (${c})`);

@@ -35,7 +35,7 @@ import { L, isCopper, isSignal, layerName, type LayerId } from './layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim } from './pcb';
 import { connections, ruleFor, runDrc, scoped, type Connection } from './drc';
 import { autoroute, fanout, netRouting, probeTrack, smdPads, type FanoutResult, type RouteJob } from './autoroute';
-import { addArcs, addPolygon, addTracks, addVias, removePrims, replaceRules, repour } from './pcbEdit';
+import { addArcs, addPolygon, addTracks, addVias, removePrims, replaceRules, repour, repourMany } from './pcbEdit';
 import { reflow, trackKey, tracksByKey } from './reflow';
 import { classBag, setClasses, withMembers } from './pcbClasses';
 import { diffPairBag, diffPairsOf, pairRule, setDiffPairs } from './diffPairs';
@@ -364,7 +364,7 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   if (!o.commit((add) => { applied = applyRoutingPlan(doc, plan, add); })) return null;
   const on = routingOnBoard(doc, plan);
   const run: RouteRun = { before, left: before, fanned: 0, fanFailed: 0, routed: 0, necked: 0, narrowed: [], coupled: 0, pairs: 0, tracks: 0, vias: 0, flowed: 0, arcs: 0, length: 0, ms: 0, stopped: false, applied, drcBefore };
-  const repourAll = (add: (c: Change) => void) => { for (const g of doc.polygons) if (!g.bag.bool('SHELVED') && (!g.type || /^polygon$/i.test(g.type))) add(repour(doc, g.index)); };
+  const repourAll = (add: (c: Change) => void) => { add(repourMany(doc, doc.polygons.filter((g) => !g.bag.bool('SHELVED') && (!g.type || /^polygon$/i.test(g.type))).map((g) => g.index))); };
   const lengthOf = (ts: { a: Vec2; b: Vec2 }[]) => ts.reduce((a, t) => a + Math.hypot(t.a.x - t.b.x, t.a.y - t.b.y), 0) / MM;
   // The tracks routed for classes that are to be free-flowing: reshaped once everything is routed
   const flowKeys = new Set<string>();

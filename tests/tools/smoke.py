@@ -2632,9 +2632,9 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.232 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.232" in first and more == "Earlier releases (38)" and rels_all == 41 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 96
-          and not re.search(r"\b20\d\d\b", wn.inner_text()))
+    check(f"Help › What's New: the Home page's feature log — 26.241 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.241" in first and more == "Earlier releases (39)" and rels_all == 42 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 101
+          and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
     newest = json.load(open("public/whats-new.json", encoding="utf-8"))["releases"][0]
@@ -9315,7 +9315,15 @@ E1 out 0 in 0 1
     rows225.nth(0).locator("input[type=checkbox]").nth(1).check(); p2.wait_for_timeout(100)
     tally225 = p2.locator("#tally").inner_text()
     p2.locator("#dark").click(); p2.wait_for_timeout(200); shot(p2, "225-ibom-dark.png")
-    p2.reload(); p2.wait_for_timeout(500)
+    # (the page keeps a tick at once, but the browser hands what a page keeps to its store in its own time: a reload
+    # within a moment of the tick has twice come back without it at the end of a long run on a busy machine, 26.235 and
+    # 26.239, and never when run alone. So the reload waits a little.)
+    p2.wait_for_timeout(1500)
+    p2.reload(); p2.wait_for_selector("#lines tr"); p2.wait_for_timeout(300)
+    # (the page puts its ticks back a moment after it is drawn: on a busy machine more than half a second)
+    for _ in range(20):
+        if p2.locator("#lines input:checked").count(): break
+        p2.wait_for_timeout(200)
     kept225 = p2.locator("#lines input:checked").count()
     p2.locator("#find").fill("zzzz"); p2.wait_for_timeout(150)
     none225 = p2.locator("#count").inner_text()
@@ -9767,20 +9775,548 @@ E1 out 0 in 0 1
     check(f"…Interactive Length Tuning offers An xSignal's Length with the xSignals that have a path ({opts231}), saying what the one picked measures ({now231!r}); chosen, it is the target kept ({target231})",
           opts231 == ["VIN"] and now231.startswith("VIN is ") and "now, measured by length" in now231 and target231 == ["xsignal", "VIN"])
     c.close()
-    # 26.232 (R25a, public): the website tells of the release. What's New opens with it and its six pictures, the
-    # Features page has the tuning, the path and the xSignals in the board's section, and the first picture loads.
+    # 26.232 (R25a, public): the website tells of the release. What's New has it with its six pictures (it opened
+    # with it until 26.241), the Features page has the tuning, the path and the xSignals in the board's section, and
+    # the first picture loads.
     c, pg = site_page("26.232-site")
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
-    first232 = pg.locator("main h2").first.inner_text()
+    first232 = pg.locator("main h2", has_text="26.232").first.inner_text()
     pics232 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.232-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
     pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
     size232 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight]; })()")
     shot(pg, "232-whats-new.png")
     pg.goto(SITE + "features/#pcb"); pg.wait_for_timeout(500)
     pcb232 = pg.locator("#pcb").inner_text()
-    check(f"Website (26.232): What's New opens with {first232[:44]!r} and its pictures {pics232}, the first of them loaded ({size232}); Features tells of the tuning, the path between pads and xSignals",
+    check(f"Website (26.232): What's New has {first232[:44]!r} and its pictures {pics232}, the page's first picture loaded ({size232}); Features tells of the tuning, the path between pads and xSignals",
           first232.startswith("26.232") and pics232 == ["26.232-tuning.webp", "26.232-tuning-properties.webp", "26.232-path.webp", "26.232-xsignals.webp", "26.232-export-wizard.webp", "26.232-kicad.webp"]
           and size232 == [1180, 760] and "A length tuning stays one object" in pcb232 and "Measure Path Between Pads" in pcb232 and "xSignals" in pcb232)
+    c.close()
+    # 26.233: the pour order (a report of 19 Dec). The demo board's bottom layer is one GND pour. A pour of VIN is
+    # placed inside it, about the connector's VIN pin: poured after the GND pour, it finds the place taken. The Polygon
+    # Manager lists the pours in their order with Move Up, Move Down and Smallest First: moved up, the VIN pour has
+    # its copper and the GND pour is poured again around it, each a step of undo. Send to back on the board puts it
+    # last again and Bring to front first. A length typed with a comma for the decimal sign is read.
+    c, pg = site_page("26.233-pour-order")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate(f"{ED}.setCurrentLayer(32)")
+    W233 = "([x, y]) => [10000000 + x * 10000000 / 25.4, 10000000 + y * 10000000 / 25.4]"
+    AREA233 = f"(k) => {{ const sh = (o) => Math.abs(o.reduce((s, v, i) => {{ const n = o[(i + 1) % o.length]; return s + v.x * n.y - n.x * v.y; }}, 0) / 2); return Math.round({ED}.doc.prims.filter(p => p.kind === 'region' && p.polygon === k).reduce((s, r) => s + sh(r.outline) - r.holes.reduce((t, h) => t + sh(h), 0), 0) / 1e8 * 0.00064516 * 10) / 10; }}"
+    ROWS233 = "[...document.querySelectorAll('.dlg.polymgr .grid-body .grid-row')].map((r) => r.children[0].innerText + ' ' + r.children[1].innerText)"
+    STATE233 = lambda: [pg.evaluate(AREA233, 0), pg.evaluate(AREA233, 1), pg.evaluate(f"{ED}.pourOrder()")]
+    corners233 = [(2.5, 12.6), (12, 12.6), (12, 17.5), (2.5, 17.5)]
+    pg.mouse.move(*pg.evaluate(TO_SCREEN, pg.evaluate(W233, corners233[0])))
+    pg.keyboard.press("p"); pg.keyboard.press("g"); pg.wait_for_timeout(300)
+    pg.locator(".polydlg select[aria-label='Connect to Net']").select_option(label="VIN")
+    pg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(200)
+    for x, y in corners233:
+        pg.mouse.click(*pg.evaluate(TO_SCREEN, pg.evaluate(W233, [x, y]))); pg.wait_for_timeout(80)
+    far233 = pg.evaluate(TO_SCREEN, pg.evaluate(W233, [14, 19]))
+    pg.mouse.move(*far233); pg.mouse.click(*far233, button="right"); pg.mouse.click(*far233, button="right"); pg.wait_for_timeout(700)
+    names233 = pg.evaluate(f"{ED}.doc.polygons.map(p => p.name)")
+    gnd0, vin0, _ = STATE233()
+    shot(pg, "233-pour-placed.png")
+    pg.keyboard.press("t"); pg.keyboard.press("g"); pg.keyboard.press("m"); pg.wait_for_timeout(400)
+    rows0 = pg.evaluate(ROWS233)
+    off233 = [pg.locator(".polymgr-order .btn", has_text=t).is_disabled() for t in ("Move Up", "Move Down", "Smallest First")]
+    check(f"Pour order (26.233): placed inside the GND pour and so poured after it, the VIN pour finds the place taken ({vin0} sq mm of copper to GND's {gnd0}); the Polygon Manager lists the pours in their order {rows0}, with Move Up and Move Down waiting for a pour to be picked",
+          names233 == ["GND_L2_P000", "VIN_L2_P001"] and gnd0 > 500 and vin0 < 2
+          and rows0 == ["1 GND_L2_P000", "2 VIN_L2_P001"] and off233 == [True, True, False])
+    pg.locator(".dlg.polymgr .grid-body .grid-row").nth(1).click(); pg.wait_for_timeout(200)
+    upDown = [pg.locator(".polymgr-order .btn", has_text=t).is_disabled() for t in ("Move Up", "Move Down")]
+    pg.locator(".polymgr-order .btn", has_text="Move Up").click(); pg.wait_for_timeout(1200)
+    rows1 = pg.evaluate(ROWS233)
+    gnd1, vin1, _ = STATE233()
+    shot(pg, "233-polygon-manager.png")
+    check(f"…the VIN pour picked, Move Up is there and Move Down is not; moved up it is {rows1[0]!r}, it has its copper ({vin0} → {vin1} sq mm) and the GND pour is poured again around it ({gnd0} → {gnd1})",
+          upDown == [False, True] and rows1 == ["1 VIN_L2_P001", "2 GND_L2_P000"] and vin1 > 25 and gnd1 < gnd0 - 0.8 * vin1)
+    pg.locator(".polymgr-order .btn", has_text="Move Down").click(); pg.wait_for_timeout(1200)
+    down233 = [pg.evaluate(ROWS233), STATE233()]
+    pg.locator(".polymgr-order .btn", has_text="Smallest First").click(); pg.wait_for_timeout(1200)
+    small233 = [pg.evaluate(ROWS233), STATE233()]
+    check(f"…Move Down puts it back with the copper as it was ({down233[1]}); Smallest First, which is the order an island needs, has the VIN pour first again ({small233[1]})",
+          down233 == [rows0, [gnd0, vin0, [0, 1]]] and small233 == [rows1, [gnd1, vin1, [1, 0]]])
+    # A comma for the decimal sign, in the pour's own properties
+    pg.locator(".dlg.polymgr .grid-body .grid-row").nth(0).dblclick(); pg.wait_for_timeout(400)
+    neck = pg.locator(".polydlg input[aria-label='Neck width']")
+    neck.fill("0,2mm"); neck.dispatch_event("change"); pg.wait_for_timeout(200)
+    neck233 = pg.locator(".polydlg input[aria-label='Neck width']").input_value()
+    pg.locator(".dlg.polydlg .dlg-foot .btn", has_text="Cancel").click(); pg.wait_for_timeout(200)
+    check(f"…a length typed with a comma for the decimal sign is read: 0,2mm is shown as {neck233!r}", neck233 in ("7.874mil", "0.2mm"))
+    pg.locator(".dlg.polymgr .dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(200)
+    shot(pg, "233-pours-reordered.png")
+    pg.evaluate(f"{ED}.undo.undo()"); pg.wait_for_timeout(700)
+    back233 = STATE233()
+    pg.evaluate(f"{ED}.undo.redo()"); pg.wait_for_timeout(700)
+    again233 = STATE233()
+    check(f"…one step of undo puts the order and the copper of both back ({back233}), redo makes them again ({again233})",
+          back233 == [gnd0, vin0, [0, 1]] and again233 == [gnd1, vin1, [1, 0]])
+    pg.evaluate(f"{ED}.select(['poly:1'])"); pg.evaluate("window.konium.run('ad:PCB:SendPolygonsToBack')"); pg.wait_for_timeout(1200)
+    toast_b = pg.locator(".toast").last.inner_text()
+    sent233 = STATE233()
+    pg.evaluate(f"{ED}.select(['poly:1'])"); pg.evaluate("window.konium.run('ad:PCB:BringPolygonsToFront')"); pg.wait_for_timeout(1200)
+    toast_f = pg.locator(".toast").last.inner_text()
+    front233 = STATE233()
+    pg.evaluate("window.konium.run('ad:PCB:BringPolygonsToFront')"); pg.wait_for_timeout(500)
+    toast_a = pg.locator(".toast").last.inner_text()
+    check(f"…Send to back on the selected pour makes it the last ({toast_b!r}: {sent233}), Bring to front the first ({toast_f!r}: {front233}), and asked again it says so ({toast_a!r})",
+          "poured last now" in toast_b and sent233 == [gnd0, vin0, [0, 1]] and "poured first now" in toast_f and front233 == [gnd1, vin1, [1, 0]] and "already poured first" in toast_a)
+    c.close()
+    # 26.233: a Rounded length tuning in the form the desktop software keeps its own in: a wave about the track's
+    # line, in a union with its record (tests/tools/tuning/waveBoard.ts: a board of this program's making). A click
+    # on one of its arcs selects it whole, with a handle at each end of its box. The end handle dragged along the
+    # track adds arcs at that end, out of the straight track beyond. A double click opens Length Tuning with Max
+    # Amplitude and Gap in place of the bump pattern; another gap makes it again as a wave, its record with it.
+    import subprocess
+    c, pg = site_page("26.233-wave")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    os.makedirs(OUT, exist_ok=True)
+    board233 = os.path.join(OUT, "wave233.PcbDoc")
+    made233 = subprocess.run(["npx", "vite-node", "tests/tools/tuning/main.ts", "--", board233], capture_output=True, timeout=180)
+    pg.evaluate("(b) => window.konium.openBatch([{ name: 'Wave.PcbDoc', bytes: new Uint8Array(b) }])", list(open(board233, "rb").read()) if made233.returncode == 0 else []); pg.wait_for_timeout(1500)
+    pg.evaluate(f"{ED}.zoomToBox({{minX: 31000000, maxX: 40000000, minY: 18000000, maxY: 22000000}})"); pg.wait_for_timeout(500)
+    MIL233 = lambda x, y: pg.evaluate(TO_SCREEN, [x * 10000, y * 10000])
+    A233 = f"{ED}.doc.prims.filter(p => (p.kind === 'track' || p.kind === 'arc') && {ED}.doc.nets[p.net]?.name === 'A').reduce((s, t) => s + (t.kind === 'track' ? Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) : ((((t.end - t.start) % 360) + 360) % 360 || 360) * Math.PI / 180 * t.r), 0) / 1e4"
+    ARCS233 = f"{ED}.doc.prims.filter(p => p.kind === 'arc').length"
+    REC233 = f"(() => {{ const r = ({ED}.doc.smartUnions || [])[0] || ''; const f = (k) => (r.match(new RegExp('\\\\|' + k + '=([^|]*)')) || [])[1]; return [f('UNIONTYPE'), f('EX'), f('GAP'), f('AMPLITUDE'), f('STYLE'), (r.match(/ACCLIST\\d+R=/g) || []).length]; }})()"
+    a0, n0, rec0 = pg.evaluate(A233), pg.evaluate(ARCS233), pg.evaluate(REC233)
+    # (the forty-sixth arc, an odd one: its top is 15 mil above the line)
+    pg.mouse.move(*MIL233(3395, 2015)); pg.mouse.click(*MIL233(3395, 2015)); pg.wait_for_timeout(300)
+    sel233 = pg.evaluate(f"{ED}.selection.size"); grips233 = pg.evaluate(f"{ED}.grips().map(g => [g.at.x / 1e4, g.at.y / 1e4])")
+    shot(pg, "233-wave-selected.png")
+    check(f"A wave tuning (26.233): the board is written and opened, net A {a0:.1f} mil with {n0} arcs and its record {rec0}; a click on one arc selects the tuning whole ({sel233} objects), with a handle at each end of its box {grips233}",
+          made233.returncode == 0 and n0 == 49 and abs(a0 - (4000 + 49 * 17.124)) < 1 and rec0 == ["4", "3500mil", "20mil", "100mil", "2", 49] and sel233 == 50 and grips233 == [[2000, 2000], [3500, 2000]])
+    gx, gy = MIL233(3500, 2000); tx, ty = MIL233(3800, 2030)
+    pg.mouse.move(gx, gy); pg.mouse.down(); pg.mouse.move((gx + tx) / 2, (gy + ty) / 2, steps=4); pg.mouse.move(tx, ty, steps=4); pg.wait_for_timeout(250)
+    hint233 = pg.evaluate(f"{ED}.tool.hint ? {ED}.tool.hint() : ''")
+    shot(pg, "233-wave-drag.png")
+    pg.mouse.up(); pg.wait_for_timeout(400)
+    a1, n1, rec1 = pg.evaluate(A233), pg.evaluate(ARCS233), pg.evaluate(REC233)
+    beyond233 = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'track' && Math.max(p.a.x, p.b.x) === 50000000).map(p => Math.min(p.a.x, p.b.x) / 1e4)")
+    grips2 = pg.evaluate(f"{ED}.grips().map(g => [g.at.x / 1e4, g.at.y / 1e4])")
+    check(f"…its end handle dragged 300 mil along the track: the status bar says {hint233[:44]!r}, there are {n1} arcs and net A is {a1 - a0:.1f} mil longer; the straight track beyond now starts at {beyond233}, the handles stand at {grips2} and the record follows ({rec1})",
+          hint233.startswith("Stretch 1800mil: 59 arcs, the net ") and n1 == 59 and abs(a1 - a0 - 10 * 17.124) < 0.5 and beyond233 == [3800] and grips2 == [[2000, 2000], [3800, 2000]] and rec1 == ["4", "3800mil", "20mil", "100mil", "2", 59])
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
+    undo233 = [pg.evaluate(ARCS233), pg.evaluate(REC233)]
+    pg.keyboard.press("Control+y"); pg.wait_for_timeout(300)
+    pg.mouse.move(*MIL233(3395, 2015)); pg.mouse.dblclick(*MIL233(3395, 2015)); pg.wait_for_timeout(500)
+    dlg = pg.locator(".dlg", has_text="Accordion Pattern")
+    text233 = dlg.inner_text() if dlg.count() else ""
+    shot(pg, "233-wave-properties.png")
+    check(f"…undo takes the drag back in one step ({undo233[0]} arcs, the record too) and redo makes it again; a double click opens Length Tuning for a wave: Style Rounded, Max Amplitude and Gap, As Many Arcs As Fit, and that its record is written again",
+          undo233 == [49, rec0] and all(t in text233 for t in ["Length Tuning", "Rounded", "Max Amplitude", "Gap", "As Many Arcs As Fit", "A wave about the track's own line", "its record in the file is written again"])
+          and "As Many Bumps As Fit" not in text233 and "On The Other Side Of The Track" not in text233)
+    dlg.locator("label.pd-radio", has_text="As Many Arcs As Fit").locator("input").check(); pg.wait_for_timeout(150)
+    gap = dlg.locator("input[aria-label='Gap']"); gap.fill("1,016mm"); gap.press("Tab"); pg.wait_for_timeout(300)
+    said233 = dlg.locator(".tune-says").inner_text()
+    dlg.locator(".dlg-foot .btn", has_text="OK").click(); pg.wait_for_timeout(500)
+    n2, rec2 = pg.evaluate(ARCS233), pg.evaluate(REC233)
+    radius233 = pg.evaluate(f"[...new Set({ED}.doc.prims.filter(p => p.kind === 'arc').map(p => p.r / 1e4))]")
+    shot(pg, "233-wave-wider.png")
+    check(f"…a gap of 1,016mm (40 mil, typed with a comma) and As Many Arcs As Fit: the dialog says {said233[-58:]!r}; OK makes it a wave of {n2} arcs of radius {radius233} in the same box, and its record has the gap ({rec2})",
+          "with 35 arcs" in said233 and n2 == 35 and radius233 == [25] and rec2 == ["4", "3800mil", "40mil", "100mil", "2", 35])
+    c.close()
+    # 26.234 (R26): the board as glTF and as VRML. File › Export has glTF 3D and VRML 3D. The demo board is written
+    # as a .glb with the pictures of its two faces painted here, their sizes powers of two, each component a named
+    # node; the Khronos validator, where it is installed (GLTF_VALIDATOR: a node_modules folder holding
+    # gltf-validator), finds no error and no warning. As VRML in tenths of an inch it is a file KiCad's own 3D
+    # renderer draws as a footprint's model, where kicad-cli is there. The command line writes both in plain colours.
+    import subprocess, shutil, tempfile, struct
+    c, pg = site_page("26.234-3d-export")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); window.__saves.push({ name: o.suggestedName, text: t }); }, close: async () => {} }) }); }""")
+    def saved234(name):
+        t = pg.evaluate("(n) => { const s = window.__saves.find((x) => x.name === n); return s ? s.text : null; }", name)
+        return None if t is None else t.encode("latin1")
+    pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(150)
+    pg.locator(".menu-popup .menu-item", has_text="Export").first.hover(); pg.wait_for_timeout(250)
+    items234 = [pg.locator(".menu-popup .menu-item", has_text=t).count() for t in ("glTF 3D", "VRML 3D")]
+    pg.locator(".menu-popup .menu-item", has_text="glTF 3D").first.click(); pg.wait_for_timeout(300)
+    gdlg = pg.locator(".dlg[aria-label='Export glTF']")
+    gtext = gdlg.inner_text() if gdlg.count() else ""
+    shot(pg, "234-export-gltf.png")
+    check(f"3D export (26.234): File › Export has glTF 3D and VRML 3D {items234}; Export glTF asks for the components, the holes, the pictures on the faces and their size, and one binary file or text",
+          items234 == [1, 1] and all(t in gtext for t in ["All components", "Selected components only", "Drill holes through the board", "Pictures on its faces (copper, solder mask, silkscreen)", "Picture Size", "One binary file (.glb)", "Text, with its data inside it (.gltf)", "glTF 2.0"])
+          and gdlg.locator("select[aria-label='Picture Size']").input_value() == "2048")
+    gdlg.locator("select[aria-label='Picture Size']").select_option("1024")
+    gdlg.locator(".dlg-foot .btn", has_text="OK").click()
+    pg.locator(".toast", has_text="Demo.glb written").first.wait_for(timeout=15000)
+    toast234 = " | ".join(pg.locator(".toast").all_inner_texts())
+    glb234 = saved234("Demo.glb") or b""
+    head234 = struct.unpack("<4sII", glb234[:12]) if len(glb234) > 20 else (b"", 0, 0)
+    jlen = struct.unpack("<I", glb234[12:16])[0] if len(glb234) > 20 else 0
+    gj = json.loads(glb234[20:20 + jlen]) if jlen else {}
+    names234 = [gj["nodes"][i]["name"] for i in gj["nodes"][gj["scenes"][0]["nodes"][0]]["children"]] if gj else []
+    pics234 = []
+    for im in gj.get("images", []):
+        v = gj["bufferViews"][im["bufferView"]]; at = 28 + jlen + v.get("byteOffset", 0)
+        pics234.append((glb234[at:at + 8] == b"\x89PNG\r\n\x1a\n",) + struct.unpack(">II", glb234[at + 16:at + 24]))
+    os.makedirs(OUT, exist_ok=True)
+    open(os.path.join(OUT, "234-Demo.glb"), "wb").write(glb234)
+    check(f"…Demo.glb is written ({len(glb234)} bytes; {toast234[:60]!r}): a binary glTF 2 whose length is its own, the board and the four parts as nodes {names234}, the two faces' pictures as PNGs with sides that are powers of two {pics234}",
+          head234 == (b"glTF", 2, len(glb234)) and names234 == ["Demo PCB", "J1", "C1", "U1", "C2"] and "Demo.glb written: 5 parts" in toast234
+          and len(pics234) == 2 and all(p[0] and p[1] in (256, 512, 1024) and p[2] in (256, 512, 1024) and max(p[1], p[2]) == 1024 for p in pics234))
+    validator = os.environ.get("GLTF_VALIDATOR", "")
+    if validator and os.path.isdir(validator):
+        v234 = subprocess.run(["node", "tests/tools/gltfValidate.mjs", validator, os.path.join(OUT, "234-Demo.glb")], capture_output=True, text=True, timeout=120)
+        check(f"…the Khronos validator on it: {v234.stdout.strip().splitlines()[0] if v234.stdout.strip() else v234.stderr[-200:]}", v234.returncode == 0 and "errors 0, warnings 0" in v234.stdout)
+    else:
+        print("     (no GLTF_VALIDATOR: the Khronos validator is not run on the file)")
+    # VRML, in the unit KiCad takes a model's for
+    pg.evaluate("window.konium.run('file.exportVrml')"); pg.wait_for_timeout(300)
+    vdlg = pg.locator(".dlg[aria-label='Export VRML']")
+    units234 = vdlg.locator("select[aria-label='Units'] option").all_inner_texts() if vdlg.count() else []
+    shot(pg, "234-export-vrml.png")
+    size234 = [vdlg.locator("select[aria-label='Picture Size']").input_value(), vdlg.locator("select[aria-label='Picture Size'] option").all_inner_texts()] if vdlg.count() else []
+    vdlg.locator("select[aria-label='Units']").select_option("tenths")
+    vdlg.locator(".dlg-foot .btn", has_text="OK").click()
+    pg.locator(".toast", has_text="Demo.wrl written").first.wait_for(timeout=15000)
+    wrl234 = (saved234("Demo.wrl") or b"").decode("utf-8", "replace")
+    defs234 = re.findall(r"^DEF (\S+) Transform", wrl234, re.M)
+    open(os.path.join(OUT, "234-Demo.wrl"), "w", encoding="utf-8").write(wrl234)
+    check(f"…Export VRML offers its units {units234} and smaller pictures ({size234[0] if size234 else ''} pixels at first); Demo.wrl ({len(wrl234)} characters) is VRML 97 in tenths of an inch, the board and the parts named {defs234}, the faces' pictures inside it ({wrl234.count('PixelTexture')})",
+          units234 == ["Millimetres", "Metres", "Inches", "Tenths of an inch (a model for KiCad)"] and size234 == ["512", ["256 pixels", "512 pixels", "1024 pixels"]] and len(wrl234) < 4_000_000 and wrl234.startswith("#VRML V2.0 utf8\n# Konium Designer: Demo\n# Units: tenths of an inch")
+          and defs234 == ["Demo_PCB", "J1", "C1", "U1", "C2"] and wrl234.count("PixelTexture") == 2 and "NaN" not in wrl234)
+    if shutil.which("kicad-cli") and subprocess.run(["kicad-cli", "pcb", "render", "--help"], capture_output=True).returncode == 0:
+        k234 = subprocess.run(["python3", "-I", "tests/tools/vrmlKicad.py", "tests/fixtures/kicadWords/words.kicad_pcb", os.path.join(OUT, "234-Demo.wrl"), os.path.join(OUT, "234-kicad")], capture_output=True, text=True, timeout=400)
+        check(f"…KiCad's own renderer draws it as a footprint's model: {k234.stdout.strip()[-110:] or k234.stderr[-200:]}", k234.returncode == 0)
+    else:
+        print("     (no kicad-cli with pcb render: the VRML file is not given to KiCad)")
+    c.close()
+    # …and from the command line: both kinds, in plain colours
+    work234 = tempfile.mkdtemp(prefix="konium-3d-")
+    try:
+        shutil.copytree("demo", os.path.join(work234, "demo"))
+        r234 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outputs", os.path.join(work234, "demo", "Demo.PrjPcb"), "gltf", "vrml", "-o", os.path.join(work234, "out")], capture_output=True, text=True, timeout=240)
+        made234 = sorted(f for _, _, fs in os.walk(os.path.join(work234, "out")) for f in fs)
+        cg = next((os.path.join(d, f) for d, _, fs in os.walk(os.path.join(work234, "out")) for f in fs if f == "Demo.glb"), "")
+        cw = next((os.path.join(d, f) for d, _, fs in os.walk(os.path.join(work234, "out")) for f in fs if f == "Demo.wrl"), "")
+        cglb = open(cg, "rb").read() if cg else b""
+        cj = json.loads(cglb[20:20 + struct.unpack("<I", cglb[12:16])[0]]) if len(cglb) > 20 else {}
+        cwrl = open(cw, encoding="utf-8").read() if cw else ""
+        ok234 = r234.returncode == 0 and "Demo.glb" in made234 and "Demo.wrl" in made234 and len(cj.get("meshes", [])) == 5 and "images" not in cj and cwrl.startswith("#VRML V2.0 utf8") and "PixelTexture" not in cwrl
+        if ok234 and validator and os.path.isdir(validator):
+            ok234 = subprocess.run(["node", "tests/tools/gltfValidate.mjs", validator, cg], capture_output=True, text=True, timeout=120).returncode == 0
+        check(f"…the command line: outputs … gltf vrml writes {[f for f in made234 if f.startswith('Demo.')]} (exit {r234.returncode}), five meshes in the .glb and no pictures in either", ok234)
+    finally:
+        shutil.rmtree(work234, ignore_errors=True)
+    # 26.235 (R26): the board as IDF. File › Export › IDF 3D writes the board file and the library file into the
+    # project's outputs (here, with no folder, a zip). Then the demo board with one capacitor turned over to the
+    # bottom and turned by 30 degrees (tests/tools/idf/main.ts), through the command line: KiCad's own IDF reader
+    # (idf2vrml), where it is installed, takes the two files and places every part where the files say by the
+    # specification's rule, the bottom one under the board.
+    import zipfile, io, subprocess, shutil, tempfile
+    c, pg = site_page("26.235-idf")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); window.__saves.push({ name: o.suggestedName, text: t }); }, close: async () => {} }) }); }""")
+    pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(150)
+    pg.locator(".menu-popup .menu-item", has_text="Export").first.hover(); pg.wait_for_timeout(250)
+    item235 = pg.locator(".menu-popup .menu-item", has_text="IDF 3D").count()
+    pg.locator(".menu-popup .menu-item", has_text="IDF 3D").first.click(); pg.wait_for_timeout(300)
+    idlg = pg.locator(".dlg[aria-label='Export IDF']")
+    itext = idlg.inner_text() if idlg.count() else ""
+    iunits = idlg.locator("select[aria-label='Units'] option").all_inner_texts() if idlg.count() else []
+    shot(pg, "235-export-idf.png")
+    check(f"IDF (26.235): File › Export has IDF 3D ({item235}); Export IDF asks for the components, the drilled holes and the units {iunits}, and says what a part is in the files",
+          item235 == 1 and all(t in itext for t in ["All components", "Selected components only", "Drilled holes", "IDF 3.0", "one outline at one height"]) and iunits == ["Millimetres", "Thousandths of an inch"])
+    idlg.locator(".dlg-foot .btn", has_text="OK").click()
+    pg.locator(".toast", has_text="Demo.emn and Demo.emp written").first.wait_for(timeout=15000)
+    toast235 = " | ".join(pg.locator(".toast").all_inner_texts())
+    zname = pg.evaluate("(window.__saves.find((x) => /IDF Files\\.zip$/.test(x.name)) || {}).name || ''")
+    zbytes = pg.evaluate("(window.__saves.find((x) => /IDF Files\\.zip$/.test(x.name)) || {}).text || ''").encode("latin1")
+    idf235 = {}
+    if zbytes:
+        with zipfile.ZipFile(io.BytesIO(zbytes)) as z:
+            idf235 = {n.split("/")[-1]: z.read(n).decode("utf-8") for n in z.namelist()}
+    emn, emp = idf235.get("Demo.emn", ""), idf235.get("Demo.emp", "")
+    place235 = re.findall(r"^(\S+) (\S+|\"[^\"]*\") (\S+)\n(\S+) (\S+) (\S+) (\S+) (TOP|BOTTOM) PLACED$", emn[emn.find(".PLACEMENT"):], re.M)
+    check(f"…OK writes {sorted(idf235)} into {zname!r} ({toast235[-70:]!r}): a board file with its outline, {emn.count(' ECAD') - 1} holes and the four parts placed {[(p[2], p[7], p[6]) for p in place235]}, and a library file of {emp.count('.ELECTRICAL')} outlines",
+          sorted(idf235) == ["Demo.emn", "Demo.emp"] and "4 parts of 3 outlines, 5 holes, 0 cut-outs" in toast235 and emn.startswith('.HEADER\nBOARD_FILE 3.0 "Konium Designer" ') and "\nDemo MM\n" in emn and ".BOARD_OUTLINE ECAD\n" in emn and "0 40 25 0" in emn
+          and [p[2] for p in place235] == ["J1", "C1", "U1", "C2"] and emp.startswith('.HEADER\nLIBRARY_FILE 3.0 "Konium Designer" ') and emp.count(".ELECTRICAL") == emp.count(".END_ELECTRICAL") == 3)
+    c.close()
+    # The files of a board with a part underneath, through the command line, given to KiCad's reader
+    work235 = tempfile.mkdtemp(prefix="konium-idf-")
+    try:
+        made235 = subprocess.run(["npx", "vite-node", "tests/tools/idf/main.ts", "--", os.path.join(work235, "Under.PcbDoc")], capture_output=True, text=True, timeout=180)
+        r235 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outputs", os.path.join(work235, "Under.PcbDoc"), "idf", "-o", os.path.join(work235, "out")], capture_output=True, text=True, timeout=240)
+        emn235 = next((os.path.join(d, f) for d, _, fs in os.walk(os.path.join(work235, "out")) for f in fs if f == "Under.emn"), "")
+        under = open(emn235, encoding="utf-8").read() if emn235 else ""
+        check(f"…the command line: outputs … idf on the demo board with C1 turned over and turned (exit {r235.returncode}): C1 is placed on the bottom ({re.findall(r'C1\n(.*BOTTOM PLACED)', under)})",
+              made235.returncode == 0 and r235.returncode == 0 and len(re.findall(r"C1\n.* BOTTOM PLACED", under)) == 1 and under.count(" TOP PLACED") == 3)
+        if shutil.which("idf2vrml") and emn235:
+            k235 = subprocess.run(["python3", "-I", "tests/tools/idfKicad.py", emn235, os.path.join(OUT, "235-kicad")], capture_output=True, text=True, timeout=300)
+            last235 = k235.stdout.strip().splitlines()[-1] if k235.stdout.strip() else k235.stderr[-200:]
+            c1row = next((l for l in k235.stdout.splitlines() if l.startswith("C1:")), "")
+            check(f"…KiCad's IDF reader takes the two files: {last235}; {c1row[:60]}", k235.returncode == 0 and "4 parts in the IDF files, 4 placed" in last235 and c1row.startswith("C1: bottom"))
+        else:
+            print("     (no idf2vrml: the IDF files are not given to KiCad's reader)")
+    finally:
+        shutil.rmtree(work235, ignore_errors=True)
+    # 26.236 (R26): a picture of the board. File › Export › 3D Picture… opens Picture of the Board with its preview:
+    # a size, a side, the room and its light, soft shadows. Saved from above in a dark room at 800 × 500 it is a PNG of
+    # that size with the board's faces in it (solder mask green, silkscreen white, pads in their finish); without the
+    # shadows nothing in it is darker and the board beside its parts is lighter; from below the underside is drawn.
+    c, pg = site_page("26.236-picture")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); window.__saves.push({ name: o.suggestedName, text: t }); }, close: async () => {} }) }); }""")
+    STATS236 = """async (name) => { const s = window.__saves.filter((x) => x.name === name).pop(); if (!s) return null;
+      const u = Uint8Array.from(s.text, (ch) => ch.charCodeAt(0)); const img = await createImageBitmap(new Blob([u], { type: 'image/png' }));
+      const cv = new OffscreenCanvas(img.width, img.height), x = cv.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, img.width, img.height).data;
+      let green = 0, white = 0, gold = 0; const gw = 40, gh = 25, cells = new Array(gw * gh).fill(0), n = new Array(gw * gh).fill(0);
+      for (let y = 0; y < img.height; y++) for (let i = 0; i < img.width; i++) { const q = (y * img.width + i) * 4, r = d[q], g = d[q + 1], b = d[q + 2];
+        if (g > r + 25 && g > b + 10) green++; if (r > 200 && g > 200 && b > 200) white++; if (r > 150 && g > 110 && b < 110 && r > g) gold++;
+        const k = Math.floor(y * gh / img.height) * gw + Math.floor(i * gw / img.width); cells[k] += 0.2126 * r + 0.7152 * g + 0.0722 * b; n[k]++; }
+      return { w: img.width, h: img.height, png: s.text.slice(1, 4), green, white, gold, cells: cells.map((v, k) => Math.round(v / n[k])) }; }"""
+    def picture236(view, shadows, first=False):
+        pg.evaluate("window.__saves = []")
+        pg.evaluate("window.konium.run('file.exportPicture3d')")
+        d = pg.locator(".dlg.encpic"); d.locator(".encpic-preview img").wait_for(timeout=40000)
+        info = None
+        if first:
+            info = [d.locator(".dlg-title").inner_text().split("\n")[0], d.locator("select[aria-label='View'] option").all_inner_texts(), d.locator(".encpic-check").inner_text()]
+            d.locator(".encpic-rooms button[aria-label='Dark']").click(); pg.wait_for_timeout(200)
+            d.locator("select[aria-label='Size']").select_option("own"); pg.wait_for_timeout(200)
+            for k, v in (("Width", "800"), ("Height", "500")):
+                f = d.locator(f"input[aria-label='{k}']"); f.fill(v); f.dispatch_event("change")
+        d.locator("select[aria-label='View']").select_option(view)
+        box = d.locator(".encpic-check input")
+        if box.is_checked() != shadows: box.click()
+        pg.wait_for_timeout(2500)
+        if first: shot(pg, "236-picture-dialog.png")
+        d.locator("button.default").click()
+        pg.locator(".toast", has_text="Demo.png written").first.wait_for(timeout=40000)
+        os.makedirs(OUT, exist_ok=True)
+        open(os.path.join(OUT, f"236-board-{view}{'' if shadows else '-plain'}.png"), "wb").write(pg.evaluate("(n) => (window.__saves.filter((x) => x.name === n).pop() || {}).text || ''", "Demo.png").encode("latin1"))
+        return info, pg.evaluate(STATS236, "Demo.png")
+    info236, a236 = picture236("top", True, first=True)
+    _, b236 = picture236("top", False)
+    _, c236 = picture236("under", True)
+    darker = sum(1 for x, y in zip(a236["cells"], b236["cells"]) if x < y - 2) if a236 and b236 else 0
+    lighter = sum(1 for x, y in zip(a236["cells"], b236["cells"]) if x > y + 2) if a236 and b236 else -1
+    check(f"A picture of the board (26.236): {info236[0]!r} offers the sides {info236[1]} and {info236[2]!r}; saved from above in a dark room it is a PNG {a236 and (a236['w'], a236['h'])} with the solder mask ({a236 and a236['green']} green pixels), the silkscreen ({a236 and a236['white']} white) and the pads' finish ({a236 and a236['gold']})",
+          info236[0] == "Picture of the Board" and info236[1] == ["Isometric", "Top", "Bottom", "Front", "Back", "Left", "Right"] and "Soft shadows" in info236[2]
+          and bool(a236) and (a236["w"], a236["h"], a236["png"]) == (800, 500, "PNG") and a236["green"] > 60000 and a236["white"] > 300 and a236["gold"] > 150)
+    check(f"…with the soft shadows off nothing is darker ({lighter} of 1000 squares of the picture) and {darker} squares are lighter: the board beside its parts and the floor round the board",
+          darker >= 8 and lighter == 0 and bool(b236) and b236["green"] > 60000)
+    check(f"…from below the underside is drawn: {c236 and c236['green']} green pixels, its lettering {c236 and c236['white']} white, at the same size {c236 and (c236['w'], c236['h'])}",
+          bool(c236) and (c236["w"], c236["h"]) == (800, 500) and c236["green"] > 60000 and c236["white"] > 60 and c236["cells"] != a236["cells"])
+    c.close()
+    # 26.237 (R26): the board as a 3D PDF. File › Export › PDF3D writes a PDF whose page holds the board as a 3D
+    # model (a U3D stream in a 3D annotation) and the board's picture for the readers that play no 3D. The file is
+    # taken apart here (tests/tools/u3d/pdf3d.py): the annotation on its page; its view, a camera that looks at the
+    # middle of the board from the front left above; the model read back with the standard's bit decoder, a part a
+    # model named by its designator; and the picture. qpdf finds no fault in the file and poppler draws the page with
+    # the board on it. Where the reference encoder of the U3D sample software is at hand (U3D_VENV), it writes the
+    # same model, byte for byte. From the command line the page has a plain frame in place of the picture.
+    # 26.238: the model's two faces carry their pictures (copper under the solder mask, the open pads, the silkscreen)
+    # as JPEGs, each corner of a face with its place in the picture; the reference encoder then writes the same file
+    # but for the pictures' own bytes (it makes its own JPEG of a picture), and the model without its pictures is
+    # still the same to the byte.
+    # (No program here plays the 3D: the file is opened in Adobe Acrobat Reader by hand.)
+    import subprocess, shutil, tempfile
+    c, pg = site_page("26.237-pdf3d")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); window.__saves.push({ name: o.suggestedName, text: t }); }, close: async () => {} }) }); }""")
+    pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(150)
+    pg.locator(".menu-popup .menu-item", has_text="Export").first.hover(); pg.wait_for_timeout(250)
+    item237 = pg.locator(".menu-popup .menu-item", has_text="PDF3D").count()
+    pg.locator(".menu-popup .menu-item", has_text="PDF3D").first.click(); pg.wait_for_timeout(300)
+    pdlg = pg.locator(".dlg[aria-label='Export PDF3D']")
+    ptext = pdlg.inner_text() if pdlg.count() else ""
+    psizes = pdlg.locator("select[aria-label='Picture Size'] option").all_inner_texts() if pdlg.count() else []
+    shot(pg, "237-export-pdf3d.png")
+    check(f"3D PDF (26.237): File › Export has PDF3D ({item237}); Export PDF3D asks for the components, the holes and the faces' pictures {psizes}, and says what a reader shows",
+          item237 == 1 and all(t in ptext for t in ["All components", "Selected components only", "Drill holes through the board", "Pictures on its faces", "U3D", "Adobe Acrobat Reader", "shows the board's picture"]) and psizes == ["1024 pixels", "2048 pixels", "4096 pixels"])
+    pdlg.locator(".dlg-foot .btn", has_text="OK").click()
+    pg.locator(".toast", has_text="Demo 3D.pdf written").first.wait_for(timeout=60000)
+    toast237 = " | ".join(pg.locator(".toast").all_inner_texts())
+    pdf237 = pg.evaluate("(window.__saves.find((x) => x.name === 'Demo 3D.pdf') || {}).text || ''").encode("latin1")
+    # …and once more without the faces' pictures
+    pg.wait_for_timeout(2800)
+    pg.evaluate("window.__saves = []")
+    pg.evaluate("window.konium.run('file.exportPdf3d')"); pg.wait_for_timeout(400)
+    pdlg = pg.locator(".dlg[aria-label='Export PDF3D']")
+    pdlg.locator("label", has_text="Pictures on its faces").locator("input").click()
+    pdlg.locator(".dlg-foot .btn", has_text="OK").click()
+    pg.wait_for_function("window.__saves.some((x) => x.name === 'Demo 3D.pdf')", timeout=60000); pg.wait_for_timeout(300)
+    toast238 = " | ".join(pg.locator(".toast").all_inner_texts())
+    plain238 = pg.evaluate("(window.__saves.find((x) => x.name === 'Demo 3D.pdf') || {}).text || ''").encode("latin1")
+    c.close()
+    work237 = tempfile.mkdtemp(prefix="konium-pdf3d-")
+    try:
+        os.makedirs(OUT, exist_ok=True)
+        path237 = os.path.join(OUT, "237-Demo 3D.pdf")
+        open(path237, "wb").write(pdf237)
+        r237 = subprocess.run(["python3", "-I", "tests/tools/u3d/pdf3d.py", path237, work237], capture_output=True, text=True, timeout=120)
+        try: i237 = json.loads(r237.stdout.strip().splitlines()[-1])
+        except Exception: i237 = {}
+        tri237 = int(re.sub(r"\D", "", (re.search(r"([\d,.\u00a0 ]+) triangles", toast237) or [0, "0"])[1]) or 0)
+        v237 = i237.get("view") or {}
+        m237 = v237.get("c2w") or [0] * 12
+        box237 = i237.get("box") or [[0] * 3, [0] * 3]
+        aim237 = [m237[9 + k] + m237[6 + k] * v237.get("distance", 0) - (box237[0][k] + box237[1][k]) / 2 for k in range(3)]
+        check(f"…OK writes Demo 3D.pdf ({len(pdf237)} bytes; {toast237[-48:]!r}): a {i237.get('version')} file whose page has a 3D annotation {i237.get('rect')} that plays when the page opens; its view is a camera at {[round(x) for x in m237[9:12]]} mm that looks at the middle of the board (off by {[round(abs(x), 3) for x in aim237]} mm) from the front left above",
+              r237.returncode == 0 and i237.get("version") == "%PDF-1.7" and i237.get("on_page") is True and i237.get("rect") == [28, 28, 813.89, 567.28] and "/A /PO" in i237.get("activation", "") and "/TB true" in i237.get("activation", "")
+              and i237.get("stream", "").startswith("/Type /3D /Subtype /U3D /VA [") and v237.get("fov") == 30 and all(abs(x) < 0.01 for x in aim237) and m237[9] < 0 and m237[10] < 0 and m237[11] > 20 and m237[8] < 0 and abs(m237[2]) < 1e-6)
+        check(f"…the model is U3D ({i237.get('u3d')} bytes), read back with the standard's bit decoder: a group {(i237.get('nodes') or [''])[0]!r} of the models {i237.get('models')}, {i237.get('faces')} faces as the note says, in millimetres from the board's origin with Z up {box237}",
+              i237.get("whole") is True and (i237.get("nodes") or [""])[0] == "Demo" and i237.get("models") == ["Demo PCB", "J1", "C1", "U1", "C2"] and i237.get("faces") == tri237 > 300 and box237[0] == [0, 0, 0] and box237[1][:2] == [40, 25] and 5 < box237[1][2] < 20)
+        # 26.240: the reader's list of views has the board's six sides after the view it opens in
+        views240 = i237.get("views") or []
+        off240 = [max(abs(v["c2w"][9 + k] + v["c2w"][6 + k] * v["distance"] - (box237[0][k] + box237[1][k]) / 2) for k in range(3)) for v in views240]
+        top240 = next((v["c2w"][:9] for v in views240 if v["name"] == "Top"), [])
+        under240 = next((v["c2w"][:9] for v in views240 if v["name"] == "Bottom"), [])
+        check(f"…its views (26.240): {[v['name'] for v in views240]}, each looking at the middle of the board (off by at most {round(max(off240 or [9]), 3)} mm); from above the camera looks down with +Y up ({[round(x) for x in top240]}), from below up at the underside with +X to its left ({[round(x) for x in under240]})",
+              [v["name"] for v in views240] == ["Isometric", "Top", "Bottom", "Front", "Back", "Left", "Right"] and max(off240 or [9]) < 0.01 and [round(x) for x in top240] == [-1, 0, 0, 0, 1, 0, 0, 0, -1] and [round(x) for x in under240] == [1, 0, 0, 0, 1, 0, 0, 0, 1])
+        # 26.238: the faces' pictures inside the model
+        pics238 = i237.get("pictures") or []
+        check(f"…its two faces carry their pictures (26.238; the note: {toast237[-44:]!r}): {[(p['name'], p['width'], p['height'], p['bytes']) for p in pics238]}, each a JPEG of the bytes its declaration says; {i237.get('pictured_faces')} faces have their corners' places in a picture, over the whole of it {i237.get('texcoords')}",
+              "both faces with their pictures" in toast237 and [p["name"] for p in pics238] == ["Top face picture", "Bottom face picture"] and all(p["jpeg"] and p["jpeg24"] and p["bytes"] == p["declared"] > 5000 and p["width"] == 2048 and p["height"] in (1024, 2048) for p in pics238)
+              and i237.get("pictured_faces", 0) > 20 and (i237.get("texcoords") or [0])[1:] == [[0, 0], [1, 1]])
+        plainpath = os.path.join(work237, "plain.pdf")
+        open(plainpath, "wb").write(plain238)
+        r238 = subprocess.run(["python3", "-I", "tests/tools/u3d/pdf3d.py", plainpath, os.path.join(work237, "plain")], capture_output=True, text=True, timeout=120)
+        try: i238 = json.loads(r238.stdout.strip().splitlines()[-1])
+        except Exception: i238 = {}
+        check(f"…without Pictures on its faces ({toast238[-40:]!r}) the model has none ({i238.get('pictures')}, {i238.get('pictured_faces')} faces with a picture) and is {i238.get('u3d')} bytes against {i237.get('u3d')}; the same parts and faces",
+              r238.returncode == 0 and i238.get("whole") is True and i238.get("pictures") == [] and i238.get("pictured_faces") == 0 and "faces with" not in toast238 and i238.get("faces") == i237.get("faces") and i238.get("models") == i237.get("models") and 0 < i238.get("u3d", 0) < i237.get("u3d", 0) - 10000)
+        # The picture: in the file at 1080 pixels high, and on the page as poppler draws it
+        poster237 = i237.get("poster") or {}
+        green237 = -1
+        if shutil.which("pdftoppm"):
+            subprocess.run(["pdftoppm", "-r", "60", "-png", path237, os.path.join(OUT, "237-page")], capture_output=True, timeout=120)
+            subprocess.run(["pdftoppm", "-r", "60", path237, os.path.join(work237, "page")], capture_output=True, timeout=120)
+            ppm237 = next((os.path.join(work237, f) for f in os.listdir(work237) if f.startswith("page") and f.endswith(".ppm")), "")
+            raw237 = open(ppm237, "rb").read() if ppm237 else b""
+            head237 = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", raw237)
+            px237 = raw237[head237.end():] if head237 else b""
+            green237 = sum(1 for k in range(0, len(px237) - 2, 3) if px237[k + 1] > px237[k] + 25 and px237[k + 1] > px237[k + 2] + 10)
+        q237 = subprocess.run(["qpdf", "--check", path237], capture_output=True, text=True, timeout=120) if shutil.which("qpdf") else None
+        check(f"…the board's picture is in it for the readers that play no 3D ({poster237.get('image')} pixels in a frame of {poster237.get('form')} points); qpdf finds no fault ({'no qpdf here' if q237 is None else q237.returncode}), and the page as poppler draws it shows the board ({green237} green pixels of solder mask at 60 dpi)",
+              (poster237.get("image") or [0, 0])[1] == 1080 and poster237.get("form") == "0 0 785.89 539.28" and (q237 is None or (q237.returncode == 0 and "No syntax or stream encoding errors" in q237.stdout)) and (green237 == -1 or green237 > 20000))
+        if os.environ.get("U3D_VENV"):
+            e237 = subprocess.run(["python3", "-I", "tests/tools/u3d/reencode.py", os.path.join(work237, "model.u3d"), os.path.join(work237, "again")], capture_output=True, text=True, timeout=300)
+            last237 = e237.stdout.strip().splitlines()[-1] if e237.stdout.strip() else e237.stderr[-200:]
+            f237 = subprocess.run(["python3", "-I", "tests/tools/u3d/reencode.py", os.path.join(work237, "plain", "model.u3d"), os.path.join(work237, "again-plain")], capture_output=True, text=True, timeout=300)
+            plast237 = f237.stdout.strip().splitlines()[-1] if f237.stdout.strip() else f237.stderr[-200:]
+            check(f"…the reference encoder of the U3D sample software, given what was read back, writes the same model: without the pictures, {plast237}; with them, {last237}",
+                  e237.returncode == 0 and "the same file but for the pictures' own bytes" in last237 and f237.returncode == 0 and "the reference encoder writes the same file:" in plast237 and "byte for byte" in plast237)
+        else:
+            print("     (no U3D_VENV: the model is not encoded again by the reference encoder)")
+        # 26.241: the views against LaTeX's media9 package, where pdflatex has it: the same model set with media9 once a
+        # view, the camera given as media9 takes one; the matrices it writes are this program's (the view from below
+        # turned half round about its line of sight, by choice)
+        m241 = subprocess.run(["python3", "-I", "tests/tools/u3d/media9.py", work237, os.path.join(work237, "media9")], capture_output=True, text=True, timeout=400)
+        if m241.returncode == 3:
+            print("     (no pdflatex with media9: the views are not compared with the ones it writes)")
+        else:
+            try: v241 = json.loads(m241.stdout.strip().splitlines()[-1]).get("views", [])
+            except Exception: v241 = []
+            check(f"…its views against the ones LaTeX's media9 package writes for the same cameras (26.241): {[(v['name'], v['difference']) for v in v241]}; every camera stands and looks the same, and the view from below alone is turned half round ({[v['name'] for v in v241 if v['turned_half_round']]})",
+                  m241.returncode == 0 and len(v241) == 7 and all(v["stands_and_looks_the_same"] for v in v241) and [v["name"] for v in v241 if v["turned_half_round"]] == ["Bottom"] and all(v["difference"] < 1e-3 for v in v241 if v["name"] != "Bottom"))
+        # A board with a part underneath, through the command line: the model without the picture
+        made237 = subprocess.run(["npx", "vite-node", "tests/tools/idf/main.ts", "--", os.path.join(work237, "Under.PcbDoc")], capture_output=True, text=True, timeout=180)
+        cli237 = subprocess.run(["node", os.path.join("site", "download", "konium-cli.mjs"), "outputs", os.path.join(work237, "Under.PcbDoc"), "pdf3d", "-o", os.path.join(work237, "out")], capture_output=True, text=True, timeout=240)
+        under237 = next((os.path.join(d, f) for d, _, fs in os.walk(os.path.join(work237, "out")) for f in fs if f == "Under 3D.pdf"), "")
+        ubytes = open(under237, "rb").read() if under237 else b""
+        k237 = subprocess.run(["python3", "-I", "tests/tools/u3d/pdf3d.py", under237], capture_output=True, text=True, timeout=120) if under237 else None
+        try: u237 = json.loads(k237.stdout.strip().splitlines()[-1])
+        except Exception: u237 = {}
+        check(f"…the command line: outputs … pdf3d on the demo board with C1 turned over (exit {cli237.returncode}) writes Under 3D.pdf ({len(ubytes)} bytes) with the models {u237.get('models')}, C1 under the board (the model goes down to {(u237.get('box') or [[0, 0, 0]])[0][2]} mm), a plain frame in place of the page's picture and faces in plain colours",
+              made237.returncode == 0 and cli237.returncode == 0 and u237.get("whole") is True and u237.get("models") == ["Under PCB", "J1", "C1", "U1", "C2"] and (u237.get("box") or [[0, 0, 0]])[0][2] < -0.3
+              and (u237.get("poster") or {}).get("image") is None and b"/Subtype /Image" not in ubytes and u237.get("pictures") == [])
+    finally:
+        shutil.rmtree(work237, ignore_errors=True)
+    # 26.239 (R26): a footprint's STEP model comes onto the board with it. A library whose footprint carries an embedded
+    # STEP model (tests/tools/models: the demo's 0805 with a block, a STEP solid of this program's own writing) is opened
+    # beside the demo project. The library editor's Place Component puts the footprint on the board: the board then
+    # lists the model and has its file, the part's body names it, the 3D view draws it, and an export has the part as
+    # its model with nothing standing in for it. A second part adds no second model. Undo takes the parts and the
+    # model out again.
+    import subprocess, shutil, tempfile, base64
+    work239 = tempfile.mkdtemp(prefix="konium-models-")
+    try:
+        made239 = subprocess.run(["npx", "vite-node", "tests/tools/models/main.ts", "--", os.path.join(work239, "Modelled.PcbLib")], capture_output=True, text=True, timeout=180)
+        lib239 = open(os.path.join(work239, "Modelled.PcbLib"), "rb").read() if made239.returncode == 0 else b""
+    finally:
+        shutil.rmtree(work239, ignore_errors=True)
+    c, pg = site_page("26.239-models")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("(b64) => window.konium.openBatch([{ name: 'Modelled.PcbLib', bytes: Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)) }])", base64.b64encode(lib239).decode()); pg.wait_for_timeout(1500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__saves = [];
+      window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); window.__saves.push({ name: o.suggestedName, text: t }); }, close: async () => {} }) }); }""")
+    W239 = lambda x, y: pg.evaluate(TO_SCREEN, [10000000 + x * 10000000 / 25.4, 10000000 + y * 10000000 / 25.4])
+    STATE239 = f"(() => {{ const ed = {ED}; return {{ parts: ed.doc.components.map((c) => c.pattern), bodies: (ed.doc.streams.get('ComponentBodies6') || {{ records: [] }}).records.length, models: [...ed.modelFiles().values()].map((m) => [m.name, m.data.length]) }}; }})()"
+    s0 = pg.evaluate(STATE239)
+    def place239(x, y):
+        # (from the library's own tab: Tools › Place Component... takes the footprint shown to the board, on the cursor)
+        pg.locator(".doctab", has_text="Modelled.PcbLib").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+        pg.evaluate("window.konium.run('ad:PCB:PlaceComponentFromLibraryEditor')"); pg.wait_for_timeout(1200)
+        pg.mouse.move(*W239(x, y)); pg.mouse.click(*W239(x, y)); pg.wait_for_timeout(250)
+        pg.mouse.click(*W239(x, y), button="right"); pg.wait_for_timeout(300)
+    place239(9, 4)
+    s1 = pg.evaluate(STATE239)
+    check(f"A footprint's STEP model (26.239): the library is written and opened ({len(lib239)} bytes); CHIP-STEP placed from it brings its model onto the board: {s0['models']} then {s1['models']}, the part's body with it ({s0['bodies']} bodies, then {s1['bodies']})",
+          made239.returncode == 0 and s0["models"] == [] and s1["parts"] == s0["parts"] + ["CHIP-STEP"] and len(s1["models"]) == 1 and s1["models"][0][0] == "Block.step" and s1["models"][0][1] > 300 and s1["bodies"] == s0["bodies"] + 1)
+    place239(17, 4)
+    s2 = pg.evaluate(STATE239)
+    check(f"…a second one brings no second model: {len(s2['parts'])} parts, {s2['bodies']} bodies, the models {s2['models']}", s2["parts"] == s0["parts"] + ["CHIP-STEP", "CHIP-STEP"] and s2["models"] == s1["models"] and s2["bodies"] == s0["bodies"] + 2)
+    # In 3D the two parts are drawn as their model; an export has them as it, with nothing standing in
+    pg.mouse.move(*W239(20, 12)); pg.keyboard.press("3"); pg.wait_for_timeout(3500)
+    shot(pg, "239-models-3d.png")
+    pg.keyboard.press("2"); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.run('file.exportGltf')"); pg.wait_for_timeout(400)
+    pg.locator(".dlg[aria-label='Export glTF'] .dlg-foot .btn", has_text="OK").click()
+    pg.locator(".toast", has_text="Demo.glb written").first.wait_for(timeout=60000)
+    toast239 = " | ".join(pg.locator(".toast").all_inner_texts())
+    check(f"…exported, the board has its seven parts with their models and none stood in for: {toast239[-60:]!r}", "7 parts" in toast239 and "plain body" not in toast239 and "could not be read" not in toast239)
+    pg.wait_for_timeout(2600)
+    # 26.240: the other way round. Design › Make PCB Library takes the board's footprints into a library, and the
+    # library is written with the model the CHIP-STEP's body names: opened, it lists the model and draws the body.
+    pg.evaluate("window.konium.run('design.makePcbLib')"); pg.wait_for_timeout(1800)
+    made240 = pg.evaluate(f"(() => {{ const ed = {ED}; const d = window.konium.state.active.value; return {{ name: d.name, kind: d.doc.kind, footprints: (ed.lib ? ed.lib.footprints : []).map((f) => f.name), models: ed.modelFiles ? [...ed.modelFiles().values()].map((m) => [m.name, m.data.length]) : [] }}; }})()")
+    check(f"…and the other way round (26.240): Design › Make PCB Library writes {made240['name']} with the board's {len(made240['footprints'])} footprints {sorted(made240['footprints'])} and the model its CHIP-STEP names {made240['models']}",
+          made240["kind"] == "PcbLib" and made240["name"] != "Demo.PcbLib" and "CHIP-STEP" in made240["footprints"] and len(made240["footprints"]) == 4 and made240["models"] == s1["models"])
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    pg.mouse.move(*W239(20, 12)); pg.mouse.click(*W239(34, 22)); pg.keyboard.press("Control+z"); pg.wait_for_timeout(300); pg.keyboard.press("Control+z"); pg.wait_for_timeout(500)
+    s3 = pg.evaluate(STATE239)
+    check(f"…Undo twice takes the parts and the model out of the board again: {len(s3['parts'])} parts, {s3['bodies']} bodies, the models {s3['models']}", s3 == s0)
+    c.close()
+    # 26.241 (R26, public): the website tells of the release. What's New opens with it and its five pictures, the
+    # first of them loaded; the Features page's 3D section tells of the exports, the picture, the 3D PDF and the models.
+    c, pg = site_page("26.241-site")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first241 = pg.locator("main h2").first.inner_text()
+    pics241 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.241-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
+    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size241 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    shot(pg, "241-whats-new.png")
+    pg.goto(SITE + "features/#3d"); pg.wait_for_timeout(500)
+    sec241 = pg.locator("[id='3d']").inner_text()
+    check(f"Website (26.241): What's New opens with {first241[:44]!r} and its pictures {pics241}, the first of them loaded ({size241}); Features tells of glTF, VRML, IDF, the picture, the 3D PDF and the models that come with their footprints",
+          first241.startswith("26.241") and pics241 == ["26.241-pdf3d.webp", "26.241-picture.webp", "26.241-gltf.webp", "26.241-models.webp", "26.241-pour-order.webp"]
+          and size241 == [1180, 760, "26.241-pdf3d.webp"] and all(t in sec241 for t in ["glTF and VRML", "IDF pair", "3D Picture", "PDF3D", "brings the STEP models of its bodies onto the board"]))
     c.close()
     b.close()
 

@@ -1,6 +1,7 @@
 import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import type { Vec2 } from '../../core/geom';
-import { addObjects, repour, retarget } from '../../model/pcbEdit';
+import { addObjects, repourMany, retarget } from '../../model/pcbEdit';
+import { carryModels } from '../../model/modelCarry';
 import { decodePrim, layerFromName, parseWideStrings, readVertices, writeVertices } from '../../formats/altium/pcbdoc';
 import { cfbStream } from '../../formats/cfb/cfb';
 import { altiumFloat, placement, transformRecord, type PointMap } from '../../formats/altium/pcbTransform';
@@ -91,8 +92,9 @@ export class PcbPasteTool implements Tool {
     });
     const firstPoly = doc.polygons.length;
     ed.undo.transact(this.opts ? `Place ${this.opts.what}` : `Paste ${this.count()} object${this.count() === 1 ? '' : 's'}`, (tx) => {
+      if (this.clip.models?.length) tx.add(carryModels(doc.cfb.root, this.clip.models));
       tx.add(addObjects(doc, { records: this.clip.records.map(moved), components, polygons }));
-      for (let i = 0; i < polygons.length; i++) tx.add(repour(doc, firstPoly + i));
+      if (polygons.length) tx.add(repourMany(doc, polygons.map((_, i) => firstPoly + i)));
     });
   }
 

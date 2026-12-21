@@ -9,7 +9,7 @@ import { componentFromBag, encodeArc, encodePad, encodeRegion, encodeText, encod
 import { PCB_TAG } from '../formats/altium/framing';
 import { ARC, FILL, PAD, REGION, TEXT, TRACK, VIA, get, put, type Field } from '../formats/altium/pcbLayouts';
 import { PropertyBag } from '../formats/altium/props';
-import { computePour } from './pour';
+import { computePour, pourList, pouredBefore } from './pour';
 import { altiumFloat, placement, transformRecord } from '../formats/altium/pcbTransform';
 import { mechPairs } from './pcbBoard';
 import { formatAltiumLength } from '../core/units';
@@ -318,11 +318,38 @@ export function setPolygon(doc: PcbDocument, index: number, bag: PropertyBag): C
   };
 }
 
-/** Repour: replace the polygon's copper with freshly computed copper. */
-export function repour(doc: PcbDocument, index: number): Change {
+/**
+ * Repour: these pours poured again in pour order, each once, and after them the pours that are
+ * poured around them (model/pour: pourList). One Change; the copper is worked out when it is
+ * first applied, each pour seeing the ones before it as they now are. With `alone`, only these
+ * are poured, in pour order, each around every pour's copper that is there.
+ */
+export function repourMany(doc: PcbDocument, which: Iterable<number>, alone = false): Change {
+  const asked = [...new Set(which)].filter((i) => doc.polygons[i]);
+  let steps: Change[] | null = null;
+  return {
+    apply() {
+      if (steps) { for (const c of steps) c.apply(); return; }
+      steps = [];
+      // `alone`: these and no others, each around all the copper that is there (a file being read keeps the copper it came with)
+      const list = alone ? asked.sort((a, b) => (pouredBefore(doc, a, b) ? -1 : 1)) : pourList(doc, asked);
+      for (const i of list) { const c = repourOne(doc, i, alone); c.apply(); steps.push(c); }
+    },
+    revert() { for (const c of [...(steps ?? [])].reverse()) c.revert(); },
+  };
+}
+
+/** Repour one pour, and with it the pours that are poured around it. */
+export const repour = (doc: PcbDocument, index: number): Change => {
+  if (!doc.polygons[index]) throw new Error(`no polygon ${index}`);
+  return repourMany(doc, [index]);
+};
+
+/** One polygon's copper replaced with freshly computed copper (the pours around it are left as they are). */
+function repourOne(doc: PcbDocument, index: number, aroundAll = false): Change {
   const poly = doc.polygons[index];
   if (!poly) throw new Error(`no polygon ${index}`);
-  const result = computePour(doc, poly);
+  const result = computePour(doc, poly, aroundAll);
   const regions = result.regions.map((r) => encodeRegion({ layer: poly.layer, net: poly.net === 0xffff ? undefined : poly.net, polygon: index, outline: r.outline, holes: r.holes }));
   const tracks = result.tracks.map((t) => encodeTrack({ layer: poly.layer, a: t.a, b: t.b, width: t.width, net: poly.net === 0xffff ? undefined : poly.net, polygon: index }));
   let snap = new Map<string, PcbRawRecord[]>();

@@ -27,6 +27,7 @@ import { parseLength, UNITS_PER_MIL } from '../../core/units';
 import { Diagnostics } from '../../model/common';
 import type { PcbPrim } from '../../model/pcb';
 import type { BBox, Vec2 } from '../../core/geom';
+import type { ListedModel } from '../../model/modelCarry';
 
 export interface Footprint {
   name: string;
@@ -37,6 +38,8 @@ export interface Footprint {
   prims: PcbPrim[];
   /** Its Parameters as read (PATTERN, HEIGHT, DESCRIPTION, and what an import kept there: KICADSRC …). */
   params?: PropertyBag;
+  /** The library file it is in: the STEP models its bodies name are listed there (Library/Models, Library/ModelsNoEmbed). */
+  libraryRoot?: CfbEntry;
 }
 
 export interface PcbLibrary { kind: 'PcbLib'; name: string; cfb: CfbFile; footprints: Footprint[]; diags: Diagnostics }
@@ -84,7 +87,7 @@ function readPcbLibIn(cfb: ReturnType<typeof readCfb>, name: string): PcbLibrary
       const r = new BinReader(data);
       const nameLen = r.u32();
       const inData = pascalAt(r.bytes(nameLen));
-      footprints.push(lazyFootprint(bag.get('PATTERN') || inData || st.name, st, bag, data.subarray(r.pos), diags));
+      footprints.push(lazyFootprint(bag.get('PATTERN') || inData || st.name, st, bag, data.subarray(r.pos), diags, cfb.root));
     } catch (e) {
       diags.warn(`${st.name}: ${(e as Error).message} — footprint skipped`);
     }
@@ -102,7 +105,7 @@ function readPcbLibIn(cfb: ReturnType<typeof readCfb>, name: string): PcbLibrary
  * primitives decoded the first time they're used (a library of thousands opens at once).
  * A footprint whose records can't be read comes back empty, with a warning.
  */
-function lazyFootprint(name: string, st: CfbEntry, bag: PropertyBag, body: Uint8Array, diags: Diagnostics): Footprint {
+function lazyFootprint(name: string, st: CfbEntry, bag: PropertyBag, body: Uint8Array, diags: Diagnostics, root: CfbEntry): Footprint {
   let records: PcbRawRecord[] | null = null, prims: PcbPrim[] | null = null;
   const recs = () => {
     if (!records) {
@@ -112,6 +115,7 @@ function lazyFootprint(name: string, st: CfbEntry, bag: PropertyBag, body: Uint8
   };
   const fp = { name, storage: st.name, description: bag.get('DESCRIPTION') ?? '', height: bag.get('HEIGHT') ?? '' } as Footprint;
   Object.defineProperty(fp, 'params', { enumerable: false, configurable: true, value: bag });
+  Object.defineProperty(fp, 'libraryRoot', { enumerable: false, configurable: true, value: root });
   Object.defineProperty(fp, 'records', { enumerable: true, configurable: true, get: recs, set: (v: PcbRawRecord[]) => { records = v; prims = null; } });
   Object.defineProperty(fp, 'prims', {
     enumerable: true, configurable: true,
@@ -192,9 +196,9 @@ export function placeRecord(rec: PcbRawRecord, dx: number, dy: number, component
 }
 
 /**
- * Footprint records that go onto a board: all but 3D bodies holding a STEP model, which would
- * also need the library's embedded model copied into the board (extruded, cylinder and sphere
- * bodies are complete in themselves).
+ * Footprint records that go somewhere without their library's models: all but 3D bodies holding
+ * a STEP model (extruded, cylinder and sphere bodies are complete in themselves). Onto a board a
+ * footprint goes with its models (model/modelCarry.ts: `goesOnBoard`, `carryModels`).
  */
 export function placeable(rec: PcbRawRecord): boolean {
   if (rec.tag !== PCB_TAG.MODEL) return true;
@@ -226,7 +230,13 @@ export function footprintBounds(fp: Footprint): BBox {
 
 /* ─── Writing ────────────────────────────────────────────────────────────────────────── */
 
-export interface FootprintDef { name: string; description?: string; height?: string; records: PcbRawRecord[]; /** More for its Parameters (an import's kept source). */ params?: Record<string, string> }
+export interface FootprintDef {
+  name: string; description?: string; height?: string; records: PcbRawRecord[];
+  /** More for its Parameters (an import's kept source). */
+  params?: Record<string, string>;
+  /** The STEP models its bodies name, as the file they come from lists them: written into the library (once a model). */
+  models?: ListedModel[];
+}
 
 function pascalSub(s: string): Uint8Array {
   const b = binToBytes(toCp1252Lossy(s).slice(0, 255));
@@ -277,6 +287,19 @@ export function writePcbLib(defs: FootprintDef[], fileName = 'PcbLib1.PcbLib'): 
     const data = new BinWriter(4096);
     data.bytes(pascalSub(d.name)).bytes(joinBinaryRecords(d.records));
     cfbPut(root, `${st}/Data`, data.finish());
+  }
+  // The STEP models the footprints' bodies name: each listed once as it was listed where it came from (the same
+  // id, which the bodies name), the embedded ones with their files
+  const models = new Map<string, ListedModel>();
+  for (const d of defs) for (const m of d.models ?? []) if (!models.has(m.id)) models.set(m.id, m);
+  for (const embedded of [true, false]) {
+    const mine = [...models.values()].filter((m) => m.embedded === embedded && (!embedded || m.data));
+    if (!mine.length) continue;
+    const storage = `Library/${embedded ? 'Models' : 'ModelsNoEmbed'}`, list = new BinWriter(1024);
+    for (const m of mine) list.bytes(m.record);
+    cfbPut(root, `${storage}/Header`, countHeader(mine.length));
+    cfbPut(root, `${storage}/Data`, list.finish());
+    if (embedded) mine.forEach((m, i) => cfbPut(root, `${storage}/${i}`, m.data!));
   }
   return writeCfb(root);
 }

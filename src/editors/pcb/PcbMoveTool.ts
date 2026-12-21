@@ -5,7 +5,7 @@ import { dimensionEdges, dimensionGeometry, geometryStrokes, setDimension, trans
 import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import { arcPoints, pointInPoly, type Vec2 } from '../../core/geom';
 import { formatCoord } from '../../core/units';
-import { moveComponent, repour, replaceRecords, setPolygon } from '../../model/pcbEdit';
+import { moveComponent, repour, repourMany, replaceRecords, setPolygon } from '../../model/pcbEdit';
 import { connections } from '../../model/drc';
 import { otherSide, placement, transformRecord, type PointMap, type XformOpts } from '../../formats/altium/pcbTransform';
 import { writeVertices } from '../../formats/altium/pcbdoc';
@@ -150,7 +150,7 @@ export function commitMove(ed: PcbEditor, set: PcbMoveSet, map: PointMap, rot: n
       if (settings.pcbRepourAfterModification) tx.add(repour(doc, i));
     }
     if (settings.pcbRepourAfterModification && settings.pcbRepourDependent) {
-      for (const i of dependentPolygons(doc, set, map)) if (!moved.has(i)) tx.add(repour(doc, i));
+      tx.add(repourMany(doc, [...dependentPolygons(doc, set, map)].filter((i) => !moved.has(i))));
     }
   });
 }

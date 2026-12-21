@@ -22,7 +22,7 @@ import { coordinateMarker, drillTable, layerStackTable, type Drawn } from '../mo
 import { snapToLocalGrid, type GuideKind } from '../model/gridGuides';
 import { freshUnionName, metaWithout, nextUnion, setUnionMeta, unionEdits, unionMembers, unionOf } from '../model/unions';
 import { L, layerColour, type LayerId } from '../model/layers';
-import { formatCoord, mil, parseLength } from '../core/units';
+import { formatCoord, mil, parseLength, parseLengthIn } from '../core/units';
 import { bagDefaults } from '../model/bagDefaults';
 
 const PCB: Scope[] = ['pcb'];
@@ -135,4 +135,4 @@ export function pcbGridCommands(): Command[] {
 
 /** Ask a snap grid size (Set Global Snap Grid…). */
 export const askSnap = (e: PcbEditor) => showDialog(PromptDialog, { title: 'Snap Grid', fields: [{ label: `Snap grid (${units.value})`, value: formatCoord(e.gridSize(), units.value) }],
-  onOk: ([v]: string[]) => { const t = (v ?? '').trim(); const c = parseLength(/^[0-9.]+$/.test(t) ? `${t}${units.value}` : t); if (c && c > 0) e.setGrid(c); } });
+  onOk: ([v]: string[]) => { const t = (v ?? '').trim(); const c = parseLengthIn(t, units.value); if (c && c > 0) e.setGrid(c); } });

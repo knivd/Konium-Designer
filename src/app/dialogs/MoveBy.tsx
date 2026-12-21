@@ -1,14 +1,14 @@
 import { useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { parseLength, type DisplayUnit } from '../../core/units';
+import { type DisplayUnit, parseLengthIn } from '../../core/units';
 import type { Vec2 } from '../../core/geom';
 
 /** Edit › Move › Move Selection by X, Y (M, X): offsets in the current units (or with a unit). */
 export function MoveByDialog({ units: u, onOk }: { units: DisplayUnit; onOk: (d: Vec2) => void }) {
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
-  const parse = (t: string) => { const s = t.trim(); return parseLength(/^-?[0-9]*\.?[0-9]+$/.test(s) ? `${s}${u}` : s); };
+  const parse = (t: string) => { const s = t.trim(); return parseLengthIn(s, u); };
   const dx = parse(x), dy = parse(y);
   const ok = () => { if (dx === undefined || dy === undefined) return false; closeDialog(); if (dx || dy) onOk({ x: dx, y: dy }); return true; };
   return (

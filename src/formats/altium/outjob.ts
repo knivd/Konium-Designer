@@ -194,13 +194,13 @@ export const DEFAULT_PAGE_OPTIONS = 'Record=PageOptions|CenterHorizontal=True|Ce
 /** What the editor offers under each category's "Add New … Output", with AD's type names [est: those not seen in files]. */
 export const OUTPUT_KINDS: { category: string; title: string; types: [type: string, name: string][] }[] = [
   { category: 'Netlist', title: 'Netlist Outputs', types: [['Protel', 'Netlist (.NET)']] }, // the file's type name stays; the app never shows it
-  { category: 'Documentation', title: 'Documentation Outputs', types: [['PCB Print', 'PCB Prints'], ['Schematic Print', 'Schematic Prints'], ['PCB 3D Print', 'PCB 3D Print'], ['Composite', 'Composite Drawing']] },
+  { category: 'Documentation', title: 'Documentation Outputs', types: [['PCB Print', 'PCB Prints'], ['Schematic Print', 'Schematic Prints'], ['PCB 3D Print', 'PCB 3D Print'], ['PDF3D', 'PDF3D'], ['Composite', 'Composite Drawing']] },
   { category: 'Assembly', title: 'Assembly Outputs', types: [['Assembly', 'Assembly Drawings'], ['Pick Place', 'Generates pick and place files'], ['Test Points', 'Test Point Report']] },
   { category: 'Fabrication', title: 'Fabrication Outputs', types: [['Composite Drill Guide', 'Composite Drill Guide'], ['Drill', 'Drill Drawing/Guides'], ['Final', 'Final Artwork Prints'],
     ['Gerber', 'Gerber Files'], ['Gerber X2', 'Gerber X2 Files'], ['IPC2581', 'IPC-2581 Files'], ['Mask', 'Mask Set'], ['NC Drill', 'NC Drill Files'], ['ODB', 'ODB++ Files'], ['Plane', 'Power-Plane Set'], ['Test Points', 'Test Point Report']] },
   { category: 'Report', title: 'Report Outputs', types: [['BOM_PartType', 'Bill of Materials'], ['SimpleBOM', 'Simple BOM']] },
   { category: 'Validation', title: 'Validation Outputs', types: [['Design Rules Check', 'Design Rules Check'], ['Electrical Rules Check', 'Electrical Rules Check']] },
-  { category: 'Export', title: 'Export Outputs', types: [['ExportSTEP', 'Export STEP'], ['AutoCAD dwg/dxf PCB', 'AutoCAD dwg/dxf PCB']] },
+  { category: 'Export', title: 'Export Outputs', types: [['ExportSTEP', 'Export STEP'], ['ExportVRML', 'Export VRML'], ['ExportGLTF', 'Export glTF'], ['ExportIDF', 'Export IDF'], ['AutoCAD dwg/dxf PCB', 'AutoCAD dwg/dxf PCB']] },
 ];
 
 /** A new output of a type (enabled in no container yet). */

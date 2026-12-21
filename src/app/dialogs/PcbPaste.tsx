@@ -7,10 +7,10 @@ import { PcbPasteTool } from '../../editors/pcb/PcbPasteTool';
 import { PickTool } from '../../editors/Editor';
 import type { PcbClip } from '../../editors/clipboard';
 import { arrayClip, onLayer } from '../../model/pcbTrackEdit';
-import { formatCoord, mil, parseLength } from '../../core/units';
+import { formatCoord, mil, parseLengthIn } from '../../core/units';
 import type { Vec2 } from '../../core/geom';
 
-const len = (v: string, u: string) => parseLength(/^\s*-?[\d.]+\s*$/.test(v) ? `${v.trim()}${u}` : v);
+const len = (v: string, u: string) => parseLengthIn(v, u);
 
 /**
  * Edit › Paste Special (PCB): Paste on current layer, Keep net name, and Paste Array…. OK

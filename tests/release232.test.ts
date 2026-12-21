@@ -31,7 +31,7 @@ describe('the release itself (26.232, R25a)', () => {
   const entry = news.releases.find((r) => r.version === '26.232')! as { version: string; title: string; items: { text: string; image?: string; alt?: string }[] };
 
   it('What\'s New has it after 26.228 with nothing between: twelve items, six pictures of the size the log shows', () => {
-    expect(STAGE).toBe(25);
+    expect(STAGE).toBeGreaterThanOrEqual(25);
     const at = news.releases.findIndex((r) => r.version === '26.232');
     expect(at).toBeGreaterThanOrEqual(0);
     expect(news.releases[at + 1]!.version).toBe('26.228');

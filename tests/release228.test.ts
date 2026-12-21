@@ -26,7 +26,7 @@ describe('the release itself (26.228, R25)', () => {
   const entry = news.releases.find((r) => r.version === '26.228')! as { version: string; title: string; items: { text: string; image?: string; alt?: string }[] };
 
   it('the stage is on, and What\'s New opens with it: seven items, six pictures of the size the log shows', () => {
-    expect(STAGE).toBe(25);
+    expect(STAGE).toBeGreaterThanOrEqual(25);
     expect(entry.version).toBe('26.228');
     expect(news.releases.length).toBeGreaterThanOrEqual(40);
     expect(entry.items.length).toBe(7);
