@@ -364,6 +364,61 @@ export const SCHEMATIC: Chapter = {
       ],
     },
     {
+      id: 'sch-snippets',
+      title: 'Snippets: a piece kept and placed again',
+      blocks: [
+        { p: "A snippet is a piece of a schematic or of a board kept under a name, to place again in this design or another: a regulator with its capacitors, a connector with its protection, a fan-out you draw often. Snippets work the same way in the schematic editor and the board editor." },
+        {
+          steps: [
+            'Select what the snippet is to hold.',
+            'Choose **Tools › Convert › Create Snippet from selected objects**, or right-click the selection and choose **Snippets › Create Snippet from selected objects**.',
+            'In **New Schematic Snippet** (on a board, **New PCB Snippet**) type a **Name**, choose where to **Save to**, and click **Create**. The window says what the selection holds. A name that is in the folder already is replaced, and the window says so before you click.',
+          ],
+        },
+        { p: "**The Snippets panel** (View › Workspace Panels › System › Snippets; it opens when a snippet is made) lists the snippets folder by folder. The field at the top narrows the list as you type. Click a snippet to see its picture, what it holds and where it is kept. **Place**, or a double-click on its row, hangs it on the cursor in the document in front, and from there it is placed as a paste is: click to place it, Space to turn it, Esc or right-click to end. A schematic snippet is placed in a schematic and a board snippet on a board." },
+        { p: "**On a schematic** the parts come in as pasted parts do, unannotated (R?, C?) while Reset Parts Designators On Paste is on, and text keeps its fonts: a font the sheet does not have yet joins the sheet's list when the snippet is placed. The same now holds for an ordinary paste from one sheet to another." },
+        { p: "**On a board** the copper finds its nets by name: a track that was on GND is on this board's GND. What was on a net this board does not have comes without a net, and the message at the bottom and the Messages panel name those nets; they say the same of copper on a layer this board's stack does not have. Polygon pours are poured again where they land. Components come as fresh parts, not linked to the schematic, with the STEP models they carry." },
+        { p: "**Where snippets are kept.** There is always **This browser**, a folder every browser has. Nothing in it leaves the computer; it goes if the browser's stored data for Konium Designer is cleared, so use **Save a Copy** for the ones that matter. In Chrome and Edge, **Add a Folder** (at the top of the panel) adds a folder on disk: its snippets are listed, new ones can be saved to it, and it is remembered. After a restart the browser may want one click before it reads the folder again: the padlock beside the folder's name. Other browsers keep snippets in the browser alone, and they come in and go out as files." },
+        { p: "A snippet is a schematic or board document holding the piece alone, named Name.SchDoc or Name.PcbDoc. The desktop software keeps its local snippets the same way, so a folder of those can be added as it is, and any schematic or board document can be brought in as a snippet with **Add Snippet Files**." },
+        { table: [
+          ['Create Snippet from the Selection', 'The same as the menu command, on the selection in the document in front.'],
+          ['Add a Folder', 'A folder on disk joins the list (Chrome and Edge).'],
+          ['Add Snippet Files', 'Schematic and board documents are copied into This browser as snippets.'],
+          ['Read the Folder Again', 'Beside a folder on disk: lists files added or taken away outside Konium Designer.'],
+          ['Take the Folder Off the List', 'Beside a folder on disk: the folder leaves the list; its files stay where they are.'],
+          ['Rename', 'On the chosen snippet: another name, where it is kept.'],
+          ['Save a Copy', 'On the chosen snippet: its document saved as a file wherever you choose.'],
+          ['Delete', 'On the chosen snippet, after a question: from This browser, or its file from the disk.'],
+        ], head: ['In the Snippets panel', 'What it does'] },
+      ],
+    },
+    {
+      id: 'sch-reuse-blocks',
+      title: 'Reuse blocks: a circuit with its layout',
+      blocks: [
+        { p: "A reuse block is a circuit together with its layout: a piece of schematic and, with it, the placed and routed components of its parts, kept under one name and put into another design in two steps. Where a snippet gives you the drawing again, a reuse block gives you the work on the board again." },
+        { p: "**Making one.** Work in a project that has the circuit on its board already, placed and routed. Select the circuit in the schematic and choose **Tools › Convert › Create Reuse Block from selected objects** (also under **Snippets** in the right-click menu, and the second tool at the top of the Snippets panel). **New Reuse Block** says what the circuit holds and what its layout holds. The layout is taken from the project's board: the components of the selected parts, found by their designators, and their copper. Type a **Name**, choose where to **Save to**, and click **Create**." },
+        { p: "**Which copper.** It is chosen for you: all the tracks, vias and pours of the nets that only these parts are on, and, of the nets they share with the rest of the board (ground, the supply), the copper that joins one of these parts to another and what lies among them (a via beside a capacitor). A track that leaves for a part outside the block stays behind. To choose it yourself, select the copper on the board before running the command: the layout then takes exactly the selection, with the parts' components." },
+        { p: "**What is kept.** A block is two snippets of one name in one folder, Name.SchDoc and Name.PcbDoc, tied by the designators in them; the Snippets panel lists the pair as one row, **Reuse block**. A schematic snippet and a board snippet that you give the same name therefore become a block, so keep their names apart when they do not belong together." },
+        {
+          steps: [
+            'With a schematic in front, choose the block in the Snippets panel and click **Place**, then click on the sheet to place its circuit. Annotate the new parts as usual (**Tools › Annotation › Annotate Schematics...**).',
+            'Choose **Design › Update PCB Document**. The Engineering Change Order has one line for the block under **Add Reuse Blocks**, naming its parts, where it would have had an Add Components line for each. **Execute Changes** sets the layout down beside the board, placed and routed as it was, and leaves it selected: move the selection to its place (**Edit › Move › Move Selection**).',
+          ],
+        },
+        { p: "**Under this design's names.** The components carry the designators the parts have here and are linked to them, as any component from Update PCB Document is. Every pad is on the net its pin has in this schematic, and every track, via and pour on the net its pads have: a block whose output was called +3V3 where it was made is on VDD_IO here, if that is what its wire is called. The components are the block's own, with their footprints as laid out, so no library is asked for them." },
+        { list: [
+          'Each part placed from a block carries three hidden parameters, `ReuseBlock`, `ReuseBlockRef` and `ReuseBlockInstance`: which block, which of its parts, and which placement. Delete them from a part to make it an ordinary one.',
+          'A block placed twice comes as two lines and two layouts, set down side by side. Parts copied on the sheet after placing are a placement of their own.',
+          'The layout is brought once, for a placement none of whose parts is on the board yet. If some are there already, the others come as ordinary components.',
+          'The block is found by its name in the snippet folders when Update PCB Document runs. If it is not there (another computer, a folder taken off the list), Messages says so and its parts come as ordinary components from the libraries.',
+          'A part of the circuit that had no component on the board when the block was made comes as an ordinary component, and New Reuse Block names it.',
+          'Where the schematic was changed after placing, so that one net of the block is two nets here, the block\'s copper takes the net most of its pads have, and Messages names both.',
+          'On a board, **Place** puts a block\'s layout down alone, as a board snippet: fresh parts, not linked to a schematic.',
+        ] },
+      ],
+    },
+    {
       id: 'sch-inspector',
       title: 'The SCH Inspector and properties dialogs',
       blocks: [
@@ -489,7 +544,9 @@ export const SCHEMATIC: Chapter = {
         { p: "**Keeping entries and ports in step.** Right-click a symbol and choose **Sheet Symbol Actions › Synchronise Sheet Entries and Ports**. The dialog lists Unmatched Sheet Entries (**Add Ports** or **Remove Sheet Entries**), Unmatched Ports (**Add Sheet Entries** or **Remove Ports**) and the Matched Sheet Entries and Ports." },
         { p: "**Design › Rename Child Sheet...**: click a sheet symbol, type the New child sheet file name, and choose to rename the child document and update all relevant sheet symbols in the project, rename it and update only this symbol, or copy it and update only this symbol." },
         { p: "**Edit › Move** has the sheet symbol commands, for the selected symbols or entries: Flip Selected Sheet Symbols Along X and Along Y (the entries change sides), Toggle All Sheet Entry IO Type In Selected Sheet Symbols, Reverse Selected Sheet Entries Order, Toggle Selected Sheet Entries IO Type and Swap Selected Sheet Entries Sides. **Reports › Report Project Hierarchy** shows the tree as text, with Save... to keep it." },
-        { p: "**Device sheets.** **Place › Device Sheet Symbol** places a symbol for a ready-made sheet, chosen from the device sheet folders in **Preferences › Schematic › Device Sheets** or browsed for as a .SchDoc. **Edit › Refactor › Convert Schematic Sheet To Device Sheet** and **Convert Device Sheet To Schematic Sheet** change what a selected symbol stands for. Device sheets can be kept read-only (Preferences › Schematic › Device Sheets)." },
+        { p: "**Device sheets.** A device sheet is a ready-made sheet kept in a device sheet folder and used by many designs. **Place › Device Sheet Symbol** places a symbol for one, chosen from the folders in **Preferences › Schematic › Device Sheets** or browsed for as a .SchDoc. **Edit › Refactor › Convert Schematic Sheet To Device Sheet** and **Convert Device Sheet To Schematic Sheet** change what a selected symbol stands for. The folders are remembered: after a restart the browser may want a click before it reads one again (**Allow**), and **Read Again** lists sheets added or changed outside Konium Designer." },
+        { p: "**Changing a device sheet.** A device sheet is changed in its folder, not in the designs that use it. Right-click its symbol and choose **Sheet Symbol Actions › Edit Device Sheet**, or choose it under its folder in **Preferences › Schematic › Device Sheets** and click **Open**. It opens as a document of its own, read from its file. Edit it and save: it is written back to its file (in Chrome and Edge; other browsers download it), and the open designs that use it have it as it now is the next time they are compiled. If its ports changed, bring its symbols up to date with **Sheet Symbol Actions › Synchronise Sheet Entries and Ports**." },
+        { p: "With **Make Device Sheets in Projects Read-Only** ticked (Preferences › Schematic › Device Sheets), a device sheet opened inside a project, by Open SubSheet or from the Projects panel, refuses edits and says how to open it from its folder. Unticked, it can be edited there too, and saving writes its file in the folder all the same." },
         { p: "**Multi-channel designs.** A child sheet can be used more than once: place several sheet symbols with the same Filename, or one symbol whose Designator is `Repeat(Name, First, Last)`, such as `Repeat(CH, 1, 4)` for four channels CH1 to CH4. The compile makes a channel of the sheet for each: its own nets, and its parts' designators made from the part and the channel, `$Component_$RoomName` by default (R1_CH1). A sheet entry named `Repeat(X)` on a Repeat symbol gives each channel its own signal X1, X2 and so on." },
         { p: "After a compile, the strip under a multi-channel sheet has an Editor tab and one tab per channel, each showing the names that channel was given; they are read-only until you choose Editor again. **Design › Update PCB Document** adds a component class and a room for each channel." },
       ],

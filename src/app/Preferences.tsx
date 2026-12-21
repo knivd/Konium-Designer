@@ -31,7 +31,8 @@ import { Dialog } from './Dialog';
 import { ColourIcon } from './icons';
 import { installLibraries, installedKind, installedLibs, installedPcbLibs, installedRows, removeInstalled } from './dialogs/PlacePart';
 import { sizeOf } from './dialogs/AvailableLibraries';
-import { addDeviceFolder, deviceFolders, removeDeviceFolder } from './deviceSheets';
+import { addDeviceFolder, allowDeviceFolder, deviceFolders, refreshDeviceFolder, removeDeviceFolder } from './deviceSheets';
+import { openDeviceSheet } from './actions';
 import { addModelFolder, allowModelFolder, modelFolders, removeModelFolder } from '../platform/modelFolders';
 import { AiPreferences } from './AiPreferences';
 import { VcsPreferences } from './VcsPreferences';
@@ -528,18 +529,36 @@ function DeviceFolders() {
   const loaded = deviceFolders.value;
   const names = [...new Set([...settings.schDeviceFolders, ...loaded.map((f) => f.name)])];
   const [sel, setSel] = useState<number | null>(names.length ? 0 : null);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const name = sel !== null ? names[sel] : undefined;
+  const folder = name ? loaded.find((x) => x.name === name) : undefined;
+  const sheets = folder?.state === 'ready' ? folder.files : [];
+  const picked = sheets.find((f) => (f.path ?? f.name) === sheet) ?? null;
+  // (opened, the sheet is in front: the window closes as Cancel closes it)
+  const open = (file: string) => { void openDeviceSheet(file).then((od) => { if (od) showPrefs.value = false; }); };
   return (
     <fieldset class="pref-section wide">
       <legend>Device Sheet Folders</legend>
-      <p class="pref-help">Folders whose sheets Place › Device Sheet Symbol offers. A folder from an earlier session needs adding again to read its sheets.</p>
+      <p class="pref-help">Folders whose sheets Place › Device Sheet Symbol offers. A device sheet is changed in its folder: choose it below and Open it, edit it and save. The designs that use it then have it as it now is.</p>
       <table class="wheel-table">
         <thead><tr><th>Folder</th><th>Sheets</th></tr></thead>
-        <tbody>{names.map((n, i) => { const f = loaded.find((x) => x.name === n); return <tr key={n} class={sel === i ? 'on' : ''} onMouseDown={() => setSel(i)}><td>{n}</td><td>{f ? f.files.length : <span class="muted">add again to read</span>}</td></tr>; })}
+        <tbody>{names.map((n, i) => { const f = loaded.find((x) => x.name === n); return <tr key={n} class={sel === i ? 'on' : ''} onMouseDown={() => { setSel(i); setSheet(null); }}><td>{n}</td>
+          <td>{!f ? <span class="muted">add again to read</span> : f.state === 'ask' ? <span class="muted">the browser wants a click: Allow</span> : f.files.length}</td></tr>; })}
           {!names.length && <tr><td colSpan={2} class="muted">None</td></tr>}</tbody>
       </table>
       <div class="sync-buttons">
         <button class="btn" onClick={() => void addDeviceFolder()}>Add...</button>
-        <button class="btn" disabled={sel === null || !names[sel]} onClick={() => { removeDeviceFolder(names[sel!]!); setSel(null); }}>Remove</button>
+        <button class="btn" disabled={!name} onClick={() => { removeDeviceFolder(name!); setSel(null); setSheet(null); }}>Remove</button>
+        {folder?.state === 'ask' ? <button class="btn" onClick={() => void allowDeviceFolder(folder.name)}>Allow</button>
+          : <button class="btn" disabled={!folder?.handle} title="Read the folder again: sheets added, changed or taken away outside Konium Designer" onClick={() => void refreshDeviceFolder(folder!.name)}>Read Again</button>}
+      </div>
+      <table class="wheel-table devsheets">
+        <thead><tr><th>{name ? `Device sheets in ${name}` : 'Device sheets'}</th></tr></thead>
+        <tbody>{sheets.map((f) => { const k = f.path ?? f.name; return <tr key={k} class={sheet === k ? 'on' : ''} onMouseDown={() => setSheet(k)} onDblClick={() => open(f.name)}><td>{k}</td></tr>; })}
+          {!sheets.length && <tr><td class="muted">{!name ? 'Choose a folder above.' : folder?.state === 'ask' ? 'Allow the folder to list its sheets.' : folder ? 'No schematic documents in this folder.' : 'Add the folder again to list its sheets.'}</td></tr>}</tbody>
+      </table>
+      <div class="sync-buttons">
+        <button class="btn" disabled={!picked} title="Open the device sheet from its folder to edit it: it saves back to its file" onClick={() => open(picked!.name)}>Open</button>
       </div>
     </fieldset>
   );

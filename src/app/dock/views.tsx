@@ -28,6 +28,7 @@ import { SimDataPanel } from '../panels/SimDataPanel';
 import { CamPanel } from '../panels/CamPanel';
 import { StorageManagerPanel } from '../panels/StorageManager';
 import { ClipboardPanel } from '../panels/ClipboardPanel';
+import { SnippetsPanel } from '../panels/SnippetsPanel';
 import { SignalIntegrityPanel } from '../panels/SignalIntegrityPanel';
 import { AdviserPanel } from '../panels/AdviserPanel';
 import { LayoutPlannerPanel } from '../panels/LayoutPlannerPanel';
@@ -59,6 +60,7 @@ export function renderPanel(id: string): VNode | null {
     case 'cam': return <CamPanel key={doc} />;
     case 'storage': return <StorageManagerPanel />;
     case 'clipboard': return <ClipboardPanel />;
+    case 'snippets': return <SnippetsPanel />;
     case 'adviser': return <AdviserPanel />;
     case 'layoutPlanner': return featureOn('aiLayout') ? <LayoutPlannerPanel /> : <PlannedPanel feature="aiLayout" />;
     case 'smartRouter': return featureOn('aiLayout') ? <SmartRouterPanel /> : <PlannedPanel feature="aiLayout" />;

@@ -166,6 +166,15 @@ as a PDF with the board on its page as a 3D model (**PDF3D**: U3D, each componen
 designator, for a reader that plays 3D in PDFs). A part placed from a library brings the STEP models
 of its bodies onto the board.
 
+**A design's pieces again.** A selection of a schematic or of a board is kept as a snippet
+(**Tools › Convert › Create Snippet from selected objects**) and placed again from the Snippets
+panel. Snippets are documents holding the piece alone (Name.SchDoc, Name.PcbDoc), kept in the browser
+or in folders on disk. A reuse block (**Create Reuse Block from selected objects**) keeps a circuit
+with its layout from the project's board: placed on another schematic, **Design › Update PCB
+Document** sets its layout down beside that board, placed and routed as it was, under the new
+design's designators and nets. Device sheets are changed in their folder, and the designs that use
+them follow.
+
 Konium edits one model, the desktop software's documents; the other formats are converted on the
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes
 nothing of is kept in the converted files (KICAD… keys, a kept store, the PrjPcb's [KiCad] section)

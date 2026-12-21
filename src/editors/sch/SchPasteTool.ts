@@ -9,6 +9,8 @@ import type { SchEditor } from './SchEditor';
 import { resetPastedDesignators } from '../../model/annotate';
 import { settings } from '../../core/settings';
 import { partsCutWires } from '../../model/wireTidy';
+import { applyFontPlan, clipFontPlan, type FontPlan } from '../../model/schClip';
+import { ensureFont } from '../../model/schProps';
 
 /**
  * Edit › Paste (Ctrl+V) and Rubber Stamp (Ctrl+R): the copied objects follow the cursor by the
@@ -42,6 +44,8 @@ export class SchPasteTool implements Tool {
   readonly id: string;
   private x: SchXform;
   private appended = 0;
+  /** The copy's fonts as this sheet has them (a copy from another sheet names its fonts by that sheet's numbers). */
+  private fonts: FontPlan;
 
   /**
    * held: Shift+drag's copies, on the cursor while the button is down; release places them (one
@@ -49,6 +53,7 @@ export class SchPasteTool implements Tool {
    */
   constructor(private ed: SchEditor, private clip: SchClip, private stamp = false, private opts?: SchPlaceOpts, private held = false) {
     this.id = opts?.id ?? (held ? 'sch-copy-drag' : 'sch-paste');
+    this.fonts = clipFontPlan(ed.doc, clip);
     this.x = identity(clip.ref);
     this.x.d = { x: ed.snap(ed.cursor).x - clip.ref.x, y: ed.snap(ed.cursor).y - clip.ref.y };
     this.show();
@@ -67,6 +72,7 @@ export class SchPasteTool implements Tool {
       const b = transformBag(it.bag, this.x);
       if (it.owner >= 0) b.setRaw('OWNERINDEX', String(base + it.owner));
       if (fresh && b.has('UNIQUEID')) b.setRaw('UNIQUEID', uniqueId());
+      applyFontPlan(b, this.fonts.map);
       return b;
     });
     // Reset Parts Designators On Paste is for pasting; a part being placed keeps the designator it was given
@@ -86,6 +92,8 @@ export class SchPasteTool implements Tool {
     for (const bag of bags) doc.records.push({ kind: 0, data: new Uint8Array(0), bag });
     this.appended = bags.length;
     rederive(doc);
+    // Fonts the sheet lacks: drawn already, under the numbers they will have (the sheet's own list is changed when the copy is placed)
+    for (const f of this.fonts.missing.values()) doc.sheet.fonts.push({ size: f.size, name: f.name, rotation: f.rotation ?? 0, bold: f.bold, italic: f.italic });
     // AutoFocus On Place: what the object being placed would join
     if (this.opts) { const first = doc.objects.length - bags.length; this.ed.startFocus(bags.map((_, k) => first + k), 'Place'); }
     this.ed.invalidate();
@@ -111,10 +119,17 @@ export class SchPasteTool implements Tool {
     this.drop();
     const doc = this.ed.doc;
     const first = doc.records.length - 1;
-    const bags = this.bags(true);
+    this.fonts = clipFontPlan(doc, this.clip);
+    let bags = this.bags(true);
     const o = this.opts;
     const parts = bags.map((b, k) => (b.int('RECORD', -1) === 1 && this.clip.items[k]!.owner < 0 ? first + k : -1)).filter((k) => k >= 0);
     this.ed.undo.transact(o ? `Place ${o.what}` : `${this.held ? 'Copy' : 'Paste'} ${bags.length} object${bags.length === 1 ? '' : 's'}`, (tx) => {
+      // Fonts the sheet lacks join its list first, and the records name them there
+      if (this.fonts.missing.size) {
+        for (const [id, f] of this.fonts.missing) { const { id: to, change } = ensureFont(doc, f); if (change) tx.add(change); this.fonts.map.set(id, to); }
+        this.fonts.missing.clear();
+        bags = this.bags(true);
+      }
       tx.add(addRecords(doc, bags));
       if (settings.schComponentsCutWires && parts.length) partsCutWires(doc, parts, (c) => tx.add(c));
     });

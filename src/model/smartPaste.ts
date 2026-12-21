@@ -72,7 +72,7 @@ export function convertClip(clip: SchClip, as: Map<string, PasteAs | null>): Sch
     const bag = to === 'netlabels' ? netLabelBag(name, at) : to === 'ports' ? portBag(name, at, Math.max(5, name.length + 2) * 10 * SCH_UNIT, 3, 0) : labelBag(name, at);
     keep.push({ bag, owner: -1 });
   });
-  return { kind: 'sch', ref: clip.ref, items: keep };
+  return { kind: 'sch', ref: clip.ref, items: keep, fonts: clip.fonts };
 }
 
 /** The clip repeated as an array, names stepping on per copy. */
@@ -100,7 +100,7 @@ export function arrayClip(clip: SchClip, o: ArrayOpts): SchClip {
       }
     }
   }
-  return { kind: 'sch', ref: clip.ref, items };
+  return { kind: 'sch', ref: clip.ref, items, fonts: clip.fonts };
 }
 
 /**
@@ -122,5 +122,5 @@ export function lineClip(clip: SchClip, count: number, d: { x: number; y: number
       items.push({ bag: b, owner: it.owner >= 0 ? base + it.owner : -1 });
     }
   }
-  return { kind: 'sch', ref: clip.ref, items };
+  return { kind: 'sch', ref: clip.ref, items, fonts: clip.fonts };
 }

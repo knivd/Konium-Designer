@@ -313,6 +313,42 @@ if (MENUBAR.global && !MENUBAR.inspect) {
   MENUBAR.inspect = bar;
 }
 
+
+/**
+ * Snippets (R27): Tools › Convert › Create Snippet from selected objects in the schematic and the board editor, after the
+ * unions there, and Snippets in the right-click menus beside Unions, as the desktop software has the command.
+ */
+{
+  const item = ['Create Snippet from selected objects', 'tools.createSnippet'] as MenuSpec;
+  const block = ['Create Reuse Block from selected objects', 'tools.createReuseBlock'] as MenuSpec;
+  for (const key of ['sch', 'pcb']) {
+    const tools = (MENUBAR[key] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Tools' && Array.isArray(s[1]));
+    const convert = tools?.[1].find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === 'Con&vert' && Array.isArray(s[1]));
+    if (!convert || convert[1].some((s) => Array.isArray(s) && s[1] === 'tools.createSnippet')) continue;
+    const at = convert[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:PCB:BreakAllUnions' || Array.isArray(s) && s[0] === 'Break all objects Unions');
+    // (a reuse block is made from the schematic: the circuit with its layout on the project's board)
+    convert[1].splice(at < 0 ? convert[1].length : at + 1, 0, 0, item, ...(key === 'sch' ? [block] : []));
+  }
+  for (const key of ['sch', 'pcb_object']) {
+    const m = CONTEXT[key];
+    if (!Array.isArray(m) || !Array.isArray(m[1]) || (m[1] as MenuSpec[]).some((s) => Array.isArray(s) && s[0] === 'Snippets')) continue;
+    const list = m[1] as MenuSpec[];
+    const at = list.findIndex((s) => Array.isArray(s) && s[0] === '&Unions');
+    list.splice(at < 0 ? list.length : at + 1, 0, ['Snippets', key === 'sch' ? [item, block] : [item]] as MenuSpec);
+  }
+}
+
+
+/** Sheet Symbol Actions › Edit Device Sheet (Konium's, R27): after Open SubSheet in the schematic's right-click menu. */
+{
+  const m = CONTEXT.sch;
+  const actions = Array.isArray(m) && Array.isArray(m[1]) ? (m[1] as MenuSpec[]).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Sheet Symbol Actions' && Array.isArray(s[1])) : undefined;
+  if (actions && !actions[1].some((s) => Array.isArray(s) && s[1] === 'sch.editDeviceSheetWithContext')) {
+    const at = actions[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:Sch:MoveDownHierarchySheetSymbolWithContext');
+    actions[1].splice(at < 0 ? 0 : at + 1, 0, ['Edit &Device Sheet', 'sch.editDeviceSheetWithContext'] as MenuSpec);
+  }
+}
+
 /** "Annotate Schematics Q&uietly..." → label, accelerator key and its position; && is a literal &. */
 export function parseCaption(caption: string): { label: string; key: string; accelAt?: number } {
   let label = '', key = '', accelAt: number | undefined;

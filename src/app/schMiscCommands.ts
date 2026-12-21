@@ -20,7 +20,9 @@ import { portReferences } from '../model/portRefs';
 import { ellipseBag, noErcBag, polygonBag, rectBag, symbolForPorts } from '../model/schPlace';
 import { ercKind } from '../model/erc';
 import { pickFile, type PickedFile } from '../platform/fs';
-import { deviceSheetFiles } from './deviceSheets';
+import { deviceSheetFiles, isDeviceSheet } from './deviceSheets';
+import { openDeviceSheet } from './actions';
+import { baseName, symbolNames } from '../model/schHierarchy';
 import { settings } from '../core/settings';
 import { showDialog } from './dialogs';
 import { ChooseListDialog } from './dialogs/ChooseList';
@@ -210,6 +212,17 @@ function filterForQuery(): { label: string; query: string } | null {
 
 /* ─── Commands ───────────────────────────────────────────────────────────────────────── */
 
+/** Sheet Symbol Actions › Edit Device Sheet: the sheet of a device sheet symbol opened from its folder, to be changed there. */
+function editDeviceSheet(e: SchEditor, ctx: boolean): void {
+  const o = ctx ? objAt(e) : e.selectedIndices().map((i) => e.doc.objects[i]).find((x) => x?.kind === 'sheetsymbol' || (x && e.doc.objects[x.owner]?.kind === 'sheetsymbol'));
+  const sym = o?.kind === 'sheetsymbol' ? o : o && o.owner >= 0 ? e.doc.objects[o.owner] : undefined;
+  if (sym?.kind !== 'sheetsymbol') { notify('Choose a device sheet symbol', 'error'); return; }
+  const file = baseName(symbolNames(e.doc, sym.index).fileName);
+  if (!file) { notify('The symbol names no sheet', 'error'); return; }
+  if (!isDeviceSheet(file)) { notify(`${file} is in none of the device sheet folders (Preferences › Schematic › Device Sheets): open it as the project's own sheet.`, 'error', 7000); return; }
+  void openDeviceSheet(file);
+}
+
 export function schMiscCommands(): Command[] {
   const has = () => !!sheet();
   const onPort = () => { const e = sheet(); return !!e && objAt(e)?.kind === 'port'; };
@@ -296,6 +309,8 @@ export function schMiscCommands(): Command[] {
     ...([false, true] as const).flatMap((ctx): Command[] => [
       { id: `ad:Sch:RefactorDeviceSheetSymbol${ctx ? 'WithContext' : ''}`, label: 'Convert Device Sheet To Schematic Sheet', scopes: [...SCH], enabled: ctx ? onSymbol : has, run: () => { const e = sheet(); if (e) toggleDeviceSheet(e, ctx, 'Normal'); } },
       { id: `ad:Sch:RefactorNormalSheetSymbol${ctx ? 'WithContext' : ''}`, label: 'Convert Schematic Sheet To Device Sheet', scopes: [...SCH], enabled: ctx ? onSymbol : has, run: () => { const e = sheet(); if (e) toggleDeviceSheet(e, ctx, DEVICE); } },
+      // Konium's: the device sheet opened from its folder, where it is changed
+      { id: `sch.editDeviceSheet${ctx ? 'WithContext' : ''}`, label: 'Edit Device Sheet', scopes: [...SCH], enabled: ctx ? onSymbol : has, run: () => { const e = sheet(); if (e) editDeviceSheet(e, ctx); } },
     ]),
   ];
 }

@@ -326,7 +326,7 @@ export const PAGES: Page[] = [
     { title: 'Orcad Ports', fields: [sw('orcadPorts', 'Mode', 'A port is as wide as its name and goes down with one click, as OrCAD sizes them.')] },
   ] },
   { id: 'sch-devsheets', group: 'Schematic', title: 'Device Sheets', sections: [
-    { title: 'Device Sheet Folders', fields: [sw('schDeviceReadOnly', 'Make Device Sheets Read-Only', 'Device sheets open for viewing; edits are refused.')] },
+    { title: 'Options', fields: [sw('schDeviceReadOnly', 'Make Device Sheets in Projects Read-Only', 'A device sheet opened in a project refuses edits. Opened from its folder (Open, below, or Edit Device Sheet on its symbol) it is edited and saved back.')] },
   ], custom: 'deviceFolders' },
   { id: 'sch-paramsets', group: 'Schematic', title: 'Parameter Sets', sections: [
     { title: 'Default Parameter Set', fields: [en('schParamSetStyle', 'Style', [['large', 'Large'], ['tiny', 'Tiny']], 'How newly placed parameter sets and directives are drawn.')] },

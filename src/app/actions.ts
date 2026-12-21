@@ -61,7 +61,7 @@ import { PadDialog } from './dialogs/PadDialog';
 import { TuningPropertiesDialog } from './dialogs/RouteTools';
 import { tuningOf } from '../model/tuning';
 import { primDialog } from './dialogs/PrimDialogs';
-import { isDeviceSheet } from './deviceSheets';
+import { deviceSheetFile, deviceSheetSaved, isDeviceSheet } from './deviceSheets';
 import { newSheet } from './newSheet';
 
 /**
@@ -188,11 +188,13 @@ function makeEditor(od: OpenDoc): Editor | null {
       e.inPlaceEdit = (key) => { editInPlace(e, key); };
       e.notice = (m) => notify(m);
       e.violations = () => sheetViolations(e.doc.name, e.undo.editedAt);
-      // Preferences › Undo/Redo; Device Sheets › Make Device Sheets Read-Only
+      // Preferences › Undo/Redo; Device Sheets › Make Device Sheets in Projects Read-Only
       const undoPrefs = () => { e.undo.limit = settings.schUndoStack; e.undo.groupWindow = settings.schGroupUndo ? 600 : 0; };
       undoPrefs();
       od.dispose = settingsChanged.on(undoPrefs);
-      e.undo.guard = () => (settings.schDeviceReadOnly && isDeviceSheet(od.name) ? `${od.name} is a device sheet (read-only: Preferences › Schematic › Device Sheets)` : null);
+      // (in a project: a device sheet opened from its folder, as a document of its own, is edited there)
+      e.undo.guard = () => (settings.schDeviceReadOnly && !!od.projectId && isDeviceSheet(od.name)
+        ? `${od.name} is a device sheet, read-only in projects (Preferences › Schematic › Device Sheets). To change it, open it from its folder: right-click its symbol › Sheet Symbol Actions › Edit Device Sheet.` : null);
       e.undo.onRefused = (why) => notify(why, 'error');
     }
     // Special strings: =DocumentName, =DocumentFullPathAndName, =ProjectName and the project's parameters
@@ -218,6 +220,19 @@ function makeEditor(od: OpenDoc): Editor | null {
 
 
 const sameBytes = (a: Uint8Array | undefined, b: Uint8Array): boolean => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
+
+
+/**
+ * A device sheet opened from its folder to be edited: a document of its own (in no project), read anew from its file
+ * where it has one, saving back to it. Null: no such sheet in the device sheet folders.
+ */
+export async function openDeviceSheet(name: string): Promise<OpenDoc | null> {
+  const f = deviceSheetFile(name);
+  if (!f) { notify(`${name} is in none of the device sheet folders (Preferences › Schematic › Device Sheets).`, 'error'); return null; }
+  let fresh = f;
+  if (f.handle) { try { fresh = { ...f, bytes: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()) }; } catch { /* as it was read */ } }
+  return openDocument(fresh, undefined, true);
+}
 
 /** Load one document into a tab (or focus it if already open). */
 export function openDocument(f: PickedFile, projectId?: string, focus = true): OpenDoc | null {
@@ -678,6 +693,18 @@ async function saveNow(od: OpenDoc | null, as: boolean): Promise<boolean> {
     }
     // The project's copy of the file follows (compile of closed sheets, reopening, packaging)
     if (p) p.files.set(od.name.toLowerCase(), { name: od.name, bytes, handle: h ?? od.handle, path: od.path });
+    // A device sheet saved: the folder's copy and the copies the open projects hold follow
+    if (od.doc.kind === 'SchDoc') void deviceSheetSaved(od.name, bytes, h ?? od.handle).then(async (was) => {
+      if (!was) return;
+      // (open in a project as well, unchanged there: shown again as it now is)
+      for (const other of docs.value.filter((d) => d !== od && !!d.projectId && d.doc.kind === 'SchDoc' && d.name.toLowerCase() === od.name.toLowerCase() && !isDocDirty(d))) {
+        const f = projects.value.find((x) => x.id === other.projectId)?.files.get(od.name.toLowerCase());
+        if (!f || f.bytes !== bytes) continue;
+        await cmdClose(other, false);
+        openDocument(f, other.projectId, false);
+      }
+      notify(`Saved the device sheet ${od.name}: the designs that use it have it as it now is`, 'ok', 5000);
+    });
     if (od.doc.kind === 'PcbLib') markPcbLibSaved(od.doc, bytes);
     if (at !== undefined) od.editor!.undo.markSavedAt(at); else od.editor?.undo.markSaved();
     if (od.doc.kind === 'OutJob') { od.doc.dirty = false; od.doc.original = bytes; tick.value++; }

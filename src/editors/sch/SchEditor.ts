@@ -24,6 +24,7 @@ import { SchMoveTool, type MoveMode } from './SchMoveTool';
 import { SchGripTool } from './SchGripTool';
 import { SchPasteTool } from './SchPasteTool';
 import { clipboard, setClipboard, type SchClip } from '../clipboard';
+import { schClipOf } from '../../model/schClip';
 import { nextName, stepCopies } from '../../model/schPlace';
 import { gripsOf } from '../../model/schGrips';
 import { identity, refPoint, transformBag, withChildren } from '../../model/schTransform';
@@ -437,14 +438,12 @@ export class SchEditor extends Editor {
       const t = this.doc.objects.find((o) => o.record === SR.TEMPLATE);
       if (t) idx = [...idx, ...this.doc.objects.filter((o) => o.owner === t.index).map((o) => o.index)];
     }
-    const all = withChildren(this.doc, idx);
-    const pos = new Map(all.map((i, k) => [i, k]));
-    return { kind: 'sch', ref, items: all.map((i) => {
-      const o = this.doc.objects[i]!;
-      const bag = this.doc.records[i + 1]!.bag!.clone();
-      if (o.owner >= 0 && this.doc.objects[o.owner]?.record === SR.TEMPLATE) { bag.delete('OWNERINDEX'); bag.set('OWNERPARTID', '-1'); }
-      return { bag, owner: o.owner >= 0 && pos.has(o.owner) ? pos.get(o.owner)! : -1 };
-    }) };
+    return schClipOf(this.doc, idx, ref);
+  }
+  /** The selection as a copy for a snippet (Tools › Convert › Create Snippet from selected objects): all of it, whatever Include with Clipboard leaves out of a Copy. */
+  selectionClip(): SchClip | null {
+    const idx = this.selectedIndices().filter((i) => { const o = this.doc.objects[i]!; return !(o.owner >= 0 && this.doc.objects[o.owner]?.kind === 'component'); });
+    return schClipOf(this.doc, idx, this.snap(this.cursor));
   }
   /**
    * Shift+drag on an object (or on the selection it is in): a copy follows the cursor and lands

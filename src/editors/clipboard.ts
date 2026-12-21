@@ -6,7 +6,11 @@ import type { PcbRawRecord } from '../formats/altium/framing';
  * Edit › Copy / Cut / Paste between documents of a kind. Schematic objects keep their
  * ownership (a component with its pins and parameters) as positions within the copy.
  */
-export interface SchClip { kind: 'sch'; ref: Vec2; items: { bag: PropertyBag; owner: number }[] }
+export interface SchClip {
+  kind: 'sch'; ref: Vec2; items: { bag: PropertyBag; owner: number }[];
+  /** The font list of the sheet copied from (a record names its font by its number there): turned into the fonts of the sheet pasted into. */
+  fonts?: import('../model/schProps').FontSpec[];
+}
 export interface PcbClip {
   kind: 'pcb'; ref: Vec2;
   /** Free primitives, with the storage each came from. */
@@ -19,6 +23,8 @@ export interface PcbClip {
   models?: import('../model/modelCarry').ListedModel[];
   /** Net names by the copied document's net index, so a paste into another board finds its nets. */
   nets: Map<number, string>;
+  /** Its components keep their links to the schematic (SOURCEUNIQUEID) where they land: a reuse block's layout, whose components are the design's own parts. A paste's are fresh parts. */
+  linked?: boolean;
 }
 
 /** CAM objects copied: by the layer they came from (its name and type), with the apertures and tools they use. */

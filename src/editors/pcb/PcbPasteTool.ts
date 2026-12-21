@@ -1,13 +1,12 @@
 import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import type { Vec2 } from '../../core/geom';
-import { addObjects, repourMany, retarget } from '../../model/pcbEdit';
+import { addObjects, repourMany } from '../../model/pcbEdit';
 import { carryModels } from '../../model/modelCarry';
-import { decodePrim, layerFromName, parseWideStrings, readVertices, writeVertices } from '../../formats/altium/pcbdoc';
+import { landedClip } from '../../model/pcbClip';
+import { decodePrim, layerFromName, parseWideStrings, readVertices } from '../../formats/altium/pcbdoc';
 import { cfbStream } from '../../formats/cfb/cfb';
-import { altiumFloat, placement, transformRecord, type PointMap } from '../../formats/altium/pcbTransform';
-import { formatAltiumLength, parseLength } from '../../core/units';
-import type { PcbRawRecord } from '../../formats/altium/framing';
-import { NO_NET, type PcbPrim } from '../../model/pcb';
+import { placement, type PointMap } from '../../formats/altium/pcbTransform';
+import type { PcbPrim } from '../../model/pcb';
 import { L, layerColour } from '../../model/layers';
 import { settings } from '../../core/settings';
 import type { PcbClip } from '../clipboard';
@@ -69,32 +68,13 @@ export class PcbPasteTool implements Tool {
   }
 
   private place(): void {
-    const ed = this.ed, doc = ed.doc, map = this.map(), rot = this.rot;
-    const byName = new Map(doc.nets.map((n) => [n.name, n.index]));
-    const net = (n: number) => (n === NO_NET ? NO_NET : byName.get(this.clip.nets.get(n) ?? '') ?? NO_NET);
-    const moved = (r: { storage: string; rec: PcbRawRecord }) => ({ storage: r.storage, rec: retarget(transformRecord(r.rec, map, rot, { storage: r.storage }), { net }) });
-    const components = this.clip.components.map((c) => {
-      const bag = c.bag.clone();
-      const x = bag.get('X'), y = bag.get('Y');
-      if (x && y) {
-        const q = map({ x: lengthOf(x), y: lengthOf(y) });
-        bag.set('X', fmtLen(q.x)); bag.set('Y', fmtLen(q.y));
-      }
-      bag.set('ROTATION', fmtAngle((Number(bag.get('ROTATION') ?? 0) + rot) % 360));
-      bag.delete('SOURCEUNIQUEID'); bag.delete('UNIQUEID');
-      return { bag, records: c.records.map(moved) };
-    });
-    const polygons = this.clip.polygons.map((b0) => {
-      const b = b0.clone();
-      b.set('NET', String(net(Number(b.get('NET') ?? NO_NET))));
-      writeVertices(b, readVertices(b0).map((v) => ({ p: rnd(map(v.p)), arc: v.arc ? { c: map(v.arc.c), r: v.arc.r, sa: (v.arc.sa + rot) % 360, ea: (v.arc.ea + rot) % 360 } : undefined })));
-      return b;
-    });
+    const ed = this.ed, doc = ed.doc;
+    const add = landedClip(doc, this.clip, this.map(), this.rot);
     const firstPoly = doc.polygons.length;
     ed.undo.transact(this.opts ? `Place ${this.opts.what}` : `Paste ${this.count()} object${this.count() === 1 ? '' : 's'}`, (tx) => {
       if (this.clip.models?.length) tx.add(carryModels(doc.cfb.root, this.clip.models));
-      tx.add(addObjects(doc, { records: this.clip.records.map(moved), components, polygons }));
-      if (polygons.length) tx.add(repourMany(doc, polygons.map((_, i) => firstPoly + i)));
+      tx.add(addObjects(doc, add));
+      if (add.polygons.length) tx.add(repourMany(doc, add.polygons.map((_, i) => firstPoly + i)));
     });
   }
 
@@ -111,8 +91,3 @@ export class PcbPasteTool implements Tool {
     return { segments, circles };
   }
 }
-
-const rnd = (v: Vec2): Vec2 => ({ x: Math.round(v.x), y: Math.round(v.y) });
-const lengthOf = (s: string) => parseLength(s) ?? 0;
-const fmtLen = (c: number) => formatAltiumLength(Math.round(c));
-const fmtAngle = (a: number) => altiumFloat(a);

@@ -84,6 +84,7 @@ import { DrillSetupDialog, GerberSetupDialog, PickPlaceSetupDialog } from './dia
 import { Ipc2581Dialog, OdbSetupDialog, StepExportDialog } from './dialogs/FabOutputs';
 import { showBoardPicture } from './boardPictureDialog';
 import { clipboard } from '../editors/clipboard';
+import { snippetCommands } from './snippets';
 import { AreaSelectTool, PickTool, ToggleSelectTool } from '../editors/Editor';
 import { MoveByDialog } from './dialogs/MoveBy';
 import { PolygonManagerDialog } from './dialogs/PolygonManager';
@@ -118,7 +119,7 @@ const GRID_COMMANDS: [string, number][] = [
 export const PANEL_COMMANDS: Record<string, string> = {
   'view.panel.projects': 'projects', 'view.panel.navigator': 'navigator', 'view.panel.inspector': 'fileInspector', 'view.panel.library': 'library',
   'view.panel.properties': 'inspector', 'view.panel.messages': 'messages', 'view.panel.filter': 'filter', 'view.panel.list': 'list',
-  'view.panel.libraries': 'libraries', 'view.panel.pcb': 'pcb', 'view.panel.rules': 'rules', 'view.panel.activeRoute': 'activeRoute', 'view.panel.simdata': 'simdata', 'view.panel.cam': 'cam', 'view.panel.storage': 'storage',
+  'view.panel.libraries': 'libraries', 'view.panel.pcb': 'pcb', 'view.panel.rules': 'rules', 'view.panel.activeRoute': 'activeRoute', 'view.panel.simdata': 'simdata', 'view.panel.cam': 'cam', 'view.panel.storage': 'storage', 'view.panel.snippets': 'snippets',
 };
 const panelCommand = (id: string, panel: string, label: string): Command => ({
   id, label, run: () => togglePanel(panel, activeScope.value), checked: () => panelOpen(panel),
@@ -309,6 +310,7 @@ commands.register(
   panelCommand('view.panel.simdata', 'simdata', 'Sim Data'),
   panelCommand('view.panel.cam', 'cam', 'CAM'),
   panelCommand('view.panel.storage', 'storage', 'Storage Manager'),
+  panelCommand('view.panel.snippets', 'snippets', 'Snippets'),
   { id: 'view.togglePanels', label: 'Toggle Floating Panels Visibility', run: () => toggleFloating(), checked: () => !layout.value.floatHidden },
   { id: 'view.switchPanelFocus', label: 'Toggle Floating Panels Focus', run: () => switchFloatingFocus() },
   { id: 'view.layout.default', label: 'Default', run: () => restoreLayout('default') },
@@ -456,6 +458,7 @@ commands.register(...pcbRouteCommands());
 commands.register(...pcbRoomCommands());
 commands.register(...pcbUnionCommands());
 commands.register(...xsignalCommands());
+commands.register(...snippetCommands());
 commands.register(...pcbGridCommands());
 commands.register(...pcbAutoCommands());
 commands.register(...aiCommands());

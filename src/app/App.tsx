@@ -34,6 +34,8 @@ import { EmptyStage, HomePage } from './Home';
 import { checkForUpdate, installed, online, served } from '../platform/distribution';
 import { GetKoniumDialog } from './dialogs/GetKonium';
 import { restoreModelFolders } from '../platform/modelFolders';
+import { restoreSnippets } from '../platform/snippetStore';
+import { restoreDeviceFolders } from './deviceSheets';
 import { flushReports } from '../platform/report';
 import { Workspace } from './dock/Dock';
 import { showPanel } from './dock/store';
@@ -156,6 +158,8 @@ export function App() {
     const everyFew = setInterval(lookForUpdate, 6 * 3600_000);
     // The STEP model folders remembered from earlier sessions (Preferences › PCB Editor › Models)
     void restoreModelFolders();
+    void restoreSnippets();
+    void restoreDeviceFolders();
     // Bug reports kept while offline go when the connection is back
     const sendWaiting = () => { void flushReports().then((n) => { if (n) notify(`${n} waiting bug report${n > 1 ? 's' : ''} sent`); }); };
     const offOnline = effect(() => { if (online.value) { lookForUpdate(); setTimeout(sendWaiting, 3000); } });

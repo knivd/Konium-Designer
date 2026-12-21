@@ -15,8 +15,7 @@ import { hex4, type GridSpec, type Tint } from '../../render/gl/Renderer';
 import { L, drawOrder, drawZ, isMech, isPlane, kindZ, layerColour, isSignal, layerName, stackOrder, transparencyKey, type LayerId } from '../../model/layers';
 import { barcodeShape } from '../../model/barcode';
 import { NO_NET, copperNet, netName, slotEnds, type PadStackLayer, type PcbDocument, type PcbPrim } from '../../model/pcb';
-import { modelsOf } from '../../model/modelCarry';
-import { ownerOf, removeComponents, removePolygons, removePrims, repour, repourMany, replaceRecords, setComponentProps, setPolygon } from '../../model/pcbEdit';
+import { removeComponents, removePolygons, removePrims, repour, repourMany, replaceRecords, setComponentProps, setPolygon } from '../../model/pcbEdit';
 import { pouredBefore } from '../../model/pour';
 import { PcbDragTool, drags } from './PcbDragTool';
 import { PcbMoveTool, commitMove, type PcbMoveMode, type PcbMoveSet } from './PcbMoveTool';
@@ -29,9 +28,10 @@ import { notify } from '../../app/state';
 import { PlacePolygonTool } from './PlacePolygonTool';
 import { PcbPasteTool } from './PcbPasteTool';
 import { clipboard, setClipboard, type PcbClip } from '../clipboard';
+import { pcbClipOf } from '../../model/pcbClip';
 import { PickTool } from '../Editor';
 import { editRegionProps, placement } from '../../formats/altium/pcbTransform';
-import { bodyIdentifierValue, detachedText, layerToName, toV7 } from '../../formats/altium/pcbdoc';
+import { bodyIdentifierValue, layerToName, toV7 } from '../../formats/altium/pcbdoc';
 import { ARC, PAD, TEXT, TRACK, VIA, put, setViaDiameter, type Field } from '../../formats/altium/pcbLayouts';
 import { formatAltiumLength, parseLength } from '../../core/units';
 import type { PropertyBag } from '../../formats/altium/props';
@@ -2020,29 +2020,7 @@ export class PcbEditor extends Editor {
       return true;
     }));
   }
-  clipOf(set: PcbMoveSet, ref: Vec2): PcbClip {
-    const doc = this.doc;
-    // A text's WideStrings6 entry stays with this board: the copy takes its words instead
-    const rec = (p: PcbPrim) => { const r = doc.streams.get(p.src.storage)!.records[p.src.index]!; return { storage: p.src.storage, rec: p.kind === 'text' ? detachedText(r, p.text) : r }; };
-    const bodies = doc.streams.get('ComponentBodies6')?.records ?? [];
-    const clip: PcbClip = {
-      kind: 'pcb', ref,
-      records: set.prims.filter((p) => !('component' in p) || p.component === NO_NET || !doc.components[p.component]).map(rec),
-      components: set.components.map((c) => ({
-        bag: doc.components[c]!.bag.clone(),
-        records: [
-          ...doc.prims.filter((p) => 'component' in p && p.component === c && p.kind !== 'body').map(rec),
-          // Bodies straight from their records: one that didn't decode as a primitive still goes along
-          ...bodies.filter((b) => ownerOf(b, 'component') === c).map((b) => ({ storage: 'ComponentBodies6', rec: b })),
-        ],
-      })),
-      polygons: set.polygons.map((i) => doc.polygons[i]!.bag.clone()),
-      nets: new Map(doc.nets.map((n) => [n.index, n.name])),
-    };
-    // The STEP models the copied bodies name: a paste into another board brings them along
-    clip.models = modelsOf([...clip.records, ...clip.components.flatMap((c) => c.records)].map((r) => r.rec), doc.cfb.root);
-    return clip;
-  }
+  clipOf(set: PcbMoveSet, ref: Vec2): PcbClip { return pcbClipOf(this.doc, set, ref); }
   paste(stamp = false): void {
     if (clipboard?.kind !== 'pcb') return;
     this.setTool(new PcbPasteTool(this, clipboard, stamp));

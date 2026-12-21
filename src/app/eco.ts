@@ -8,7 +8,11 @@ import { EcoDialog, type EcoChange } from './dialogs/Eco';
 import { docBaseName } from '../formats/altium/prjpcb';
 import { readPcbLib, type Footprint, type PcbLibrary } from '../formats/altium/pcblib';
 import { footprintRecords, type FootprintEntry, type PcbLibDocument } from '../model/pcbLib';
-import { isModelLibrary, itemChange, planPcbUpdate, validateItem, type FootprintFinder, type FoundFootprint } from '../model/pcbEco';
+import { isModelLibrary, itemChange, planPcbUpdate, validateItem, type BlockFinder, type FootprintFinder, type FoundFootprint, type PcbEcoItem } from '../model/pcbEco';
+import { blockInstances } from '../model/reuseBlock';
+import { blockBoards, selectLanded } from './snippets';
+import { log } from './state';
+import { count } from '../core/words';
 import type { Change } from '../core/undo';
 import type { PcbDocument } from '../model/pcb';
 import { installedPcbLibs } from './dialogs/PlacePart';
@@ -115,18 +119,48 @@ export function cmdUpdatePcb(): void {
   if (!od || !ed || od.doc.kind !== 'PcbDoc') { notify(`${pcbName} couldn't be opened`, 'error'); return; }
   const doc = od.doc as PcbDocument;
   const find = footprintFinder(p);
-  const plan = planPcbUpdate(res.result, doc, find);
-  let tx: { add(c: Change): void } | null = null;
-  const changes: EcoChange[] = plan.map((it) => ({
-    group: it.group, action: it.action, object: it.object, doc: od!.name, enabled: true,
-    validate: () => validateItem(doc, it, plan, find),
-    execute: () => { if (!tx) throw new Error('no transaction'); tx.add(itemChange(doc, it, find)); },
-  }));
   const target = od;
-  showDialog(EcoDialog, {
-    title: 'Engineering Change Order', changes,
-    transact: (run: () => void) => ed.undo.transact('Engineering Change Order', (t) => { tx = t; try { run(); } finally { tx = null; } }),
-    onExecuted: () => { activeId.value = target.id; whenMounted(ed, () => ed.fitObjects()); },
+  const go = (blocks?: BlockFinder) => {
+    const plan = planPcbUpdate(res.result, doc, find, blocks);
+    let tx: { add(c: Change): void } | null = null;
+    const done = new Set<PcbEcoItem>();
+    const changes: EcoChange[] = plan.map((it) => ({
+      group: it.group, action: it.action, object: it.object, doc: target.name, enabled: true,
+      validate: () => validateItem(doc, it, plan, find),
+      execute: () => { if (!tx) throw new Error('no transaction'); tx.add(itemChange(doc, it, find)); done.add(it); },
+    }));
+    // What a block's layout has to say of itself (a net of the block that is two nets here): in Messages before the order is run
+    const said = plan.flatMap((it) => (it.kind === 'addBlock' ? it.layout.notes.map((message) => ({ level: 'warn' as const, message: `${it.block}: ${message}` })) : []));
+    if (said.length) log(target.name, said, 'Reuse blocks');
+    showDialog(EcoDialog, {
+      title: 'Engineering Change Order', changes,
+      transact: (run: () => void) => ed.undo.transact('Engineering Change Order', (t) => { tx = t; try { run(); } finally { tx = null; } }),
+      onExecuted: () => {
+        activeId.value = target.id;
+        whenMounted(ed, () => ed.fitObjects());
+        // The blocks set down are left selected, each one's components and copper, to be moved to their place as one
+        const landed = plan.filter((it): it is Extract<PcbEcoItem, { kind: 'addBlock' }> => it.kind === 'addBlock' && done.has(it));
+        if (landed.length && ed instanceof PcbEditor) {
+          const n = selectLanded(ed, landed.map((it) => ({ clip: it.layout.clip, at: it.at ?? doc.board.origin, designators: it.layout.designators })));
+          notify(landed.length === 1
+            ? `${landed[0]!.block} is set down beside the board as it is laid out and routed: ${count(landed[0]!.layout.designators.length, 'component')}, selected with their copper (${count(n, 'object')}). Move the selection to its place.`
+            : `${count(landed.length, 'reuse block')} are set down beside the board as they are laid out and routed, selected with their copper (${count(n, 'object')}). Move each to its place.`, 'ok', 9000);
+        }
+      },
+    });
+  };
+  // Parts placed from reuse blocks: the blocks' board halves are read from the snippet folders first
+  const names = [...new Set(blockInstances(res.result).map((i) => i.block))];
+  if (!names.length) { go(); return; }
+  void blockBoards(names).then(({ boards, missing }) => {
+    if (missing.length) {
+      const text = missing.length === 1
+        ? `The reuse block ${missing[0]} is not in the snippet folders (no ${missing[0]}.PcbDoc there): its parts come as ordinary components, unplaced.`
+        : `The reuse blocks ${missing.join(', ')} are not in the snippet folders: their parts come as ordinary components, unplaced.`;
+      log(target.name, [{ level: 'warn', message: text }], 'Reuse blocks');
+      notify(text, 'error');
+    }
+    go((name) => boards.get(name.toLowerCase()));
   });
 }
 

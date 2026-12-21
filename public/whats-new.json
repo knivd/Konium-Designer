@@ -1,6 +1,44 @@
 {
  "releases": [
   {
+   "version": "26.245",
+   "title": "Pieces of a design kept and placed again: snippets, reuse blocks that bring their layout, and device sheets changed in their folder",
+   "sha256": "ca0f234bd4ef6335a3b75a4482c555757fe35f54e911c03b70e846fc6181473b",
+   "items": [
+    {
+     "text": "Snippets. Select a piece of a schematic or of a board and choose Tools › Convert › Create Snippet from selected objects (it is under Snippets in the right-click menus too). The piece is kept under a name and placed again, in this project or another, from the new Snippets panel (View › Workspace Panels › System › Snippets). The panel lists the snippets folder by folder and narrows as you type; the one chosen shows its picture, what it holds and, for a board snippet, its nets. Place, or a double click, hangs it on the cursor.",
+     "image": "whats-new/26.245-snippets.webp",
+     "alt": "The Snippets panel beside the demo board: two snippets under This browser, a board snippet and a schematic snippet. The board snippet is chosen and shown below the list with its picture, the regulator and its two capacitors with their tracks, and its facts: 3 components, 17 tracks, 3 vias; the nets +3V3, GND and VIN; kept in This browser; and the Place button."
+    },
+    {
+     "text": "A snippet is a schematic or board document holding the piece alone, Name.SchDoc or Name.PcbDoc, which is how the desktop software keeps its local snippets, so a folder of those can be added as it is. Snippets are kept in the browser; in Chrome and Edge, folders on disk can be added too, and are remembered. On a board a snippet's copper finds its nets by name, and nets or copper layers the board does not have are named in Messages."
+    },
+    {
+     "text": "Reuse blocks: a circuit with its layout. In a project whose board has the circuit placed and routed, select the circuit on the sheet and choose Tools › Convert › Create Reuse Block from selected objects. The block keeps the circuit and, from the project's board, the components of its parts with their copper: all of it on the nets only these parts are on, and of the nets they share with the rest of the board the tracks that join these parts and what lies among them. Select the copper on the board first to choose it yourself.",
+     "image": "whats-new/26.245-reuse-block.webp",
+     "alt": "New Reuse Block over the demo's schematic, where the regulator, its two capacitors and their wiring are selected. The window has the name 3V3 regulator, Save to This browser, and says what the circuit holds (3 parts, 10 wires, 6 power ports) and what its layout from Demo.PcbDoc holds (3 components, 10 tracks, 3 vias, 1 fill or region)."
+    },
+    {
+     "text": "A block goes into another design in two steps. First, place it on a sheet from the Snippets panel and annotate. Second, choose Design › Update PCB Document: the Engineering Change Order has one line for the block, under Add Reuse Blocks, where it would have had a line for each part and each pin.",
+     "image": "whats-new/26.245-reuse-update-pcb.webp",
+     "alt": "The Engineering Change Order of a new project, Sensor board, after a reuse block was placed on its sheet: three nets to add, and under Add Reuse Blocks one line, 3V3 regulator: C1, C2, U1, each line checked."
+    },
+    {
+     "text": "Executed, the block's layout is set down beside the board as it was placed and routed, selected, to be moved to its place. It comes under the new design's names: the components carry its designators and are linked to its parts, every pad is on the net its pin has in the new schematic, and every track, via and pour on the net its pads have. The components are the block's own, with their footprints as laid out, so no library is asked for them. Where a block cannot be brought (it is not in the snippet folders, or some of its parts are on the board already) its parts come as ordinary components and Messages says why.",
+     "image": "whats-new/26.245-reuse-board.webp",
+     "alt": "The new project's board after Update PCB Document: the regulator U1 with the capacitors C1 and C2, placed and routed as on the demo board, and selected. The track that was on VIN there is on NetC1_1, the net its pads have in this project. A note at the bottom says the block is set down beside the board as it is laid out and routed."
+    },
+    {
+     "text": "Device sheets are changed in their folder. Right-click a device sheet's symbol and choose Sheet Symbol Actions › Edit Device Sheet, or choose the sheet under its folder in Preferences › Schematic › Device Sheets and click Open: it opens as a document of its own and saves back to its file, and the open designs that use it have it as it now is. The device sheet folders are remembered between sessions. Make Device Sheets in Projects Read-Only now holds in projects only, as its name says.",
+     "image": "whats-new/26.245-device-sheets.webp",
+     "alt": "Preferences, Schematic, Device Sheets: the option Make Device Sheets in Projects Read-Only; a folder, Device sheets, with three sheets; below it the folder's sheets, Input filter, Level shifter and USB protection, the second chosen, and the Open button."
+    },
+    {
+     "text": "A paste from one sheet to another keeps its fonts: a font the sheet did not have is added to its list. Until now such a paste kept only the fonts' numbers, so text could come out in other fonts."
+    }
+   ]
+  },
+  {
    "version": "26.241",
    "title": "A board for the mechanical side: a 3D PDF, glTF, VRML and IDF, a picture of the board, and STEP models that come with their footprints",
    "sha256": "534e57eb36f4739fe45c6c802b94600125f8fbef210eeba7c7422ccd9267f815",

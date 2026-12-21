@@ -6,6 +6,10 @@
  * Components match by unique ID (schematic UNIQUEID = PCB SOURCEUNIQUEID), then by designator.
  * New components are placed from the project's footprint libraries in a row to the right of
  * the board, as Altium drops them beside it for placement.
+ *
+ * Reuse blocks (Konium's own, R27; model/reuseBlock.ts): the parts of one placement of a block,
+ * none of them on the board yet, come as one item, Add Reuse Blocks: the block's board half as
+ * laid out and routed, under this design's designators and nets, set down beside the board first.
  */
 import type { Change } from '../core/undo';
 import type { BBox, Vec2 } from '../core/geom';
@@ -21,7 +25,9 @@ import { footprintBounds, placeRecord, storageFor, type Footprint } from '../for
 import { carryModels, goesOnBoard, modelsOf, type ListedModel } from './modelCarry';
 import { binToBytes } from '../formats/text';
 import { placement, transformRecord } from '../formats/altium/pcbTransform';
-import { bodyComponent, newNetBag, removeComponents, replaceRules } from './pcbEdit';
+import { addObjects, bodyComponent, newNetBag, removeComponents, repourMany, replaceRules } from './pcbEdit';
+import { clipBounds, landedClip } from './pcbClip';
+import { blockInstances, blockLayout, type BlockLayout } from './reuseBlock';
 import { componentExtent, editRooms, newRoom, roomsOf, wrapOutline } from './rooms';
 import { classBag, setClasses } from './pcbClasses';
 import { RULE_KINDS, cloneRule, kindLabel, newRule, nextRuleName, rulePriority, ruleKind, type PcbRule } from '../formats/altium/rules';
@@ -34,6 +40,8 @@ const lenOf = (v: string | undefined, d: number) => { const c = parseLength(v); 
 export interface FoundFootprint { library: string; footprint: Footprint }
 /** A footprint by name; with `library` (a model's MODELDATAFILE0, a name or a path) only in that library. */
 export type FootprintFinder = (pattern: string, library?: string) => FoundFootprint | undefined;
+/** A reuse block's board half by the block's name (read from the snippet folders before the plan is made). */
+export type BlockFinder = (name: string) => PcbDocument | undefined;
 
 /** Whether a library (by its file name) is the one a model names: a library name, or a path ending in it. */
 export function isModelLibrary(libName: string, file: string): boolean {
@@ -46,6 +54,7 @@ const notFound = (c: CompiledComponent) => `Footprint Not Found ${c.footprint}${
 
 export type PcbEcoItem =
   | { kind: 'addComponent'; group: 'Add Components'; action: 'Add'; object: string; comp: CompiledComponent; at?: Vec2 }
+  | { kind: 'addBlock'; group: 'Add Reuse Blocks'; action: 'Add'; object: string; block: string; layout: BlockLayout; at?: Vec2 }
   | { kind: 'addNet'; group: 'Add Nets'; action: 'Add'; object: string; net: string }
   | { kind: 'addPin'; group: 'Add Pins To Nets'; action: 'Add'; object: string; designator: string; pad: string; net: string }
   | { kind: 'removePin'; group: 'Remove Pins From Nets'; action: 'Remove'; object: string; designator: string; pad: string; net: string }
@@ -57,7 +66,7 @@ export type PcbEcoItem =
   | { kind: 'addRoom'; group: 'Add Rooms'; action: 'Add'; object: string; name: string; members: string[] }
   | { kind: 'addRule'; group: 'Add Rules'; action: 'Add'; object: string; scope: string; bag: PropertyBag };
 
-const ORDER = ['Add Components', 'Add Nets', 'Change Component Designators', 'Change Component Footprints', 'Change Component Comments', 'Add Pins To Nets', 'Remove Pins From Nets', 'Add Component Classes', 'Add Rooms', 'Add Rules', 'Remove Components'];
+const ORDER = ['Add Components', 'Add Nets', 'Add Reuse Blocks', 'Change Component Designators', 'Change Component Footprints', 'Change Component Comments', 'Add Pins To Nets', 'Remove Pins From Nets', 'Add Component Classes', 'Add Rooms', 'Add Rules', 'Remove Components'];
 
 /** SOURCEUNIQUEID is a sheet path like \ABCDEFGH (or \SHEETID\ABCDEFGH): the last part is the component's. */
 const uidOf = (s: string | undefined) => (s ?? '').split('\\').filter(Boolean).at(-1) ?? '';
@@ -98,7 +107,7 @@ export function matchComponents(project: CompiledProject, doc: PcbDocument): Map
   return matched;
 }
 
-export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find: FootprintFinder): PcbEcoItem[] {
+export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find: FootprintFinder, blocks?: BlockFinder): PcbEcoItem[] {
   const out: PcbEcoItem[] = [];
   // (the board has pads: a pin is each pad its part's footprint model sends it to)
   const project = onPads(project0);
@@ -107,9 +116,26 @@ export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find:
   const matched = matchComponents(project, doc); // schematic designator → PCB component index
   const pcbUsed = new Set(matched.values());
 
+  // Reuse blocks: the parts of one placement, none of them on the board yet, come from the block's board half as laid out
+  const fromBlock = new Set<string>();
+  if (blocks) {
+    const padNet = new Map<string, string>();
+    for (const n of project.nets) for (const p of n.pins) padNet.set(`${p.designator}\u0000${p.pin}`, n.name);
+    for (const inst of blockInstances(project)) {
+      const parts = inst.parts.filter((p) => schByDesig.get(p.comp.designator) === p.comp);
+      if (!parts.length || parts.some((p) => matched.has(p.comp.designator) || fromBlock.has(p.comp.designator))) continue;
+      const board = blocks(inst.block);
+      const layout = board ? blockLayout(board, { ...inst, parts }, (d, pad) => padNet.get(`${d}\u0000${pad}`)) : null;
+      if (!layout) continue;
+      for (const d of layout.designators) fromBlock.add(d);
+      out.push({ kind: 'addBlock', group: 'Add Reuse Blocks', action: 'Add', object: `${inst.block}: ${[...layout.designators].sort(natural).join(', ')}`, block: inst.block, layout });
+    }
+  }
+
   // Components
   for (const c of sch) {
     const idx = matched.get(c.designator);
+    if (idx === undefined && fromBlock.has(c.designator)) continue;
     if (idx === undefined) { out.push({ kind: 'addComponent', group: 'Add Components', action: 'Add', object: c.designator, comp: c }); continue; }
     const pc = doc.components[idx]!;
     if (pc.designator !== c.designator) out.push({ kind: 'changeDesignator', group: 'Change Component Designators', action: 'Modify', object: `${pc.designator} -> ${c.designator}`, index: idx, from: pc.designator, to: c.designator });
@@ -151,6 +177,8 @@ export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find:
   for (const [key, net] of pinNet) {
     const [des, pin] = key.split('\u0000') as [string, string];
     if (matched.has(des) && pads.get(key) === net) continue;
+    // (a block's pads come on their nets)
+    if (fromBlock.has(des)) continue;
     out.push({ kind: 'addPin', group: 'Add Pins To Nets', action: 'Add', object: `${des}-${pin} to ${net}`, designator: des, pad: pin, net });
   }
   for (const [key, net] of pads) {
@@ -181,6 +209,14 @@ export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find:
   // Placement of new parts: a row to the right of the board, 2.5 mm apart
   const ob = boardBox(doc);
   let x = ob.maxX + mm(5), rowTop = ob.maxY;
+  // (the blocks first, each as laid out, its top at the board's)
+  for (const it of out) {
+    if (it.kind !== 'addBlock') continue;
+    const clip = it.layout.clip, b = clipBounds(clip);
+    if (!b) continue;
+    it.at = { x: snap(x + clip.ref.x - b.minX), y: snap(rowTop - (b.maxY - clip.ref.y)) };
+    x += b.maxX - b.minX + mm(2.5);
+  }
   for (const it of out) {
     if (it.kind !== 'addComponent') continue;
     const f = it.comp.footprint ? find(it.comp.footprint, it.comp.footprintLibrary) : undefined;
@@ -211,6 +247,10 @@ export function validateItem(doc: PcbDocument, it: PcbEcoItem, plan: PcbEcoItem[
       if (!find(it.comp.footprint, it.comp.footprintLibrary)) return notFound(it.comp);
       if (doc.components.some((c) => c.designator === it.object)) return `Component ${it.object} already exists`;
       return null;
+    case 'addBlock': {
+      const there = it.layout.designators.find((d) => doc.components.some((c) => c.designator === d));
+      return there ? `Component ${there} already exists` : null;
+    }
     case 'addNet':
       return doc.nets.some((n) => n.name === it.net) ? `Net ${it.net} already exists` : null;
     case 'addPin': {
@@ -300,6 +340,23 @@ export function itemChange(doc: PcbDocument, it: PcbEcoItem, find: FootprintFind
       return {
         apply() { doc.nets.push({ index: doc.nets.length, name: it.net, bag }); doc.dirty.add('Nets6'); },
         revert() { doc.nets.pop(); restore(); },
+      };
+    }
+    case 'addBlock': {
+      // The block's layout set down at its place: its nets are found by name as the board has them when this runs (after Add Nets)
+      const clip = it.layout.clip, at = it.at ?? doc.board.origin;
+      let made: Change[] = [];
+      return {
+        apply() {
+          made = [];
+          const run = (c: Change) => { c.apply(); made.push(c); };
+          const first = doc.polygons.length;
+          const add = landedClip(doc, clip, placement(clip.ref, 0, { x: at.x - clip.ref.x, y: at.y - clip.ref.y }), 0);
+          if (clip.models?.length) run(carryModels(doc.cfb.root, clip.models));
+          run(addObjects(doc, add));
+          if (add.polygons.length) run(repourMany(doc, add.polygons.map((_, i) => first + i)));
+        },
+        revert() { for (const c of [...made].reverse()) c.revert(); made = []; },
       };
     }
     case 'addComponent': {

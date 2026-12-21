@@ -505,7 +505,7 @@ As built in 26.231: the length between two pads, and xSignals. Reports › Measu
 
 Released as 26.232, with the exports of 26.229 (a KiCad project for KiCad 8 and later, for KiCad 7 or for KiCad 6; EAGLE files for EAGLE 6 and 7) in the same What's New entry.
 
-## R26 (STAGE = 26): 3D (built from 26.234)
+## R26 (STAGE = 26): 3D, public from 26.241 (built from 26.234)
 
 A board is to go to a mechanical program, into a picture and into a page someone can turn, without another tool between.
 
@@ -524,3 +524,15 @@ As built in 26.239: a footprint's STEP model comes onto the board with it. A par
 As built in 26.240: a library made from a board (Design › Make PCB Library, Make Integrated Library) is written with the STEP models its footprints' bodies name, so a footprint taken off one board stands on another with its body. The 3D PDF has seven views for its reader's list: the one it opens in and the board from above, from below and from its four sides, each with the board filling the frame.
 
 Released as 26.241, with the pour order and the length-tuning points of 26.233 in the same What's New entry.
+
+## R27 (STAGE = 27): reuse, public from 26.245 (built from 26.242)
+
+A piece of a design kept and placed again.
+
+As built in 26.242: snippets. A selection of a schematic or of a board is kept under a name (Tools › Convert › Create Snippet from selected objects) as a document holding the piece alone, Name.SchDoc or Name.PcbDoc, in a folder in the browser or, in Chrome and Edge, in a folder on disk. The Snippets panel lists them with their pictures and places one on the cursor of the document in front. On a board the copper finds its nets by name. A paste between two sheets keeps its fonts.
+
+As built in 26.243: reuse blocks. A circuit selected on a sheet is kept with its layout from the project's board (Tools › Convert › Create Reuse Block from selected objects): the components of its parts and their copper, as two snippets of one name. Placed on another schematic from the Snippets panel, its parts are marked as of that placement; Design › Update PCB Document then has one line for it, Add Reuse Blocks, and sets its layout down beside the board as it was placed and routed, under the new design's designators and nets.
+
+As built in 26.244: device sheets are changed in their folder. A device sheet is opened from its folder (Edit Device Sheet on its symbol, or Open in Preferences › Schematic › Device Sheets), edited and saved back to its file, and the designs that use it have it as it now is. The folders are remembered between sessions. Make Device Sheets in Projects Read-Only holds in projects only.
+
+Released as 26.245.

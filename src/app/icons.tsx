@@ -103,6 +103,13 @@ const P: Record<string, preact.ComponentChildren> = {
   partsRefresh: <><path d="M13 8a5 5 0 1 1-1.6-3.7" /><path d="M13.2 2.2v2.6h-2.6" /></>,
   /* A company's own library: its building. A text copied: two sheets */
   partsCompany: <><path d="M3 14V3.2a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1V14" /><path d="M10 7h2.2a1 1 0 0 1 1 1v6" /><path d="M1.8 14h12.4" /><path d="M5.4 5h2.2M5.4 7.6h2.2M5.4 10.2h2.2" stroke-width="1.1" /></>,
+  // Snippets (R27): make one of the selection, add a folder, take a folder off the list, allow a folder again, rename
+  snipNew: <><rect x="2" y="2" width="9" height="9" rx="1" stroke-dasharray="2 1.6" /><path d="M12 9.6v4.8M9.6 12h4.8" /></>,
+  snipFolderAdd: <><path d="M8 12.5H1.8v-9h4l1.4 1.5h6.9V8" /><path d="M12 9.8v4.4M9.8 12h4.4" /></>,
+  snipFolderOff: <><path d="M8 12.5H1.8v-9h4l1.4 1.5h6.9V8" /><path d="M9.8 12h4.4" /></>,
+  snipAllow: <><rect x="3" y="7" width="10" height="7" rx="1.2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 4.7-1.2" /></>,
+  snipBlock: <><rect x="2" y="2" width="8" height="8" rx="1" /><path d="M12 6.5h1a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H7.5a1 1 0 0 1-1-1v-1" /><path d="M8.5 10.5h2.5V8" stroke-width="1" /></>,
+  snipRename: <><path d="M3 13l.6-2.8 7-7 2.2 2.2-7 7z" /><path d="M9.3 4.5l2.2 2.2" /></>,
   partsCopy: <><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.2" /><path d="M10.5 3.2V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h.4" /></>,
   /* The world library: a globe */
   partsWorld: <><circle cx="8" cy="8" r="6" /><path d="M2 8h12" /><path d="M8 2c2.3 2.2 2.3 9.8 0 12M8 2c-2.3 2.2-2.3 9.8 0 12" stroke-width="1.1" /></>,

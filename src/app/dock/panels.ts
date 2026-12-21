@@ -45,6 +45,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'fileInspector', title: () => 'File Inspector', category: () => 'System', place: left, key: 'I' },
   { id: 'storage', title: () => 'Storage Manager', category: () => 'System', place: left, key: 'S' },
   { id: 'clipboard', title: () => 'Clipboard', category: () => 'System', place: edge, key: 'C' },
+  // R27: pieces of schematic and board kept under a name and placed again (Tools › Convert › Create Snippet from selected objects makes one)
+  { id: 'snippets', title: () => 'Snippets', category: () => 'System', place: edge, key: 'N' },
   // Konium's: the everyday sums and the board's (Tools › Calculators), with any document in front or none
   { id: 'calculators', title: () => 'Calculators', category: () => 'System', place: edge, key: 'U' },
   // Konium's (R21): the parts kept in this browser, each an exact part number with its symbol and footprint (Tools › Parts)
