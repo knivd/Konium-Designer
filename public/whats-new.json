@@ -1,6 +1,16 @@
 {
  "releases": [
   {
+   "version": "26.261",
+   "title": "Tools › Add-ons shows its list",
+   "sha256": "45c526a958aa60591273123beadb3a47c0165bd5e953fadeeeebb4672fb3e14f",
+   "items": [
+    {
+     "text": "Tools › Add-ons lists what has been published to the library, and installs it. Since 26.248 it showed an error in place of the list, because the library's service failed when it was asked for it. The pages at konium.app/parts/add-ons open too."
+    }
+   ]
+  },
+  {
    "version": "26.260",
    "title": "Designs from Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB; boards out as GenCAD, sheets and boards as SVG",
    "sha256": "3d3d75d60d283c304e4fecfbe66fde34977d26df65c984e90b40b4e2c290cbf1",

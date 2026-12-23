@@ -62,7 +62,8 @@ async function headOf(t: Pick<AddonTools, 'branch' | 'ghJson'>): Promise<string>
 
 /** The list as a commit has it (none yet: an empty list). */
 async function indexAt(t: Pick<AddonTools, 'fetchFn' | 'rawUrl'>, commit: string): Promise<AddonEntry[]> {
-  const res = await t.fetchFn(t.rawUrl(commit, ADDON_INDEX));
+  // (called by itself, not as t's own: Cloudflare's fetch refuses to be called as a member of something else, "Illegal invocation")
+  const { fetchFn } = t, res = await fetchFn(t.rawUrl(commit, ADDON_INDEX));
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`the list: ${res.status}`);
   if (Number(res.headers.get('Content-Length') ?? 0) > MAX_INDEX) throw new Error('the list is too long');
@@ -102,7 +103,7 @@ export async function addonPublic(t: AddonTools, req: Request, url: URL, path: s
     if (!kind || !ADDON_KEY.test(key)) return t.reply({ error: 'Not an add-on' }, 400);
     if (!allFiles(kind).includes(name) && name !== ADDON_ENTRY) return t.reply({ error: 'Not an add-on\'s file' }, 404);
     const c = url.searchParams.get('c') ?? '', at = isCommit(c);
-    const res = await t.fetchFn(t.rawUrl(at ? c : t.branch, `${addonFolder(kind, key)}/${name}`));
+    const { fetchFn } = t, res = await fetchFn(t.rawUrl(at ? c : t.branch, `${addonFolder(kind, key)}/${name}`));
     if (!res.ok) return t.reply({ error: 'That add-on isn\'t in the library' }, 404);
     // (passed on as it is, and as nothing a browser would run or show as a page: a script here is text to be read)
     return new Response(res.body, { headers: {

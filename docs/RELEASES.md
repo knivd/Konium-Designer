@@ -547,7 +547,7 @@ As built in 26.247: component libraries. A symbol library, a footprint library o
 
 As built in 26.248: each add-on has a public page at konium.app/parts/add-ons, whose button opens the program on it, and the library opens with eight add-ons of Konium Designer's own, five scripts and three colour themes.
 
-Released as 26.248.
+Released as 26.248. In 26.261 the library's service was put right: it had answered with an error where the list of add-ons was asked for.
 
 ## R29 (STAGE = 29): more formats, public from 26.260 (built from 26.249)
 

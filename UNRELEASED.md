@@ -235,6 +235,12 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.261 (public: the add-ons' list)
+
+- **Fixed in the library's service** (cloudflare/library/src/addons.ts): the list of add-ons, an add-on's file and the public pages at konium.app/parts/add-ons answered with an error since 26.248. The service's fetch was called as a member of another object; Cloudflare refuses that ("Illegal invocation"), Node lets it pass, and the tests ran in Node.
+- tests/tools/workerd: the service in Cloudflare's own runtime, with GitHub and the mail stood in for: signing in, publishing a script, a colour theme and a component library, the list, the files, the pages, taking one out. To be run whenever cloudflare/ changes. The tests' stand-in for fetch refuses to be called so as well.
+- The program itself is as in 26.260. **To deploy: the library's service** (install-konium.cmd does it).
+
 ## 26.260 (public, R29: more formats)
 
 - **Released: R29.** STAGE = 29. What's New: one entry over 26.249 to 26.259, four pictures. The website has a section on designs from other tools, six new guides (Proteus, LTspice, gEDA and Lepton EDA, P-CAD, CADSTAR; CircuitStudio, CircuitMaker and SOLIDWORKS PCB), Fabmaster files in the guide for OrCAD and Allegro, and their rows in the table of formats; the pictures of the Import Wizard were made again. The README, llms.txt and docs/PROVENANCE.md name what was added.

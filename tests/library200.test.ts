@@ -111,7 +111,7 @@ describe('the world parts library\'s service (26.200)', () => {
     expect(w.mails[0]).toMatchObject({ to: ['ada@example.org'], from: 'Konium parts library <library@konium.app>', subject: 'Your sign-in link for the Konium parts library' });
     const link = /https:\/\/konium\.app\/api\/library\/confirm\?id=([0-9a-f]{32})&code=([0-9a-f]{40})/.exec(w.mails[0]!.text)!;
     expect(link[1]).toBe(ticket);
-    expect(w.mails[0]!.text).not.toContain(pin);
+    expect(w.mails[0]!.text.replace(/[0-9a-f]{32,}/g, '')).not.toContain(pin);
     expect(w.mails[0]!.text).toContain('type the four digits that Konium Designer is showing');
     expect(w.mails[0]!.text).toContain('nobody is signed in without those digits');
     // Until confirmed the app is told to wait
@@ -126,7 +126,7 @@ describe('the world parts library\'s service (26.200)', () => {
     expect(page).toContain('Confirm My Sign-In');
     expect(page).toContain('name="pin"');
     expect(page).toContain('type the four digits that Konium Designer is showing');
-    expect(page).not.toContain(pin);
+    expect(page.replace(/[0-9a-f]{32,}/g, '')).not.toContain(pin);
     expect(await (await handle(post('/session', { ticket }), ENV, store, w.fetchFn, T0 + 700)).json()).toEqual({ pending: true });
     // A wrong code, or the right one too late: the same page saying the link is no longer good
     const form = (id: string, code: string, now: number, digits = pin) => handle(new Request('https://konium.app/api/library/confirm', { method: 'POST', body: new URLSearchParams({ id, code, pin: digits }).toString() }), ENV, store, w.fetchFn, now);

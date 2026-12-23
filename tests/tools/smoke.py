@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.260 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.260" in first and more == "Earlier releases (42)" and rels_all == 45 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 115
+    check(f"Help › What's New: the Home page's feature log — 26.261 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.261" in first and more == "Earlier releases (43)" and rels_all == 46 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 115
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -11365,7 +11365,7 @@ E1 out 0 in 0 1
     # of the Import Wizard; the table of formats has their rows.
     c, pg = site_page("26.260-site")
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
-    first260 = pg.locator("main h2").first.inner_text()
+    first260 = pg.locator("main h2", has_text="26.260").first.inner_text()
     pics260 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.260-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
     pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
     size260 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
@@ -11381,7 +11381,7 @@ E1 out 0 in 0 1
         pg.evaluate("document.querySelector('main .guide img').scrollIntoView()"); pg.wait_for_timeout(500)
         seen260[g] = pg.evaluate("document.querySelector('main .guide img').naturalWidth")
         shot(pg, f"260-guide-{g}.png")
-    check(f"Website (26.260): What's New opens with {first260[:44]!r} and its pictures {pics260}, the first of them loaded ({size260}); Features has designs from other tools ({sec260[:40]!r}); the formats table their rows; six new guides, each with its picture ({seen260})",
+    check(f"Website (26.260): What's New has {first260[:44]!r} and its pictures {pics260}, the first of them loaded ({size260}); Features has designs from other tools ({sec260[:40]!r}); the formats table their rows; six new guides, each with its picture ({seen260})",
           first260.startswith("26.260") and pics260 == ["26.260-import-wizard.webp", "26.260-ltspice.webp", "26.260-circuitstudio.webp", "26.260-svg.webp"] and size260 == [1180, 760, "26.260-import-wizard.webp"]
           and all(t in sec260 for t in ["File › Import Wizard", "Proteus", "CADSTAR", "GenCAD"]) and all(t in rows260 for t in [".pdsprj", ".asy", ".csa", ".SWPcbDoc", "GenCAD 1.4"]) and all(w == 1440 for w in seen260.values()))
     c.close()

@@ -30,7 +30,7 @@ function service(more: Partial<LibraryEnv> = {}) {
   const dns = new Map<string, string[]>(), lookups: string[] = [];
   const outside = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (!url.startsWith('https://cloudflare-dns.com/dns-query?')) return w.fetchFn(input, init);
+    if (!url.startsWith('https://cloudflare-dns.com/dns-query?')) return (0, w.fetchFn)(input, init);
     const name = new URL(url).searchParams.get('name')!;
     lookups.push(name);
     return new Response(JSON.stringify({ Status: 0, Answer: (dns.get(name) ?? []).map((t) => ({ name, type: 16, data: `"${t}"` })) }), { headers: { 'Content-Type': 'application/dns-json' } });

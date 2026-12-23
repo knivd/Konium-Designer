@@ -38,7 +38,9 @@ export function world() {
     return out;
   };
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  // (as Cloudflare's own fetch: refused when it is called as a member of something else, which Node lets pass)
+  const fetchFn = (async function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation: function called with incorrect `this` reference');
     const url = String(input), method = init?.method ?? 'GET';
     calls.push(`${method} ${url.replace('https://api.github.com/repos/o/parts', 'gh:').replace('https://raw.githubusercontent.com/o/parts/', 'raw:')}`);
     if (url === 'https://api.resend.com/emails') {
