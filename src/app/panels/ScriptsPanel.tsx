@@ -2,7 +2,8 @@
  * The Scripts panel (R8): the project's scripts, yours and the examples; the script's text, Run on
  * the board or footprint in front, what it printed and the files it made, and Write with AI. Your
  * scripts and the project's save as you type; changing an example makes it yours first. Help (F1)
- * opens the Scripting Reference.
+ * opens the Scripting Reference. Publish gives a script of yours to everyone through the library
+ * (R28), where others find it in Tools › Add-ons.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
@@ -17,6 +18,7 @@ import { SCRIPTS_FOLDER, deleteProjectScript, editProjectScript, freeProjectName
 import { vcsInfo } from '../vcs';
 import { showDialog } from '../dialogs';
 import { ConfirmDialog } from '../dialogs/Confirm';
+import { PublishAddonDialog } from '../dialogs/PublishAddon';
 import { pickFile, saveFileAs } from '../../platform/fs';
 
 const showAi = signal(false);
@@ -119,6 +121,7 @@ export function ScriptsPanel() {
         {project?.dir && !s.projectId && <button class="link small" title={`Copy this script into ${project.name}’s ${SCRIPTS_FOLDER} folder, to go with the project`} onClick={() => void toProject()}>Add to Project</button>}
         <button class="link small" title="Add a .js file to your scripts" onClick={() => void importJs()}>Import</button>
         <button class="link small" title="Save this script as a .js file" onClick={() => void exportJs()}>Export</button>
+        {mine && <button class="link small" title="Give this script to everyone: publish it to the library, where others find it in Tools › Add-ons" onClick={() => showDialog(PublishAddonDialog, { kind: 'script' as const, name, text: code, id: s.id })}>Publish</button>}
         {mine && <button class="link small" title={s.projectId ? 'Delete this script from the project' : 'Delete this script of yours'} onClick={remove}>Delete</button>}
         <span class="spacer" />
         <button class="link small" title="The Scripting Reference (F1)" onClick={() => openHelp('scripting')}>Help</button>

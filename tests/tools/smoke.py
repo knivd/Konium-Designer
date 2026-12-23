@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.245 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.245" in first and more == "Earlier releases (40)" and rels_all == 43 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 106
+    check(f"Help › What's New: the Home page's feature log — 26.248 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.248" in first and more == "Earlier releases (41)" and rels_all == 44 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 111
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -3685,7 +3685,7 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('help.about')"); page.wait_for_timeout(300)
     about_rows = page.locator(".about-net tbody tr").count()
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 17)   # (17 from 26.210: the world parts library's connection is in the release)
+    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 18)   # (18 from 26.246, 17 from 26.210: the world parts library's connection is in the release)
     check(f"Release stage (R8, 26.146): nothing in File › New greyed as planned ({planned}, {tags} tags); Diagram, Draftsman, Multi-board Schematic, Enclosure and Requirements on; File › New › Enclosure and › Requirements make one each ({enc_tabs}, {req_tabs}); the Requirements panel opens ({req_panel})",
           planned == [] and tags == 0 and "planned" not in diagram_cls and "planned" not in enc_cls and "planned" not in req_cls
           and "planned" not in draftsman and "planned" not in mbs and "planned feature" not in toast.lower() and enc_tabs >= 1 and enc_view >= 1
@@ -3793,7 +3793,7 @@ with sync_playwright() as p:
     pr = page.locator(".dlg.prefs")
     prt = pr.inner_text() if pr.count() else ""
     check("Preferences › System › Network Activity: Allow network activity, Check konium.app for updates, the connections listed",
-          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 17)
+          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 18)
     shot(page, "99-network-activity.png")
     pr.locator(".btn", has_text="Cancel").click(); page.wait_for_timeout(200)
     net.locator(".link", has_text="What Konium Designer connects to").click(); page.wait_for_timeout(400)
@@ -3805,7 +3805,7 @@ with sync_playwright() as p:
           and "Copyright (C) 2026" in ab.inner_text() and ab.locator(".btn", has_text="Contact the Author").count() == 1
           and src_link.count() == 1 and src_link.get_attribute("href") == "https://github.com/knivd/konium-designer" and "noopener" in (src_link.get_attribute("rel") or "")
           and ab.locator(".btn", has_text="Licence...").count() == 1 and ab.locator(".btn", has_text="Third-Party Software...").count() == 1
-          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 17 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
+          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 18 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
           and any("konium.app, then OpenRouter (openrouter.ai)" in r for r in rows) and any("konium.app, then Digi-Key (api.digikey.com) or Mouser (api.mouser.com)" in r for r in rows) and "ko-fi.com" in rows[-1]
           and ab.evaluate("e => e.scrollTop") > 100)
     shot(page, "98-about-connections.png")
@@ -3846,7 +3846,7 @@ with sync_playwright() as p:
     rows = page.locator(".about-net tbody tr").all_inner_texts()
     page.keyboard.press("Escape")
     check(f"Offline: the page's policy refuses outside connections ({tried}, {len(viol)} refused), What's New not asked for, About says each is stopped, the service worker told",
-          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 17 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
+          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 18 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
           and net.locator("input").nth(1).is_disabled() and page.locator(".menubar-chip.offline").count() == 1)
     shot(page, "98-offline.png")
     # Loaded again with Offline on: sealed before the app could connect; the demo, its board and 3D work with nothing refused
@@ -7632,7 +7632,7 @@ with sync_playwright() as p:
     rows_rel = pg.locator(".about-net tbody tr").all_inner_texts()
     lib_row = next((r for r in rows_all if r.startswith("World parts library")), "")
     check(f"…About's list of connections: with every feature on, {len(rows_all)} rows, the world library's among them ('{lib_row[:70]}…'); in the release itself {len(rows_rel)}, with it too",
-          len(rows_all) == 17 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 17 and any(r.startswith("World parts library") for r in rows_rel))
+          len(rows_all) == 18 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 18 and any(r.startswith("World parts library") for r in rows_rel))
     c.close()
 
     # 26.203 (R21, step 3, planned): approval. A part of the library reviewed from the shelf (it is right; a board with it works; something is
@@ -10656,24 +10656,259 @@ E1 out 0 in 0 1
     prefs244.locator(".btn", has_text="Cancel").click(); pg.wait_for_timeout(200)
     pg.evaluate("window.konium.prefs.set({ schDeviceReadOnly: false })")
     c.close()
-    # 26.245 (R27, public): the website tells of the release. What's New opens with it and its five pictures, the first
-    # of them loaded; the Features page has the section on reuse; the home page's list names it.
+    # 26.245 (R27, public): the website tells of the release. What's New has it with its five pictures (it opened
+    # with it until 26.248), the first of them loaded; the Features page has the section on reuse; the home page's list names it.
     c, pg = site_page("26.245-site")
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
-    first245 = pg.locator("main h2").first.inner_text()
+    first245 = pg.locator("main h2", has_text="26.245").first.inner_text()
     pics245 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.245-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
-    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
-    size245 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    pg.evaluate("[...document.querySelectorAll('main img')].find((i) => /26\\.245-/.test(i.getAttribute('src') || '')).scrollIntoView()"); pg.wait_for_timeout(800)
+    size245 = pg.evaluate("(() => { const i = [...document.querySelectorAll('main img')].find((i) => /26\\.245-/.test(i.getAttribute('src') || '')); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
     shot(pg, "245-whats-new.png")
     pg.goto(SITE + "features/#reuse"); pg.wait_for_timeout(500)
     sec245 = pg.locator("[id='reuse']").inner_text()
     shot(pg, "245-features-reuse.png")
     pg.goto(SITE); pg.wait_for_timeout(500)
     home245 = pg.locator("main").inner_text()
-    check(f"Website (26.245): What's New opens with {first245[:44]!r} and its pictures {pics245}, the first of them loaded ({size245}); Features has the section on reuse ({sec245[:50]!r}); the home page's list names snippets and reuse blocks",
+    check(f"Website (26.245): What's New has {first245[:44]!r} and its pictures {pics245}, the first of them loaded ({size245}); Features has the section on reuse ({sec245[:50]!r}); the home page's list names snippets and reuse blocks",
           first245.startswith("26.245") and pics245 == ["26.245-snippets.webp", "26.245-reuse-block.webp", "26.245-reuse-update-pcb.webp", "26.245-reuse-board.webp", "26.245-device-sheets.webp"]
           and size245 == [1180, 760, "26.245-snippets.webp"] and all(t in sec245 for t in ["Create Snippet from selected objects", "Create Reuse Block from selected objects", "Add Reuse Blocks", "Device sheets"])
           and "Snippets and reuse blocks: a circuit kept with its layout and placed on another board in two steps." in home245)
+    c.close()
+    # 26.246 (R28): add-ons. The library's service is a stand-in here (the real one cannot be reached from the run): it
+    # lists a script and a colour theme that somebody else published. Tools › Add-ons shows them; the script is read
+    # through, installed, and run on the demo board in the sandbox scripts run in; its next revision is offered and taken;
+    # the theme is looked at, installed and applied, and Konium Designer's own colours put back; the colours in use are
+    # kept as a theme; a script of one's own is published from the Scripts panel, signed in by the mailed link. With
+    # network activity off nothing is asked.
+    c, pg = site_page("26.246-add-ons")
+    import base64 as _b64a, hashlib as _ha, time as _ta
+    ao = {"calls": [], "sent": {}, "auth": [], "list": [], "files": {}, "blobs": {}}
+    AO_TOKEN = "0123456789abcdef." + str(int(_ta.time() * 1000) + 90 * 86400000) + "." + "a" * 64
+    AO_USER = {"id": "k-0123abcd", "name": "", "email": "ada@example.org"}
+    NUDGE1 = "// Moves every part 1 mm to the right, and says so\nfor (const c of board.components) c.moveTo(c.x + 1, c.y);\nprint(board.components.length + ' parts moved');\n"
+    NUDGE2 = "// Moves every part 2 mm to the right, and says so\nfor (const c of board.components) c.moveTo(c.x + 2, c.y);\nprint(board.components.length + ' parts moved by 2 mm');\n"
+    HARBOUR = json.dumps({"konium": "colour-theme", "name": "Harbour", "colours": {}, "layers": {"1": "#d0702a", "32": "#2f7fb8", "33": "#e8e0c8"}}, indent=1) + "\n"
+    def ao_put(kind, key, name, summary, text, by, author, revision, **more):
+        ao["list"] = [e for e in ao["list"] if not (e["kind"] == kind and e["key"] == key)] + [{"kind": kind, "key": key, "name": name, "summary": summary, "by": by, "author": author, "published": f"2026-12-20T12:{revision:02d}:00.000Z", "revision": revision,
+            "licence": "CC0-1.0", "app": "26.246", "size": len(text.encode()), "sha256": _ha.sha256(text.encode()).hexdigest(), **more}]
+        ao["files"][f"{kind}/{key}"] = text
+        return ao["list"][-1]
+    ao_put("script", "nudge-the-parts", "Nudge the parts", "Moves every part 1 mm to the right", NUDGE1, "k-89abcdef", "Grace H.", 1, runsOn="board")
+    ao_put("theme", "harbour", "Harbour", "A rust top layer and quiet blues below it", HARBOUR, "k-89abcdef", "Grace H.", 3)
+    def ao_route(route):
+        rq = route.request; path = rq.url.split("/api/library", 1)[1]
+        ao["calls"].append(f"{rq.method} {path.split('?')[0]}"); ao["auth"].append(rq.headers.get("authorization", ""))
+        J = lambda body, status=200: route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+        if path == "/config": return J({"ready": True, "signIn": True, "repo": "o/parts", "web": "https://github.com/o/parts", "licence": "CC0-1.0", "publishPerDay": 20, "parts": 0, "addons": True})
+        if path == "/addons": return J({"commit": "c" * 40, "addons": ao["list"], "licence": "CC0-1.0"})
+        m = re.fullmatch(r"/addon/(\w+)/([a-z0-9-]+)/[\w.]+\?c=[0-9a-f]{40}", path)
+        if rq.method == "GET" and m:
+            f0 = ao["files"][f"{m.group(1)}/{m.group(2)}"]
+            if isinstance(f0, dict): return route.fulfill(status=200, content_type="application/octet-stream", body=f0[path.split("?")[0].rsplit("/", 1)[1]])
+            return route.fulfill(status=200, content_type="text/plain; charset=utf-8", body=f0)
+        if path == "/signin": return J({"ticket": "ab" * 16, "minutes": 15, "pin": "4821"})
+        if path == "/session": return J({"token": AO_TOKEN, "until": int(AO_TOKEN.split(".")[1]), "user": AO_USER})
+        if path == "/me": return J({"user": AO_USER})
+        if path.startswith("/blob?kind="):   # (26.247: a component library's file, named as git names it)
+            raw0 = _b64a.b64decode(json.loads(rq.post_data)["content"]); sha0 = _ha.sha1(b"blob %d\0" % len(raw0) + raw0).hexdigest()
+            ao["blobs"][sha0] = raw0
+            return J({"sha": sha0, "pass": "pass-" + sha0})
+        if path == "/addon/withdraw":
+            b0 = json.loads(rq.post_data); ao["sent"] = b0; ao["list"] = [e for e in ao["list"] if not (e["kind"] == b0["kind"] and e["key"] == b0["key"])]
+            return J({"ok": True, "commit": "e" * 40})
+        if path == "/addon" and rq.method == "POST" and json.loads(rq.post_data)["kind"] == "library":
+            b0 = json.loads(rq.post_data); ao["sent"] = b0; names0 = {"sch": "library.SchLib", "pcb": "library.PcbLib"}
+            e = {"kind": "library", "key": re.sub(r"[^a-z0-9]+", "-", b0["name"].lower()).strip("-"), "name": b0["name"], "summary": b0["summary"], "by": AO_USER["id"], "author": b0["author"], "published": "2026-12-22T12:00:00.000Z", "revision": 1, "licence": "CC0-1.0",
+                 "app": b0["app"], "size": sum(f["size"] for f in b0["files"]), "sha256": "", "files": [{"part": f["part"], "called": f["called"], "size": f["size"], "git": f["sha"], "holds": f["holds"]} for f in b0["files"]]}
+            ao["list"].append(e); ao["files"]["library/" + e["key"]] = {names0[f["part"]]: ao["blobs"][f["sha"]] for f in b0["files"]}
+            return J({"ok": True, "entry": e, "commit": "d" * 40, "url": f"https://github.com/o/parts/tree/main/addons/library/{e['key']}"})
+        if path == "/addon" and rq.method == "POST":
+            b0 = json.loads(rq.post_data); ao["sent"] = b0
+            e = ao_put(b0["kind"], re.sub(r"[^a-z0-9]+", "-", b0["name"].lower()).strip("-"), b0["name"], b0["summary"], b0["text"], AO_USER["id"], b0["author"], 1, **({"runsOn": "board"} if b0["kind"] == "script" else {}))
+            return J({"ok": True, "entry": e, "commit": "d" * 40, "url": f"https://github.com/o/parts/tree/main/addons/{e['kind']}/{e['key']}"})
+        return J({"error": "Not here"}, 404)
+    pg.route("https://konium.app/api/library/**", ao_route)
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    before246 = list(ao["calls"])
+    pg.locator(".menubar-item", has_text="Tools").first.click(); pg.wait_for_timeout(300)
+    pg.locator(".menu-popup .menu-item", has_text="Add-ons").first.click(); pg.wait_for_timeout(1000)
+    ap = pg.locator("section.addons-panel")
+    rows246 = [r.replace("\n", " | ") for r in ap.locator(".parts-row").all_inner_texts()]
+    groups246 = ap.locator(".snip-folder-name").all_inner_texts()
+    shot(pg, "246-add-ons.png")
+    check(f"Tools › Add-ons (26.246): nothing is asked of the library before the panel is shown ({before246}); then its list is read ({ao['calls']}) and shown by kind ({groups246}): {rows246}",
+          before246 == [] and ao["calls"] == ["GET /addons"] and groups246 == ["Published scripts", "Published component libraries", "Published colour themes", "Colour themes in this browser"]
+          and rows246 == ["Nudge the parts | Moves every part 1 mm to the right", "Harbour | A rust top layer and quiet blues below it"])
+    # A script: its card, the whole text read through, installed among one's scripts, run in the sandbox
+    ap.locator(".parts-row", has_text="Nudge the parts").click(); pg.wait_for_timeout(300)
+    card246 = ap.locator(".parts-card").inner_text()
+    shot(pg, "246-script-card.png")
+    ap.locator(".parts-cta", has_text="Read and Install").click(); pg.wait_for_timeout(700)
+    rd = pg.locator(".dlg.addon-read")
+    read246 = rd.locator("textarea").input_value()
+    shot(pg, "246-read-script.png")
+    rd.locator(".btn", has_text="Install").click(); pg.wait_for_timeout(700)
+    sp = pg.locator("section.scripts")
+    AT246 = "window.konium.state.active.value.editor.doc.components.map((c) => c.at.x)"
+    x0 = pg.evaluate(AT246)
+    shown246 = sp.locator("textarea.scr-code").input_value()
+    sp.locator(".scr-run .btn.default").click(); pg.wait_for_timeout(2200)
+    log246 = sp.locator(".scr-log").inner_text(); x1 = pg.evaluate(AT246)
+    moved246 = [round((b1 - a1) * 25.4 / 1e7, 3) for a1, b1 in zip(x0, x1)]
+    shot(pg, "246-script-ran.png")
+    check(f"…a script's card says what it is and who published it; the window shows its whole text before anything is installed; installed, it is in the Scripts panel and runs on the board in front ({log246[:60]!r}; parts moved by {sorted(set(moved246))} mm)",
+          all(t in card246 for t in ["works on a board or a footprint", "Grace H.", "k-89abcdef", "CC0 1.0"]) and read246 == NUDGE1 and shown246 == NUDGE1 and "parts moved" in log246 and set(moved246) == {1.0} and "GET /addon/script/nudge-the-parts/script.js" in ao["calls"])
+    # Its author publishes it again: offered as an update, and taken in place
+    pg.evaluate("window.konium.dock.showPanel('addons')"); pg.wait_for_timeout(500)
+    inst246 = ap.locator(".parts-row", has_text="Nudge the parts").locator(".pub-status").inner_text()
+    ao_put("script", "nudge-the-parts", "Nudge the parts", "Moves every part 2 mm to the right", NUDGE2, "k-89abcdef", "Grace H.", 2, runsOn="board")
+    ap.locator("[aria-label='Read the List Again']").click(); pg.wait_for_timeout(700)
+    upd246 = ap.locator(".parts-row", has_text="Nudge the parts").locator(".pub-status").inner_text()
+    ap.locator(".parts-row", has_text="Nudge the parts").click(); pg.wait_for_timeout(300)
+    ap.locator(".parts-cta", has_text="Read and Update to Revision 2").click(); pg.wait_for_timeout(700)
+    rd.locator(".btn", has_text="Update to Revision 2").click(); pg.wait_for_timeout(600)
+    now246 = sp.locator("textarea.scr-code").input_value(); mine246 = sp.locator("select[aria-label='Script'] option").all_inner_texts().count("Nudge the parts")
+    check(f"…it is marked {inst246!r}; its author's next revision is marked {upd246!r} once the list is read again, and takes the installed copy's place (one script of that name: {mine246})",
+          inst246 == "Installed" and upd246 == "Update" and now246 == NUDGE2 and mine246 == 1)
+    # A colour theme: its colours shown, installed and applied; the colours put back; the colours in use kept as a theme
+    pg.evaluate("window.konium.dock.showPanel('addons')"); pg.wait_for_timeout(500)
+    ap.locator(".parts-row", has_text="Harbour").click(); pg.wait_for_timeout(700)
+    sw246 = ap.locator(".addon-swatches > span").evaluate_all("(l) => l.map((e) => e.title)")
+    shot(pg, "246-theme-card.png")
+    ap.locator(".parts-cta", has_text="Install and Apply").click(); pg.wait_for_timeout(900)
+    LAYERS246 = "window.konium.prefs.get ? window.konium.prefs.get().layerColours : JSON.parse(localStorage.getItem('konium.settings') || '{}').layerColours"
+    on246 = pg.evaluate(LAYERS246); state246 = ap.locator(".parts-row", has_text="Harbour").locator(".pub-status").all_inner_texts()
+    shot(pg, "246-theme-applied.png")
+    ap.locator("[aria-label=\"Konium Designer's Own Colours\"]").click(); pg.wait_for_timeout(600)
+    off246 = pg.evaluate(LAYERS246)
+    pg.evaluate("window.konium.prefs.set({ layerColours: { 1: '#aa3322' } })"); pg.wait_for_timeout(300)
+    ap.locator("[aria-label='Keep the Colours in Use as a Theme']").click(); pg.wait_for_timeout(300)
+    pg.locator(".dlg.prompt input").first.fill("Rust"); pg.locator(".dlg.prompt .btn.default").click(); pg.wait_for_timeout(500)
+    kept246 = [r.replace("\n", " | ") for r in ap.locator(".parts-row").all_inner_texts()][-2:]
+    check(f"…a colour theme shows its colours ({sw246}); installed and applied they are in use ({on246}; marks {state246}); Konium Designer's own are put back in one press ({off246}); the colours in use are kept as a theme ({kept246})",
+          len(sw246) == 3 and sw246[0].endswith("#d0702a") and on246 == {"1": "#d0702a", "32": "#2f7fb8", "33": "#e8e0c8"} and state246 == ["Installed", "In use"] and off246 == {} and kept246[0] == "Rust | 1 colour | In use" and kept246[1].startswith("Harbour | 3 colours"))
+    # One's own script published from the Scripts panel, signed in by the mailed link
+    pg.evaluate("window.konium.dock.showPanel('scripts')"); pg.wait_for_timeout(400)
+    sp.locator(".link", has_text="New").first.click(); pg.wait_for_timeout(400)
+    MINE246 = "// Says how many vias the board has\nprint(board.vias.length + ' vias');\n"
+    sp.locator("textarea.scr-code").fill(MINE246); pg.wait_for_timeout(300)
+    asked246 = len(ao["calls"])
+    sp.locator(".link", has_text="Publish").click(); pg.wait_for_timeout(700)
+    pub246 = pg.locator(".dlg.pubaddon"); go246 = pub246.locator(".dlg-foot .btn", has_text="Publish")
+    steps246 = [x.split("\n")[-1] for x in pub246.locator(".pub-steps li").all_inner_texts()]
+    opened246 = ao["calls"][asked246:]
+    shot(pg, "246-publish.png")
+    pub246.locator("#addon-name").fill("Count the vias"); pub246.locator("#addon-summary").fill("Says how many vias the board in front has")
+    pub246.locator("#pub-email").fill("ada@example.org"); pub246.locator(".btn", has_text="Send the Link").click()
+    pub246.locator(".pub-who").wait_for(timeout=12000)
+    pub246.locator("#pub-name").fill("Ada L."); waits246 = go246.get_attribute("title"); pub246.locator(".pub-agree input").check(); pg.wait_for_timeout(200)
+    shot(pg, "246-publish-ready.png")
+    go246.click(); pub246.locator(".pub-done").wait_for(timeout=10000)
+    done246 = pub246.locator(".pub-done").inner_text(); link246 = pub246.locator(".pub-done a").get_attribute("href")
+    shot(pg, "246-published.png")
+    pub246.locator(".btn", has_text="Close").click(); pg.wait_for_timeout(300)
+    pg.evaluate("window.konium.dock.showPanel('addons')"); pg.wait_for_timeout(700)
+    listed246 = [r.replace("\n", " | ") for r in ap.locator(".parts-row").all_inner_texts()]
+    check(f"…a script of one's own is published from the Scripts panel: opening the window asks only whether the library is there ({opened246}), its steps are {steps246}, Publish waits for the agreement ({waits246!r}); what goes is its text, name and line and the name to show ({sorted(ao['sent'])}); it is then in the list, installed ({listed246[:2]})",
+          opened246 == ["GET /config"] and steps246[1:] == ["Sign in", "Give it to the public domain", "Publish"] and waits246 == "Next: tick the agreement (step 3)" and sorted(ao["sent"]) == ["app", "author", "kind", "licence", "name", "summary", "text"]
+          and ao["sent"]["text"] == MINE246 and ao["sent"]["author"] == "Ada L." and "is in the library" in done246 and link246 == "https://github.com/o/parts/tree/main/addons/script/count-the-vias" and any(r.startswith("Count the vias |") and r.endswith("Installed") for r in listed246))
+    # Network activity off: the list is not asked for, and the panel says so
+    pg.evaluate("window.konium.prefs.set({ offline: true })"); n246 = len(ao["calls"])
+    ap.locator("[aria-label='Read the List Again']").click(); pg.wait_for_timeout(500)
+    note246 = ap.locator(".addon-note").inner_text()
+    shot(pg, "246-offline.png")
+    check(f"…with network activity off nothing is asked ({len(ao['calls']) - n246} requests) and the panel says so", len(ao["calls"]) == n246 and "Network activity is off" in note246 and "from the last time it was read" in note246)
+    pg.evaluate("window.konium.prefs.set({ offline: false, layerColours: {} })")
+    c.close()
+    # 26.247 (R28): component libraries as add-ons, with the stand-in service of 26.246. The demo project's footprint
+    # library is chosen in the Publish window, its symbols of the same name go with it, and the two are published; it is in the list as one's own; looked into, its footprints are
+    # drawn; installed, it is among the installed libraries; taken out by its publisher it leaves the list, and the
+    # installed copy stays.
+    c, pg = site_page("26.247-library-add-on")
+    pg.route("https://konium.app/api/library/**", ao_route)
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.run('tools.addons')"); pg.wait_for_timeout(1000)
+    ap = pg.locator("section.addons-panel")
+    ap.locator("[aria-label='Publish a Component Library']").click(); pg.wait_for_timeout(700)
+    pub247 = pg.locator(".dlg.pubaddon")
+    opts247 = pub247.locator("#addon-pcb option").all_inner_texts()
+    pub247.locator("#addon-pcb").select_option("Demo.PcbLib"); pg.wait_for_timeout(500)
+    name247 = pub247.locator("#addon-name").input_value(); goes247 = [x.replace("\n", " | ") for x in pub247.locator(".pub-goes li").all_inner_texts()][:2]; symbols247 = pub247.locator("#addon-sch").input_value()
+    pub247.locator("#addon-name").fill("Demo parts"); pub247.locator("#addon-summary").fill("The symbols and footprints of the demo board")
+    pub247.locator("#pub-email").fill("ada@example.org"); pub247.locator(".btn", has_text="Send the Link").click(); pub247.locator(".pub-who").wait_for(timeout=12000)
+    pub247.locator("#pub-name").fill("Ada L."); pub247.locator(".pub-agree input").check(); pg.wait_for_timeout(200)
+    shot(pg, "247-publish-library.png")
+    from247 = len(ao["calls"])
+    pub247.locator(".dlg-foot .btn", has_text="Publish").click(); pub247.locator(".pub-done").wait_for(timeout=10000)
+    sent247 = [x for x in ao["calls"][from247:] if x.startswith("POST")]
+    pub247.locator(".btn", has_text="Close").click(); pg.wait_for_timeout(400)
+    check(f"A component library as an add-on (26.247): the Publish window offers the project's libraries ({opts247}); one chosen, the symbols of its name go with it ({symbols247}), its name is offered ({name247!r}) and what goes is said ({goes247}); the files go first, then the entry ({sent247})",
+          any(o.startswith("Demo.PcbLib (in Demo") for o in opts247) and name247 == "Demo" and symbols247 == "Demo.SchLib" and re.search(r"^Demo\.SchLib \| \d+ symbols \| [\d.]+ (KB|MB)$", goes247[0]) and re.search(r"^Demo\.PcbLib \| \d+ footprints, with their 3D bodies \| [\d.]+ (KB|MB)$", goes247[1]) and sent247 == ["POST /blob", "POST /blob", "POST /addon"] and "text" not in ao["sent"])
+    pg.evaluate("window.konium.dock.showPanel('addons')"); pg.wait_for_timeout(500)
+    ap.locator(".parts-row", has_text="Demo parts").click(); pg.wait_for_timeout(300)
+    card247 = ap.locator(".parts-card").inner_text()
+    shot(pg, "247-library-card.png")
+    ap.locator(".parts-cta", has_text="Look Inside and Install").click(); pg.wait_for_timeout(900)
+    ins247 = pg.locator(".dlg.addon-read")
+    rows247 = ins247.locator(".parts-row b").all_inner_texts()
+    ins247.locator(".parts-row").last.click(); pg.wait_for_timeout(300)
+    drawn247 = ins247.locator(".addon-peek svg *").count()
+    shot(pg, "247-look-inside.png")
+    ins247.locator(".dlg-foot .btn", has_text="Install").click(); pg.wait_for_timeout(700)
+    pg.evaluate("window.konium.state.prefsPage.value = 'dm-libs'; window.konium.state.showPrefs.value = true"); pg.wait_for_timeout(600)
+    libs247 = pg.locator(".dlg.prefs").inner_text(); shot(pg, "247-installed-libraries.png")
+    pg.locator(".dlg.prefs .btn", has_text="Cancel").click(); pg.wait_for_timeout(300)
+    check(f"…its card says it is one's own and what it holds; the window lists its symbols and footprints ({rows247}) and draws the one clicked ({drawn247} shapes); installed, Preferences › Installed Libraries has it",
+          "you" in card247.split("\n") and (m247 := re.search(r"(\d+) symbols and (\d+) footprints", card247)) is not None and int(m247[1]) + int(m247[2]) == len(rows247) and drawn247 > 3 and "Demo.PcbLib" in libs247 and "Demo.SchLib" in libs247)
+    pg.evaluate("window.konium.dock.showPanel('addons')"); pg.wait_for_timeout(500)
+    mark247 = ap.locator(".parts-row", has_text="Demo parts").locator(".pub-status").all_inner_texts()
+    ap.locator(".parts-row", has_text="Demo parts").click(); pg.wait_for_timeout(200)
+    ap.locator("[aria-label='Take It Out of the Library']").click(); pg.wait_for_timeout(400)
+    ask247 = pg.locator(".dlg.confirm").inner_text(); shot(pg, "247-take-out.png")
+    pg.locator(".dlg.confirm .btn", has_text="Take It Out").click(); pg.wait_for_timeout(700)
+    left247 = ap.locator(".parts-row b").all_inner_texts()
+    ap.locator(".parts-row", has_text="Nudge the parts").click(); pg.wait_for_timeout(200)
+    others247 = ap.locator("[aria-label='Take It Out of the Library']").count()
+    pg.evaluate("window.konium.state.prefsPage.value = 'dm-libs'; window.konium.state.showPrefs.value = true"); pg.wait_for_timeout(600)
+    still247 = "Demo.PcbLib" in pg.locator(".dlg.prefs").inner_text(); pg.locator(".dlg.prefs .btn", has_text="Cancel").click()
+    check(f"…it is marked {mark247}; its publisher takes it out after a question ({ask247[:70]!r}): {ao['sent']} goes, it leaves the list ({left247}) and the installed copy stays ({still247}); another's add-on has no such tool ({others247})",
+          mark247 == ["Installed"] and "keeps their copy" in ask247 and ao["sent"] == {"kind": "library", "key": "demo-parts"} and "Demo parts" not in left247 and still247 and others247 == 0)
+    c.close()
+    # 26.248 (R28, public): an add-on's public page opens the program with ?addon=<kind>/<key>: the Add-ons panel opens on
+    # it, nothing installed; one that is not in the library is said to be gone. (The pages themselves are made by the
+    # library's service: tests/addons248.test.ts.) The website tells of the release.
+    c, pg = site_page("26.248-opened-on-an-add-on")
+    pg.route("https://konium.app/api/library/**", ao_route)
+    pg.goto(URL + "&addon=script%2Fnudge-the-parts"); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1800)
+    ap = pg.locator("section.addons-panel")
+    sel248 = ap.locator(".parts-row.sel b").all_inner_texts(); card248 = ap.locator(".parts-card-head b").all_inner_texts()
+    here248 = pg.evaluate("localStorage.getItem('konium.addons')")
+    shot(pg, "248-opened-on-an-add-on.png")
+    pg.goto(URL + "&addon=theme%2Fnot-there"); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    gone248 = pg.locator(".toast").inner_text() if pg.locator(".toast").count() else ""
+    check(f"Opened from an add-on's page (26.248): Tools › Add-ons is open with it chosen ({sel248}, {card248}), nothing installed ({here248}); one that is gone is said to be ({gone248[:60]!r})",
+          sel248 == ["Nudge the parts"] and card248 == ["Nudge the parts"] and here248 is None and "not in the library" in gone248)
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first248 = pg.locator("main h2").first.inner_text()
+    pics248 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.248-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
+    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size248 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    shot(pg, "248-whats-new.png")
+    pg.goto(SITE + "features/#addons"); pg.wait_for_timeout(500)
+    sec248 = pg.locator("[id='addons']").inner_text()
+    shot(pg, "248-features-addons.png")
+    pg.goto(SITE); pg.wait_for_timeout(500)
+    home248 = pg.locator("main").inner_text()
+    check(f"Website (26.248): What's New opens with {first248[:44]!r} and its pictures {pics248}, the first of them loaded ({size248}); Features has the section on add-ons ({sec248[:50]!r}); the home page's list names them",
+          first248.startswith("26.248") and pics248 == ["26.248-add-ons.webp", "26.248-read-script.webp", "26.248-library.webp", "26.248-theme.webp", "26.248-publish.webp"]
+          and size248 == [1180, 760, "26.248-add-ons.webp"] and all(t in sec248 for t in ["Tools › Add-ons", "sandbox", "konium.app/parts/add-ons", "Konium Designer's own"])
+          and "Add-ons: scripts, component libraries and colour themes from the library, installed from inside the program." in home248)
     c.close()
     b.close()
 

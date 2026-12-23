@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { findSection } from '../src/help/books';
 import { scriptRuntime, type ScriptMain, type ScriptMessage, type Snapshot } from '../src/scripting/runtime';
 import { applyScript, snapshot } from '../src/scripting/board';
 import { REFERENCE, documentedNames, type ApiOf, type RunOn } from '../src/scripting/reference';
@@ -49,7 +50,8 @@ describe('the Scripting Reference matches the runtime (R8)', () => {
     const text = JSON.stringify(REFERENCE);
     const links = [...text.matchAll(/\]\(#([^)]+)\)/g)].map((x) => x[1]!);
     expect(links.length).toBeGreaterThan(5);
-    expect(links.filter((l) => !ids.has(l))).toEqual([]);
+    // (a link may lead to the User Guide too: the help finds a section in either book)
+    expect(links.filter((l) => !ids.has(l) && !findSection(l))).toEqual([]);
     expect(text).not.toMatch(/[–—]/);
   });
 

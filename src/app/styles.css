@@ -3229,7 +3229,8 @@ h4.dg-lib-head { cursor: default; }
 .pub-form input[type='text'], .pub-form input[type='email'] { width: 100%; min-width: 0; box-sizing: border-box; }
 .pub-mail { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .pub-mail .btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; }
-.pub-form input[type='text'], .pub-form input[type='email'] { height: 24px; }
+.pub-form input[type='text'], .pub-form input[type='email'], .pub-form select { height: 24px; }
+.pub-form select { width: 100%; min-width: 0; margin: 0; }
 /* (the steps to a published part, along one line: done, the one to do now, those to come) */
 .pub-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
 .pub-steps li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
@@ -3344,6 +3345,23 @@ h4.dg-lib-head { cursor: default; }
 .snip-row { min-height: 34px; padding-left: 20px; }
 .snip-picture { display: grid; place-items: center; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); overflow: hidden; }
 .snip-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.parts-do.snip-do { grid-template-columns: minmax(0, 1fr); }
+/* Add-ons (R28): the library's scripts and colour themes, the themes kept here, and a script read through before it is installed */
+.addon-list { max-height: 50%; }
+.addon-list .pub-status { align-self: center; }
+.addon-note { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; line-height: 1.35; color: var(--text-dim); }
+.addon-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 20px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+.addon-swatches > span { box-sizing: border-box; width: 18px; height: 18px; border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); border-radius: 3px; }
+.addon-swatches small { margin-left: 4px; font-size: 11px; color: var(--text-dim); }
+.addon-code { box-sizing: border-box; width: 100%; height: 300px; min-height: 120px; margin: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); color: var(--text); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre; tab-size: 2; resize: vertical; }
+.addon-read .pub-why { color: var(--text-dim); }
+.addon-inside { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 8px; height: 270px; }
+.addon-inside .parts-list { max-height: none; height: 100%; margin: 0; box-sizing: border-box; overflow: auto; }
+.addon-peek { display: grid; place-items: center; min-height: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.addon-peek > * { max-width: 100%; max-height: 100%; }
+.addon-peek .fp-preview { border: 0; }
+.addon-read .parts-search input, .addon-read .parts-search input:focus { height: auto; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; }
+@media (max-width: 620px) { .addon-inside { grid-template-columns: minmax(0, 1fr); height: auto; } .addon-inside .parts-list { height: 200px; } }
 .parts-do.snip-do { grid-template-columns: minmax(0, 1fr); }
 .newsnippet .np-row > input, .newsnippet .np-row > select { grid-column: 2 / span 2; box-sizing: border-box; width: 100%; min-width: 0; height: 24px; margin: 0; }
 

@@ -235,6 +235,38 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.248 (public, R28: add-ons)
+
+- **Released: R28.** STAGE = 28. What's New: one entry over 26.246 (scripts and colour themes), 26.247 (component libraries, taking one out) and this build, five pictures. The website has a section on add-ons and a line in the home page's list; the README and llms.txt name them.
+- **Public pages** at konium.app/parts/add-ons: the list, and a page for each add-on with a script's whole text, a colour theme's colours or a component library's files. They are made by the library's service on the route the parts' pages have. A page's button opens the program with the Add-ons panel on that add-on.
+- **The first eight add-ons** are Konium Designer's own: Hole sizes in use, Tracks thinner than a width, Remove vias stacked on each other, Sheet: parts with no footprint, Sheet: values written one way; and the themes Told apart, High contrast and Paper. They go into the library's repository with the release.
+- A colour theme keeps the text editor's colours only when they are in use in place of the interface's own, and applying one switches between the two.
+- tests/addons248.test.ts, tests/firstAddons.test.ts, tests/release248.test.ts; the smoke's What's New and website checks.
+- **To deploy with the site: the library's service** (install-konium.cmd does it; no new secret or setting). Until then the panel says that the library on this service has no add-ons yet.
+
+## 26.247 (R28: component libraries as add-ons)
+
+- **Component libraries in Tools › Add-ons.** A symbol library, a footprint library or both under one name. Look Inside and Install lists what it holds, as the program itself reads it, and draws the symbol or footprint clicked; installed, its files are among the installed libraries under the names they had (a name already taken there gets a number), where Place › Part and the Libraries panel find them.
+- **Publish a Component Library**, the tool beside their heading: the symbols and the footprints are chosen among the libraries that are open (as they are now, unsaved changes with them), in the project or installed; one chosen, the other of the same name goes with it. 4 MB each at most. The parts shelf and the starter library are not offered.
+- **Taking one's own out.** Take It Out of the Library on the card of an add-on of yours, while signed in: it leaves the list for everybody; installed copies stay, and the history stays in the public repository.
+- **An update is its publisher's.** The copy here is known by who published it, not by its name alone: when an add-on is taken out and somebody else publishes under its name, theirs is another add-on and is not offered as an update of yours.
+- The panel says how many installed add-ons have an update. An empty kind says "None published yet."
+- The service (cloudflare/library, to be deployed): two more kinds of file sent before an entry, one more request, the commit made in one place for publishing and taking out; a file an earlier revision had and the new one has not is taken out with it.
+- The guide: component libraries; when a part and when a component library; taking one out. The Scripting Reference said in two places that scripts do not work on schematics: they do since 26.227, and it says so now.
+- tests/addons247.test.ts (9 tests); tests/helpers/libraryWorld.ts names a file's content as git does and takes files out of a tree. tests/tools/smoke.py: a 26.247 section (3 checks).
+
+## 26.246 (R28: add-ons, scripts and colour themes)
+
+- **Tools › Add-ons** in every editor: the scripts and colour themes people have published to the library, read from it while the panel is shown, searched as you type. A script is shown whole, with who published it and what it works on, before anything is installed; installed, it is among your scripts and runs in the sandbox every script runs in. A colour theme shows its colours, and is installed and applied in one press.
+- **A script published by one user is installed and run by another from inside the program.** Publish in the Scripts panel gives a script of yours to the library under a name and a line saying what it does, signed in by the mailed link as for a part, given to the public domain (CC0 1.0). Published again it is a new revision; those who have it see Update and take it when they choose. Nobody else can publish under that name.
+- **Colour themes.** The colours in use (the board's layers and the editors' colours, where they differ from Konium Designer's own) are kept under a name, applied, saved as a file (.konium-theme.json), read back, published. One tool puts every colour back to Konium Designer's own.
+- **The service** (cloudflare/library: it has to be deployed for the list to be there; no new secret, setting or repository). Three requests; the add-ons are kept in the library's repository beside the parts, the list in the same commit as what it lists. A script is checked as plain text and never run there, and is passed on as plain text; a theme is read and written again colour by colour. Until the service is deployed the panel says that the library on this service has no add-ons yet, and the rest of it (your own colour themes) works.
+- What comes back is held to its entry: a file of another length or fingerprint is not taken. Characters that hide or reorder text are refused in a script on both sides.
+- The connections' tables (About, the guide, the website) have a row for it: the list is read while the panel is shown, and that is all that is asked without a press.
+- The guide: Add-ons; publishing in the Scripting Reference's Keeping and sharing scripts.
+- Not done: libraries as add-ons; taking one's own add-on out of the library from the program; a count of what has an update beside the panel's name.
+- tests/addons246.test.ts (14 tests: the program's client against the service's own code, with GitHub and the mail stood in for; a script published by one, installed by another and run on the demo's board). tests/tools/smoke.py: a 26.246 section (6 checks), with a stand-in service.
+
 ## 26.245 (public, R27: a design's pieces kept and placed again)
 
 - The public release that closes R27. The program is 26.244 with its version and its stage (STAGE = 27) changed.

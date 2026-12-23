@@ -248,7 +248,7 @@ describe('the pages\' addresses (26.206)', () => {
     expect(runs(list.text)).toBe(false);
     const map = await s.get('/parts/sitemap.xml');
     expect([map.status, map.type, map.cache]).toEqual([200, 'application/xml; charset=utf-8', 'public, max-age=3600']);
-    expect(map.text).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${SITE}/parts/</loc></url>\n<url><loc>${SITE}/parts/KDEX2</loc><lastmod>2026-11-21</lastmod></url>\n<url><loc>${SITE}/parts/${KEY}</loc><lastmod>2026-11-20</lastmod></url>\n</urlset>\n`);
+    expect(map.text).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${SITE}/parts/</loc></url>\n<url><loc>${SITE}/parts/KDEX2</loc><lastmod>2026-11-21</lastmod></url>\n<url><loc>${SITE}/parts/${KEY}</loc><lastmod>2026-11-20</lastmod></url>\n<url><loc>${SITE}/parts/add-ons</loc></url>\n</urlset>\n`);
     // (a sitemap holds 50,000 addresses at most: the list is cut well short of that)
     expect(LIST_MOST).toBeLessThanOrEqual(45_000);
     expect(partsSitemap([{ key: 'ABC', published: 'not a date' }, { key: 'ABD', published: '2026-13-41T00:00:00Z' }], SITE)).toContain(`<url><loc>${SITE}/parts/ABC</loc></url>\n<url><loc>${SITE}/parts/ABD</loc></url>`);

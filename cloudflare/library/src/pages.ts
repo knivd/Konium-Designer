@@ -17,11 +17,11 @@ import {
   CHECKS_TO_CONFIRM, LICENCE_NAME, LICENCE_URL, PROBLEMS_TO_DISPUTE, STATUS_NAMES, standingText, type LibraryEntry, type LibraryWord,
 } from '../../../src/model/worldLibrary';
 
-const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** The day of a time as the sitemap writes it (2026-11-20), and as a page says it (20 Nov 2026); '' for what is no date. */
 const isoDay = (iso: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m && +m[2]! >= 1 && +m[2]! <= 12 && +m[3]! >= 1 && +m[3]! <= 31 ? m[0] : ''; };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const day = (iso: string): string => { const d = isoDay(iso); return d ? `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : ''; };
+export const day = (iso: string): string => { const d = isoDay(iso); return d ? `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : ''; };
 /** A pin's kind in words (a record's own word where it is none of these). */
 const KINDS: Record<string, string> = { input: 'input', output: 'output', io: 'input and output', passive: 'passive', power: 'power', ground: 'ground', oc: 'open collector or drain', oe: 'open emitter', hiz: 'three-state', nc: 'not connected' };
 /** A web address and nothing else ('' otherwise): what a page may link to. */
@@ -45,10 +45,13 @@ h1{margin:18px 0 6px;font-size:34px;line-height:1.15;overflow-wrap:anywhere}h2{m
 dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 16px;margin:0}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px}th,td{padding:6px 12px;text-align:left;border-top:1px solid var(--line)}
 tr:first-child th{border-top:0;font-size:13px;color:var(--dim)}td:first-child{width:90px;font-variant-numeric:tabular-nums}td:last-child{color:var(--dim)}
+pre{margin:0;padding:12px 14px;overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:13px/1.5 ui-monospace,Consolas,monospace;tab-size:2}
+.adds td:first-child{width:auto}.sws{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px}.sw{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-4px;border:1px solid var(--line);border-radius:4px}
 ul{margin:0 0 12px;padding-left:20px}li.wrong{color:var(--warn)}small{color:var(--dim)}
 footer{margin-top:40px;padding-top:16px;padding-bottom:40px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}`;
 
-function shell(o: { title: string; description: string; canonical: string; body: string; site: string; index?: boolean }): string {
+/** `crumb`: a page between the library's list and this one; `foot`: what the foot says in place of the parts' words (markup of this file's own, never somebody else's words). */
+export function shell(o: { title: string; description: string; canonical: string; body: string; site: string; index?: boolean; crumb?: { path: string; name: string }; foot?: string }): string {
   return `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(o.title)}</title>
@@ -57,11 +60,11 @@ function shell(o: { title: string; description: string; canonical: string; body:
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.description)}"><meta property="og:url" content="${esc(o.canonical)}"><meta property="og:type" content="website">
 ${o.index === false ? '<meta name="robots" content="noindex">\n' : ''}<style>${STYLE}</style></head>
 <body>
-<header><a href="${esc(o.site)}/">Konium Designer</a> &rsaquo; <a href="${esc(o.site)}/parts/">World parts library</a></header>
+<header><a href="${esc(o.site)}/">Konium Designer</a> &rsaquo; <a href="${esc(o.site)}/parts/">World parts library</a>${o.crumb ? ` &rsaquo; <a href="${esc(o.site)}${esc(o.crumb.path)}">${esc(o.crumb.name)}</a>` : ''}</header>
 <main>
 ${o.body}
 </main>
-<footer><p>The parts in this library are made and checked by the people who use Konium Designer, and are given to the public domain (<a href="${LICENCE_URL}" rel="license">${esc(LICENCE_NAME)}</a>). A part is its contributor's work, checked as its page says: compare it with the datasheet before you build with it.</p>
+<footer><p>${o.foot ?? `The parts in this library are made and checked by the people who use Konium Designer, and are given to the public domain (<a href="${LICENCE_URL}" rel="license">${esc(LICENCE_NAME)}</a>). A part is its contributor's work, checked as its page says: compare it with the datasheet before you build with it.`}</p>
 <p><a href="${esc(o.site)}/">Konium Designer</a> is free schematic and PCB design that runs in your browser.</p></footer>
 </body></html>
 `;
@@ -109,7 +112,7 @@ export function partsIndex(o: { parts: { key: string; mpn: string; status: strin
   const body = `<h1>World parts library</h1>
 <p class="lead">${esc(count(o.count, 'part'))}, each a schematic symbol and a PCB footprint with its 3D body, made and checked by the people who use Konium Designer and free to use for anything.</p>
 <p>Type a part number in Konium Designer (Tools &rsaquo; Parts) and it is fetched from here; a part that is not here yet is made from its datasheet and can be published for everyone.</p>
-<p><a class="btn" href="${esc(o.site)}/app/">Open Konium Designer</a></p>
+<p><a class="btn" href="${esc(o.site)}/app/">Open Konium Designer</a><a href="${esc(o.site)}/parts/add-ons">Add-ons: scripts, component libraries and colour themes</a></p>
 <h2>The latest</h2>
 ${o.parts.length ? `<table><tr><th>Part</th><th>Published</th><th>Stands</th></tr>
 ${o.parts.map((p) => `<tr><td><a href="${esc(o.site)}/parts/${esc(p.key)}">${esc(p.mpn)}</a></td><td>${day(p.published)} by ${who(p)}</td><td>${esc(STATUS_NAMES[p.status as LibraryEntry['status']] ?? STATUS_NAMES.unverified)}</td></tr>`).join('\n')}
@@ -124,8 +127,10 @@ export function partMissing(o: { title: string; text: string; site: string }): s
 }
 
 /** The sitemap of the parts' pages. */
-export function partsSitemap(keys: { key: string; published: string }[], site: string): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${esc(site)}/parts/</loc></url>\n${keys.map((k) => `<url><loc>${esc(site)}/parts/${esc(k.key)}</loc>${isoDay(k.published) ? `<lastmod>${isoDay(k.published)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`;
+export function partsSitemap(keys: { key: string; published: string }[], site: string, addons: { path: string; published: string }[] = []): string {
+  const at = (path: string, published = ''): string => `<url><loc>${esc(site)}${esc(path)}</loc>${isoDay(published) ? `<lastmod>${isoDay(published)}</lastmod>` : ''}</url>`;
+  const urls = [at('/parts/'), ...keys.map((k) => at(`/parts/${k.key}`, k.published)), at('/parts/add-ons'), ...addons.map((a) => at(a.path, a.published))];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }
 
 /** What a page is sent with: text only, no script, in no frame, kept a few minutes by whoever fetched it. */

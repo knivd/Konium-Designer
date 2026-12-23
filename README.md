@@ -175,6 +175,13 @@ Document** sets its layout down beside that board, placed and routed as it was, 
 design's designators and nets. Device sheets are changed in their folder, and the designs that use
 them follow.
 
+**Add-ons.** **Tools › Add-ons** lists the scripts, component libraries and colour themes published to
+the library, installs them, and offers a new revision when their authors publish one. A script is shown
+whole before it is installed and runs in the sandbox; a component library is looked into first. A script
+of yours is published from the Scripts panel, a library or a theme from the Add-ons panel, signed in by
+email and given to the public domain. They are kept in the library's public repository beside the parts
+(`addons/`), by the same service (`cloudflare/library`); each has a page at konium.app/parts/add-ons.
+
 Konium edits one model, the desktop software's documents; the other formats are converted on the
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes
 nothing of is kept in the converted files (KICAD… keys, a kept store, the PrjPcb's [KiCad] section)

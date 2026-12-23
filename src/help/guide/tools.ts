@@ -35,6 +35,7 @@ export const TOOLS: Chapter = {
           ['Antenna analysis', '**Tools › Antenna Analysis...** (PCB editor)', '[Antenna analysis](#pcb-antenna)'],
           ['Mixed-signal simulation', '**Design › Simulate › Mixed Sim**', '[Mixed-signal simulation](#kd-simulation)'],
           ['Calculators', '**Tools › Calculators...** (every editor), and the Home page', '[Calculators](#calculators)'],
+          ['Add-ons: scripts, component libraries and colour themes', '**Tools › Add-ons...** (every editor)', '[Add-ons](#addons)'],
           ['Version control', '**Project › Version Control**', '[Version control](#kd-vcs)'],
           ['Comparing versions', 'Document History, and the Storage Manager', '[Comparing two versions](#kd-compare)'],
           ['Scripting', '**Tools › Scripts...** (PCB, PCB library and schematic editors)', '[Scripting](#kd-scripting)'],
@@ -889,6 +890,35 @@ export const TOOLS: Chapter = {
       ],
     },
 
+    /* ─── Add-ons ────────────────────────────────────────────────────────────────────── */
+    {
+      id: 'addons',
+      title: 'Add-ons: scripts, component libraries and colour themes from the library',
+      feature: 'partsLibrary',
+      blocks: [
+        { p: "**Tools › Add-ons...** lists the scripts, component libraries and colour themes that people have published to the library, installs them in this browser, and keeps your own colour themes. It is in every editor's Tools menu and under **System** in the panel buttons. The list is read from the library while the panel is shown; the field at the top narrows it as you type." },
+        { steps: [
+          "Choose **Tools › Add-ons...**. The panel lists the published scripts, component libraries and colour themes, then the **Colour themes in this browser**.",
+          "Click a script, then **Read and Install...**. A window shows the whole text of the script, who published it and what it works on. Read it through, then click **Install**: it is among your scripts, and the Scripts panel opens on it.",
+          "Click **Run on the board** there, as with any script. Its changes are one step for Undo.",
+          "Click a component library, then **Look Inside and Install...**. A window lists its symbols and footprints and draws the one you click. **Install** puts it among the installed libraries, where **Place › Part...** and the Libraries panel find it.",
+          "Click a colour theme to see its colours, then **Install and Apply**. The theme is kept with yours and its colours are in use.",
+        ] },
+        { p: "An installed add-on is marked **Installed**. When its author has published it again it is marked **Update**, and the button in its card brings the new revision; nothing changes by itself. A script you have changed since you installed it is replaced by the library's text when you update it, so copy it first if you want to keep your changes. An update of a component library takes the place of its earlier files; parts already placed stay as they are. **Remove from This Browser** takes the installed copy away; it stays in the library." },
+        { p: "**Colour themes.** A theme is every colour that differs from Konium Designer's own: the board's layers and the editors' colours, as Preferences and the View Configuration window set them. The tools beside **Colour themes in this browser** are:" },
+        { table: [
+          ['Keep the Colours in Use as a Theme', 'Keeps the colours as they are now under a name.'],
+          ['Add a Theme File', "Brings in a theme's file (.konium-theme.json), for example from another computer. **Save a Copy** on a theme's card writes one."],
+          ["Konium Designer's Own Colours", "Puts every colour back to Konium Designer's own. Your themes stay kept."],
+        ], head: ['Tool', 'What it does'] },
+        { p: "**Apply** puts a theme's colours in use, with Konium Designer's own for every colour it does not name. The colours in use before are not kept, so keep them as a theme first if you want them back." },
+        { p: "**Publishing.** A script of yours goes to the library from the Scripts panel (**Publish**), a colour theme from its card in the Add-ons panel, and a component library from the tool beside **Published component libraries**: choose its symbols, its footprints or both among the libraries that are open, in the project or installed (4 MB each at most). The window asks for a name, a line saying what it does, and the same sign-in as for a part (see [Publishing a part to the world library](#lib-parts-publish)). What you publish is given to the public domain under CC0 1.0 and stands in the library's public repository, where its history stays. Publish it again under the same name to give out a new revision; nobody else can publish under that name. **Take It Out of the Library** on the card of an add-on of yours, while you are signed in, removes it from the list; whoever has installed it keeps their copy. Each add-on also has a page at konium.app/parts/add-ons, with a script's whole text or a theme's colours, and a button that opens it in the program." },
+        { p: "**A part or a component library?** The parts library ([The parts library: a part by its number](#lib-parts)) shares one exact part at a time, found by its number, with its datasheet pages, and reviewed by others. A component library here is a whole .SchLib, .PcbLib or both, for what has no single part number: a set of connectors, a company's symbols, a family of footprints." },
+        { p: "Give away only what is yours to give. A library that came with another program, or from a maker of parts, usually is not." },
+        { note: "Add-ons are published by their authors and checked by nobody else. A script runs in the sandbox every script runs in, with no network and no files (see [Safety and limits](#scr-limits)), but within the board or sheet it is run on it can change anything. Read it through first. Compare a footprint with the part's datasheet before you send a board out with it." },
+      ],
+    },
+
     /* ─── Version control ────────────────────────────────────────────────────────────── */
     {
       id: 'calculators',
@@ -1054,7 +1084,7 @@ export const TOOLS: Chapter = {
       id: 'kd-scripting',
       title: 'Scripting',
       blocks: [
-        { p: "Scripts are short JavaScript programs that work on the board or footprint in front: placing parts by a rule, renumbering, adding stitching vias, changing widths and nets, or writing a report or a file for a manufacturer. They run in the PCB editor and the PCB library editor. The whole interface, with examples to try, is in the Scripting Reference (**Help › Scripting Reference**, starting at [Scripting](#scr-intro))." },
+        { p: "Scripts are short JavaScript programs that work on the board, footprint or schematic sheet in front: placing parts by a rule, renumbering, adding stitching vias, changing widths and nets, or writing a report or a file for a manufacturer. They run in the PCB, PCB library and schematic editors. The whole interface, with examples to try, is in the Scripting Reference (**Help › Scripting Reference**, starting at [Scripting](#scr-intro))." },
         { steps: [
           "Open a board and choose **Tools › Scripts...**. The Scripts panel opens on the right (also **View › Workspace Panels › System › Scripts**).",
           "Choose an example or one of your scripts, or click **New**.",
@@ -1064,6 +1094,7 @@ export const TOOLS: Chapter = {
           "A script sees only the board: no network, no files on your computer, nothing else of Konium Designer, and it is stopped after 20 seconds (see [Safety and limits](#scr-limits)).",
           "The project's scripts are .js files in a **Scripts** folder beside the project file, when the project is open from its folder. They travel with the project, and version control commits them. **Add to Project** copies the script shown there (see [Keeping and sharing scripts](#scr-keep)).",
           "Your own scripts are kept in this browser; **Import** and **Export** move them as .js files.",
+          "Scripts that other people have published are in **Tools › Add-ons...**, and **Publish** gives one of yours to everyone (see [Add-ons](#addons)).",
           "**Write with AI** has the AI model write a script or change the one shown (see [Writing scripts with AI](#scr-ai)).",
           "With a schematic sheet in front a script works on the sheet: its parts with their parameters, pins and nets, its net labels, ports and texts (see [Scripts on a schematic sheet](#scr-sheets)). A script written for a board says so when it is run on a sheet, and the other way round.",
           "A script can be run with no window, from a command line or a build server: `node konium-cli.mjs run Board.PrjPcb script.js` (see [Scripts from the command line](#scr-cli)).",

@@ -1,6 +1,44 @@
 {
  "releases": [
   {
+   "version": "26.248",
+   "title": "Add-ons: scripts, component libraries and colour themes from the library, installed from inside the program",
+   "sha256": "7e36c915a9ea675525291686ecba7a7bdb080ced162b3a93d64a91866552cecf",
+   "items": [
+    {
+     "text": "Tools › Add-ons, in every editor, lists the scripts, component libraries and colour themes that people have published to the library, and installs them. The list narrows as you type, and the card of the one chosen says what it does, who published it and when. The first eight, five scripts and three colour themes, are Konium Designer's own.",
+     "image": "whats-new/26.248-add-ons.webp",
+     "alt": "The Add-ons panel beside the demo board. Under Published scripts five scripts, the first of them, Hole sizes in use, chosen. Its card says that it works on a board or a footprint, what it does, and that Konium Designer published it, revision 1."
+    },
+    {
+     "text": "A script is shown whole before it is installed. Installed, it is among your scripts (Tools › Scripts) and runs as they do: in the sandbox, with no network and no files, on the board or sheet in front, and one Undo takes back what it changed.",
+     "image": "whats-new/26.248-read-script.webp",
+     "alt": "The window Install a Script from the Library with the whole text of the script Hole sizes in use, what it works on and who published it, a note that scripts in the library are checked by nobody but their authors, and the Install button."
+    },
+    {
+     "text": "A component library is a symbol library, a footprint library or both. Look Inside and Install lists its symbols and footprints and draws the one you click. Installed, it is among the installed libraries, where Place › Part and the Libraries panel find it. For one exact part by its number, with its datasheet pages, there is still the parts library (Tools › Parts).",
+     "image": "whats-new/26.248-library.webp",
+     "alt": "The window Install a Component Library from the Library: 6 symbols and 4 footprints listed, the footprint SOT-223 chosen and drawn beside the list."
+    },
+    {
+     "text": "A colour theme is every colour that differs from Konium Designer's own: the board's layers and the editors' colours. Installing one applies it. The colours in use can be kept as a theme of yours, saved as a file and applied again, and one press puts Konium Designer's own colours back.",
+     "image": "whats-new/26.248-theme.webp",
+     "alt": "The demo board in the colours of the theme Told apart, orange-red copper on top and light blue below. In the Add-ons panel the three published colour themes, and the card of the theme kept in this browser with its colours: 17 board layers and 4 other colours, marked In use."
+    },
+    {
+     "text": "Publish gives yours to everyone: a script from the Scripts panel, a component library from the tool beside its heading in the Add-ons panel, a colour theme from its card. You sign in with a link sent by email, as for a part, and give the add-on to the public domain (CC0 1.0). Publish it again under its name and those who have it are offered the new revision; nothing updates by itself. Only you can publish under that name, or take the add-on out again.",
+     "image": "whats-new/26.248-publish.webp",
+     "alt": "The window Publish a Script to the Library: its four steps along the top, the name and what it does, what goes (the script's text and its address in the library), who publishes, the agreement, and the Publish button."
+    },
+    {
+     "text": "Each add-on has a page at konium.app/parts/add-ons, with a script's whole text or a theme's colours, and a link that opens it in the program."
+    },
+    {
+     "text": "Add-ons are checked by nobody but their authors, and the program says so where they are installed: read a script through first, and compare a footprint with its datasheet. The library is asked for its list only while the Add-ons panel is shown; Help › About lists the connection with the others."
+    }
+   ]
+  },
+  {
    "version": "26.245",
    "title": "Pieces of a design kept and placed again: snippets, reuse blocks that bring their layout, and device sheets changed in their folder",
    "sha256": "ca0f234bd4ef6335a3b75a4482c555757fe35f54e911c03b70e846fc6181473b",

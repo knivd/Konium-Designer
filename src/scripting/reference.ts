@@ -22,8 +22,8 @@ export const REFERENCE: Section[] = [
   {
     id: 'scr-intro', title: 'Scripting', blocks: [
       { p: 'A script is a few lines of JavaScript that work on the board or footprint in front of you: placing parts by a rule, renumbering, adding stitching vias, changing widths and nets, or writing a report or a file for a manufacturer. What would take an afternoon of clicking takes a second, and the same script does it again on the next board.' },
-      { p: 'Scripts run in the PCB editor and the PCB library editor (**Tools › Scripts...**). They see the board as plain objects (parts, pads, tracks, arcs, vias, texts, regions, fills) in millimetres, and change it only through the methods listed here. Every change a script asks for is made when it ends, as one step: **Edit › Undo** takes the lot back.' },
-      { p: 'A script can’t reach anything but the board: no network, no files on your computer, no other documents, nothing of Konium Designer’s own (see [Safety and limits](#scr-limits)). A script can work on a schematic sheet too: see [Scripts on a schematic sheet](#scr-sheets). A script can also be run with no window at all, from a command line or a build server: see [Scripts from the command line](#scr-cli).' },
+      { p: 'Scripts run in the PCB, PCB library and schematic editors (**Tools › Scripts...**). On a schematic sheet they see the sheet: see [Scripts on a schematic sheet](#scr-sheets). In the other two they see the board as plain objects (parts, pads, tracks, arcs, vias, texts, regions, fills) in millimetres, and change it only through the methods listed here. Every change a script asks for is made when it ends, as one step: **Edit › Undo** takes the lot back.' },
+      { p: 'A script can’t reach anything but the board: no network, no files on your computer, no other documents, nothing of Konium Designer’s own (see [Safety and limits](#scr-limits)). A script can also be run with no window at all, from a command line or a build server: see [Scripts from the command line](#scr-cli).' },
     ],
   },
   {
@@ -332,7 +332,7 @@ if (parts.length < 2) throw new Error('Select two parts or more first');`, run: 
         '20 seconds at most; 200,000 changes, 5,000 printed lines and 20 files at most.',
       ] },
       { p: '**What a script doesn’t see:** polygon pours and their copper, 3D bodies, a polygon pad’s shape (it follows its pad), a part’s hidden designator or comment, board cutouts and other special regions. Keepouts are there, with `keepout` true.' },
-      { p: '**What a script can’t do (yet):** add or delete parts, change footprints, comments, rules, classes or polygons, make nets, or work on schematics.' },
+      { p: '**What a script can’t do (yet):** add or delete parts, change footprints, comments, rules, classes or polygons, or make nets. What a script does on a schematic sheet is in [Scripts on a schematic sheet](#scr-sheets).' },
       { p: 'Scripts you didn’t write deserve a read before you run them, as any program does: within the board they can change anything listed here. Undo takes it back.' },
     ],
   },
@@ -456,6 +456,8 @@ sheet.addText({ x: mil(200), y: mil(200), text: rows.length - 1 + ' nets listed'
         '**Your scripts** are kept in this browser with Konium Designer’s settings. Clearing the site’s data deletes them, so export the ones you need.',
         '**The project’s scripts** are .js files in a **Scripts** folder beside the project file, when the project is open from its folder (**File › Open Project...**). They go with the project: version control commits them, your colleagues see them in their Scripts panel. **Add to Project** copies the script shown there; changes are saved to the file as you type.',
         '**Export** saves the script shown as a .js file; **Import** adds a .js file to your scripts. A script file starts with a `// @name ...` line holding its name.',
+        '**Publish** gives a script of yours to everyone: it goes to the library under a name and a line saying what it does, given to the public domain, and others find and install it in **Tools › Add-ons...** (see [Add-ons](#addons)). Its text is published as it stands, so take out anything you would not show. A script for the library is plain text of 100 KB at most, with no control characters and no characters that hide or reorder text.',
+        'A published script should run on anybody’s board: say what it needs with an error message (`throw new Error(...)`), take what it works on from the selection or from a value at its top, and print what it did.',
       ] },
     ],
   },

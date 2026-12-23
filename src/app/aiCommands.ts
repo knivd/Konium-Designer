@@ -36,6 +36,8 @@ export function aiCommands(): Command[] {
     // Tools › Signal Integrity: the panel, the design screened the first time
     // Tools › Scripts (R8): the Scripts panel
     { id: 'tools.scripts', label: 'Scripts...', scopes: ['pcb', 'pcblib', 'sch'], run: () => showPanel('scripts') },
+    // Tools › Add-ons (R28): scripts and colour themes from the library, and the colour themes kept here
+    { id: 'tools.addons', label: 'Add-ons...', run: () => showPanel('addons') },
     { id: 'help.scripting', label: 'Scripting Reference', run: () => openHelp('scripting') },
     // F1: the User Guide at the section for the panel in use (the one with the focus, else the one last clicked in: a click
     // on a panel's text or a table's row leaves the focus on the page), else the editor in front

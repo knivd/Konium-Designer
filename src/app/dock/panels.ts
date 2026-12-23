@@ -47,6 +47,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'clipboard', title: () => 'Clipboard', category: () => 'System', place: edge, key: 'C' },
   // R27: pieces of schematic and board kept under a name and placed again (Tools › Convert › Create Snippet from selected objects makes one)
   { id: 'snippets', title: () => 'Snippets', category: () => 'System', place: edge, key: 'N' },
+  // Konium's (R28): scripts and colour themes published to the library, and the colour themes kept here (Tools › Add-ons)
+  { id: 'addons', title: () => 'Add-ons', category: () => 'System', place: edge, key: 'A' },
   // Konium's: the everyday sums and the board's (Tools › Calculators), with any document in front or none
   { id: 'calculators', title: () => 'Calculators', category: () => 'System', place: edge, key: 'U' },
   // Konium's (R21): the parts kept in this browser, each an exact part number with its symbol and footprint (Tools › Parts)

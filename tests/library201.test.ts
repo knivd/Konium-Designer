@@ -62,7 +62,7 @@ describe('the world parts library from the app (26.201)', () => {
   it('the service says what it is; the app asks once', async () => {
     const s = service();
     const c = await libraryConfig(s.f);
-    expect(c).toEqual({ ready: true, signIn: true, repo: 'o/parts', web: 'https://github.com/o/parts', licence: LIBRARY_LICENCE, publishPerDay: c!.publishPerDay, parts: 0 });
+    expect(c).toEqual({ ready: true, signIn: true, repo: 'o/parts', web: 'https://github.com/o/parts', licence: LIBRARY_LICENCE, publishPerDay: c!.publishPerDay, parts: 0, addons: true });
     await libraryConfig(s.f);
     expect(s.lines()).toEqual(['GET /config']);
   });

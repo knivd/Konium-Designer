@@ -146,6 +146,28 @@ Beside the service, the Worker answers at the site's own `/parts` (the two route
 5. **Check:** `https://konium.app/api/library/config` answers `"ready": true` and, once the mail is
    set up, `"signIn": true`.
 
+## Add-ons (from 26.246)
+
+Scripts, component libraries and colour themes published from Konium Designer (Tools › Add-ons) are kept in the same
+repository, beside the parts, by the same token and the same sign-in: no new secret, repository or
+setting. `src/addons.ts` has the requests.
+
+- `addons/index.json`: every add-on's entry, written in the same commit as the add-on it lists.
+- `addons/script/<key>/` and `addons/theme/<key>/`: an add-on's entry (`addon.json`) and its own
+  file (`script.js`, `theme.json`).
+- `addons/library/<key>/`: a component library's entry with its `library.SchLib`, its `library.PcbLib`
+  or both, 4 MB each at most, sent before the entry as a part's files are (`POST /blob`).
+
+The key is made from the name. An add-on is published again only by whoever published it. The
+service checks a script as plain text and never runs it; a theme is read and written again colour
+by colour. Each contributor may publish as many add-ons a day as parts (`PUBLISH_PER_DAY`).
+
+Whoever published an add-on can take it out from the program. To take one out by hand: delete its folder and its entry in `addons/index.json` in one commit. It is
+gone from the program's list within a minute; copies already installed stay where they are.
+
+`https://konium.app/api/library/config` answers `"addons": true` once this version is deployed. A
+program newer than the service says that the library takes no add-ons yet.
+
 ## Changing the secret
 
 Every session ends and every contributor gets a new number, so nobody could publish their own

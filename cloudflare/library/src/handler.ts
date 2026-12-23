@@ -26,8 +26,15 @@
  * POST /blob?kind=symbol|footprint   (signed in) GitHub's blob request, passed on → { sha, pass }
  * POST /publish  { record, symbol: { sha, pass }, footprint: { sha, pass }, licence, name, app }   (signed in)
  *
+ * Add-ons (R28; addons.ts): scripts, component libraries and colour themes, kept in the same repository under addons/:
+ * GET  /addons                 { commit, addons, licence }
+ * GET  /addon/<kind>/<key>/<file>?c=   an add-on's own file, at that commit
+ * POST /addon    { kind, name, summary, text | files, licence, author, app }   (signed in)
+ * POST /addon/withdraw   { kind, key }   (signed in) one's own taken out
+ *
  * Beside the service, the library's public pages (step 5, pages.ts), at the site's own /parts:
  * GET  /parts                  how many parts there are, and the latest
+ * GET  /parts/add-ons          the add-ons (R28), and /parts/add-ons/<kind>/<key> a page for each (addonPages.ts)
  * GET  /parts/<key>            a part's page: what it is, its pins, where it stands, how to get it
  * GET  /parts/sitemap.xml      the pages' addresses, for search engines
  */
@@ -43,6 +50,9 @@ import type { PartRecord } from '../../../src/model/partPackage';
 import type { OrgStoreApi } from './org';
 import { limitKey } from '../../limitKey';
 import { bodyUpTo, jsonUpTo } from '../../body';
+import { addonPublic, addonPublish, addonWithdraw, listed, type AddonPublisher, type AddonTools } from './addons';
+import { addonPage, addonPath, addonsIndex } from './addonPages';
+import { ADDON_FILE, MAX_LIBRARY, MAX_SCRIPT, addonFolder, contentProblems, readTheme } from '../../../src/model/addons';
 
 /** Cloudflare's Email Service, as a Worker's binding gives it: a sender is an address, or an address with the name to show. */
 export interface Mailer { send(m: { to: string; from: string | { email: string; name: string }; subject: string; text: string; html: string }): Promise<unknown> }
@@ -165,12 +175,16 @@ async function sessionOf(req: Request, env: LibraryEnv, now: number): Promise<{ 
   return same(await hmac(env.LIBRARY_SECRET, `session|${m[1]}|${m[2]}`), m[3]!) ? { uid: m[1]!, until: Number(m[2]) } : null;
 }
 
-type BlobKind = 'symbol' | 'footprint';
-async function blobPass(env: LibraryEnv, uid: string, kind: BlobKind, sha: string, now: number): Promise<string> {
+/** What is sent before the request that publishes it, and how large each may be: a part's two libraries, an add-on's. */
+const BLOBS = { symbol: MAX_SYMBOL, footprint: MAX_FOOTPRINT, schlib: MAX_LIBRARY, pcblib: MAX_LIBRARY } as const;
+type BlobKind = keyof typeof BLOBS;
+/** (an add-on's file is passed with its length, which its entry says) */
+type PassKind = 'symbol' | 'footprint' | `schlib:${number}` | `pcblib:${number}`;
+async function blobPass(env: LibraryEnv, uid: string, kind: PassKind, sha: string, now: number): Promise<string> {
   const until = now + PASS_MS;
   return `${until}.${await hmac(env.LIBRARY_SECRET ?? '', `blob|${uid}|${kind}|${sha}|${until}`)}`;
 }
-async function passGood(env: LibraryEnv, uid: string, kind: BlobKind, v: unknown, now: number): Promise<string | null> {
+async function passGood(env: LibraryEnv, uid: string, kind: PassKind, v: unknown, now: number): Promise<string | null> {
   const o = (v && typeof v === 'object' ? v : {}) as { sha?: unknown; pass?: unknown };
   const m = /^(\d{1,16})\.([0-9a-f]{64})$/.exec(typeof o.pass === 'string' ? o.pass : '');
   if (!m || typeof o.sha !== 'string' || !/^[0-9a-f]{40}$/.test(o.sha) || !(Number(m[1]) > now)) return null;
@@ -411,7 +425,7 @@ const STALE = () => page('The parts library: link no longer good', '<h1>This lin
 /* ─── The public pages (step 5) ───────────────────────────────────────────────────────── */
 
 /** Is this one of the library's public pages (the site's /parts, never the service's own paths). */
-export const isPagePath = (pathname: string): boolean => /^\/parts(?:\/[^/]*)?\/?$/.test(pathname);
+export const isPagePath = (pathname: string): boolean => /^\/parts(?:\/[^/]*)?\/?$/.test(pathname) || /^\/parts\/add-ons\/[^/]+\/[^/]+\/?$/.test(pathname);
 /** How long a page may be kept by whoever fetched it (seconds); how many parts the list shows; how often in an hour the repository is asked about a part the index doesn't know. */
 export const PAGE_SECONDS = 300, PAGE_LATEST = 60, PAGE_MISSES_PER_HOUR = 300;
 
@@ -429,7 +443,30 @@ async function shownPages(req: Request, env: LibraryEnv, store: LibraryStoreApi,
   const seg = pathname.replace(/\/+$/, '').slice('/parts'.length).replace(/^\//, '');
   if (!seg) return send(partsIndex({ parts: await store.latest(PAGE_LATEST), count: await store.partCount(), site }));
   if (seg === 'sitemap.xml') {
-    return new Response(head ? null : partsSitemap(await store.latest(LIST_MOST), site), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+    const added = await listed({ fetchFn, now, repo: repoOf(env), branch: branchOf(env), rawUrl: (ref, p) => rawUrl(env, ref, p), ghJson: (m, p, b) => ghJson(env, fetchFn, m, p, b) }).then((l) => l.list, () => []);
+    return new Response(head ? null : partsSitemap(await store.latest(LIST_MOST), site, added.map((e) => ({ path: addonPath(e), published: e.published }))), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  if (seg === 'add-ons' || seg.startsWith('add-ons/')) {
+    const tools = { fetchFn, now, repo: repoOf(env), branch: branchOf(env), rawUrl: (ref: string, p: string) => rawUrl(env, ref, p), ghJson: (m: string, p: string, b?: object) => ghJson(env, fetchFn, m, p, b) };
+    let all: Awaited<ReturnType<typeof listed>>;
+    try { all = await listed(tools); } catch (e) {
+      console.log(`library: add-ons' pages: ${(e as Error).message}`);
+      return missing('The add-ons can\'t be read just now', 'The list of add-ons couldn\'t be read from the library\'s repository. Try again in a few minutes.', 503, { 'Retry-After': '300' });
+    }
+    if (seg === 'add-ons') return send(addonsIndex({ addons: all.list, site }));
+    const [, kind, key] = seg.split('/');
+    const entry = all.list.find((x) => x.kind === kind && x.key === key);
+    if (!entry) return missing('No such add-on', 'There is no add-on at this address in the library: it may have been taken out by whoever published it.', 404);
+    let text: string | null = null;
+    if (entry.kind !== 'library') {
+      try {
+        const res = await fetchFn(rawUrl(env, all.commit, `${addonFolder(entry.kind, entry.key)}/${ADDON_FILE[entry.kind]}`));
+        const got = res.ok && !(Number(res.headers.get('Content-Length') ?? 0) > MAX_SCRIPT) ? await res.text() : '';
+        // (shown only as the library would take it today)
+        if (got && !contentProblems(entry.kind, got).length) text = got;
+      } catch { /* the page says what the entry says */ }
+    }
+    return send(addonPage({ entry, text: entry.kind === 'script' ? text : null, theme: entry.kind === 'theme' && text ? readTheme(text).theme : null, site, files: `https://github.com/${repoOf(env)}/tree/${all.commit}/${addonFolder(entry.kind, entry.key)}` }));
   }
   if (!KEY_FORMAT.test(seg)) {
     // (a part number typed as it is written, in any case and with its marks: its page is under its key)
@@ -477,7 +514,7 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
   if (isPagePath(url.pathname)) return shownPages(req, env, store, fetchFn, now, url.pathname);
 
   if (req.method === 'GET' && path === '/config') {
-    return reply({ ready: ready(env), signIn: canSignIn(env), repo, web: repo ? `https://github.com/${repo}` : '', licence: LIBRARY_LICENCE, publishPerDay: lim.publish, parts: ready(env) ? await store.partCount() : 0 });
+    return reply({ ready: ready(env), signIn: canSignIn(env), repo, web: repo ? `https://github.com/${repo}` : '', licence: LIBRARY_LICENCE, publishPerDay: lim.publish, parts: ready(env) ? await store.partCount() : 0, addons: true });
   }
   if (!ready(env)) return reply({ error: 'The parts library isn\'t set up on the Konium service yet' }, 503);
 
@@ -505,6 +542,16 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     await store.keepPart(indexed(entry, '', ''));
     return reply({ found: true, entry, commit: '' });
   }
+
+  /* Add-ons (R28): the list and the files need no sign-in */
+  const addons: AddonTools = {
+    fetchFn, now, stamp, day, repo, branch: branchOf(env), reply, cors: CORS,
+    rawUrl: (ref, p) => rawUrl(env, ref, p), gh: (m, p, b) => gh(env, fetchFn, m, p, b), ghJson: (m, p, b) => ghJson(env, fetchFn, m, p, b),
+    take: async (who, kind, limit) => store.take(day, who, kind, limit), client: () => clientOf(req, env), limits: { fetch: lim.fetch, publish: lim.publish },
+    sentFile: (uid, part, size, v) => passGood(env, uid, `${part === 'sch' ? 'schlib' : 'pcblib'}:${size}`, v, now),
+  };
+  const addon = await addonPublic(addons, req, url, path);
+  if (addon) return addon;
 
   /* Signing in */
   if (req.method === 'POST' && path === '/signin') {
@@ -578,7 +625,7 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
   }
 
   /* Signed in from here on */
-  const mine = path === '/me' || path === '/blob' || path === '/publish' || path === '/check' || path === '/org' || path.startsWith('/org/');
+  const mine = path === '/me' || path === '/blob' || path === '/publish' || path === '/check' || path === '/addon' || path === '/addon/withdraw' || path === '/org' || path.startsWith('/org/');
   if (!mine) return reply({ error: 'Not here' }, 404);
   const session = await sessionOf(req, env, now);
   if (!session) return reply({ error: 'Sign in to the parts library first' }, 401);
@@ -594,27 +641,37 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     return reply({ user: { id: byOf(uid), name: c?.name ?? '', email: c?.email ?? '' } });
   }
 
+  if (req.method === 'POST' && (path === '/addon' || path === '/addon/withdraw')) {
+    const who = await store.contributor(uid);
+    const me: AddonPublisher = { uid, by: byOf(uid), contributor: who, keepName: async (name) => { await store.keepContributor(uid, who?.email ?? '', name, now); } };
+    return path === '/addon' ? addonPublish(addons, req, me) : addonWithdraw(addons, req, me);
+  }
+
   if (req.method === 'POST' && path === '/blob') {
     const kind = url.searchParams.get('kind') as BlobKind;
-    if (kind !== 'symbol' && kind !== 'footprint') return reply({ error: 'Not a part\'s file' }, 400);
-    const most = kind === 'symbol' ? MAX_SYMBOL : MAX_FOOTPRINT;
+    if (!Object.hasOwn(BLOBS, kind)) return reply({ error: 'Not a part\'s file' }, 400);
+    const most = BLOBS[kind], what = kind === 'schlib' ? 'symbol' : kind === 'pcblib' ? 'footprint' : kind;
     // (the request is GitHub's own: {"content":"<base64>","encoding":"base64"}; base64 is four characters for three bytes)
     const room = Math.ceil(most / 3) * 4 + 64;
     const body = await bodyUpTo(req, room);
-    if (!body) return reply({ error: `The ${kind}'s library is too large for the parts library (${Math.round(most / 1024)} KB at most)` }, 413);
+    if (!body) return reply({ error: kind === what ? `The ${kind}'s library is too large for the parts library (${Math.round(most / 1024)} KB at most)` : `The ${what} library is too large (${most / 1024 / 1024} MB at most)` }, 413);
     // A compound file (as .SchLib and .PcbLib are) starts D0 CF 11 E0 A1 B1 1A E1: "0M8R4KGxGuE" in base64. The request must be
     // GitHub's blob request to the letter and nothing more: it begins and ends as that does, and between the two there is no
     // quote and no backslash (the only ways a string in JSON ends early or carries something other than itself).
     const ends = new TextDecoder();
     const head = ends.decode(body.subarray(0, 23)), tail = ends.decode(body.subarray(Math.max(0, body.byteLength - 22)));
     const inner = body.subarray(12, Math.max(12, body.byteLength - 22));
-    if (head !== '{"content":"0M8R4KGxGuE' || tail !== '","encoding":"base64"}' || inner.indexOf(0x22) >= 0 || inner.indexOf(0x5c) >= 0) return reply({ error: `That is not a ${kind}'s library` }, 400);
+    if (head !== '{"content":"0M8R4KGxGuE' || tail !== '","encoding":"base64"}' || inner.indexOf(0x22) >= 0 || inner.indexOf(0x5c) >= 0) return reply({ error: kind === what ? `That is not a ${kind}'s library` : `That is not a ${what} library` }, 400);
     if (!(await store.take(day, uid, 'blob', lim.publish * 4)).ok) return reply({ error: 'Too many files sent today: try again tomorrow (UTC)' }, 429);
     const res = await gh(env, fetchFn, 'POST', '/git/blobs', body as Uint8Array<ArrayBuffer>);
     if (!res.ok) { console.log(`library: blob: GitHub ${res.status} ${(await res.text()).slice(0, 160)}`); return reply({ error: 'The repository didn\'t take the file: try again shortly' }, 502); }
     const sha = String(((await res.json()) as { sha?: unknown }).sha ?? '');
     if (!/^[0-9a-f]{40}$/.test(sha)) return reply({ error: 'The repository didn\'t take the file: try again shortly' }, 502);
-    return reply({ sha, pass: await blobPass(env, uid, kind, sha, now) });
+    if (kind === 'symbol' || kind === 'footprint') return reply({ sha, pass: await blobPass(env, uid, kind, sha, now) });
+    // (the file's length, from its base64: four characters for three bytes, less what pads the last)
+    const size = (inner.byteLength / 4) * 3 - (inner[inner.byteLength - 2] === 0x3d ? 2 : inner[inner.byteLength - 1] === 0x3d ? 1 : 0);
+    if (!Number.isInteger(size)) return reply({ error: `That is not a ${what} library` }, 400);
+    return reply({ sha, pass: await blobPass(env, uid, `${kind}:${size}`, sha, now) });
   }
 
   if (req.method === 'POST' && path === '/publish') {

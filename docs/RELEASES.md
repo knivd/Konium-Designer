@@ -536,3 +536,15 @@ As built in 26.243: reuse blocks. A circuit selected on a sheet is kept with its
 As built in 26.244: device sheets are changed in their folder. A device sheet is opened from its folder (Edit Device Sheet on its symbol, or Open in Preferences › Schematic › Device Sheets), edited and saved back to its file, and the designs that use it have it as it now is. The folders are remembered between sessions. Make Device Sheets in Projects Read-Only holds in projects only.
 
 Released as 26.245.
+
+## R28 (STAGE = 28): add-ons, public from 26.248 (built from 26.246)
+
+What people make for the program, passed from one to another inside it.
+
+As built in 26.246: scripts and colour themes. Tools › Add-ons lists what has been published to the library, in the same public repository as the parts. A script is shown whole before it is installed, and runs in the sandbox every script runs in. A colour theme is the colours that differ from Konium Designer's own, kept under a name, applied in one press, saved as a file. A script goes out from the Scripts panel, a theme from its card, signed in by a mailed link and given to the public domain; published again it is a new revision, which those who have it are offered.
+
+As built in 26.247: component libraries. A symbol library, a footprint library or both are published from the Add-ons panel, looked into before they are installed (each symbol and footprint drawn), and installed among the installed libraries. Whoever published an add-on can take it out of the library. An update is offered only from the publisher the installed copy came from.
+
+As built in 26.248: each add-on has a public page at konium.app/parts/add-ons, whose button opens the program on it, and the library opens with eight add-ons of Konium Designer's own, five scripts and three colour themes.
+
+Released as 26.248.

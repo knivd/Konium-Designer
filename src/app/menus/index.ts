@@ -297,6 +297,14 @@ for (const scope of ['sch', 'schlib', 'pcb', 'pcblib']) {
   t[1].splice(at, 0, ...(t[1][at - 1] === 0 ? [] : [0 as MenuSpec]), item, 0);
 }
 
+/** Tools › Add-ons... (R28: scripts and colour themes from the library) in every editor's Tools menu, after Calculators. */
+for (const scope of ['sch', 'schlib', 'pcb', 'pcblib']) {
+  const t = (MENUBAR[scope] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Tools' && Array.isArray(s[1]));
+  if (!t || t[1].some((s) => Array.isArray(s) && s[1] === 'tools.addons')) continue;
+  const at = t[1].findIndex((s) => Array.isArray(s) && s[1] === 'tools.calculators');
+  if (at >= 0) t[1].splice(at + 1, 0, ['Add-&ons...', 'tools.addons'] as MenuSpec);
+}
+
 /**
  * Documents without an editor of their own (Output Job, BOM document, Draftsman …): the general
  * menus, with File › Save, Save As and Save Copy As before Save Project, as every other document's

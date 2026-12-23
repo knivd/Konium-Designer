@@ -50,6 +50,7 @@ import { noteError } from './diagnostics';
 import { restoreInstalledLibraries } from './installedStore';
 import { featureOn } from '../core/release';
 import { askedPart, partAsked } from './worldLibrary';
+import { addonAsked, askedAddon } from './addons';
 import { restoreShelf } from './partShelf';
 import { installStarterLibrary } from './starterLibrary';
 import { installColumnResize } from './columnResize';
@@ -125,6 +126,8 @@ export function App() {
     if (served && !installed() && /[?&]install\b/.test(location.search)) showDialog(GetKoniumDialog);
     // A part's public page (konium.app/parts/...) opens the app with ?part=<its number>: Tools › Parts, with the number typed
     if (featureOn('partsLibrary') && askedPart(location.search)) { partAsked.value = askedPart(location.search); showPanel('parts'); }
+    // An add-on's public page (konium.app/parts/add-ons/...) opens it with ?addon=<kind>/<key>: Tools › Add-ons, on that add-on
+    if (featureOn('partsLibrary') && askedAddon(location.search) !== null) { addonAsked.value = askedAddon(location.search)!; showPanel('addons'); }
     // System › General › Document Path: where file selectors start
     setDefaultStartIn(() => (settings.documentPath === 'last' ? undefined : settings.documentPath));
     // A file downloaded because its place couldn't be written: said in a window

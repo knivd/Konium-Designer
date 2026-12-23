@@ -110,6 +110,17 @@ const P: Record<string, preact.ComponentChildren> = {
   snipAllow: <><rect x="3" y="7" width="10" height="7" rx="1.2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 4.7-1.2" /></>,
   snipBlock: <><rect x="2" y="2" width="8" height="8" rx="1" /><path d="M12 6.5h1a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H7.5a1 1 0 0 1-1-1v-1" /><path d="M8.5 10.5h2.5V8" stroke-width="1" /></>,
   snipRename: <><path d="M3 13l.6-2.8 7-7 2.2 2.2-7 7z" /><path d="M9.3 4.5l2.2 2.2" /></>,
+  // Add-ons (R28): a script, a colour theme, install, read a script through, apply a theme, the colours in use kept as a theme, Konium Designer's own colours again
+  addonScript: <><path d="M5.6 4.6L2.4 8l3.2 3.4M10.4 4.6L13.6 8l-3.2 3.4" /><path d="M9 3.4L7 12.6" stroke-width="1.1" /></>,
+  addonTheme: <><path d="M8 2.2a5.8 5.8 0 1 0 0 11.6c1 0 1.5-.6 1.5-1.3 0-.9-.8-1.1-.8-1.9 0-.7.6-1.2 1.4-1.2h1.3a2.4 2.4 0 0 0 2.4-2.4C13.8 4.4 11.2 2.2 8 2.2z" /><circle cx="5.1" cy="7.4" r=".7" fill="currentColor" stroke="none" /><circle cx="7" cy="4.9" r=".7" fill="currentColor" stroke="none" /><circle cx="9.8" cy="4.9" r=".7" fill="currentColor" stroke="none" /></>,
+  addonLibrary: <><rect x="2.4" y="2.8" width="3" height="10.4" rx=".6" /><rect x="5.4" y="2.8" width="3" height="10.4" rx=".6" /><path d="M9.5 4.1l2.7-.8 2.4 9-2.7.8z" /><path d="M2.4 5.4h6" stroke-width="1" /></>,
+  addonTakeOut: <><path d="M8 10.4V2.6M5.2 5.4L8 2.6l2.8 2.8" /><path d="M2.6 10v2.6a1 1 0 0 0 1 1h8.8a1 1 0 0 0 1-1V10" /><path d="M5.4 13.4l5.2-3" stroke-width="1" /></>,
+  addonInstall: <><path d="M8 2.6v7.8M5.2 7.6L8 10.4l2.8-2.8" /><path d="M2.6 10v2.6a1 1 0 0 0 1 1h8.8a1 1 0 0 0 1-1V10" /></>,
+  addonRead: <><path d="M1.6 8S4 3.8 8 3.8 14.4 8 14.4 8 12 12.2 8 12.2 1.6 8 1.6 8z" /><circle cx="8" cy="8" r="1.9" /></>,
+  addonApply: <><path d="M9.2 2.4l4.4 4.4-5 5a2 2 0 0 1-2.8 0L4.2 10.2a2 2 0 0 1 0-2.8z" /><path d="M6.2 5.4l4.4 4.4" stroke-width="1.1" /><path d="M3.4 12.6l-1 1.2" /></>,
+  addonKeep: <><path d="M8 2.2a5.8 5.8 0 0 0 0 11.6" /><path d="M8 2.2c3.2 0 5.8 2.2 5.8 4.8" /><circle cx="5.1" cy="7.4" r=".7" fill="currentColor" stroke="none" /><circle cx="7.2" cy="4.9" r=".7" fill="currentColor" stroke="none" /><path d="M12 9.6v4.8M9.6 12h4.8" /></>,
+  addonOwn: <><path d="M3 8a5 5 0 1 0 1.6-3.7" /><path d="M2.8 2.2v2.6h2.6" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /></>,
+  addonOpen: <><rect x="2" y="3" width="12" height="10" rx="1.2" /><path d="M5 6.6l2 1.6-2 1.6M8.6 9.8h2.6" stroke-width="1.2" /></>,
   partsCopy: <><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.2" /><path d="M10.5 3.2V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h.4" /></>,
   /* The world library: a globe */
   partsWorld: <><circle cx="8" cy="8" r="6" /><path d="M2 8h12" /><path d="M8 2c2.3 2.2 2.3 9.8 0 12M8 2c-2.3 2.2-2.3 9.8 0 12" stroke-width="1.1" /></>,

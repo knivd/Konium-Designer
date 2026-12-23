@@ -28,7 +28,11 @@ export function libraryService(): string {
 /** A part's public page in the library: the site's /parts/<its key>. */
 export const partPageUrl = (key: string): string => libraryService().replace(/\/api\/library$/, `/parts/${key}`);
 
-export interface LibraryConfig { ready: boolean; signIn: boolean; repo: string; web: string; licence: string; publishPerDay: number; parts: number }
+export interface LibraryConfig {
+  ready: boolean; signIn: boolean; repo: string; web: string; licence: string; publishPerDay: number; parts: number;
+  /** The service keeps add-ons too (scripts and colour themes, R28): one deployed before them does not say so. */
+  addons: boolean;
+}
 export interface LibraryUser { id: string; name: string; email: string }
 export interface LibrarySession { token: string; until: number; user: LibraryUser }
 export interface FoundPart { part: PartPackage; entry: LibraryEntry; checks: PartCheck[] }
@@ -42,7 +46,7 @@ export class LibraryError extends Error {
 const UNREACHABLE = 'The world parts library can\'t be reached';
 const NOT_THERE = 'The world parts library isn\'t there yet';
 
-async function ask(f: typeof fetch, path: string, init?: RequestInit): Promise<Response> {
+export async function askLibrary(f: typeof fetch, path: string, init?: RequestInit): Promise<Response> {
   if (!mayConnect('library')) throw new LibraryError(OFFLINE_NOTE);
   let res: Response;
   try { res = await f(`${libraryService()}${path}`, init); } catch { throw new LibraryError(UNREACHABLE); }
@@ -64,12 +68,12 @@ let config: Promise<LibraryConfig | null> | null = null;
 export function libraryConfig(f: typeof fetch = fetch, again = false): Promise<LibraryConfig | null> {
   if (!mayConnect('library')) return Promise.resolve(null);
   if (!config || again) {
-    config = ask(f, '/config', { headers: { Accept: 'application/json' } })
+    config = askLibrary(f, '/config', { headers: { Accept: 'application/json' } })
       .then(async (r) => {
         if (!r.ok) return null;
         const c = await r.json() as Partial<LibraryConfig>;
         const web = one(c.web);
-        return { ready: c.ready === true, signIn: c.signIn === true, repo: one(c.repo), web: /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(web) ? web : '', licence: one(c.licence), publishPerDay: Number(c.publishPerDay) || 0, parts: Number(c.parts) || 0 };
+        return { ready: c.ready === true, signIn: c.signIn === true, repo: one(c.repo), web: /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(web) ? web : '', licence: one(c.licence), publishPerDay: Number(c.publishPerDay) || 0, parts: Number(c.parts) || 0, addons: c.addons === true };
       })
       .catch(() => null)
       .then((c) => { if (!c) config = null; return c; });
@@ -115,7 +119,7 @@ export async function findInLibrary(mpn: string, f: typeof fetch = fetch): Promi
   const { entry, commit } = noted, key = entry.key;
   const at = commit ? `?c=${commit}` : '';
   const file = async (name: LibraryFile, most: number, what: string) => {
-    const res = await ask(f, `/part/${key}/${name}${at}`);
+    const res = await askLibrary(f, `/part/${key}/${name}${at}`);
     if (!res.ok) throw new LibraryError(`The library's ${what} for ${entry.mpn} couldn't be fetched`, res.status);
     return bytesUpTo(res, most, what);
   };
@@ -136,7 +140,7 @@ export async function findInLibrary(mpn: string, f: typeof fetch = fetch): Promi
 export async function libraryNote(mpn: string, f: typeof fetch = fetch): Promise<{ entry: LibraryEntry; commit: string } | null> {
   const key = partKey(mpn);
   if (!KEY_FORMAT.test(key)) throw new LibraryError('A part number has three letters or digits at least');
-  const found = await answer<{ found?: unknown; entry?: unknown; commit?: unknown }>(await ask(f, `/part/${key}`, { headers: { Accept: 'application/json' } }));
+  const found = await answer<{ found?: unknown; entry?: unknown; commit?: unknown }>(await askLibrary(f, `/part/${key}`, { headers: { Accept: 'application/json' } }));
   if (found.found !== true) return null;
   const entry = readEntry(found.entry);
   if (!entry || entry.key !== key) throw new LibraryError('The library\'s note about that part can\'t be read');
@@ -171,7 +175,7 @@ export function signOut(): void { keepSession(null); }
 export async function askSignIn(email: string, f: typeof fetch = fetch): Promise<{ ticket: string; minutes: number; pin: string }> {
   const to = mailAddress(email);
   if (!to) throw new LibraryError('That is not an email address');
-  const a = await answer<{ ticket?: unknown; minutes?: unknown; pin?: unknown }>(await ask(f, '/signin', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ email: to }) }));
+  const a = await answer<{ ticket?: unknown; minutes?: unknown; pin?: unknown }>(await askLibrary(f, '/signin', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ email: to }) }));
   if (typeof a.ticket !== 'string' || !/^[0-9a-f]{32}$/.test(a.ticket)) throw new LibraryError('The world parts library gave no sign-in to wait for');
   // (the four digits to show: whoever opens the mailed link types them, so the link alone signs nobody in)
   return { ticket: a.ticket, minutes: Number(a.minutes) || 15, pin: typeof a.pin === 'string' && /^[0-9]{4}$/.test(a.pin) ? a.pin : '' };
@@ -179,7 +183,7 @@ export async function askSignIn(email: string, f: typeof fetch = fetch): Promise
 
 /** Has the link been confirmed? The session (kept from here on), or 'pending' while it has not. Throws once the link has run out. */
 export async function sessionFor(ticket: string, f: typeof fetch = fetch, now = Date.now()): Promise<LibrarySession | 'pending'> {
-  const a = await answer<{ pending?: unknown }>(await ask(f, '/session', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ ticket }) }));
+  const a = await answer<{ pending?: unknown }>(await askLibrary(f, '/session', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ ticket }) }));
   if (a.pending === true) return 'pending';
   const s = sessionOf(a, now);
   if (!s) throw new LibraryError('The world parts library gave no sign-in');
@@ -196,7 +200,7 @@ export async function mine<T>(f: typeof fetch, path: string, init: RequestInit, 
 export async function mineRaw(f: typeof fetch, path: string, init: RequestInit, now: number): Promise<Response> {
   const s = keptSession(now);
   if (!s) throw new LibraryError('Sign in to the world parts library first', 401);
-  const res = await ask(f, path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...signed(s) } });
+  const res = await askLibrary(f, path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...signed(s) } });
   if (res.status === 401) signOut();
   return res;
 }

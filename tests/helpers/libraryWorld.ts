@@ -5,6 +5,7 @@
  */
 import type { LibraryEnv } from '../../cloudflare/library/src/handler';
 import type { Sql } from '../../cloudflare/library/src/store';
+import { gitBlobHex } from '../../src/model/addons';
 
 export function sqlite(): Sql {
   // Node's own SQLite, as a Durable Object's: a statement runs when given
@@ -15,6 +16,8 @@ export function sqlite(): Sql {
 }
 
 export const b64 = (bytes: Uint8Array): string => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+/** A path taken out of a tree (GitHub's `sha: null`). */
+const GONE = '\u0000gone';
 export const hex40 = (n: number): string => n.toString(16).padStart(40, '0');
 
 /** GitHub as far as the service uses it (git data, raw files), and the mail service. */
@@ -30,7 +33,7 @@ export function world() {
   const state = { refuseMove: 0, mailFails: false };
   const filesAt = (commit: string): Record<string, string> => {
     const out: Record<string, string> = {};
-    const walk = (t: string) => { const tr = trees.get(t); if (!tr) return; if (tr.base) walk(tr.base); Object.assign(out, tr.files); };
+    const walk = (t: string) => { const tr = trees.get(t); if (!tr) return; if (tr.base) walk(tr.base); Object.assign(out, tr.files); for (const [k, v] of Object.entries(out)) if (v === GONE) delete out[k]; };
     walk(commits.get(commit)?.tree ?? '');
     return out;
   };
@@ -55,10 +58,10 @@ export function world() {
       : init?.body ? JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) as Record<string, unknown> : {};
     if (method === 'GET' && path === '/git/ref/heads/main') return json({ ref: 'refs/heads/main', object: { sha: head, type: 'commit' } });
     if (method === 'GET' && path.startsWith('/git/commits/')) { const c = commits.get(path.slice(13)); return c ? json({ sha: path.slice(13), tree: { sha: c.tree } }) : json({}, 404); }
-    if (method === 'POST' && path === '/git/blobs') { const sha = hex40(n++); blobs.set(sha, String(body.content)); return json({ sha, url: 'u' }, 201); }
+    if (method === 'POST' && path === '/git/blobs') { const sha = await gitBlobHex(Uint8Array.from(atob(String(body.content)), (c) => c.charCodeAt(0))); blobs.set(sha, String(body.content)); return json({ sha, url: 'u' }, 201); }
     if (method === 'POST' && path === '/git/trees') {
       const sha = `tree${n++}`, files: Record<string, string> = {};
-      for (const f of body.tree as { path: string; sha?: string; content?: string; mode: string; type: string }[]) files[f.path] = f.sha ?? f.content ?? '';
+      for (const f of body.tree as { path: string; sha?: string | null; content?: string; mode: string; type: string }[]) files[f.path] = f.sha === null ? GONE : f.sha ?? f.content ?? '';
       trees.set(sha, { base: String(body.base_tree), files });
       return json({ sha }, 201);
     }

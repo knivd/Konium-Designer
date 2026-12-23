@@ -88,7 +88,7 @@ describe('what the app and the library agree on (26.200)', () => {
 describe('the world parts library\'s service (26.200)', () => {
   it('says whether it is set up; without its secrets nothing else answers', async () => {
     const w = world(), store = new LibraryStoreLogic(sqlite());
-    expect(await (await handle(at('/config'), ENV, store, w.fetchFn, T0)).json()).toEqual({ ready: true, signIn: true, repo: 'o/parts', web: 'https://github.com/o/parts', licence: 'CC0-1.0', publishPerDay: 20, parts: 0 });
+    expect(await (await handle(at('/config'), ENV, store, w.fetchFn, T0)).json()).toEqual({ ready: true, signIn: true, repo: 'o/parts', web: 'https://github.com/o/parts', licence: 'CC0-1.0', publishPerDay: 20, parts: 0, addons: true });
     expect(await (await handle(at('/config'), { ...ENV, RESEND_KEY: undefined }, store, w.fetchFn, T0)).json()).toMatchObject({ ready: true, signIn: false });
     const bare = await handle(at('/config'), { LIBRARY_REPO: 'o/parts' }, store, w.fetchFn, T0);
     expect(await bare.json()).toMatchObject({ ready: false, signIn: false, parts: 0 });
