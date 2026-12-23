@@ -5,6 +5,7 @@
  * Backspace while routing (Clear For Routing Unwind); Design › Netlist For Project / Document ›
  * EDIF for PCB, Pcad for PCB, MultiWire; File › New › Draftsman Document.
  */
+import { textInk } from '../model/textShapes';
 import type { Command, Scope } from '../core/commands';
 import { active, docs, notify, tick } from './state';
 import { showDialog } from './dialogs';
@@ -47,12 +48,12 @@ const on = (fn: (e: PcbEditor) => void) => () => { const e = board(); if (e) fn(
 const jumperUnion = (doc: PcbDocument) => doc.unionNames?.find((u) => u.name === JUMPER_UNION)?.index ?? 0;
 
 /** A primitive's extent (roughly: enough to zoom to it). */
-function primBox(p: PcbPrim): BBox | null {
+function primBox(p: PcbPrim, doc: PcbDocument): BBox | null {
   const pts = p.kind === 'track' ? [p.a, p.b] : p.kind === 'fill' ? [p.a, p.b] : p.kind === 'region' || p.kind === 'body' ? p.outline
     : p.kind === 'arc' ? [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }]
       : p.kind === 'pad' ? [{ x: p.at.x - p.top.w, y: p.at.y - p.top.h }, { x: p.at.x + p.top.w, y: p.at.y + p.top.h }]
         : p.kind === 'via' ? [{ x: p.at.x - p.diameter, y: p.at.y - p.diameter }, { x: p.at.x + p.diameter, y: p.at.y + p.diameter }]
-          : [{ x: p.at.x, y: p.at.y }, { x: p.at.x + p.height * Math.max(1, p.text.length * 0.6), y: p.at.y + p.height }];
+          : textInk(p, doc)?.box ?? [p.at];
   if (!pts.length) return null;
   return { minX: Math.min(...pts.map((v) => v.x)), minY: Math.min(...pts.map((v) => v.y)), maxX: Math.max(...pts.map((v) => v.x)), maxY: Math.max(...pts.map((v) => v.y)) };
 }
@@ -61,7 +62,7 @@ function primBox(p: PcbPrim): BBox | null {
 let groupAt = -1;
 function selectionGroups(e: PcbEditor): BBox[] {
   const seen = new Set<number>(), out: BBox[] = [];
-  const box = (ps: PcbPrim[]) => { const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }; for (const p of ps) { const r = primBox(p); if (!r) continue; b.minX = Math.min(b.minX, r.minX); b.minY = Math.min(b.minY, r.minY); b.maxX = Math.max(b.maxX, r.maxX); b.maxY = Math.max(b.maxY, r.maxY); } return Number.isFinite(b.minX) ? b : null; };
+  const box = (ps: PcbPrim[]) => { const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }; for (const p of ps) { const r = primBox(p, e.doc); if (!r) continue; b.minX = Math.min(b.minX, r.minX); b.minY = Math.min(b.minY, r.minY); b.maxX = Math.max(b.maxX, r.maxX); b.maxY = Math.max(b.maxY, r.maxY); } return Number.isFinite(b.minX) ? b : null; };
   for (const k of e.selection) {
     const p = e.primByKey(k);
     if (!p) continue;

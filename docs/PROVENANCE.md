@@ -21,7 +21,8 @@ included; the main ones:
 | earcut | Cutting polygons into triangles for drawing | ISC |
 | RBush | Finding what is near a point on a large board | MIT |
 | IBM Plex Sans Condensed | The interface's typeface | SIL Open Font License 1.1 |
-| Hershey Simplex Roman | The stroke font of plotted text | Public domain glyphs, taken from the hersheytext package (MIT) |
+| Hershey Simplex Roman and Complex Roman | The Sans Serif and Serif stroke fonts of a board's text | Public domain glyphs, taken from the hersheytext package (MIT) |
+| The Default stroke font | A board's text | A table of this project's own (`src/formats/gerber/strokeGrid.ts`): the letters' lines on a grid of small whole numbers, read from the Gerber files beside public boards; the letters not met there, the accents and the Cyrillic are drawn here. None of those boards or files is in this repository |
 
 The tools the build and the tests use (Vite, TypeScript, Vitest, Playwright and the rest of
 package.json's devDependencies) are not part of the program.

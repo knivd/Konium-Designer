@@ -4,9 +4,9 @@
  * in the 3D view configuration's colours (core/view3d.ts). Painted with Canvas 2D in board
  * units (Y up), one canvas per side.
  */
-import { settings } from '../../core/settings';
+import { specialStrings } from '../../formats/gerber/gerber';
 import { barcodeShape } from '../../model/barcode';
-import { strokeCapHeight, strokeText } from '../../formats/gerber/stroke';
+import { barcodeWords, textInk } from '../../model/textShapes';
 import { L, isCopper, isPlane, type LayerId } from '../../model/layers';
 import { slotEnds, type PadStackLayer, type PcbDocument, type PcbPrim } from '../../model/pcb';
 import type { BBox, Vec2 } from '../../core/geom';
@@ -82,20 +82,8 @@ function polyPath(ctx: Ctx, loops: Vec2[][]): void {
   for (const l of loops) { l.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.closePath(); }
 }
 
-/**
- * A font of `size` board units. Canvas fonts are set at a fixed pixel size and the drawing scaled
- * to it: board units are tiny (10 000 to the mil), and a font hundreds of thousands of pixels high
- * draws nothing.
- */
-const FONT_PX = 100;
-function fontAt(ctx: Ctx, size: number, css: (px: number) => string): void {
-  const s = size / FONT_PX;
-  ctx.scale(s, s);
-  ctx.font = css(FONT_PX);
-}
-
 /** One primitive in the current fill / stroke style (copper or silk). */
-function drawPrim(ctx: Ctx, p: PcbPrim, bg = '#000'): void {
+function drawPrim(ctx: Ctx, p: PcbPrim, doc: PcbDocument, bg = '#000'): void {
   switch (p.kind) {
     case 'track':
       ctx.lineWidth = p.width; ctx.beginPath(); ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(p.b.x, p.b.y); ctx.stroke(); break;
@@ -112,36 +100,18 @@ function drawPrim(ctx: Ctx, p: PcbPrim, bg = '#000'): void {
       polyPath(ctx, [p.outline, ...p.holes]); ctx.fill('evenodd'); break;
     case 'text': {
       if (p.hidden || !p.text) break;
+      const text = p.text.includes('.') ? specialStrings(doc, p.layer)(p.text) : p.text;
       if (p.barcode) {
-        const bc = barcodeShape(p.text, p.at, p.rotation, p.mirrored, p.height, p.barcode);
+        const bc = barcodeShape(text, p.at, p.rotation, p.mirrored, p.height, p.barcode);
         for (const r of bc.rects) { polyPath(ctx, [r]); ctx.fill(); }
-        const lab = bc.label;
-        if (lab) for (const ch of lab.chars) {
-          ctx.save();
-          if (lab.knockout) ctx.fillStyle = bg;
-          ctx.translate(ch.at.x, ch.at.y); ctx.rotate(p.rotation * DEG); ctx.scale(p.mirrored ? -1 : 1, -1);
-          fontAt(ctx, lab.em, (px) => `400 ${px}px "${p.barcode!.font}", "${settings.pcbSubstituteFont}", sans-serif`);
-          ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-          ctx.fillText(ch.text, 0, 0); ctx.restore();
-        }
+        if (bc.label) { ctx.save(); if (bc.label.knockout) ctx.fillStyle = bg; for (const q of barcodeWords(p, doc, bc.label)) { polyPath(ctx, [q.outline, ...q.holes]); ctx.fill('evenodd'); } ctx.restore(); }
         break;
       }
-      if (p.fontType === 1) {
-        // TrueType: sized as the 2D view sizes it (Altium's height to the font's capital height)
-        ctx.save();
-        ctx.translate(p.at.x, p.at.y);
-        ctx.rotate(p.rotation * DEG);
-        ctx.scale(p.mirrored ? -1 : 1, -1);
-        fontAt(ctx, strokeCapHeight(p) / 0.716, (px) => `${p.italic ? 'italic ' : ''}${p.bold ? '700 ' : '400 '}${px}px "${p.fontName || settings.pcbSubstituteFont}", "${settings.pcbSubstituteFont}", sans-serif`);
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(p.text, 0, 0);
-        ctx.restore();
-      } else {
-        ctx.lineWidth = p.strokeWidth || p.height / 10;
-        for (const pl of strokeText(p.text, p.at, p.height, p.rotation, p.mirrored)) {
-          ctx.beginPath(); pl.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.stroke();
-        }
-      }
+      // By its own shape, as it is plotted
+      const ink = textInk(p, doc, text); if (!ink) break;
+      for (const q of ink.pieces ?? []) { polyPath(ctx, [q.outline, ...q.holes]); ctx.fill('evenodd'); }
+      ctx.lineWidth = ink.width;
+      for (const pl of ink.lines ?? []) { ctx.beginPath(); pl.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); if (pl.every((v) => v.x === pl[0]!.x && v.y === pl[0]!.y)) ctx.lineTo(pl[0]!.x + 1, pl[0]!.y); /* (a dot: a canvas draws no line of no length) */ ctx.stroke(); }
       break;
     }
     case 'via':
@@ -181,14 +151,14 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
     };
     const shape = sheet(), bare = sheet();
     if (!shape || !bare) return;
-    for (const p of open) drawPrim(shape.x, p);
+    for (const p of open) drawPrim(shape.x, p, doc);
     bare.x.globalAlpha = baseAlpha;
     bare.x.fillStyle = look.board;
     bare.x.fillRect(rect.minX, rect.minY, w, h);
     bare.x.globalAlpha = 1;
     bare.x.fillStyle = bare.x.strokeStyle = look.finish;
     for (const p of doc.prims) {
-      if (('layer' in p && p.layer === copper && p.kind !== 'pad') || p.kind === 'via') drawPrim(bare.x, p, look.board);
+      if (('layer' in p && p.layer === copper && p.kind !== 'pad') || p.kind === 'via') drawPrim(bare.x, p, doc, look.board);
       else if (p.kind === 'pad' && (p.layer === L.MULTI || p.layer === copper)) { const st = p.layer === L.MULTI && side === 'bottom' ? p.bot : p.top; if (st.w > 0 && st.h > 0) { padPath(bare.x, p.at, st, p.rotation); bare.x.fill(); } }
     }
     bare.x.setTransform(1, 0, 0, 1, 0, 0);
@@ -212,7 +182,7 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
 
     // Copper under the mask
     ctx.fillStyle = ctx.strokeStyle = copperColour;
-    for (const p of doc.prims) if ((p.kind !== 'text' && 'layer' in p && p.layer === copper) || p.kind === 'via') drawPrim(ctx, p);
+    for (const p of doc.prims) if ((p.kind !== 'text' && 'layer' in p && p.layer === copper) || p.kind === 'via') drawPrim(ctx, p, doc);
 
     // Pads are opened in the mask: their finish shows
     ctx.fillStyle = look.finish;
@@ -224,7 +194,7 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
     }
     // Copper text on the side (logos, labels) shows as copper too
     ctx.fillStyle = ctx.strokeStyle = copperColour;
-    for (const p of doc.prims) if (p.kind === 'text' && p.layer === copper) drawPrim(ctx, p, laminate);
+    for (const p of doc.prims) if (p.kind === 'text' && p.layer === copper) drawPrim(ctx, p, doc, laminate);
 
     openings(laminate);
 
@@ -232,7 +202,7 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
     if (withSilk && look.silk && look.silkAlpha > 0) {
       ctx.globalAlpha = look.silkAlpha;
       ctx.fillStyle = ctx.strokeStyle = look.silk;
-      for (const p of doc.prims) if ('layer' in p && p.layer === silk) drawPrim(ctx, p, laminate);
+      for (const p of doc.prims) if ('layer' in p && p.layer === silk) drawPrim(ctx, p, doc, laminate);
       ctx.globalAlpha = 1;
     }
   };
@@ -301,7 +271,7 @@ export function paintSingle(doc: PcbDocument, layer: LayerId | null, outline: Ve
     const copper = isCopper(layer);
     if (isPlane(layer)) { ctx.globalAlpha = 0.85; ctx.fillRect(rect.minX, rect.minY, w, h); ctx.globalAlpha = 1; }
     for (const p of doc.prims) {
-      if (p.kind === 'via') { if (copper) drawPrim(ctx, p); continue; }
+      if (p.kind === 'via') { if (copper) drawPrim(ctx, p, doc); continue; }
       if (p.kind === 'pad') {
         if (p.layer !== layer && !(copper && p.layer === L.MULTI)) continue;
         const st = p.layer !== L.MULTI || layer === L.TOP ? p.top : layer === L.BOTTOM ? p.bot : p.mid;
@@ -309,7 +279,7 @@ export function paintSingle(doc: PcbDocument, layer: LayerId | null, outline: Ve
         if (shape.w > 0 && shape.h > 0) { padPath(ctx, p.at, shape, p.rotation); ctx.fill(); }
         continue;
       }
-      if ('layer' in p && p.layer === layer) drawPrim(ctx, p, laminate);
+      if ('layer' in p && p.layer === layer) drawPrim(ctx, p, doc, laminate);
     }
   }
   ctx.restore();

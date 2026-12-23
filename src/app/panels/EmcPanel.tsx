@@ -12,7 +12,7 @@ import { PcbEditor, primKey } from '../../editors/pcb/PcbEditor';
 import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 import { UNITS_PER_MM } from '../../core/units';
 import { EMC_KINDS, emcReport, type EmcFinding } from '../../analysis/emc';
-import { currentEmc, emcBusy, emcRun, readEmcForm, runEmc, saveEmcForm, type EmcForm } from '../emcRun';
+import { currentEmc, emcBusy, emcRun, readEmcForm, runEmc, saveEmcForm, setReturnVias, type EmcForm } from '../emcRun';
 
 const forms = new Map<string, EmcForm>(), changed = signal(0);
 
@@ -76,6 +76,12 @@ export function EmcPanel() {
         <section aria-label="Results" class="pw-results">
           <SectionHead title="Results"><Tool icon="anReport" label="Report..." title="Report: what was analysed and what was found, as a file" onClick={report} /></SectionHead>
           <p class="small">{r.findings.length ? `${r.findings.length} to look at.` : <span class="pw-ok">Nothing found.</span>} Looked at {r.tracks} track{r.tracks === 1 ? '' : 's'} of {r.nets} net{r.nets === 1 ? '' : 's'}, {r.vias} of their vias and {r.ics} IC{r.ics === 1 ? '' : 's'}; a twentieth of a wavelength in the board is {(r.lambda20 / UNITS_PER_MM).toFixed(1)} mm. <span class="muted">({(run.ms / 1000).toFixed(1)} s)</span></p>
+          {r.findings.some((x) => x.via || x.at) && (
+            <div class="pw-run">
+              <button class="btn" disabled={!!busy} title="Sets a via of the copper's own net beside each layer change that has none within reach, and in ground copper far from any, where there is room; the pours are poured and the board is checked again. One undo step" onClick={() => void setReturnVias(e, f!)}><Icon name="anVias" />Set the Vias</button>
+              <span class="muted small">Beside the layer changes and in the ground copper listed.</span>
+            </div>
+          )}
           {EMC_KINDS.map((k) => {
             const list = r.findings.filter((x) => x.kind === k.kind);
             return list.length ? (

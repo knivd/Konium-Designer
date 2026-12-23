@@ -6,6 +6,7 @@ import { AiOff, EmptyState } from './kv';
 import { active, activeId, activeScope, docs, notify, prefsPage, showPrefs, tick } from '../state';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
+import { returnText } from '../../model/returnCost';
 import { activeProject, compileOptions, projectSheets, whenMounted } from '../project';
 import { compileProject } from '../../model/compile';
 import { ROUTING, type RoutingPlan } from '../../ai/jobs';
@@ -77,7 +78,7 @@ export async function routeOnEditor(e: PcbEditor, plan: RoutingPlan, job: RouteJ
   };
   e.undo.guard = block;
   try {
-    const r = await routeByPlan(doc, plan, { commit, job, flowing: routeFlowing(), progress: say });
+    const r = await routeByPlan(doc, plan, { commit, job, flowing: routeFlowing(), returns: settings.pcbRouteReturns, progress: say });
     e.undo.guard = guard;
     if (!r) return null;
     e.undo.mergeSince(at, RUN_LABEL);
@@ -274,9 +275,11 @@ export function SmartRouterPanel() {
           <p class="small"><b>Routed:</b> {plural(routed.run.routed, 'connection')} in {took(routed.run.ms)}{routed.run.stopped ? ' (stopped)' : ''}{routed.run.fanned ? `, and ${plural(routed.run.fanned, 'pad')} joined to ${routed.run.fanned === 1 ? 'its' : 'their'} pour or plane by a via` : ''}. {plural(routed.run.vias, 'via')} and {Math.round(routed.run.length)} mm of track added. {on.left ? `${plural(on.left, 'connection')} of ${routed.run.before} ${on.left === 1 ? 'is' : 'are'} left.` : `None of the ${plural(routed.run.before, 'connection')} is left.`}</p>
           {routed.run.fanFailed > 0 && <p class="small ai-error">{plural(routed.run.fanFailed, 'pad')} had no room for a via into {routed.run.fanFailed === 1 ? 'its' : 'their'} pour or plane.</p>}
           {routed.run.pairs > 0 && <p class={`small${routed.run.coupled < routed.run.pairs ? ' ai-error' : ''}`}>{routed.run.coupled} of {plural(routed.run.pairs, 'differential pair')} laid side by side at {routed.run.pairs === 1 ? 'its' : 'their'} gap.</p>}
+          {(routed.run.wayBack > 0 || routed.run.stitched > 0) && <p class="small">For the return current: {[routed.run.wayBack ? `${plural(routed.run.wayBack, 'via')} beside layer changes` : '', routed.run.stitched ? `${plural(routed.run.stitched, 'via')} in ground copper far from any` : ''].filter(Boolean).join(', ')}.</p>}
           {routed.run.flowed > 0 && <p class="small">{plural(routed.run.flowed, 'route')} made free-flowing, with {plural(routed.run.arcs, 'arc')}.</p>}
           {routed.run.necked > 0 && <p class="small">{plural(routed.run.necked, 'connection')} {routed.run.necked === 1 ? 'is' : 'are'} necked down at a pad narrower than the track.</p>}
           {routed.run.narrowed.length > 0 && <p class="small ai-error">Routed narrower than their class's width, where that could not get through: {routed.run.narrowed.join(', ')}.</p>}
+          {returnText(routed.outcome.returns) && <p class="small">{returnText(routed.outcome.returns)}. <button class="linklike" onClick={() => commands.run('emc.panel', activeScope.value)}>EMC Check</button> shows where.</p>}
           <p class={`small${routed.outcome.violations ? ' ai-error' : ''}`}>{routed.outcome.violations ? `The design rule check found ${plural(routed.outcome.violations, 'violation')} of the copper, hole and pair rules that ${routed.outcome.violations === 1 ? 'was' : 'were'} not there before the run (${routed.outcome.drc.map((x) => `${kindLabel(x.kind)} ${x.n}`).join(', ')}): they are marked on the board.` : 'The design rule check found no violation of the copper, hole and pair rules that was not there before the run.'}{routed.outcome.standing ? ` ${routed.outcome.standing} ${routed.outcome.standing === 1 ? 'was' : 'were'} there before.` : ''}</p>
           <p class="small muted">{lastDone(routed.step) ? 'Edit › Undo takes the whole run back in one step: the tracks, the vias, the pours and the rules.' : 'The board has changed since the run.'} What is left is counted below as the board stands.</p>
         </div>}

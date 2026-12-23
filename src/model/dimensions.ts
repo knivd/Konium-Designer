@@ -23,7 +23,7 @@ import { BinReader, BinWriter } from '../formats/bin';
 import { altiumFloat } from '../formats/altium/pcbTransform';
 import { formatAltiumLength, mil, parseLength } from '../core/units';
 import { changedBagDefaults, type BagKind } from './bagDefaults';
-import { strokeText, strokeTextExtent, strokeTextWidth } from '../formats/gerber/stroke';
+import { strokeText, strokeTextWidth } from '../formats/gerber/stroke';
 import type { Change } from '../core/undo';
 import { L, type LayerId } from './layers';
 import { layerFromName, layerToName } from '../formats/altium/pcbdoc';
@@ -129,10 +129,8 @@ const perp = (a: Vec2): Vec2 => ({ x: -a.y, y: a.x });
 const dirOf = (deg: number): Vec2 => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
 const angleOf = (v: Vec2) => (Math.atan2(v.y, v.x) * 180) / Math.PI;
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
-/** Text width as the stroke font advances it. */
+/** How far a text's glyphs reach (what AD centres and breaks the line around). */
 export const textWidth = (t: string, h: number) => strokeTextWidth(t, h);
-/** How far the glyphs reach (what AD centres and breaks the line around). */
-const inkWidth = (t: string, h: number) => strokeTextExtent(t, h);
 /** An angle turned so text reads from below or the right. */
 const readable = (deg: number) => { const a = wrap(deg); return a > 90 && a <= 270 ? a - 180 : a; };
 
@@ -169,14 +167,14 @@ type Text = DimGeometry['texts'][number];
  */
 function autoText(text: string, mid: Vec2, deg: number, s: Style): Text {
   const r = readable(deg), u = dirOf(r), up = perp(u);
-  const at = sub(sub(mid, mul(u, inkWidth(text, s.th) / 2 + s.th / 6 + s.tw)), mul(up, s.th / 2 + s.tw));
+  const at = sub(sub(mid, mul(u, textWidth(text, s.th) / 2 + s.th / 6 + s.tw)), mul(up, s.th / 2 + s.tw));
   return { text, at, height: s.th, rotation: r, mirrored: false, w: s.tw };
 }
 const storedText = (text: string, st: { at: Vec2; angle: number; mirrored: boolean }, s: Style): Text => ({ text, at: st.at, height: s.th, rotation: st.angle, mirrored: st.mirrored, w: s.tw });
 /** Where a text's ink is centred. */
 function inkCentre(t: Text): Vec2 {
   const u = dirOf(t.rotation), up = perp(u);
-  return add(add(t.at, mul(u, (inkWidth(t.text, t.height) / 2) * (t.mirrored ? -1 : 1))), mul(up, t.height / 2));
+  return add(add(t.at, mul(u, (textWidth(t.text, t.height) / 2) * (t.mirrored ? -1 : 1))), mul(up, t.height / 2));
 }
 
 /** The extension line from a picked point out to (and EXTENSIONOFFSET past) `to`, its pick gap from the object's edge. */
@@ -229,7 +227,7 @@ function arcUnderText(g: DimGeometry, c: Vec2, r: number, start: number, sweep: 
   if (t) {
     const m = inkCentre(t), off = Math.hypot(m.x - c.x, m.y - c.y) - r;
     if (Math.abs(off) < t.height) {
-      const half = ((inkWidth(t.text, t.height) / 2 + s.tgap + s.tw) / r) * (180 / Math.PI);
+      const half = ((textWidth(t.text, t.height) / 2 + s.tgap + s.tw) / r) * (180 / Math.PI);
       const at = wrap(angleOf(sub(m, c)) - start);
       const lo = at - half, hi = at + half;
       if (lo > 0 && hi < sweep) { push(start, start + lo); push(start + hi, start + sweep); return; }
@@ -317,7 +315,7 @@ function datum(g: DimGeometry, d: PcbDimension, s: Style, stored: { at: Vec2; an
     if (!text) return;
     if (stored[i]) { g.texts.push(storedText(text, stored[i]!, s)); return; }
     const r = readable(d.angle), tu = dirOf(r), up = perp(tu);
-    const x = mul(tu, inkWidth(text, s.th) / 2 + s.tw);
+    const x = mul(tu, textWidth(text, s.th) / 2 + s.tw);
     const at = dot(e, up) < 0 ? sub(sub(q, x), mul(up, s.tgap + 2 * s.tw + s.th)) : add(sub(q, x), mul(up, s.tgap));
     g.texts.push({ text, at, height: s.th, rotation: r, mirrored: false, w: s.tw });
   });
@@ -389,7 +387,7 @@ export function dimensionGeometry(d: PcbDimension, fresh = false, edge?: DimEdge
 
 /** The text's box corners: its ink across, the height up (hit tests, the bounding box, line breaks). */
 export function textBox(t: DimGeometry['texts'][number]): Vec2[] {
-  const w = inkWidth(t.text, t.height) * (t.mirrored ? -1 : 1);
+  const w = textWidth(t.text, t.height) * (t.mirrored ? -1 : 1);
   return [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: t.height }, { x: 0, y: t.height }].map((p) => add(t.at, rot(p, t.rotation)));
 }
 

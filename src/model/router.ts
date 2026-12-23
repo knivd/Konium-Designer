@@ -21,6 +21,7 @@ import { boardIndex, clearanceGap, distance, type Geom } from './drc';
 import { L, type LayerId } from './layers';
 import { NO_NET, type PcbDocument, type PcbPrim, type PcbTrack } from './pcb';
 import { ruleEnabled, ruleKind, ruleLength } from '../formats/altium/rules';
+import type { NetCost } from './returnCost';
 
 type CL = typeof ClipperNS;
 const C: CL = (ClipperNS as unknown as { default?: CL }).default ?? ClipperNS;
@@ -242,7 +243,9 @@ function keepoutGeoms(p: PcbPrim): Geom[] {
 }
 
 /** What a search or check leaves out (`skip`) or adds (`extra`: pushers, pushed lines). */
-export interface Look { skip?: (it: RItem) => boolean; extra?: RItem[] }
+/** Two paths whose costs differ by less than this (beside their lengths) are taken to cost the same: a gap crossed at another place is still one gap. */
+const SAME = mil(20);
+export interface Look { skip?: (it: RItem) => boolean; extra?: RItem[]; /** What a path costs beside its length: a shorter one is taken only if it costs no more (returnCost.ts). */ cost?: (pts: Vec2[]) => number }
 
 /* ─── Paths ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -283,13 +286,16 @@ export const pathLength = (pts: Vec2[]) => pts.slice(1).reduce((s, p, i) => s + 
 export function pull(w: RouteWorld, net: number, width: number, pts: Vec2[], dirs: Dirs, o: Look = {}): Vec2[] {
   if (pts.length <= 2) return pts;
   const out = [pts[0]!];
+  // What each stretch of the path costs as it is
+  const paid = o.cost ? pts.map((_, k) => (k ? o.cost!([pts[k - 1]!, pts[k]!]) : 0)) : null;
+  if (paid) for (let k = 1; k < paid.length; k++) paid[k]! += paid[k - 1]!;
   let i = 0;
   while (i < pts.length - 1) {
     let done = false;
     for (let j = pts.length - 1; j > i && !done; j--) {
       for (const c of connectors(pts[i]!, pts[j]!, dirs)) {
         const run = [pts[i]!, ...c.map(rnd)];
-        if (j === i + 1 || w.clear(net, width, run, o)) {
+        if (j === i + 1 || (w.clear(net, width, run, o) && (!paid || o.cost!(run) <= paid[j]! - paid[i]! + SAME))) {
           // A one-step move keeps the path's own segment when no connector is clear
           if (j === i + 1 && !w.clear(net, width, run, o)) { out.push(pts[j]!); i = j; done = true; break; }
           out.push(...run.slice(1));
@@ -356,7 +362,7 @@ export function tighten(w: RouteWorld, net: number, width: number, pts0: Vec2[],
       const r = at(sign * lo);
       if (!r) continue;
       const next = simplify([...pts.slice(0, k), rnd(r[0]), rnd(r[1]), ...pts.slice(k + 2)]);
-      if (pathLength(next) < pathLength(pts) - 1 && w.clear(net, width, next.slice(Math.max(0, k - 1), k + 3), o)) { pts = next; moved = true; }
+      if (pathLength(next) < pathLength(pts) - 1 && w.clear(net, width, next.slice(Math.max(0, k - 1), k + 3), o) && (!o.cost || o.cost(next) <= o.cost(pts) + SAME)) { pts = next; moved = true; }
     }
     if (!moved) break;
   }
@@ -378,6 +384,8 @@ export interface SearchOptions extends Look {
   window?: BBox;
   /** At most this many cells. */
   cells?: number;
+  /** The copper under the way, where the net's return path is looked after. */
+  returns?: NetCost;
 }
 
 /** The search's arrays, kept between searches (one search runs at a time). */
@@ -526,6 +534,8 @@ export function gridSearch(w: RouteWorld, net: number, width: number, from: Vec2
   const h = (i: number) => { const dx = Math.abs(i % nx - gx), dy = Math.abs(Math.floor(i / nx) - gy); return dirs === 4 ? (dx + dy) * s : (Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)) * s; };
   const push = (i: number) => { heap.push(i); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (f[heap[p]!]! <= f[i]!) break; heap[c] = heap[p]!; c = p; } heap[c] = i; };
   const pop = (): number => { const top = heap[0]!, last = heap.pop()!; if (heap.length) { let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; const fv = f[last]!; let mv = fv; if (l < heap.length && f[heap[l]!]! < mv) { m = l; mv = f[heap[l]!]!; } if (r < heap.length && f[heap[r]!]! < mv) m = r; if (m === c) break; heap[c] = heap[m]!; c = m; } heap[c] = last; } return top; };
+  const ret = o.returns, li = ret ? ret.index(w.layer) : -1, under = ret && li >= 0 ? new Int32Array(N) : null;
+  if (ret && under) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) under[j * nx + i] = ret.cell(cx(i), cy(j));
   g[si] = 0; f[si] = h(si); push(si);
   let found = false;
   // The cell nearest the target the search got to (where an unreachable target leaves the route)
@@ -546,7 +556,8 @@ export function gridSearch(w: RouteWorld, net: number, width: number, from: Vec2
       if (blocked[n] === 2 || closed[n]) continue;
       if (ddx && ddy && (blocked[cj * nx + ni] === 2 || blocked[nj * nx + ci] === 2)) continue;
       const turn = dirAt[c] < 0 ? 0 : Math.min((d - dirAt[c] + 8) % (dirs === 4 ? 4 : 8), (dirAt[c] - d + 8) % (dirs === 4 ? 4 : 8));
-      const cost = g[c]! + (ddx && ddy ? Math.SQRT2 * s : s) * (blocked[n] ? 3 : 1) + turn * 0.3 * s;
+      const len = ddx && ddy ? Math.SQRT2 * s : s;
+      const cost = g[c]! + (under ? ret!.step(li, under[c]!, under[n]!, len) : 0) + len * (blocked[n] ? 3 : 1) + turn * 0.3 * s;
       if (cost < g[n]!) { g[n] = cost; came[n] = c; dirAt[n] = d; f[n] = cost + h(n); push(n); }
     }
   }
@@ -615,7 +626,9 @@ export interface MultiFound { runs: LayerRun[]; vias: Vec2[]; reached: boolean; 
 export function multiLayerRoute(worlds: RouteWorld[], start: number, net: number, width: number, via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
   o: { dirs: Dirs; window?: BBox; cells?: number; endLayers?: number[]; guide?: RouteGuide; noVias?: boolean;
     /** What a step costs on each layer (1 where none is given: a layer the net should keep off costs more), and what a via costs beside the usual. */
-    layerCost?: number[]; viaFactor?: number }): MultiFound | null {
+    layerCost?: number[]; viaFactor?: number;
+    /** The copper under the tracks, where the net's return path is looked after. */
+    returns?: NetCost }): MultiFound | null {
   const attempt = (window: BBox | undefined, cells: number) => layeredSearch(worlds, start, net, width, via, from, to, o, window, cells);
   let f = attempt(o.window, o.cells ?? 300_000);
   if (!f?.complete && !o.window) {
@@ -649,8 +662,9 @@ export function multiLayerRoute(worlds: RouteWorld[], start: number, net: number
     let pts = simplify(r.pts);
     // Along a route guide: kept as found (pulling it tight would take it off the guide)
     if (pts.length > 2 && !o.guide) {
-      pts = pull(w, net, width, pts, o.dirs);
-      if (o.dirs !== 0) { pts = tighten(w, net, width, pts); pts = pull(w, net, width, pts, o.dirs); }
+      const look: Look = o.returns ? { cost: (q) => o.returns!.path(r.layer, q) } : {};
+      pts = pull(w, net, width, pts, o.dirs, look);
+      if (o.dirs !== 0) { pts = tighten(w, net, width, pts, look); pts = pull(w, net, width, pts, o.dirs, look); }
     }
     r.pts = simplify(pts);
   }
@@ -672,7 +686,7 @@ const LANE = 1.5;
 const OFF_GUIDE = 6;
 
 function layeredSearch(worlds: RouteWorld[], start: number, net: number, width: number, via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
-  o: { dirs: Dirs; endLayers?: number[]; guide?: RouteGuide; noVias?: boolean; layerCost?: number[]; viaFactor?: number }, window: BBox | undefined, cells: number): Raw | null {
+  o: { dirs: Dirs; endLayers?: number[]; guide?: RouteGuide; noVias?: boolean; layerCost?: number[]; viaFactor?: number; returns?: NetCost }, window: BBox | undefined, cells: number): Raw | null {
   const L = worlds.length;
   const w0 = worlds[start]!;
   const span = Math.hypot(to.x - from.x, to.y - from.y);
@@ -780,6 +794,9 @@ function layeredSearch(worlds: RouteWorld[], start: number, net: number, width: 
       if (lane !== undefined) laneCost[kk] = 1 + LANE * Math.abs(side * d - lane) / Math.max(half, 1);
     }
   }
+  // The copper under each cell
+  const ret = o.returns, at = ret ? worlds.map((w) => ret.index(w.layer)) : [], under = ret ? new Int32Array(N) : null, dug = ret ? new Float32Array(N).fill(-1) : null;
+  if (ret && under) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) under[j * nx + i] = ret.cell(cx(i), cy(j));
   const h = (k: number) => { const c = k % N, dx = Math.abs(c % nx - gx), dy = Math.abs(Math.floor(c / nx) - gy); return dirs === 4 ? (dx + dy) * s : (Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)) * s; };
   const heap: number[] = [];
   const push = (i: number) => { heap.push(i); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (f[heap[p]!]! <= f[i]!) break; heap[c] = heap[p]!; c = p; } heap[c] = i; };
@@ -803,16 +820,20 @@ function layeredSearch(worlds: RouteWorld[], start: number, net: number, width: 
       if (blocked[n] === 2 || closed[n] || off[nj * nx + ni] === 2) continue;
       if (ddx && ddy && (blocked[l * N + cj * nx + ni] === 2 || blocked[l * N + nj * nx + ci] === 2)) continue;
       const turn = dirAt[k] < 0 ? 0 : Math.min((d - dirAt[k] + 8) % dirs, (dirAt[k] - d + 8) % dirs);
-      const cost = g[k]! + (ddx && ddy ? Math.SQRT2 * s : s) * (blocked[n] ? 3 : 1) * (off[nj * nx + ni] ? OFF_GUIDE : laneCost[nj * nx + ni]!) * (o.layerCost?.[l] ?? 1) + turn * 0.3 * s;
+      const len = ddx && ddy ? Math.SQRT2 * s : s;
+      const cost = g[k]! + (ret ? ret.step(at[l]!, under![c]!, under![nj * nx + ni]!, len) : 0) + len * (blocked[n] ? 3 : 1) * (off[nj * nx + ni] ? OFF_GUIDE : laneCost[nj * nx + ni]!) * (o.layerCost?.[l] ?? 1) + turn * 0.3 * s;
       if (cost < g[n]!) { g[n] = cost; came[n] = k; dirAt[n] = d; f[n] = cost + h(n); push(n); }
     }
     // A via here to another layer (none for ActiveRoute, which keeps each route on one layer)
-    if (viaOk[c] && !o.noVias) for (let l2 = 0; l2 < L; l2++) {
+    if (viaOk[c] && !o.noVias) {
+      if (dug && dug[c]! < 0) dug[c] = throughVia[c] ? 0 : ret!.hole({ x: cx(ci), y: cy(cj) }, via);
+      for (let l2 = 0; l2 < L; l2++) {
       if (l2 === l) continue;
       const n = l2 * N + c;
       if (blocked[n] === 2 || closed[n]) continue;
-      const cost = g[k]! + (throughVia[c] ? s : viaCost);
+      const cost = g[k]! + (throughVia[c] ? s : viaCost) + (ret ? ret.change(at[l]!, at[l2]!, under![c]!) + dug![c]! : 0);
       if (cost < g[n]!) { g[n] = cost; came[n] = k; dirAt[n] = -1; f[n] = cost + h(n); push(n); }
+      }
     }
   }
   const complete = goal >= 0;

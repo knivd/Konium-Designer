@@ -6,6 +6,7 @@
  * in Board6 as KONIUMSHEETLINKED (the layers' numbers) [est: AD17's own key isn't known]; with
  * Auto-size to linked layers (KONIUMSHEETAUTOSIZE) the sheet is the extent of what lies on them.
  */
+import { textInk } from './textShapes';
 import type { BBox } from '../core/geom';
 import { mil, parseLength } from '../core/units';
 import type { Change } from '../core/undo';
@@ -58,7 +59,7 @@ export function extentOf(doc: PcbDocument, on: (p: PcbPrim) => boolean): BBox | 
       case 'fill': add(p.a.x, p.a.y); add(p.b.x, p.b.y); break;
       case 'pad': add(p.at.x, p.at.y, Math.max(p.top.w, p.top.h) / 2); break;
       case 'via': add(p.at.x, p.at.y, p.diameter / 2); break;
-      case 'text': add(p.at.x, p.at.y); add(p.at.x + p.height * 0.62 * p.text.length, p.at.y + p.height); break;
+      case 'text': add(p.at.x, p.at.y); for (const q of textInk(p, doc)?.box ?? []) add(q.x, q.y); break;
       case 'region': case 'body': for (const v of p.outline) add(v.x, v.y); break;
     }
   }

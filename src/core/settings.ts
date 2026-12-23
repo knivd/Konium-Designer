@@ -432,6 +432,8 @@ export interface Settings {
   pcbHugStyle: 'lines' | 'arcs' | 'rounded';
   /** How routes are shaped by the autorouter, the Smart Router and as they are placed: with corners, or free-flowing (any angle, each bend an arc round what it passes). */
   pcbRouteStyle: 'corners' | 'flowing';
+  /** Auto Route and the Smart Router keep signals over unbroken copper of one net where there is a way (model/returnCost.ts). */
+  pcbRouteReturns: boolean;
   pcbRemoveNetAntennas: boolean;
   /** Pin Swapping › Preferred Subnet Jumper Length. */
   pcbSubnetJumperLength: string;
@@ -751,6 +753,7 @@ export const DEFAULTS: Settings = {
   pcbAllowViaPushing: true,
   pcbHugStyle: 'lines',
   pcbRouteStyle: 'corners',
+  pcbRouteReturns: true,
   pcbRemoveNetAntennas: true,
   pcbSubnetJumperLength: '20mil',
   pcbWireLinkPad: 1,

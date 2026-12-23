@@ -303,6 +303,24 @@ def _(pg):
     return ".dlg.polydlg"
 
 
+@recipe("pcb-text")
+def _(pg):
+    import os, subprocess, tempfile
+    path = os.path.join(tempfile.mkdtemp(), "Text.PcbDoc")
+    subprocess.run(["npx", "vite-node", "tests/tools/text/main.ts", "--", path], check=True, capture_output=True, timeout=180)
+    ev(pg, "window.showOpenFilePicker = undefined", 100)
+    with pg.expect_file_chooser() as ch: pg.evaluate("window.konium.run('file.open')")
+    ch.value.set_files(path); pg.wait_for_timeout(2500)
+    run(pg, "view.fitDocument", 600)
+    # The text of two lines, its window open
+    x, y = pg.evaluate("""() => { const ed = window.konium.state.active.value.editor, t = ed.doc.prims.find((p) => p.kind === 'text' && p.text.startsWith('A sentence'));
+      const r = ed.viewport.host.getBoundingClientRect(), s = ed.viewport.cam.toScreen({ x: t.at.x + 2000000, y: t.at.y + 2400000 }); return [r.left + s.x, r.top + s.y]; }""")
+    pg.mouse.dblclick(x, y); pg.wait_for_timeout(700)
+    # The window moved off the texts
+    b = pg.locator(".dlg.pd").bounding_box(); pg.mouse.move(b["x"] + 200, b["y"] + 12); pg.mouse.down(); pg.mouse.move(b["x"] + 340, b["y"] + 12, steps=6); pg.mouse.move(b["x"] + 540, b["y"] + 12, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
+    return None
+
+
 @recipe("pcb-corners")
 def _(pg):
     demo_pcb(pg)

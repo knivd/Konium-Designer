@@ -3402,6 +3402,7 @@ h4.dg-lib-head { cursor: default; }
 .powerpanel .pw-issues, .powerpanel .pdn-chart, .powerpanel .th-warmup svg, .powerpanel .field-picture { border-radius: 6px; }
 .powerpanel .pcbp-row { padding: 2px 8px; align-items: center; }
 .powerpanel .pw-run { min-height: 26px; }
+.powerpanel .pw-run .btn { flex: none; }
 .powerpanel .muted.small { font-size: 11px; line-height: 1.35; }
 .powerpanel .panel-empty { padding: 4px 2px; }
 /* (a slider is no box; a panel's notes read as the others' do) */

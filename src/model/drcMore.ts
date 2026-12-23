@@ -14,9 +14,7 @@ import { padExtrasOf } from '../formats/altium/primInfo';
 import { padLayer } from './padStack';
 import { readDrillPairs } from './layerSets';
 import { drcSettings } from './drcOptions';
-import { strokeCapHeight, strokeText } from '../formats/gerber/stroke';
-import { gridCovers, gridStrokeText } from '../formats/gerber/strokeGrid';
-import { TEXT, get as getField } from '../formats/altium/pcbLayouts';
+import { textInk, textShape } from './textShapes';
 import { barcodeShape } from './barcode';
 import { readStack } from './pcbStack';
 import { conductorShares, planeCopper, reliefDirs, splitPlanes } from './planes';
@@ -328,8 +326,8 @@ function viaContacts(tree: RBush<Shape>, i: number, net: number, upTo: number): 
  * end of a track or arc that meets nothing of its net (beyond the tolerance), once per open end (a
  * track or arc with both ends open twice, a full circle touching nothing too); and a via that touches
  * one object of its net at most (a pour counts, and an internal plane of its net it passes through:
- * a stitching via in one pour is an antenna, one through two pours, or a pour and its net's plane,
- * isn't). Arcs first, then vias, then tracks layer by layer, the latest placed first in each, as the
+ * a stitching via in one pour is an antenna, one through two pours, a pour and its net's plane, or two
+ * planes of its net isn't). Arcs first, then vias, then tracks layer by layer, the latest placed first in each, as the
  * suite lists them.
  */
 function netAntennae(c: Ctx): void {
@@ -340,9 +338,9 @@ function netAntennae(c: Ctx): void {
   const stackAt = new Map(doc.board.copperStack.map((l, k) => [l, k]));
   const planeNet = planeNetsAt(doc);
   const planes = doc.board.copperStack.filter((l) => l >= L.PLANE1 && l <= L.PLANE16);
-  const viaOnPlane = (v: Extract<PcbPrim, { kind: 'via' }>) => {
+  const planesOf = (v: Extract<PcbPrim, { kind: 'via' }>) => {
     const a = stackAt.get(v.layerStart) ?? 0, b = stackAt.get(v.layerEnd) ?? 99;
-    return planes.some((l) => { const k = stackAt.get(l)!; return k >= Math.min(a, b) && k <= Math.max(a, b) && planeNet(v, l); });
+    return planes.filter((l) => { const k = stackAt.get(l)!; return k >= Math.min(a, b) && k <= Math.max(a, b) && planeNet(v, l); }).length;
   };
   doc.prims.forEach((p, i) => {
     if (!inSubject(c, i)) return;
@@ -357,7 +355,7 @@ function netAntennae(c: Ctx): void {
       found.push({ order: group * 1e9 - i, v: { kind: 'NetAntennae', rule: ruleName(r.rule), prims: [i], at, message: `Net Antennae: ${describe(doc, i)}` } });
     };
     if (p.kind === 'via') {
-      if (viaContacts(tree, i, p.net, 2) + (viaOnPlane(p) ? 1 : 0) <= 1) add(p.at);
+      if (viaContacts(tree, i, p.net, 2) + planesOf(p) <= 1) add(p.at);
       return;
     }
     const full = p.kind === 'arc' && ((p.end - p.start) % 360 + 360) % 360 === 0;
@@ -870,55 +868,33 @@ function layerGeom(p: PcbPrim, doc?: PcbDocument): Geom[] | null {
   }
 }
 
-/** Whether a stroke text is in AD's Default stroke font (its record's font 1; 2 and 3 are Sans Serif and Serif), as a text without its record is taken to be. */
-function defaultStrokeFont(p: PcbText, doc?: PcbDocument): boolean {
-  if (p.fontType !== 0) return false;
-  const sub = doc?.streams.get(p.src.storage)?.records[p.src.index]?.subs[0];
-  const font = sub ? getField(sub, TEXT.font) : undefined;
-  return font === undefined || font <= 1;
-}
-/** A stroke text drawn in the grid font AD's DRC measures (gridStrokeText): one in the Default font whose characters all have a glyph there. */
-const inGridFont = (p: PcbText, doc?: PcbDocument) => defaultStrokeFont(p, doc) && gridCovers(p.text);
-
 /**
- * How far a text's strokes (textStrokes) may lie off AD's own: none for the Default stroke font's
- * grid glyphs and for a barcode's box; else Konium's stroke font, a tenth of the height (a
- * TrueType text drawn in it, a fifth) [est].
+ * How far a text (textStrokes) may lie off AD's own: a sixth of the height for a TrueType text that
+ * another font stands in for [est]; none for any other, whose shape is its own (textShapes.ts).
  */
 export function textSlack(p: PcbText, doc?: PcbDocument): number {
-  if (p.fontType === 2 || inGridFont(p, doc)) return 0;
-  return strokeCapHeight(p) / (p.fontType === 1 ? 5 : 10);
+  return p.fontType === 1 && textShape(p, doc)?.face === 'other' ? p.height / 6 : 0;
 }
 
-/**
- * A text as AD's DRC measures it: its strokes at their width, the Default stroke font's in its
- * grid glyphs (strokeGrid.ts), others in Konium's stroke font (TrueType text too [est], within
- * textSlack); a barcode by its box; a hidden designator or comment isn't there.
- */
+/** A text as AD's DRC measures it: its strokes at their width, or its letters' outlines (textShapes.ts); a barcode by its box; a hidden designator or comment isn't there. */
 export function textStrokes(p: PcbText, doc?: PcbDocument): Geom[] | null {
   if (p.hidden || !p.text.trim()) return null;
   if (p.fontType === 2 && p.barcode) return [{ t: 'poly', pts: barcodeShape(p.text, p.at, p.rotation, p.mirrored, p.height, p.barcode).box, holes: [] }];
-  const ch = strokeCapHeight(p);
-  const w = p.fontType === 1 ? Math.max(ch / 10, 1) : p.strokeWidth || p.height / 10;
-  const out: Geom[] = [];
-  const grid = inGridFont(p, doc) ? gridStrokeText(p.text, p.at, p.height, p.rotation, p.mirrored) : null;
-  for (const pl of grid ?? strokeText(p.text, p.at, ch, p.rotation, p.mirrored)) {
-    if (pl.length === 1) out.push({ t: 'circle', c: pl[0]!, r: w / 2 });
-    for (let k = 1; k < pl.length; k++) out.push({ t: 'seg', a: pl[k - 1]!, b: pl[k]!, r: w / 2 });
+  const ink = textInk(p, doc), out: Geom[] = [];
+  for (const q of ink?.pieces ?? []) out.push({ t: 'poly', pts: q.outline, holes: q.holes });
+  for (const pl of ink?.lines ?? []) {
+    if (pl.length === 1) out.push({ t: 'circle', c: pl[0]!, r: ink!.width / 2 });
+    for (let k = 1; k < pl.length; k++) out.push({ t: 'seg', a: pl[k - 1]!, b: pl[k]!, r: ink!.width / 2 });
   }
   return out.length ? out : null;
 }
 
-/** A text's box on its layer: the strokes' extent with the stroke width. */
-export function textBox(p: PcbText): Geom | null {
-  if (p.hidden || !p.text.trim()) return null;
-  const ch = strokeCapHeight(p);
-  const w = p.fontType === 1 ? Math.max(ch / 10, 1) : p.strokeWidth || p.height / 10;
-  const lines = strokeText(p.text, p.at, ch, p.rotation, p.mirrored);
-  const pts = lines.flat();
+/** A text's box on its layer: its ink's extent. */
+export function textBox(p: PcbText, doc?: PcbDocument): Geom | null {
+  const ink = textInk(p, doc), w = (ink?.width ?? 0) / 2, pts = [...(ink?.lines?.flat() ?? []), ...(ink?.pieces?.flatMap((q) => q.outline) ?? [])];
   if (!pts.length) return null;
   const b = boxOfPts(pts);
-  return { t: 'poly', pts: [{ x: b.minX - w / 2, y: b.minY - w / 2 }, { x: b.maxX + w / 2, y: b.minY - w / 2 }, { x: b.maxX + w / 2, y: b.maxY + w / 2 }, { x: b.minX - w / 2, y: b.maxY + w / 2 }], holes: [] };
+  return { t: 'poly', pts: [{ x: b.minX - w, y: b.minY - w }, { x: b.maxX + w, y: b.minY - w }, { x: b.maxX + w, y: b.maxY + w }, { x: b.minX - w, y: b.maxY + w }], holes: [] };
 }
 
 /**

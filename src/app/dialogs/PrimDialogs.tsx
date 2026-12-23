@@ -10,6 +10,7 @@ import { DrillPairManagerDialog } from './BoardSets';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import type { PcbArc, PcbFill, PcbPrim, PcbText, PcbTrack, PcbVia } from '../../model/pcb';
 import { L, isSignal, type LayerId } from '../../model/layers';
+import { frameLines } from '../../model/textShapes';
 import { ARC, FILL, FLAG, NO_TOLERANCE, TEXT, TRACK, VIA, get, put, setViaDiameter } from '../../formats/altium/pcbLayouts';
 import { layerFromName } from '../../formats/altium/pcbdoc';
 import { binToBytes, toCp1252Lossy } from '../../formats/text';
@@ -205,6 +206,7 @@ export function StringDialog({ ed, prim, target }: { ed: PcbEditor; prim: PcbTex
       // A new string: no WideStrings6 entry (the old one would show the old words); saving makes one
       if (after.subs[0]!.length >= TEXT.wideIndex.off + 4) put(after.subs[0]!, TEXT.wideIndex, 0xffffffff);
       after.wide = text.replace(/\r?\n/g, '\r\n');
+      frameLines(after, text, ed.doc, false, prim.text);
     });
     closeDialog();
   };
@@ -271,9 +273,33 @@ export function StringDialog({ ed, prim, target }: { ed: PcbEditor; prim: PcbTex
             <Check label="Italic" checked={s.get(TEXT.italic) !== 0} onChange={(v) => s.set(TEXT.italic, v ? 1 : 0)} />
             <Check label="Inverted" checked={s.get(TEXT.inverted) !== 0} onChange={(v) => s.set(TEXT.inverted, v ? 1 : 0)} />
           </div>
+          <Row label="Border"><LenInput ed={ed} label="Border" value={s.get(TEXT.invMargin)} min={0} disabled={s.get(TEXT.inverted) === 0} onChange={(v) => s.set(TEXT.invMargin, v)} /></Row>
         </fieldset>
       ) : type === 2 ? <BarcodeFields ed={ed} s={s} bump={r.bump} /> : null}
+      {type !== 2 ? <FrameFields ed={ed} s={s} doc={ed.doc} text={text} /> : null}
     </Dialog>
+  );
+}
+
+const PLACES = ['Left Top', 'Left Middle', 'Left Bottom', 'Centre Top', 'Centre Middle', 'Centre Bottom', 'Right Top', 'Right Middle', 'Right Bottom'];
+/** A text frame: the text in a box of its own size, folded at its width and set to a side of it (a text of several lines always is one). */
+function FrameFields({ ed, s, doc, text }: { ed: PcbEditor; s: ReturnType<ReturnType<typeof useRecord>['at']>; doc: PcbEditor['doc']; text: string }) {
+  const long = s.bytes.length > TEXT.frame.off, on = long && s.get(TEXT.frame) === 1, lines = /\n/.test(text.trim());
+  return (
+    <fieldset class="pd-group"><legend>Text Frame</legend>
+      <div class="pd-cols">
+        <div>
+          <Check label="In a frame" checked={on || (long && lines)} disabled={!long || lines} onChange={(v) => { if (v) { frameLines({ subs: [s.bytes] }, text, doc, true); s.set(TEXT.invRect, 1); } else s.set(TEXT.frame, 0); }} />
+          <Row label="Text at"><select aria-label="Text at" value={String(long ? s.get(TEXT.invPlace) || 3 : 3)} disabled={!on} onChange={(e) => s.set(TEXT.invPlace, Number((e.target as HTMLSelectElement).value))}>
+            {PLACES.map((n, i) => <option key={n} value={String(i + 1)}>{n}</option>)}</select></Row>
+        </div>
+        <div>
+          <Row label="Width"><LenInput ed={ed} label="Frame width" value={long ? s.get(TEXT.invWidth) : 0} min={1} disabled={!on} onChange={(v) => s.set(TEXT.invWidth, v)} /></Row>
+          <Row label="Height"><LenInput ed={ed} label="Frame height" value={long ? s.get(TEXT.invHeight) : 0} min={1} disabled={!on} onChange={(v) => s.set(TEXT.invHeight, v)} /></Row>
+        </div>
+      </div>
+      <p class="muted small">A text wider than its frame is folded at its spaces. A text of several lines is always in one.</p>
+    </fieldset>
   );
 }
 

@@ -3,6 +3,9 @@ import { signal } from '@preact/signals';
 import type { PcbEditor } from '../editors/pcb/PcbEditor';
 import { mm } from '../core/units';
 import { DEFAULT_EMC, emcCheck, type EmcResult, type EmcSetup } from '../analysis/emc';
+import { addVias, repourMany } from '../model/pcbEdit';
+import { planReturnVias } from '../model/viaStitch';
+import { count as plural } from '../core/words';
 import { notify, tick } from './state';
 
 /** The panel's fields as typed (lengths in millimetres, the frequency in megahertz), kept for each board by its name. */
@@ -67,4 +70,34 @@ export async function runEmc(ed: PcbEditor, f: EmcForm): Promise<void> {
     emcBusy.value = null;
     tick.value++;
   }
+}
+
+/**
+ * Set the Vias (26.265): beside each layer change whose return current passes between two layers of one net's copper, and in ground
+ * copper far from any via, where the check found none and there is room; one undo step, the pours poured again, then the check run again.
+ */
+export async function setReturnVias(ed: PcbEditor, f: EmcForm): Promise<void> {
+  if (emcBusy.value) return;
+  emcBusy.value = 'Setting vias…';
+  await new Promise<void>((r) => setTimeout(r, 0));
+  let set = 0, noRoom = 0;
+  try {
+    const setup = { ...formEmc(f), gaps: false, edge: false, decoupling: false };
+    ed.undo.transact('Set vias for the return current', (tx) => {
+      // (joined at its farthest place, a piece of ground may still be far from a via elsewhere: a few rounds)
+      for (let round = 0; round < 4; round++) {
+        const plan = planReturnVias(ed.doc, emcCheck(ed.doc, setup), setup.returnVia);
+        noRoom = plan.noRoom; if (!plan.vias.length) break;
+        set += plan.vias.length;
+        tx.add(addVias(ed.doc, plan.vias));
+        tx.add(repourMany(ed.doc, ed.doc.polygons.filter((g) => !g.bag.bool('SHELVED')).map((g) => g.index)));
+      }
+    });
+    notify([set ? `${plural(set, 'via')} set for the return current` : 'No via set', noRoom ? `no room for one at ${plural(noRoom, 'place')}` : ''].filter(Boolean).join('; '), set ? 'ok' : 'error');
+  } catch (e) {
+    notify(`EMC Check: ${e instanceof Error ? e.message : String(e)}`, 'error');
+  } finally {
+    emcBusy.value = null;
+  }
+  await runEmc(ed, f);
 }

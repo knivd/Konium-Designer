@@ -83,7 +83,10 @@ export interface TextItem {
   readable?: boolean;
   /** Text frame: lay the text out inside this box (scene-relative, world units) from its top. */
   frame?: { minX: number; minY: number; maxX: number; maxY: number; margin: number; wrap: boolean; clip: boolean };
+  /** The text's own shape, drawn in place of the browser's letters (model/textShapes.ts): filled pieces or lines of a width, and its box, in world units. */
+  ink?: TextOutline;
 }
+export interface TextOutline { pieces?: { outline: Vec2[]; holes: Vec2[][] }[]; lines?: Vec2[][]; width: number; box: Vec2[]; /** The anchor, in the same units. */ at?: Vec2; /** About the anchor, as the canvas takes it, once made. */ path?: Path2D }
 
 /** A picture (schematic images): scene-relative box, world units; drawn on the text layer. */
 export interface ImageItem { minX: number; minY: number; maxX: number; maxY: number; src: CanvasImageSource }
@@ -216,6 +219,11 @@ export class Scene {
     const r = this.rel(at);
     const o = this.origin;
     const frame = t.frame && { ...t.frame, minX: t.frame.minX - o.x, maxX: t.frame.maxX - o.x, minY: t.frame.minY - o.y, maxY: t.frame.maxY - o.y };
+    if (t.ink) {
+      g.texts.push({ ...t, frame, x: r.x, y: r.y, ink: { ...t.ink, at } });
+      for (const p of t.ink.box) this.grow(p, 0);
+      return;
+    }
     g.texts.push({ ...t, frame, x: r.x, y: r.y });
     this.grow(at, t.size * Math.max(1, t.text.length * 0.6));
   }

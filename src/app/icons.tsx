@@ -172,6 +172,7 @@ const P: Record<string, preact.ComponentChildren> = {
   kvAiOff: <><path d="M8 2.2l1.3 3.1 3.2 1.2-3.2 1.2L8 10.8 6.7 7.7 3.5 6.5l3.2-1.2z" /><path d="M2.5 13.5l11-11" /></>,
   kvPrefs: <><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></>,
   // The analysis panels' tools (their run is kpStart)
+  anVias: <><circle cx="4.5" cy="5" r="3" /><circle cx="4.5" cy="5" r="0.8" /><path d="M1.5 12.5h7" /><path d="M12 9v5M9.5 11.5h5" /></>,
   anReport: <><path d="M4 1.5h5l3 3v10H4z" /><path d="M9 1.5v3h3" /><path d="M6 8.2h4M6 10.8h4" /></>,
   anWarmUp: <><path d="M2.5 2.5v11h11" /><path d="M4.2 11.6c2-5.4 4.5-7 8.6-7.3" /></>,
   anPick: <><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" /></>,

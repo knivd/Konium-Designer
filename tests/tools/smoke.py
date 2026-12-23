@@ -1738,7 +1738,8 @@ with sync_playwright() as p:
     t0 = page.evaluate(CONNS)
     page.evaluate("window.konium.run('ad:PCB:AutorouteAll')"); page.wait_for_timeout(200)
     check("Route › Auto Route › All: Routing Strategies with Route All", "Routing Strategies" in page.locator(".dlg").inner_text() and page.locator(".dlg .dlg-foot .btn", has_text="Route All").count() == 1)
-    page.locator(".dlg .dlg-foot .btn", has_text="Route All").click(); page.wait_for_timeout(2500)
+    page.locator(".dlg .dlg-foot .btn", has_text="Route All").click()
+    page.wait_for_function("window.konium.state.messages.value.some(m => m.source === 'Auto Route' && /^Routing finished/.test(m.message))", timeout=60000); page.wait_for_timeout(700)
     msgs = page.evaluate("window.konium.state.messages.value.filter(m => m.source === 'Auto Route').map(m => m.message)")
     viol = page.evaluate(f"{ED}.violations.filter(v => v.kind === 'Clearance' || v.kind === 'ShortCircuit').length")
     # (components placed off the board by the ECO checks above stay unrouted: nothing routes outside the board)
@@ -2632,8 +2633,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.261 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.261" in first and more == "Earlier releases (43)" and rels_all == 46 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 115
+    check(f"Help › What's New: the Home page's feature log — 26.265 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.265" in first and more == "Earlier releases (44)" and rels_all == 47 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 119
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -11367,8 +11368,8 @@ E1 out 0 in 0 1
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
     first260 = pg.locator("main h2", has_text="26.260").first.inner_text()
     pics260 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.260-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
-    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
-    size260 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    pg.evaluate("[...document.querySelectorAll('main img')].find((i) => /26\\.260-/.test(i.getAttribute('src') || '')).scrollIntoView()"); pg.wait_for_timeout(800)
+    size260 = pg.evaluate("(() => { const i = [...document.querySelectorAll('main img')].find((x) => /26\\.260-/.test(x.getAttribute('src') || '')); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
     shot(pg, "260-whats-new.png")
     pg.goto(SITE + "features/#import"); pg.wait_for_timeout(500)
     sec260 = pg.locator("[id='import']").inner_text(); shot(pg, "260-features-import.png")
@@ -11384,6 +11385,172 @@ E1 out 0 in 0 1
     check(f"Website (26.260): What's New has {first260[:44]!r} and its pictures {pics260}, the first of them loaded ({size260}); Features has designs from other tools ({sec260[:40]!r}); the formats table their rows; six new guides, each with its picture ({seen260})",
           first260.startswith("26.260") and pics260 == ["26.260-import-wizard.webp", "26.260-ltspice.webp", "26.260-circuitstudio.webp", "26.260-svg.webp"] and size260 == [1180, 760, "26.260-import-wizard.webp"]
           and all(t in sec260 for t in ["File › Import Wizard", "Proteus", "CADSTAR", "GenCAD"]) and all(t in rows260 for t in [".pdsprj", ".asy", ".csa", ".SWPcbDoc", "GenCAD 1.4"]) and all(w == 1440 for w in seen260.values()))
+    c.close()
+
+    # 26.262 (R31): board text made as it is seen. A board of every kind of text (tests/tools/text/board.ts, of this
+    # program's making) opens; its texts are drawn by the shapes they are plotted with (no letter of the browser's); a
+    # double-click on the text of several lines opens the String window with its frame; the text changed there is written
+    # as a frame; the 3D view and the Gerber file have the same letters.
+    c, pg = site_page("26.262-text")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.showOpenFilePicker = undefined; window.showSaveFilePicker = undefined")
+    import subprocess, tempfile
+    work262 = tempfile.mkdtemp(); file262 = os.path.join(work262, "Text.PcbDoc")
+    made262 = subprocess.run(["npx", "vite-node", "tests/tools/text/main.ts", "--", file262], capture_output=True, text=True, timeout=180)
+    pg.evaluate("(() => { window.__fills = 0; const was = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (/fox|3V3|RESET|sentence/.test(t)) window.__fills++; return was.call(this, t, ...a); }; })()")
+    with pg.expect_file_chooser() as fc262: pg.evaluate("window.konium.run('file.open')")
+    fc262.value.set_files(file262); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(700)
+    shot(pg, "262-board.png")
+    drawn262 = pg.evaluate("window.__fills")
+    texts262 = pg.evaluate("window.konium.state.active.value.editor.doc.prims.filter((p) => p.kind === 'text').length")
+    at262 = """(name) => { const ed = window.konium.state.active.value.editor, t = ed.doc.prims.find((p) => p.kind === 'text' && p.text.startsWith(name));
+      const r = ed.viewport.host.getBoundingClientRect(), s = ed.viewport.cam.toScreen({ x: t.at.x + 1500000, y: t.at.y + 1500000 }); return [r.left + s.x, r.top + s.y]; }"""
+    x262, y262 = pg.evaluate(at262, "First line")
+    pg.mouse.dblclick(x262, y262); pg.wait_for_timeout(600)
+    dlg262 = pg.locator(".dlg.pd"); said262 = dlg262.inner_text(); shot(pg, "262-string.png")
+    wide262 = dlg262.locator("input[aria-label='Frame width']").input_value()
+    dlg262.locator("textarea").fill("One line\nand a much longer second one"); dlg262.get_by_role("button", name="OK").click(); pg.wait_for_timeout(700)
+    after262 = pg.evaluate("(() => { const t = window.konium.state.active.value.editor.doc.prims.find((p) => p.kind === 'text' && p.text.startsWith('One line')); return t && [t.text, Math.round(t.frame.w / 1e4), Math.round(t.frame.h / 1e4), t.frame.place]; })()")
+    x262, y262 = pg.evaluate(at262.replace("t.at.y + 1500000", "t.at.y + 500000"), "RESET")
+    pg.mouse.dblclick(x262, y262); pg.wait_for_timeout(600); shot(pg, "262-inverted.png")
+    border262 = dlg262.locator("input[aria-label='Border']").input_value(); dlg262.get_by_role("button", name="Cancel").click(); pg.wait_for_timeout(300)
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(3500); shot(pg, "262-3d.png")
+    pg.evaluate("window.konium.run('view.mode2d')"); pg.wait_for_timeout(800)
+    check(f"Board text (26.262): a board with {texts262} texts of every kind opens and is drawn by their own shapes ({drawn262} by the browser's letters); the String window shows a text of several lines in its frame ({wide262}); changed there it is a frame as wide as its new text ({after262}); an inverted text has its border ({border262})",
+          texts262 == 14 and drawn262 == 0 and "Text Frame" in said262 and "Select Stroke Font" in said262 and after262 and after262[0] == "One line\nand a much longer second one" and after262[1] > 1500 and after262[3] == 3 and "25" in border262)
+    c.close()
+
+    # 26.263 (R31): return paths in the autorouter. A board whose ground, poured on the bottom, a supply track cuts for
+    # most of its height (tests/tools/returns/board.ts, of this program's making): Auto Route All, its window with Look
+    # After Return Paths ticked, takes the signals round the ends of the cut; with the tick off they go straight over it,
+    # and Preferences has the same setting. Messages says what is left, and the EMC check agrees.
+    c, pg = site_page("26.263-returns")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.showOpenFilePicker = undefined; window.showSaveFilePicker = undefined")
+    import subprocess, tempfile
+    file263 = os.path.join(tempfile.mkdtemp(), "Returns.PcbDoc")
+    subprocess.run(["npx", "vite-node", "tests/tools/returns/main.ts", "--", file263], capture_output=True, text=True, timeout=180)
+    with pg.expect_file_chooser() as fc263: pg.evaluate("window.konium.run('file.open')")
+    fc263.value.set_files(file263); pg.wait_for_timeout(2000)
+    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(500)
+    def route263(tick, name):
+        pg.evaluate("window.konium.run('ad:PCB:AutorouteAll')"); pg.wait_for_timeout(500)
+        dlg = pg.locator(".dlg", has_text="Routing Strategies"); box = dlg.get_by_label("Look After Return Paths")
+        was = box.is_checked()
+        if was != tick: box.click(); pg.wait_for_timeout(100)
+        shot(pg, f"263-{name}-window.png")
+        dlg.get_by_role("button", name="Route All").click(); pg.wait_for_timeout(6000); shot(pg, f"263-{name}.png")
+        rows = pg.evaluate("window.konium.state.messages.value.filter((m) => m.source === 'Auto Route').map((m) => m.message)")
+        length = pg.evaluate("Math.round(window.konium.state.active.value.editor.doc.prims.filter((p) => p.kind === 'track' && p.layer === 1).reduce((n, p) => n + Math.hypot(p.a.x - p.b.x, p.a.y - p.b.y), 0) / 393701)")
+        return was, rows, length
+    on263, rowsOn, longOn = route263(True, "on")
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(500)
+    off263, rowsOff, longOff = route263(False, "off")
+    pref263 = pg.evaluate("window.konium.prefs.get ? window.konium.prefs.get().pcbRouteReturns : null")
+    pg.evaluate("window.konium.prefs.set({ pcbRouteReturns: true })")
+    said263 = lambda rows: next((r for r in rows if r.startswith("Return paths")), "")
+    check(f"Return paths (26.263): Auto Route takes six signals round the ends of a cut in the ground under them ({longOn} mm of track; {said263(rowsOn)!r}); not looked after, they go straight over it ({longOff} mm; the message only where it is looked after: {said263(rowsOff)!r}); the window's tick is on to begin with and is kept ({on263}, {off263}, {pref263})",
+          on263 and off263 and longOff == 240 and longOn > 260 and any("6 connections routed" in r for r in rowsOn) and any("6 connections routed" in r for r in rowsOff) and "1 net runs over a gap" in said263(rowsOn) and not said263(rowsOff))
+    c.close()
+
+    # 26.264 (R31): vias for the return current. A four-layer board of this program's making with two ground planes and six
+    # signals from the top to the bottom: Auto Route sets a via of the ground beside the layer changes, one for two of them where it
+    # can; and the Smart Router, given ground poured on both sides of its example board, joins the two pours where they are far from any via.
+    c, pg = site_page("26.264-vias")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.showOpenFilePicker = undefined; window.showSaveFilePicker = undefined")
+    import subprocess, tempfile
+    dir264 = tempfile.mkdtemp(); file264 = os.path.join(dir264, "Layers.PcbDoc")
+    subprocess.run(["npx", "vite-node", "tests/tools/returns/main.ts", "--", os.path.join(dir264, "Returns.PcbDoc"), file264], capture_output=True, text=True, timeout=180)
+    with pg.expect_file_chooser() as fc264: pg.evaluate("window.konium.run('file.open')")
+    fc264.value.set_files(file264); pg.wait_for_timeout(2000)
+    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('ad:PCB:AutorouteAll')"); pg.wait_for_timeout(500)
+    pg.locator(".dlg", has_text="Routing Strategies").get_by_role("button", name="Route All").click()
+    pg.wait_for_function("window.konium.state.messages.value.some((m) => m.source === 'Auto Route' && /^Routing finished/.test(m.message))", timeout=60000); pg.wait_for_timeout(900)
+    rows264 = pg.evaluate("window.konium.state.messages.value.filter((m) => m.source === 'Auto Route').map((m) => m.message)")
+    vias264 = pg.evaluate("(() => { const d = window.konium.state.active.value.editor.doc, v = d.prims.filter((p) => p.kind === 'via'); return [v.length, v.filter((p) => d.nets[p.net].name === 'GND').length]; })()")
+    viol264 = pg.evaluate(f"{ED}.violations.length")
+    shot(pg, "264-hops.png")
+    check(f"Return current (26.264): six signals change from the top to the bottom through two ground planes; Auto Route sets {vias264[1]} vias of the ground beside them ({vias264[0]} vias in all; {next((r for r in rows264 if r.startswith('Return current')), '')!r}), nothing left to say of the return paths, no violation ({viol264})",
+          vias264 == [9, 3] and any("Return current: 3 vias set beside layer changes" in r for r in rows264) and not any(r.startswith("Return paths") for r in rows264) and viol264 == 0)
+    def ai264(route):
+        if route.request.url.endswith("/config"):
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"models": [{"id": "m/plan", "name": "Stand-in", "roles": ["text", "vision"], "weight": 13}],
+                                 "defaults": {"model": "m/plan"}, "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": True, "jobs": ["layout", "routing", "ping"]}))
+        ans = {"summary": "Ground on both sides.", "classes": [
+                 {"name": "USB", "why": "Full speed data.", "nets": ["USB_DP", "USB_DM"], "width": 0.25, "layers": ["Top Layer"], "vias": "few", "order": 1},
+                 {"name": "Power", "why": "5 V in and the 3.3 V rail.", "nets": ["VBUS", "+3V3"], "width": 0.5, "layers": [], "vias": "free", "order": 2},
+                 {"name": "Ground", "why": "Into the pours.", "nets": ["GND"], "width": 0.4, "order": 3}],
+               "via": {"diameter": 0.6, "hole": 0.3, "why": "Small parts."},
+               "pours": [{"net": "GND", "layer": "Top Layer", "why": "Fills what is left."}, {"net": "GND", "layer": "Bottom Layer", "why": "One return path under everything."}],
+               "pairs": [{"name": "USB", "p": "USB_DP", "n": "USB_DM", "gap": 0.2, "why": "USB data."}], "notes": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": ans, "usage": {"in": 2100, "out": 800, "cost": 0.004}, "model": "m/plan", "allowance": {"jobs": 25, "left": 24}}))
+    pg.route("https://konium.app/api/ai/**", ai264)
+    pg.evaluate("window.konium.run('ai.routeExample')")
+    pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Routing Example.PcbDoc'", timeout=30000); pg.wait_for_timeout(1500)
+    pin = pg.locator("button[aria-label='Pin Smart Router']")
+    if pin.count(): pin.first.click(); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.prefs.set({ aiMode: 'konium' })"); pg.wait_for_timeout(900)
+    sr = pg.locator(".smart-router")
+    sr.locator(".btn", has_text="Plan the Routing").click(); pg.wait_for_timeout(1500)
+    sr.locator(".btn", has_text="Route by the Plan").click()
+    pg.wait_for_function("(document.querySelector('.smart-router .lp-result') || {}).innerText && document.querySelector('.smart-router .lp-result').innerText.includes('Routed:')", timeout=120000); pg.wait_for_timeout(900)
+    txt = sr.inner_text(); sr.locator(".lp-result").scroll_into_view_if_needed(); pg.wait_for_timeout(300); shot(pg, "264-router.png")
+    line264 = next((x for x in txt.split("\n") if x.startswith("For the return current")), "")
+    check(f"…the Smart Router with ground poured on both sides joins the pours beside layer changes and where they are far from any via ({line264!r}); the check finds nothing that was not there before",
+          re.match(r"For the return current: (\d+ vias? beside layer changes, )?\d+ vias? in ground copper far from any\.$", line264) is not None
+          and "The design rule check found no violation of the copper, hole and pair rules that was not there before the run." in txt)
+    c.close()
+
+    # 26.265 (R31): EMC Check, Set the Vias. The board with two ground planes routed with its return paths not looked after
+    # has six layer changes with no via of the ground near; the button sets them, the check runs again, and one undo takes them out.
+    c, pg = site_page("26.265-set")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.showOpenFilePicker = undefined; window.showSaveFilePicker = undefined")
+    import subprocess, tempfile
+    dir265 = tempfile.mkdtemp(); file265 = os.path.join(dir265, "Layers.PcbDoc")
+    subprocess.run(["npx", "vite-node", "tests/tools/returns/main.ts", "--", os.path.join(dir265, "Returns.PcbDoc"), file265], capture_output=True, text=True, timeout=180)
+    with pg.expect_file_chooser() as fc265: pg.evaluate("window.konium.run('file.open')")
+    fc265.value.set_files(file265); pg.wait_for_timeout(2000)
+    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.prefs.set({ pcbRouteReturns: false })")
+    pg.evaluate("window.konium.run('ad:PCB:AutorouteAll')"); pg.wait_for_timeout(500)
+    pg.locator(".dlg", has_text="Routing Strategies").get_by_role("button", name="Route All").click()
+    pg.wait_for_function("window.konium.state.messages.value.some((m) => m.source === 'Auto Route' && /^Routing finished/.test(m.message))", timeout=60000); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.prefs.set({ pcbRouteReturns: true })")
+    pg.evaluate("window.konium.run('emc.panel')"); pg.wait_for_timeout(700)
+    emc265 = pg.locator(".emcpanel")
+    emc265.get_by_role("button", name="Check", exact=True).click(); pg.wait_for_timeout(1500)
+    was265 = emc265.locator(".emc-kind", has_text="Layer changes").locator("li").count(); shot(pg, "265-found.png")
+    VIAS265 = f"{ED}.doc.prims.filter((p) => p.kind === 'via').length"
+    n265 = pg.evaluate(VIAS265)
+    emc265.get_by_role("button", name="Set the Vias").click(); pg.wait_for_timeout(2500); shot(pg, "265-set.png")
+    set265 = pg.evaluate(VIAS265) - n265; left265 = emc265.locator(".emc-kind", has_text="Layer changes").locator("li").count(); again265 = emc265.get_by_role("button", name="Set the Vias").count()
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(700)
+    check(f"EMC Check, Set the Vias (26.265): {was265} layer changes with no way back; {set265} vias set, {left265} changes left, the button gone ({again265}); one undo takes them out ({pg.evaluate(VIAS265)} vias, as before: {n265})",
+          was265 == 6 and 2 <= set265 <= 5 and left265 == 0 and again265 == 0 and pg.evaluate(VIAS265) == n265)
+    c.close()
+
+    # 26.265 on the website: What's New opens with it and its pictures; Features tells of the text, the return paths and Set the Vias.
+    c, pg = site_page("26.265-website")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
+    first265 = pg.locator("main h2").first.inner_text()
+    pics265 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.265-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
+    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size265 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    shot(pg, "265-whats-new.png")
+    pg.goto(SITE + "features/#layout"); pg.wait_for_timeout(500)
+    feat265 = pg.locator("main").inner_text(); shot(pg, "265-features.png")
+    check(f"Website (26.265): What's New opens with {first265[:48]!r}, its pictures {pics265}, the first loaded ({size265}); Features tells of the board's text, the return paths and Set the Vias",
+          first265.startswith("26.265") and pics265 == ["26.265-text.webp", "26.265-string.webp", "26.265-returns.webp", "26.265-emc.webp"] and size265 == [1180, 760, "26.265-text.webp"]
+          and all(t in feat265 for t in ["TrueType text as its letters' own outlines", "look after the signals' return paths", "Set the Vias"]))
     c.close()
     b.close()
 

@@ -235,6 +235,45 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.265 (R31, public: text and return paths)
+
+- The release of 26.262 to 26.264: What's New, the website, llms.txt, STAGE 31.
+- Checks: 2,601 of 2,601 tests; the browser run 1,054 of 1,055, the one that did not pass an older release's check that expected its own picture first in What's New (put right, with a check of this release added: both pass).
+- **EMC Check, Set the Vias**: for the layer changes and the ground copper listed for want of a via, the vias are set where there is room (src/model/viaStitch.ts, planReturnVias), the pours poured, the board checked again; one step to undo.
+
+## 26.264 (R31: vias for the return current; not public)
+
+- **A via for the return current beside a layer change.** Where a signal goes from beside one layer of a net's copper to beside another layer of it (two ground planes, a plane and a pour, two pours), its return current needs a way between the two. Auto Route and the Smart Router set a via of that net within 3 mm of the layer change when there is none, one for several changes where it can be. It stands far enough off that the holes the vias make in the planes do not join. Messages says how many, and how many changes had no room for one.
+- **Ground copper far from any via is joined** by the Smart Router after it has routed and reshaped: where ground copper on two layers lies farther than a twentieth of the wavelength from any via of its net (the EMC check's finding), a via is set at the farthest place, up to three times over. Its result says how many.
+- **Differential pairs** laid side by side look after their return paths as single tracks do.
+- Auto Route no longer tries again, at the end, connections that have no way even on an empty board (a pad outside the outline): 26.263 did, which made such a board slow.
+- Net Antennae: a via that joins two planes of its net is not reported (it was, as if it ended in one).
+- On the four-layer board of tests/tools/returns/board.ts: 6 layer changes without a way back, none after, by 3 vias.
+- tests/returns263.test.ts, tests/tools/returns/ (the board with two ground planes).
+
+## 26.263 (R31: return paths in the autorouter and the Smart Router; not public)
+
+- **The routers look at the copper under a track** (src/model/returnCost.ts; src/analysis/reference.ts, taken out of the EMC check so that both read one picture). For a signal the search pays: for a gap in the plane or pour beside it, by the gap's length up to 700 mil; for passing from over one net's copper to over another's; for a layer change whose return current has to find another layer, more where that is another net's copper; for a via whose clearances join the holes beside it into a longer gap. For any net: for a track in copper that another layer runs over, and more where a signal's track runs there. Nets of supplies and grounds pay only for the last.
+- What the run lays is cut out of the copper as it goes, so the later routes see the gaps the earlier ones make. At the end the routes that pay most are tried again one by one, and take the new way where it is worth more.
+- A connection that was ripped up or found no way asks for less from pass to pass: that it is made comes first.
+- **Look After Return Paths**: a tick in the Auto Route window and in Preferences › PCB Editor › Interactive Routing, on to begin with. ActiveRoute and interactive routing are as they were.
+- Free-flowing reshaping takes no route over a gap it went round.
+- Messages after Auto Route, and the Smart Router's result (and what is sent for a second round), say what is left in the return paths.
+- On this project's showcase board (four signal layers, 166 connections, routed in three different orders): places where a net runs over a gap, 112 on average without and 44 with; layer changes with no way back close by, 44 and 13; connections made, 161.0 and 160.3; time, a little over twice.
+- tests/returns263.test.ts, tests/tools/returns/ (a board whose ground is cut in two).
+
+## 26.262 (R31: board text made as it is seen; not public)
+
+- **One shape for a board's text** (src/model/textShapes.ts, src/formats/gerber/stroke.ts): the screen, the ghost while moving, the 3D view, the Gerber and ODB++ files, prints, PDF, SVG, the interactive BOM, EasyEDA's file, pours and the design rule check all take it from there. Until now the screen drew the browser's letters and the plots drew every TrueType text in a stroke font.
+- **TrueType text is plotted by its letters' outlines, filled**, at the font's own size: from the font the board carries, one of this computer's (once the browser has been allowed to read them), or the program's twin of Arial or Times New Roman. Another font is stood in for, brought to the size of the one it stands in for where that is known, and Messages and the output's notes say so. Inverted text, an option that had done nothing, is a filled box with the letters out of it; the String window has its border.
+- **Text frames** read, drawn, plotted and edited (the String window's Text Frame): a box with a text folded at its width and set to one of nine places. A text of several lines is written as one, as the desktop software has it.
+- **The stroke fonts are the desktop software's own letter for letter**: the Default font's table had been fitted to the distances in check reports and was wrong in twenty letters, and small letters fell back to another font; Sans Serif and Serif were drawn alike. The Default font has accents and Cyrillic, of this project's drawing.
+- **Fixed: a stroke text of several lines was plotted with its lines in reverse order**, the first lowest.
+- How the facts were found: 133 public boards with the Gerber files their own programs wrote beside them, read here only. Of 4,305 plain stroke texts, 4,147 have every stroke within a quarter of a mil of the file's; most of the rest are on boards changed since their files were made. Sans Serif 73 of 73, Serif 2 of 2, frames of several lines 67 of 70.
+- The board's fonts are read from this computer when a board opens, where that is allowed (it had been asked for embedding only).
+- Not done: a font with PostScript outlines (.otf) is stood in for; kerning is not applied (the desktop software does not either).
+- tests/text262.test.ts, tests/tools/text/ (a board of every kind of text); tests/drcParity151c.test.ts and tests/outjob.test.ts follow the new letters.
+
 ## 26.261 (public: the add-ons' list)
 
 - **Fixed in the library's service** (cloudflare/library/src/addons.ts): the list of add-ons, an add-on's file and the public pages at konium.app/parts/add-ons answered with an error since 26.248. The service's fetch was called as a member of another object; Cloudflare refuses that ("Illegal invocation"), Node lets it pass, and the tests ran in Node.

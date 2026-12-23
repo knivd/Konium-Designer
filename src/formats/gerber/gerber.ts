@@ -20,7 +20,8 @@ import { NO_NET, copperNet, type PadStackLayer, type PcbDocument, type PcbPad, t
 import { ruleFor } from '../../model/drc';
 import { ruleLength } from '../altium/rules';
 import { FLAG, PAD, VIA, get } from '../altium/pcbLayouts';
-import { strokeCapHeight, strokeText, strokeTextWidth } from './stroke';
+import { strokeLacks, strokesOf } from './stroke';
+import { barcodeWords, textShape } from '../../model/textShapes';
 import { holeFree } from './holeFree';
 import { parseLength } from '../../core/units';
 import { dimensionEdges, dimensionGeometry, geometryStrokes, type DimEdge, type PcbDimension } from '../../model/dimensions';
@@ -393,31 +394,26 @@ function plotOwn(plot: PlotSink, doc: PcbDocument, layer: LayerId, notes: Set<st
         const text = o.special ? o.special(p.text) : p.text;
         if (!text) break;
         if (p.barcode) {
-          // A barcode: its bars as regions (inverted: the box less the bars); the words in the stroke font
+          // A barcode: its bars as regions (inverted: the box less the bars); the words in their font
           const bc = barcodeShape(text, p.at, p.rotation, p.mirrored, p.height, p.barcode);
           for (const r of bc.rects) plot.region([r]);
-          const lab = bc.label;
-          if (lab) for (const ch of lab.chars) {
-            // Each character centred in its share: back half its width along the text's direction
-            const half = strokeTextWidth(ch.text, lab.height) / 2, a = (p.rotation * Math.PI) / 180, m = p.mirrored ? -1 : 1;
-            const from = { x: ch.at.x - half * m * Math.cos(a), y: ch.at.y - half * m * Math.sin(a) };
-            const sw = Math.max(lab.height / 10, 1);
-            for (const pl of strokeText(ch.text, from, lab.height, p.rotation, p.mirrored)) {
-              if (!lab.knockout) { plot.polyline(pl, sw); continue; }
-              // Inverted: each stroke cleared out of the box
-              for (let i = 1; i < pl.length; i++) {
-                const a = pl[i - 1]!, b2 = pl[i]!, l = Math.hypot(b2.x - a.x, b2.y - a.y) || 1, nx = (-(b2.y - a.y) / l) * sw / 2, ny = ((b2.x - a.x) / l) * sw / 2;
-                const ex = ((b2.x - a.x) / l) * sw / 2, ey = ((b2.y - a.y) / l) * sw / 2;
-                plot.region([[{ x: a.x - ex + nx, y: a.y - ey + ny }, { x: b2.x + ex + nx, y: b2.y + ey + ny }, { x: b2.x + ex - nx, y: b2.y + ey - ny }, { x: a.x - ex - nx, y: a.y - ey - ny }]], true);
-              }
-            }
+          // (inverted: cleared out of the box, the insides of the letters filled again)
+          if (bc.label) for (const q of barcodeWords(p, doc, bc.label)) {
+            if (!bc.label.knockout) { plot.regionHoles(q.outline, q.holes); continue; }
+            plot.region([q.outline], true);
+            for (const h of q.holes) plot.region([h]);
           }
           break;
         }
-        if (p.fontType === 1) notes.add(`TrueType text plotted with the stroke font (${layerName(layer)})`);
-        const ch = strokeCapHeight(p);
-        const w = p.fontType === 1 ? Math.max(ch / 10, 1) : p.strokeWidth || p.height / 10;
-        for (const pl of strokeText(text, p.at, ch, p.rotation, p.mirrored)) plot.polyline(pl, w);
+        if (p.fontType === 1) {
+          // TrueType: the letters' own outlines, filled
+          const s = textShape(p, doc, text); if (!s) break;
+          for (const q of s.pieces) plot.regionHoles(q.outline, q.holes);
+          if (s.face === 'other') notes.add(`Text in ${p.fontName} plotted in another font: the board does not carry it (Preferences › PCB Editor › True Type Fonts puts a board's fonts in it)`);
+          break;
+        }
+        for (const pl of strokesOf(p, text)) plot.polyline(pl, p.strokeWidth || p.height / 10);
+        { const lost = strokeLacks(text); if (lost.length) notes.add(`The stroke font has no letter for ${lost.join(' ')}: plotted as ? (give the text a TrueType font that has it)`); }
         break;
       }
     }

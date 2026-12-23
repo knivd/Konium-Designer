@@ -17,7 +17,7 @@ import { NO_NET, slotEnds, type PcbComponent, type PcbDocument, type PcbPad, typ
 import { planeCopper } from '../../model/planes';
 import { dimensionEdges, dimensionGeometry } from '../../model/dimensions';
 import { padOutline } from '../gerber/gerber';
-import { strokeCapHeight, strokeText } from '../gerber/stroke';
+import { textInk } from '../../model/textShapes';
 import { PAD, get } from '../altium/pcbLayouts';
 import { ruleEnabled, ruleKind, ruleLength, ruleScope1, ruleScope2 } from '../altium/rules';
 import { fieldText, fmt, toBacktick } from './common';
@@ -110,7 +110,8 @@ export function exportEasyedaPcb(doc: PcbDocument, name: string, ids?: Map<strin
     if (layer === null || layer === 11) { note('Text on layers EasyEDA has none of'); return null; }
     if (t.fontType === 2) note('Barcode text written as plain text');
     // Its strokes as EasyEDA keeps them (it draws them again on edit)
-    const strokes = strokeText(t.text, t.at, strokeCapHeight(t), t.rotation, t.mirrored).filter((s) => s.length >= 2).map((s) => pathOf(s, false)).join(' ');
+    const ink = textInk({ ...t, hidden: false, barcode: undefined, fontType: t.fontType === 1 ? 1 : 0 }, doc);
+    const strokes = [...(ink?.lines ?? []).filter((s) => s.length >= 2).map((s) => pathOf(s, false)), ...(ink?.pieces ?? []).flatMap((q) => [q.outline, ...q.holes]).map((s) => pathOf(s, true))].join(' ');
     see(t.at);
     return ['TEXT', kind, fmt(ex(t.at.x)), fmt(ey(t.at.y)), len(Math.max(t.strokeWidth, mil(1))), fmt(norm(t.rotation)), t.mirrored ? '1' : '0', layer, '', fmt(t.height / 0.8 / U),
       fieldText(t.text), strokes, shown ? '' : 'none', id(), t.fontType === 1 ? fieldText(t.fontName) : '', '0', kind === 'L' ? '' : 'pinpart'].join('~');

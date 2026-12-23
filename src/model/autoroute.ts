@@ -20,7 +20,9 @@ import { RouteWorld, multiLayerRoute, noPending, type Dirs, type RouteGuide, typ
 import type { TrackFields } from '../formats/altium/pcbdoc';
 import type { ViaFields } from './pcbEdit';
 import { breathe } from '../core/breathe';
+import { mil } from '../core/units';
 import { routePair } from './pairRoute';
+import { ReturnCost } from './returnCost';
 
 export const probeTrack = (net: number, layer: LayerId = L.TOP): PcbTrack => ({ kind: 'track', src: { storage: 'Tracks6', index: -1 }, layer, a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, width: 0, net, component: NO_NET, polygon: NO_NET, locked: false, keepout: false });
 const probeVia = (net: number, at: Vec2 = { x: 0, y: 0 }, diameter = 0, hole = 0): PcbVia => ({ kind: 'via', src: { storage: 'Vias6', index: -1 }, at, diameter, hole, layerStart: L.TOP, layerEnd: L.BOTTOM, net, locked: false });
@@ -38,12 +40,16 @@ export interface AutorouteResult {
   necked: number;
   /** Differential pairs routed as one, their two tracks side by side at the pair's gap (with `pairs`). */
   coupled: number;
+  /** Routes given a better way for their return current once everything was there (with `returns`). */
+  bettered: number;
+  /** Vias of a plane's or a pour's net set beside layer changes for the return current (with `returns`), and layer changes that had no room for one. */
+  wayBack: number; noWayBack: number;
 }
 
 const padAt = (doc: PcbDocument, at: Vec2, net: number): PcbPad | undefined =>
   doc.prims.find((p): p is PcbPad => p.kind === 'pad' && p.net === net && Math.abs(p.at.x - at.x) < 2 && Math.abs(p.at.y - at.y) < 2);
 
-interface Routed { tracks: VTrack[]; vias: VVia[]; via: { diameter: number; hole: number }; layerSpan: [LayerId, LayerId]; necked?: boolean; /** Routed with its pair's other net: the two go and are ripped up together. */ mate?: number }
+interface Routed { tracks: VTrack[]; vias: VVia[]; via: { diameter: number; hole: number }; layerSpan: [LayerId, LayerId]; /** Where it changes layer, from which to which. */ hops?: { at: Vec2; from: LayerId; to: LayerId }[]; necked?: boolean; /** Routed with its pair's other net: the two go and are ripped up together. */ mate?: number }
 
 /** The first (or, from the end, the last) stretch of a run made narrower: so far along it, split where that falls within a segment. */
 function narrowed(segs: { a: Vec2; b: Vec2; w: number }[], neck: { w: number; len: number }, fromEnd: boolean): { a: Vec2; b: Vec2; w: number }[] {
@@ -63,8 +69,30 @@ function narrowed(segs: { a: Vec2; b: Vec2; w: number }[], neck: { w: number; le
 
 /** Each connection is ripped up at most this often (so the router can't go round in circles). */
 const MAX_RIPS = 3;
+/** A route whose return path costs more than this is looked at again at the end. */
+const AGAIN = mil(100);
+/** A layer change's return via stands within this of it, as the EMC check asks. */
+const BESIDE = mil(118);
 /** Passes over what is still unrouted. */
 const MAX_PASSES = 4;
+
+/** Where a via of a net fits beside a layer change: as near as it clears everything on every layer, on the net's copper (`on`), its hole clear of every other. */
+function besideVia(doc: PcbDocument, all: LayerId[], net: number, beside: Vec2, diameter: number, fixed: { tracks: VTrack[]; vias: VVia[] }, on: (at: Vec2) => boolean): { at: Vec2; diameter: number; hole: number } | null {
+  const via = netRouting(doc, net).via, worlds = all.map((l) => new RouteWorld(doc, l, noPending(), fixed)), w0 = worlds[0]; if (!w0) return null;
+  const outline = doc.board.outline, holes = w0.items.flatMap((it) => (it.g.t !== 'circle' ? [] : it.kind === 'hole' ? [{ c: it.g.c, r: it.g.r }] : it.kind === 'route' ? [{ c: it.g.c, r: (it.g.r * via.hole) / via.diameter }] : [])), pads = doc.prims.filter((p): p is PcbPad => p.kind === 'pad' && p.net === net);
+  // First so far that the holes the two make in a plane or pour stay two (one long one would be a gap for the tracks beside
+  // it), then with room for solder mask between them, then as near as the clearances let it
+  for (const [apart, more] of [[mil(52), mil(8)], [0, mil(8)], [0, 0]] as const) for (let d = (diameter + via.diameter) / 2 + 2 * more; d <= BESIDE; d += mil(5)) for (let k = 0; k < 24; k++) {
+    const a = (k * Math.PI) / 12, at = { x: Math.round(beside.x + d * Math.cos(a)), y: Math.round(beside.y + d * Math.sin(a)) };
+    if (!on(at) || (outline.length > 2 && !pointInPoly(at, outline))) continue;
+    if (holes.some((h) => Math.hypot(h.c.x - at.x, h.c.y - at.y) < h.r + via.hole / 2 + Math.max(w0.holeGap, mil(5), apart))) continue;
+    // (not in a pad of its own net)
+    if (pads.some((p) => Math.hypot(p.at.x - at.x, p.at.y - at.y) < Math.max(p.top.w, p.top.h) / 2 + via.diameter / 2)) continue;
+    if (worlds.some((w) => w.viaHit(net, at, via.diameter + 2 * more))) continue;
+    return { at, ...via };
+  }
+  return null;
+}
 
 /**
  * Route these connections (all the board's when none are given), shortest first. A connection
@@ -96,19 +124,22 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
    * are routed like any other.
    */
   pairs?: { p: number; n: number; gap: number }[];
+  /** Look after the signals' return paths: tracks kept over unbroken copper of one net where there is a way (returnCost.ts). */
+  returns?: boolean;
 } = {}): Promise<AutorouteResult> {
   const t0 = Date.now();
   // Only the layers asked for (ActiveRoute's), in stack order
   const allLayers = doc.board.copperStack.filter(isSignal);
   const layers = allLayers.filter((l) => !o.layers?.length || o.layers.includes(l));
   const order = [...conns].sort((a, b) => (o.rank ? o.rank(a) - o.rank(b) : 0) || Math.hypot(a.b.x - a.a.x, a.b.y - a.a.y) - Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y));
-  const out: AutorouteResult = { tracks: [], vias: [], routed: 0, failed: [], ms: 0, ripped: 0, passes: 0, necked: 0, coupled: 0 };
+  const out: AutorouteResult = { tracks: [], vias: [], routed: 0, failed: [], ms: 0, ripped: 0, passes: 0, necked: 0, coupled: 0, bettered: 0, wayBack: 0, noWayBack: 0 };
   const routed = new Map<number, Routed>();
   const rips = new Map<number, number>();
+  const returns = o.returns ? ReturnCost.of(doc) : null;
   const fixedNow = () => ({ tracks: [...routed.values()].flatMap((r) => r.tracks), vias: [...routed.values()].flatMap((r) => r.vias) });
   /** The way for connection k, round the board's copper and (unless ignored) what this run has routed. */
-  const routeOne = (k: number, ignoreOwn: boolean) => {
-    const c = order[k]!;
+  const routeOne = (k: number, ignoreOwn: boolean, ask = 1) => {
+    const c = order[k]!, ret = returns && ask > 0 ? returns.for(c.net, ask) : undefined;
     const how = o.how?.(c);
     const nr = netRouting(doc, c.net), via = nr.via, width = how?.width ?? nr.width;
     const worlds = layers.map((l) => new RouteWorld(doc, l, noPending(), ignoreOwn ? {} : fixedNow()));
@@ -123,7 +154,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       const tries = [...(o.layersFor?.(c) ?? how?.layers ?? []), ...layers].filter((l, i, a) => layers.includes(l) && a.indexOf(l) === i && on(pa, l) && on(pb, l));
       for (const l of tries) {
         const li = layers.indexOf(l);
-        m = multiLayerRoute(worlds, li, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers: [li], guide, noVias: true });
+        m = multiLayerRoute(worlds, li, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers: [li], guide, noVias: true, returns: ret });
         if (m?.reached && m.complete) break;
         m = null;
       }
@@ -131,12 +162,13 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       const startLayer = pa && pa.layer !== L.MULTI ? pa.layer : layers[0]!;
       const start = Math.max(0, layers.indexOf(startLayer));
       const endLayers = pb && pb.layer !== L.MULTI ? [layers.indexOf(pb.layer)].filter((x) => x >= 0) : undefined;
-      m = multiLayerRoute(worlds, start, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers, guide, layerCost, viaFactor: how?.vias === 'few' ? 4 : 1 });
+      m = multiLayerRoute(worlds, start, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers, guide, layerCost, viaFactor: how?.vias === 'few' ? 4 : 1, returns: ret });
     }
     if (!m || !m.reached || !m.complete) return null;
     // Through vias (the whole stack), whatever layers it routes on
     const r: Routed = { tracks: [], vias: [], via, layerSpan: [allLayers[0]!, allLayers.at(-1)!] };
     const runs = m.runs;
+    r.hops = runs.slice(1).map((run, i) => ({ at: run.pts[0]!, from: runs[i]!.layer, to: run.layer }));
     const build = (neckA: { w: number; len: number } | null, neckB: { w: number; len: number } | null): VTrack[] => {
       const ts: VTrack[] = [];
       runs.forEach((run, ri) => {
@@ -209,58 +241,101 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
     const tries = [...(o.how?.(cp)?.layers ?? []), ...layers].filter((l, i, a) => layers.includes(l) && a.indexOf(l) === i && on(l));
     for (const l of tries) {
       const w = new RouteWorld(doc, l, noPending(), fixedNow());
-      const f = routePair(w, cp.net, cn.net, width, gap, { pa: cp.a, na, pb: cp.b, nb }, { a: reachOf(ends.slice(0, 2)), b: reachOf(ends.slice(2)) });
+      const f = routePair(w, cp.net, cn.net, width, gap, { pa: cp.a, na, pb: cp.b, nb }, { a: reachOf(ends.slice(0, 2)), b: reachOf(ends.slice(2)) }, returns?.for(cp.net));
       if (!f) continue;
       const made = (pts: Vec2[], net: number, mate: number): Routed => ({ tracks: pts.slice(1).map((b, i) => ({ layer: l, a: pts[i]!, b, width, net })).filter((t) => t.a.x !== t.b.x || t.a.y !== t.b.y), vias: [], via, layerSpan: [allLayers[0]!, allLayers.at(-1)!], mate });
       return [made(f.p, cp.net, kn), made(f.n, cn.net, k)];
     }
     return null;
   };
-  let queue = order.map((_, k) => k);
-  const failed = new Set<number>();
-  for (let pass = 0; pass < MAX_PASSES && queue.length; pass++) {
-    out.passes = pass + 1;
-    const next: number[] = [];
-    for (let qi = 0; qi < queue.length; qi++) {
+  let failed = new Set<number>();
+  // Connections that have no way even with nothing of this run in it
+  const never = new Set<number>();
+  /** Passes over these connections: each routed, or what is in its way ripped up and queued again. `asks`: how much of its return path each pass looks after. */
+  const passes = async (from: number[], asks: number[]): Promise<void> => {
+    let queue = from;
+    for (let pass = 0; pass < MAX_PASSES && queue.length; pass++) {
+      const ask = asks[pass]!;
+      out.passes++;
+      const next: number[] = [];
+      for (let qi = 0; qi < queue.length; qi++) {
+        o.progress?.(routed.size, order.length);
+        await breathe();
+        while (o.job?.paused && !o.job.cancelled) await new Promise((r) => setTimeout(r, 120));
+        if (o.job?.cancelled) break;
+        const k = queue[qi]!;
+        if (routed.has(k)) continue;
+        // A pair, once: both its connections as one
+        const pr = pairOf.get(order[k]!.net);
+        if (pr && !tried.has(k)) {
+          const kn = only(pr.other);
+          if (kn >= 0 && only(order[k]!.net) === k && !routed.has(kn)) {
+            tried.add(k); tried.add(kn);
+            const both = routeBoth(k, kn, pr.gap);
+            if (both) { returns?.lay([...both[0].tracks, ...both[1].tracks], []); routed.set(k, both[0]); routed.set(kn, both[1]); failed.delete(k); failed.delete(kn); continue; }
+          }
+        }
+        const r = routeOne(k, false, ask);
+        if (r) { routed.set(k, r); failed.delete(k); returns?.lay(r.tracks, r.vias); continue; }
+        // Rip-up and retry: its way ignoring this run's routes, those in it ripped up and queued again
+        if (o.ripUp === false || pass === MAX_PASSES - 1) { failed.add(k); continue; }
+        const free = routeOne(k, true, ask) ?? (ask ? routeOne(k, true, 0) : undefined);
+        if (!free) { failed.add(k); never.add(k); continue; }
+        const vs = victims(free, order[k]!.net);
+        if (!vs.length) { routed.set(k, free); failed.delete(k); returns?.lay(free.tracks, free.vias); continue; }
+        if (vs.some((v) => (rips.get(v) ?? 0) >= MAX_RIPS)) { failed.add(k); next.push(k); continue; }
+        // One of a pair ripped up takes the other with it: they are routed again one by one
+        for (const v of [...vs]) { const m = routed.get(v)?.mate; if (m !== undefined && routed.has(m) && !vs.includes(m)) vs.push(m); }
+        for (const v of vs) { routed.delete(v); rips.set(v, (rips.get(v) ?? 0) + 1); out.ripped++; next.push(v); }
+        routed.set(k, free);
+        failed.delete(k);
+        if (returns) { returns.clear(); for (const q of routed.values()) returns.lay(q.tracks, q.vias); }
+      }
+      if (o.job?.cancelled) break;
+      queue = [...new Set(next.filter((k) => !routed.has(k)))];
+    }
+    for (const k of queue) if (!routed.has(k)) failed.add(k);
+  };
+  // A connection that has been in the way, or had no way, asks for less from pass to pass: that it is made comes first
+  await passes(order.map((_, k) => k), [1, 0.4, 0, 0]);
+  if (returns && [...failed].some((k) => !never.has(k)) && o.ripUp !== false && !o.job?.cancelled) {
+    // Some left all the same: they are tried afresh with nothing asked, and what comes of it stands if more is routed
+    const had = new Map(routed), left = new Set(failed), n = [out.ripped, out.passes] as const;
+    rips.clear(); await passes([...failed].filter((k) => !never.has(k)), [0, 0, 0, 0]);
+    if (routed.size <= had.size) { routed.clear(); for (const [k, q] of had) routed.set(k, q); failed = left; [out.ripped, out.passes] = n; }
+  }
+  // What was laid later may have cut the copper under what was laid before, and some asked for less on the way: the routes
+  // that pay most are tried again, one by one, now that everything is there, and take their new way where it is worth more
+  if (returns) {
+    const worth = (q: Routed, net: number) => { const by = new Map<LayerId, number>(); for (const t of q.tracks) by.set(t.layer, (by.get(t.layer) ?? 0) + Math.hypot(t.a.x - t.b.x, t.a.y - t.b.y)); const c = returns.for(net); return { length: [...by.values()].reduce((a, v) => a + v, 0) + q.vias.length * 3 * q.via.diameter, cost: q.tracks.reduce((a, t) => a + c.path(t.layer, [t.a, t.b]), 0) + (q.hops ?? []).reduce((a, h) => a + c.change(c.index(h.from), c.index(h.to), c.cell(h.at.x, h.at.y)), 0) }; };
+    const relay = () => { returns.clear(); for (const q of routed.values()) returns.lay(q.tracks, q.vias); };
+    const dear = [...routed].filter(([k, q]) => q.mate === undefined && returns.pays(order[k]!.net)).map(([k, q]) => ({ k, cost: worth(q, order[k]!.net).cost })).filter((x) => x.cost > AGAIN).sort((a, b) => b.cost - a.cost).slice(0, 200);
+    let done = 0;
+    for (const { k } of dear) {
       o.progress?.(routed.size, order.length);
       await breathe();
       while (o.job?.paused && !o.job.cancelled) await new Promise((r) => setTimeout(r, 120));
       if (o.job?.cancelled) break;
-      const k = queue[qi]!;
-      if (routed.has(k)) continue;
-      // A pair, once: both its connections as one
-      const pr = pairOf.get(order[k]!.net);
-      if (pr && !tried.has(k)) {
-        const kn = only(pr.other);
-        if (kn >= 0 && only(order[k]!.net) === k && !routed.has(kn)) {
-          tried.add(k); tried.add(kn);
-          const both = routeBoth(k, kn, pr.gap);
-          if (both) { routed.set(k, both[0]); routed.set(kn, both[1]); failed.delete(k); failed.delete(kn); continue; }
-        }
-      }
-      const r = routeOne(k, false);
-      if (r) { routed.set(k, r); failed.delete(k); continue; }
-      // Rip-up and retry: its way ignoring this run's routes, those in it ripped up and queued again
-      if (o.ripUp === false || pass === MAX_PASSES - 1) { failed.add(k); continue; }
-      const free = routeOne(k, true);
-      if (!free) { failed.add(k); continue; }
-      const vs = victims(free, order[k]!.net);
-      if (!vs.length) { routed.set(k, free); failed.delete(k); continue; }
-      if (vs.some((v) => (rips.get(v) ?? 0) >= MAX_RIPS)) { failed.add(k); next.push(k); continue; }
-      // One of a pair ripped up takes the other with it: they are routed again one by one
-      for (const v of [...vs]) { const m = routed.get(v)?.mate; if (m !== undefined && routed.has(m) && !vs.includes(m)) vs.push(m); }
-      for (const v of vs) { routed.delete(v); rips.set(v, (rips.get(v) ?? 0) + 1); out.ripped++; next.push(v); }
-      routed.set(k, free);
-      failed.delete(k);
+      const old = routed.get(k)!, net = order[k]!.net;
+      routed.delete(k); relay();
+      const was = worth(old, net), now = routeOne(k, false), is = now && worth(now, net);
+      if (now && is && is.length + is.cost < was.length + was.cost - AGAIN / 2) { routed.set(k, now); done++; } else routed.set(k, old);
     }
-    if (o.job?.cancelled) break;
-    queue = [...new Set(next.filter((k) => !routed.has(k)))];
+    relay(); out.bettered = done;
+    // A via of the copper's own net beside each layer change that needs one, where there is room for it
+    for (const [k, q] of routed) if (returns.pays(order[k]!.net)) for (const h of q.hops ?? []) {
+      const v = q.vias.find((x) => Math.hypot(x.at.x - h.at.x, x.at.y - h.at.y) < x.diameter / 2) ?? { at: h.at, ...q.via };
+      const need = returns.wayBack(h.from, h.to, h.at, v.diameter / 2 + mil(35)); if (!need) continue;
+      const there = (at: Vec2) => Math.hypot(at.x - h.at.x, at.y - h.at.y) <= BESIDE;
+      if (doc.prims.some((p) => (p.kind === 'via' || (p.kind === 'pad' && p.layer === L.MULTI && p.hole > 0)) && p.net === need.net && there(p.at)) || [...routed.values()].some((x) => x.vias.some((y) => y.net === need.net && there(y.at)))) continue;
+      const put = besideVia(doc, allLayers, need.net, h.at, v.diameter, fixedNow(), (at) => returns.on(need.net, need.layers, at));
+      if (put) { q.vias.push({ ...put, net: need.net }); returns.lay([], [{ ...put, net: need.net }]); out.wayBack++; } else out.noWayBack++;
+    }
   }
-  for (const k of queue) if (!routed.has(k)) failed.add(k);
   for (const [k, r] of [...routed].sort((a, b) => a[0] - b[0])) {
     const c = order[k]!;
     for (const t of r.tracks) out.tracks.push({ layer: t.layer, a: t.a, b: t.b, width: t.width, net: c.net });
-    for (const v of r.vias) out.vias.push({ at: v.at, diameter: v.diameter, hole: v.hole, net: c.net, layerStart: r.layerSpan[0], layerEnd: r.layerSpan[1] });
+    for (const v of r.vias) out.vias.push({ at: v.at, diameter: v.diameter, hole: v.hole, net: v.net, layerStart: r.layerSpan[0], layerEnd: r.layerSpan[1] });
   }
   out.routed = routed.size;
   out.necked = [...routed.values()].filter((r) => r.necked).length;

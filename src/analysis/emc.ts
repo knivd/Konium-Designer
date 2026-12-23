@@ -17,12 +17,12 @@
 
 import type { BBox, Vec2 } from '../core/geom';
 import { mil, UNITS_PER_MM } from '../core/units';
-import { NO_NET, copperNet, inPour, type PcbDocument } from '../model/pcb';
+import { NO_NET, inPour, type PcbDocument } from '../model/pcb';
 import { L, isSignal, type LayerId } from '../model/layers';
-import { planeCopper } from '../model/planes';
 import { readStack } from '../model/pcbStack';
 import { METRE, stackCopper } from './copperNet';
-import { Raster, chords } from './raster';
+import { chords } from './raster';
+import { referenceOf } from './reference';
 import { groundName } from './rail';
 
 export interface EmcSetup {
@@ -48,6 +48,10 @@ export type EmcKind = 'gap' | 'split' | 'edge' | 'layerChange' | 'decoupling' | 
 export interface EmcFinding {
   kind: EmcKind; message: string;
   net?: number; layer?: LayerId; box?: BBox; prims?: number[];
+  /** Ground copper far from a via: its farthest place. */
+  at?: Vec2;
+  /** A layer change between two layers of one net's copper: that net, whose via is wanted near this place. */
+  via?: { net: number; at: Vec2 };
   /** How bad, for putting the worst first within a kind (a length, in board units). */
   size: number;
 }
@@ -102,72 +106,15 @@ export function emcCheck(doc: PcbDocument, setup: EmcSetup = DEFAULT_EMC, layerN
   // The dielectric constant: the first dielectric of the stack that gives one
   const rows = doc.board.bag ? readStack(doc.board.bag, layers) : [], er = rows.find((r) => r.kind === 'dielectric' && r.dielConst > 1)?.dielConst ?? 4.3;
   const lambda20 = 299_792_458 / (Math.max(setup.frequency, 1e6) * Math.sqrt(er)) / 20 / METRE;
-  // The board's box
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const see = (p: Vec2) => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); };
-  for (const p of doc.board.outline) see(p);
-  for (const p of doc.prims) { if (p.kind === 'track') { see(p.a); see(p.b); } else if (p.kind === 'pad' || p.kind === 'via') see(p.at); }
-  const empty: EmcResult = { findings, nets: 0, tracks: 0, vias: 0, ics: 0, lambda20, er };
-  if (!(maxX > minX) || !(maxY > minY) || !nL) return empty;
-  const g = Math.min(mil(20), Math.max(mil(4), Math.sqrt(((maxX - minX) * (maxY - minY)) / 250_000)));
-  minX -= 2 * g; minY -= 2 * g;
-  const W = Math.ceil((maxX + 2 * g - minX) / g), H = Math.ceil((maxY + 2 * g - minY) / g);
+  const ref = referenceOf(doc);
+  if (!ref) return { findings, nets: 0, tracks: 0, vias: 0, ics: 0, lambda20, er };
+  const { g, minX, minY, W, H, area, nets: reference, layersOf, under, gapAt } = ref;
   const cx = (x: number) => Math.floor((x - minX) / g), cy = (y: number) => Math.floor((y - minY) / g);
-  // Each layer's copper areas (planes; pours, regions and fills), by net: 0 none, else the net + 1
-  const ras = new Raster(minX, minY, g, W, H), area: Int32Array[] = [];
-  const shelved = new Set(doc.polygons.filter((q) => q.bag.bool('SHELVED')).map((q) => q.index));
-  const reference = new Set<number>(), layersOf = new Map<number, Set<number>>();
-  for (let li = 0; li < nL; li++) {
-    const layer = layers[li]!, a = new Int32Array(W * H), paint = (rings: Vec2[][], net: number) => { ras.spans(rings, (r, from, to) => a.fill(net + 1, r * W + from, r * W + to + 1)); if (net !== NO_NET) { reference.add(net); (layersOf.get(net) ?? layersOf.set(net, new Set()).get(net)!).add(li); } };
-    if (!isSignal(layer)) { for (const pl of planeCopper(doc, layer)) for (const r of pl.regions) paint([r.outline, ...r.holes], pl.net < 0 ? NO_NET : pl.net); }
-    else for (const p of doc.prims) {
-      if (p.kind === 'region') { if (p.layer === layer && !p.keepout && !p.boardCutout && p.regionKind === 0 && p.outline.length >= 3 && !(inPour(p) && shelved.has(p.polygon))) paint([p.outline, ...p.holes], copperNet(doc, p)); }
-      else if (p.kind === 'fill' && p.layer === layer && !p.keepout && p.rotation % 180 === 0) paint([[{ x: p.a.x, y: p.a.y }, { x: p.b.x, y: p.a.y }, { x: p.b.x, y: p.b.y }, { x: p.a.x, y: p.b.y }]], p.net);
-    }
-    area.push(a);
-  }
-  // The gaps in each layer's copper, each with how long it is (the longer side of its box; the open space off the copper's edge is one gap, the longest)
-  const voidOf: Int32Array[] = [], voidSize: number[][] = [];
-  for (let li = 0; li < nL; li++) {
-    const a = area[li]!, lab = new Int32Array(W * H).fill(-1), sizes: number[] = [], todo: number[] = [];
-    for (let c = 0; c < W * H; c++) {
-      if (a[c] || lab[c]! >= 0) continue;
-      const id = sizes.length;
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, edge = false;
-      lab[c] = id; todo.push(c);
-      while (todo.length) {
-        const q = todo.pop()!, x = q % W, y = (q / W) | 0;
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
-        if (x > 0 && !a[q - 1] && lab[q - 1]! < 0) { lab[q - 1] = id; todo.push(q - 1); }
-        if (x < W - 1 && !a[q + 1] && lab[q + 1]! < 0) { lab[q + 1] = id; todo.push(q + 1); }
-        if (y > 0 && !a[q - W] && lab[q - W]! < 0) { lab[q - W] = id; todo.push(q - W); }
-        if (y < H - 1 && !a[q + W] && lab[q + W]! < 0) { lab[q + W] = id; todo.push(q + W); }
-      }
-      sizes.push(edge ? Infinity : Math.max(x1 - x0 + 1, y1 - y0 + 1) * g);
-    }
-    voidOf.push(lab); voidSize.push(sizes);
-  }
   // The nets to check
   const wanted = setup.nets.map((s) => s.trim()).filter(Boolean).map((s) => new RegExp(`^${s.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i'));
   const isReference = (n: number) => reference.has(n) || groundName(doc.nets[n]?.name ?? '') || supplyName(doc.nets[n]?.name ?? '');
   const checked = (n: number) => n !== NO_NET && !!doc.nets[n] && (wanted.length ? wanted.some((w) => w.test(doc.nets[n]!.name)) : !isReference(n));
   const netsChecked = new Set<number>();
-  // What lies under a place on a layer: the copper of the layer above and of the layer below (0 none), or of whichever there are
-  const under = (li: number, x: number, y: number): [number, number] => {
-    const X = cx(x), Y = cy(y);
-    if (X < 0 || Y < 0 || X >= W || Y >= H) return [0, 0];
-    return [li > 0 ? area[li - 1]![Y * W + X]! : 0, li < nL - 1 ? area[li + 1]![Y * W + X]! : 0];
-  };
-  /** The gap under an unreferenced place: the shorter of the gaps in the layers either side (its length, and which gap it is). */
-  const gapAt = (li: number, x: number, y: number): { size: number; gap: string } => {
-    const X = cx(x), Y = cy(y);
-    let size = Infinity, gap = '';
-    if (X < 0 || Y < 0 || X >= W || Y >= H) return { size, gap };
-    for (const lj of [li - 1, li + 1]) if (lj >= 0 && lj < nL) { const id = voidOf[lj]![Y * W + X]!; if (id >= 0 && voidSize[lj]![id]! < size) { size = voidSize[lj]![id]!; gap = `${lj}:${id}`; } }
-    return { size, gap };
-  };
-
   // ── Tracks: gaps, splits and edges ────────────────────────────────────────────────────
   type Sample = { x: number; y: number; prim: number; net: number; size: number; gap?: string; from?: number; to?: number };
   let tracks = 0;
@@ -275,7 +222,7 @@ export function emcCheck(doc: PcbDocument, setup: EmcSetup = DEFAULT_EMC, layerN
       const same = ra.find((x) => rb.some((y) => y.net === x.net));
       if (same) {
         const net = same.net - 1, near = (holesOf.get(net) ?? []).reduce((m, h) => Math.min(m, Math.hypot(h.x - p.at.x, h.y - p.at.y)), Infinity);
-        if (near > setup.returnVia) findings.push({ kind: 'layerChange', net: p.net, layer, box, prims: [i], size: Number.isFinite(near) ? near : 1e12,
+        if (near > setup.returnVia) findings.push({ kind: 'layerChange', net: p.net, layer, box, prims: [i], via: { net, at: p.at }, size: Number.isFinite(near) ? near : 1e12,
           message: `${where}, its return passing between two layers of ${netName(net)}: ${Number.isFinite(near) ? `the nearest via of ${netName(net)} is ${mmOf(near)} away` : `${netName(net)} has no via`} (within ${mmOf(setup.returnVia)} is wanted)` });
         return;
       }
@@ -341,7 +288,7 @@ export function emcCheck(doc: PcbDocument, setup: EmcSetup = DEFAULT_EMC, layerN
         const far: { x: number; y: number; d: number }[] = [];
         for (let c = 0; c < W * H; c++) if (a[c] === net + 1 && dist[c]! * g > lambda20) far.push({ x: minX + ((c % W) + 0.5) * g, y: minY + (Math.floor(c / W) + 0.5) * g, d: dist[c]! * g });
         const pieces = clusters(far, g * 1.5).map((c) => ({ c, worst: c.reduce((m, q) => (q.d > m.d ? q : m), c[0]!) })).filter((q) => q.c.length * g * g >= (lambda20 / 4) ** 2).sort((p, q) => q.worst.d - p.worst.d).slice(0, 12);
-        for (const { c, worst } of pieces) findings.push({ kind: 'stitching', net, layer, box: boxOf(c, mil(20)), size: worst.d,
+        for (const { c, worst } of pieces) findings.push({ kind: 'stitching', net, layer, box: boxOf(c, mil(20)), at: { x: Math.round(worst.x), y: Math.round(worst.y) }, size: worst.d,
           message: `${netName(net)} copper on ${layerName(layer)} reaches ${worst.d > 5e8 * g ? 'no via at all' : `${mmOf(worst.d)} from its nearest via`}: a twentieth of a wavelength at ${setup.frequency >= 1e9 ? `${setup.frequency / 1e9} GHz` : `${setup.frequency / 1e6} MHz`} is ${mmOf(lambda20)}` });
       }
     }

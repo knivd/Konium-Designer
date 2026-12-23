@@ -10,6 +10,8 @@ import type { PcbDocument } from '../model/pcb';
 import { showDialog } from './dialogs';
 import { FileFormatReportDialog } from './dialogs/FileFormatReport';
 import { shareFont } from './docWindows';
+import { docs, log } from './state';
+import { fontNotes, giveFont, hasGivenFont } from '../model/textShapes';
 
 const registered = new Set<string>();
 /** The board's embedded fonts as page fonts, so its TrueType strings draw in them where they aren't installed. */
@@ -43,6 +45,8 @@ export function boardReport(doc: PcbDocument): ChangeReport | null {
 
 export function boardOpened(name: string, doc: PcbDocument): void {
   registerEmbeddedFonts(doc);
+  // The fonts its texts name and it doesn't carry: from this computer where the browser lets them be read; what still stands in for one, in Messages
+  void installedFonts(doc).then(() => log(name, fontNotes(doc).map((message) => ({ level: 'info', message })), 'Fonts'), () => {});
   const r = boardReport(doc);
   if (!r) return;
   if (!pending.length) setTimeout(() => { const b = pending; pending = []; if (b.length) showDialog(FileFormatReportDialog, { boards: b }); }, 0);
@@ -62,11 +66,29 @@ export function usedFonts(doc: PcbDocument): { family: string; bold: boolean; it
   return [...m.values()];
 }
 
+/** The fonts a board's texts name and it doesn't carry, read from this computer where the browser has already been allowed to: its texts drawn, plotted and checked in them. */
+async function installedFonts(doc: PcbDocument): Promise<void> {
+  const want = usedFonts(doc).filter((u) => !hasGivenFont(u.family, u.bold, u.italic)), q = queryFonts();
+  if (!want.length || !q || await mayReadFonts() !== 'granted') return;
+  const carried = doc.cfb ? readEmbeddedFonts(doc.cfb.root) : [], local = await q().catch(() => [] as LocalFont[]);
+  let n = 0;
+  for (const u of want) {
+    if (carried.some((h) => h.family.toLowerCase() === u.family.toLowerCase() && h.bold === u.bold && h.italic === u.italic)) continue;
+    const f = local.find((x) => x.family.toLowerCase() === u.family.toLowerCase() && x.style === styleOf(u.bold, u.italic));
+    if (f && giveFont(u.family, u.bold, u.italic, new Uint8Array(await (await f.blob()).arrayBuffer()))) n++;
+  }
+  if (n) for (const d of docs.value) if (d.doc.kind === 'PcbDoc' || d.doc.kind === 'PcbLib') d.editor?.invalidate();
+}
+const styleOf = (b: boolean, i: boolean) => (b && i ? 'Bold Italic' : b ? 'Bold' : i ? 'Italic' : 'Regular');
+const mayReadFonts = async (): Promise<string> => (await navigator.permissions?.query({ name: 'local-fonts' as PermissionName }).then((p) => p.state, () => 'prompt')) ?? 'denied';
+
 /** Ask the browser to let Konium read the fonts installed on this computer (a click, then the browser's question). */
 export async function allowLocalFonts(): Promise<boolean> {
   const q = queryFonts();
   if (!q) return false;
-  try { await q(); return true; } catch { return false; }
+  try { await q(); } catch { return false; }
+  for (const d of docs.value) if (d.doc.kind === 'PcbDoc') void installedFonts(d.doc).catch(() => {});
+  return true;
 }
 
 /**
@@ -77,17 +99,16 @@ export async function allowLocalFonts(): Promise<boolean> {
 export async function embedUsedFonts(doc: PcbDocument): Promise<{ added: string[]; missing: string[] }> {
   if (!doc.cfb) return { added: [], missing: [] };
   const have = readEmbeddedFonts(doc.cfb.root);
-  const style = (b: boolean, i: boolean) => (b && i ? 'Bold Italic' : b ? 'Bold' : i ? 'Italic' : 'Regular');
   const want = usedFonts(doc).filter((u) => !have.some((h) => h.family.toLowerCase() === u.family.toLowerCase() && h.bold === u.bold && h.italic === u.italic));
   if (!want.length) return { added: [], missing: [] };
-  const name = (u: { family: string; bold: boolean; italic: boolean }) => `${u.family} ${style(u.bold, u.italic)}`;
+  const name = (u: { family: string; bold: boolean; italic: boolean }) => `${u.family} ${styleOf(u.bold, u.italic)}`;
   const q = queryFonts();
-  const state = q ? await navigator.permissions?.query({ name: 'local-fonts' as PermissionName }).then((p) => p.state, () => 'prompt') : 'denied';
+  const state = q ? await mayReadFonts() : 'denied';
   if (!q || state !== 'granted') return { added: [], missing: want.map(name) };
   const local = await q().catch(() => [] as LocalFont[]);
   const added: string[] = [], missing: string[] = [];
   for (const u of want) {
-    const f = local.find((x) => x.family.toLowerCase() === u.family.toLowerCase() && x.style === style(u.bold, u.italic));
+    const f = local.find((x) => x.family.toLowerCase() === u.family.toLowerCase() && x.style === styleOf(u.bold, u.italic));
     if (!f) { missing.push(name(u)); continue; }
     const ttf = new Uint8Array(await (await f.blob()).arrayBuffer());
     have.push({ name: f.fullName, family: f.family, style: f.style, bold: u.bold, italic: u.italic, flag: 1, zlib: await deflateFont(ttf) });

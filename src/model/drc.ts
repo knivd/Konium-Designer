@@ -892,7 +892,7 @@ export function runDrc(doc: PcbDocument, asked: Set<string> = drcSettings(doc).b
         if (!inSubject(i) || !('layer' in p) || (p.layer !== L.TOP_OVERLAY && p.layer !== L.BOTTOM_OVERLAY) || p.kind === 'body' || p.kind === 'pad') return;
         const gs: Geom[] = p.kind === 'track' ? [{ t: 'seg', a: p.a, b: p.b, r: p.width / 2 }]
           : p.kind === 'arc' ? (() => { const sweep = ((p.end - p.start) % 360 + 360) % 360 || 360; const pts = arcPoints(p.c, p.r, p.r, p.start, p.start + sweep, arcChords(p.r, sweep)); return pts.slice(1).map((b, k): Geom => ({ t: 'seg', a: pts[k]!, b, r: p.width / 2 })); })()
-          : p.kind === 'text' ? textStrokes(p) ?? []
+          : p.kind === 'text' ? textStrokes(p, doc) ?? []
           : p.kind === 'fill' ? [{ t: 'poly', pts: rectPoly({ x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 }, Math.abs(p.b.x - p.a.x), Math.abs(p.b.y - p.a.y), p.rotation), holes: [] }]
           : p.kind === 'region' && p.outline.length >= 3 ? [{ t: 'poly', pts: p.outline, holes: p.holes }] : [];
         const ot: ObjType = p.kind === 'track' ? 'Track' : p.kind === 'arc' ? 'Arc' : p.kind === 'text' ? 'Text' : p.kind === 'fill' ? 'Fill' : 'Region';

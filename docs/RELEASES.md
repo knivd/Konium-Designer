@@ -576,3 +576,17 @@ As built in 26.258: boards of CircuitStudio, CircuitMaker and SOLIDWORKS PCB. A 
 As built in 26.259: two ways out. GenCAD, the file test and assembly systems read, with the parts, pins, nets, tracks and vias of a board; and SVG, the pages the program prints as pictures in vectors, one file a page.
 
 Released as 26.260.
+
+## R31 (STAGE = 31): text and return paths, public from 26.265 (built from 26.262)
+
+Released as 26.265.
+
+What is made matches what is seen, and what is routed keeps its return path.
+
+As built in 26.262: a board's text is made as it is seen. TrueType text goes into the Gerber and ODB++ files as its letters' own outlines, filled; inverted text and text frames are drawn, plotted and edited; the three stroke fonts are the desktop software's letter for letter, with accents and Cyrillic. The design rule check and the pours measure the same shapes.
+
+As built in 26.263: the autorouter and the Smart Router look after the return paths of the signals. They go round gaps in the planes and pours, keep a signal over one net's copper, change layers where the return current can follow, and do not set vias so close that their clearances make a slot.
+
+As built in 26.264: the autorouter and the Smart Router set a via of the ground (or of whichever net's copper the signal runs beside) next to a layer change that has none, and the Smart Router joins ground copper that is far from any via. Differential pairs laid side by side look after their return paths too.
+
+As built in 26.265: the EMC Check sets the vias it asks for (Set the Vias): beside layer changes and in ground copper far from any via, one step to undo.

@@ -1,8 +1,12 @@
 /**
- * A TrueType font read for putting into a PDF: which glyph a character is, how wide each glyph
- * is, and the few figures a PDF's font descriptor asks for. The font's own bytes go into the PDF
- * whole (pdfDoc.ts); nothing of its outlines is read here.
+ * A TrueType font read: for putting into a PDF (which glyph a character is, how wide each glyph
+ * is, and the few figures a PDF's font descriptor asks for; the font's own bytes go into the PDF
+ * whole, pdfDoc.ts), and for plotting a board's TrueType texts (each glyph's outline,
+ * model/textShapes.ts).
  */
+/** A contour as the font has it: points on the curve and quadratic control points between them, closed. */
+export type TtfContour = { x: number; y: number; on: boolean }[];
+
 export interface TtfFont {
   bytes: Uint8Array;
   unitsPerEm: number;
@@ -14,6 +18,10 @@ export interface TtfFont {
   glyph(codePoint: number): number;
   /** A glyph's advance width, in font units. */
   advance(glyph: number): number;
+  /** Windows' line above and below the baseline (both positive): its cell, which a board's text height is. */
+  winAscent: number; winDescent: number;
+  /** A glyph's contours, its parts put together (none: a space, or a font without TrueType outlines). */
+  contours(glyph: number): TtfContour[];
 }
 
 export function readTtf(bytes: Uint8Array): TtfFont {
@@ -62,5 +70,43 @@ export function readTtf(bytes: Uint8Array): TtfFont {
     }
   }
   const advance = (g: number): number => v.getUint16(hmtx + Math.min(g, metrics - 1) * 4);
-  return { bytes, unitsPerEm, ascent, descent, capHeight, bbox, italicAngle, numGlyphs, glyph: (c) => map.get(c) ?? 0, advance };
+  const winAscent = os2 !== undefined ? v.getUint16(os2 + 74) : ascent, winDescent = os2 !== undefined ? v.getUint16(os2 + 76) : -descent;
+
+  const glyf = tables.get('glyf'), loca = tables.get('loca'), long = v.getInt16(head + 50) !== 0;
+  const contours = (g: number, deep = 0): TtfContour[] => {
+    if (glyf === undefined || loca === undefined || g < 0 || g >= numGlyphs || deep > 8) return [];
+    const from = long ? v.getUint32(loca + g * 4) : v.getUint16(loca + g * 2) * 2, to = long ? v.getUint32(loca + g * 4 + 4) : v.getUint16(loca + g * 2 + 2) * 2;
+    if (to <= from || glyf + from + 10 > v.byteLength) return [];
+    const at = glyf + from, count = v.getInt16(at);
+    let o = at + 10;
+    if (count < 0) {
+      // Made of other glyphs, each moved and perhaps scaled
+      const out: TtfContour[] = [];
+      for (let more = true; more;) {
+        const flags = v.getUint16(o), part = v.getUint16(o + 2); o += 4;
+        const words = (flags & 1) !== 0, dx = words ? v.getInt16(o) : v.getInt8(o), dy = words ? v.getInt16(o + 2) : v.getInt8(o + 1); o += words ? 4 : 2;
+        const f = () => { const x = v.getInt16(o) / 16384; o += 2; return x; };
+        let a = 1, b = 0, c = 0, d = 1;
+        if (flags & 8) a = d = f(); else if (flags & 0x40) { a = f(); d = f(); } else if (flags & 0x80) { a = f(); b = f(); c = f(); d = f(); }
+        // (a part hung on a point of the one before, bit 1 clear, is in no font met: taken as not moved)
+        const mx = flags & 2 ? dx : 0, my = flags & 2 ? dy : 0;
+        for (const k of contours(part, deep + 1)) out.push(k.map((p) => ({ x: a * p.x + c * p.y + mx, y: b * p.x + d * p.y + my, on: p.on })));
+        more = (flags & 0x20) !== 0;
+      }
+      return out;
+    }
+    const ends: number[] = [];
+    for (let i = 0; i < count; i++, o += 2) ends.push(v.getUint16(o));
+    o += 2 + v.getUint16(o);
+    const points = (ends.at(-1) ?? -1) + 1, flags: number[] = [];
+    while (flags.length < points) { const f = v.getUint8(o++); flags.push(f); if (f & 8) for (let r = v.getUint8(o++); r > 0; r--) flags.push(f); }
+    const axis = (short: number, same: number): number[] => {
+      let at2 = 0;
+      return flags.slice(0, points).map((f) => { if (f & short) { const d = v.getUint8(o++); at2 += f & same ? d : -d; } else if (!(f & same)) { at2 += v.getInt16(o); o += 2; } return at2; });
+    };
+    const xs = axis(2, 16), ys = axis(4, 32);
+    let k = 0;
+    return ends.map((e) => { const c: TtfContour = []; for (; k <= e; k++) c.push({ x: xs[k]!, y: ys[k]!, on: (flags[k]! & 1) !== 0 }); return c; });
+  };
+  return { bytes, unitsPerEm, ascent, descent, capHeight, bbox, italicAngle, numGlyphs, glyph: (c) => map.get(c) ?? 0, advance, winAscent, winDescent, contours };
 }

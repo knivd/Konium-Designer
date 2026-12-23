@@ -1,4 +1,5 @@
 import type { BarcodeSpec } from '../../model/barcode';
+import { frameLines } from '../../model/textShapes';
 import { FORMERS_UP } from '../../core/former';
 import { readSmartUnions, readUnionNames, writeSmartUnions, writeUnionNames } from './unions';
 import { cfbFind, cfbPut, cloneCfb, cfbStream, readCfb, writeCfb, type CfbEntry } from '../cfb/cfb';
@@ -92,6 +93,9 @@ export function decodePrim(storage: string, rec: PcbRawRecord, index: number, wi
         isComment: ext && n(TEXT.isComment) !== 0, isDesignator: ext && n(TEXT.isDesignator) !== 0,
         fontType, fontName: ext ? utf16le(s.subarray(TEXT.fontName, TEXT.fontName + 64)) : '',
         bold: ext && n(TEXT.bold) !== 0, italic: ext && n(TEXT.italic) !== 0, hidden: false,
+        ...(fontType === 0 && n(TEXT.font) > 1 ? { strokeFont: n(TEXT.font) } : {}),
+        ...(fontType !== 2 && s.length > TEXT.frame.off && n(TEXT.frame) === 1 ? { frame: { w: n(TEXT.invWidth), h: n(TEXT.invHeight), place: n(TEXT.invPlace) } } : {}),
+        ...(fontType === 1 && ext && n(TEXT.inverted) !== 0 ? { inverted: { margin: n(TEXT.invMargin), ...(s.length > TEXT.frame.off && n(TEXT.frame) === 1 && n(TEXT.invRect) !== 0 ? { rect: { w: n(TEXT.invWidth), h: n(TEXT.invHeight), place: n(TEXT.invPlace), offset: n(TEXT.invOffset) } } : {}) } } : {}),
         barcode: fontType === 2 && long ? barcodeOf(s) : undefined };
     }
     case PCB_TAG.REGION: return decodeRegion(storage, src, s);
@@ -996,7 +1000,11 @@ export function encodeText(t: { layer: LayerId; at: Vec2; height: number; text: 
   }
   // A new text has no WideStrings6 entry: an index left over from a template (or 0) would show another text
   if (s.length >= TEXT.wideIndex.off + 4) put(s, TEXT.wideIndex, 0xffffffff);
-  return { tag: PCB_TAG.TEXT, subs: [s, pascalBytes(t.text)], wide: t.text };
+  const rec: PcbRawRecord = { tag: PCB_TAG.TEXT, subs: [s, pascalBytes(t.text)], wide: t.text };
+  // (nor is it in the frame of the text the template was)
+  if (s.length > TEXT.frame.off) put(s, TEXT.frame, 0);
+  frameLines(rec, t.text);
+  return rec;
 }
 
 export interface PadFields {

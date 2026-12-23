@@ -23,6 +23,8 @@
  *    before the run. As text too, for the model's second round.
  * The model gives no coordinates; every track is the autorouter's, checked by the rules.
  */
+import { planFarStitching } from './viaStitch';
+import { returnFaults, returnText, type ReturnFaults } from './returnCost';
 import type { Change } from '../core/undo';
 import type { Vec2 } from '../core/geom';
 import { formatAltiumLength, parseLength } from '../core/units';
@@ -339,6 +341,8 @@ export interface RouteRun {
   coupled: number; pairs: number;
   /** Tracks and vias added; the routes then made free-flowing, and the arcs that gave them. */
   tracks: number; vias: number; flowed: number; arcs: number;
+  /** Vias set for the signals' return current: beside layer changes (and changes that had no room for one), and in ground copper far from any. */
+  wayBack: number; noWayBack: number; stitched: number;
   /** Track length added, mm. */
   length: number;
   ms: number; stopped: boolean;
@@ -356,6 +360,8 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   commit: Commit; job?: RouteJob; progress?: (text: string) => void;
   /** The designer's Routing Style preference is free-flowing: how the classes that say nothing of their style are routed. */
   flowing?: boolean;
+  /** Look after the signals' return paths (returnCost.ts). */
+  returns?: boolean;
 }): Promise<RouteRun | null> {
   const t0 = Date.now();
   const before = connections(doc).length;
@@ -363,7 +369,7 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   let applied: PlanApplied = { classes: 0, rules: 0, pairs: 0, pours: 0, changed: false, skipped: [] };
   if (!o.commit((add) => { applied = applyRoutingPlan(doc, plan, add); })) return null;
   const on = routingOnBoard(doc, plan);
-  const run: RouteRun = { before, left: before, fanned: 0, fanFailed: 0, routed: 0, necked: 0, narrowed: [], coupled: 0, pairs: 0, tracks: 0, vias: 0, flowed: 0, arcs: 0, length: 0, ms: 0, stopped: false, applied, drcBefore };
+  const run: RouteRun = { before, left: before, fanned: 0, fanFailed: 0, routed: 0, necked: 0, narrowed: [], coupled: 0, pairs: 0, tracks: 0, vias: 0, flowed: 0, arcs: 0, wayBack: 0, noWayBack: 0, stitched: 0, length: 0, ms: 0, stopped: false, applied, drcBefore };
   const repourAll = (add: (c: Change) => void) => { add(repourMany(doc, doc.polygons.filter((g) => !g.bag.bool('SHELVED') && (!g.type || /^polygon$/i.test(g.type))).map((g) => g.index))); };
   const lengthOf = (ts: { a: Vec2; b: Vec2 }[]) => ts.reduce((a, t) => a + Math.hypot(t.a.x - t.b.x, t.a.y - t.b.y), 0) / MM;
   // The tracks routed for classes that are to be free-flowing: reshaped once everything is routed
@@ -399,7 +405,7 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
     const of = conns.length;
     const narrow = (net: number) => (round > 0 && failedNets.has(net) ? narrowOf(net) : 0);
     const r = await autoroute(doc, conns, {
-      job: o.job, rank, verify: true, pairs,
+      job: o.job, rank, verify: true, pairs, returns: o.returns,
       how: (c) => { const k = classOf.get(c.net), w = narrow(c.net); return k || w ? { layers: k?.layers, vias: k?.cls.vias, ...(w ? { width: w } : {}) } : undefined; },
       progress: (i) => o.progress?.(`${round ? 'Again' : 'Routing'}: ${i} of ${of}`),
     });
@@ -407,7 +413,7 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
     if (r.tracks.length || r.vias.length) {
       for (const t of r.tracks) if (t.net !== undefined && narrow(t.net)) narrowed.add(doc.nets[t.net]?.name ?? '');
       if (!o.commit((add) => { if (r.tracks.length) add(addTracks(doc, r.tracks)); if (r.vias.length) add(addVias(doc, r.vias)); repourAll(add); })) return null;
-      run.routed += r.routed; run.necked += r.necked; run.coupled += r.coupled; run.tracks += r.tracks.length; run.vias += r.vias.length; run.length += lengthOf(r.tracks);
+      run.routed += r.routed; run.necked += r.necked; run.coupled += r.coupled; run.wayBack += r.wayBack; run.noWayBack += r.noWayBack; run.tracks += r.tracks.length; run.vias += r.vias.length; run.length += lengthOf(r.tracks);
       for (const t of r.tracks) if (t.net !== undefined && flowOf(t.net)) flowKeys.add(trackKey(t));
     }
     for (const c of r.failed) failedNets.add(c.net);
@@ -416,12 +422,19 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   // Free-flowing: the routes of the classes that ask for it (or of all, by the designer's preference), now that every route is there
   if (flowKeys.size) {
     o.progress?.('Making routes free-flowing');
-    const f = await reflow(doc, tracksByKey(doc, flowKeys), { job: o.job, progress: (i, n) => o.progress?.(`Free-flowing: ${i} of ${n}`) });
+    const f = await reflow(doc, tracksByKey(doc, flowKeys), { job: o.job, returns: o.returns, progress: (i, n) => o.progress?.(`Free-flowing: ${i} of ${n}`) });
     if (o.job?.cancelled) run.stopped = true;
     if (f.reshaped) {
       if (!o.commit((add) => { add(removePrims(doc, f.remove)); if (f.tracks.length) add(addTracks(doc, f.tracks)); if (f.arcs.length) add(addArcs(doc, f.arcs)); repourAll(add); })) return null;
       run.flowed = f.reshaped; run.arcs = f.arcs.length; run.tracks += f.tracks.length - f.remove.length; run.length += (f.after - f.before) / MM;
     }
+  }
+  // Ground copper far from any of its vias is joined to the rest (three rounds at most: each piece's farthest place first)
+  if (o.returns && !run.stopped) for (let round = 0; round < 3; round++) {
+    o.progress?.('Joining the ground copper');
+    const vias = planFarStitching(doc); if (!vias.length) break;
+    if (!o.commit((add) => { add(addVias(doc, vias)); repourAll(add); })) return null;
+    run.stitched += vias.length; run.vias += vias.length;
   }
   run.narrowed = [...narrowed].filter(Boolean).sort();
   run.left = connections(doc).length;
@@ -455,6 +468,8 @@ export interface RouteOutcome {
   violations: number;
   /** Violations of those rules that were there before the run and still are. */
   standing: number;
+  /** What is left in the signals' return paths, by the EMC check. */
+  returns: ReturnFaults;
   /** The connections left, by class name ('' for nets of no class), each with its net and ends. */
   left: { cls: string; list: string[] }[];
 }
@@ -473,7 +488,7 @@ export function routeOutcome(doc: PcbDocument, plan: RoutingPlan, before: Record
     by.set(k, [...(by.get(k) ?? []), `${doc.nets[c.net]?.name ?? 'No Net'} (${endsOf(doc, c)}, ${Math.round((Math.hypot(c.a.x - c.b.x, c.a.y - c.b.y) / MM) * 10) / 10} mm)`]);
   }
   const drc = [...kinds].map(([kind, n]) => ({ kind, n })).sort((a, b) => b.n - a.n);
-  return { drc, violations: drc.reduce((a, d) => a + d.n, 0), standing, left: [...by].map(([c, list]) => ({ cls: c, list })) };
+  return { drc, violations: drc.reduce((a, d) => a + d.n, 0), standing, returns: returnFaults(doc), left: [...by].map(([c, list]) => ({ cls: c, list })) };
 }
 
 export const mmText = (units: number) => `${Math.round((units / MM) * 1000) / 1000} mm`;
@@ -501,6 +516,8 @@ export function routeResultText(doc: PcbDocument, plan: RoutingPlan, run: RouteR
   lines.push(`Routed by the autorouter: ${run.routed} connection${run.routed === 1 ? '' : 's'}; ${run.vias} via${run.vias === 1 ? '' : 's'} and ${Math.round(run.length * 10) / 10} mm of track added.`);
   if (run.pairs) lines.push(`Differential pairs laid side by side at their gap: ${run.coupled} of ${run.pairs}.`);
   if (run.flowed) lines.push(`Made free-flowing: ${run.flowed} route${run.flowed === 1 ? '' : 's'}, with ${run.arcs} arc${run.arcs === 1 ? '' : 's'}.`);
+  if (run.wayBack) lines.push(`Vias of a plane's or a pour's net set beside layer changes, for the return current: ${run.wayBack}${run.noWayBack ? `; ${run.noWayBack} layer change${run.noWayBack === 1 ? '' : 's'} had no room for one` : ''}.`);
+  if (run.stitched) lines.push(`Vias joining ground copper that was far from any: ${run.stitched}.`);
   if (run.necked) lines.push(`${run.necked} connection${run.necked === 1 ? ' is' : 's are'} necked down at a pad narrower than the track.`);
   if (run.narrowed.length) lines.push(`Routed narrower than their class's width, at the narrowest their rule allows, where the planned width could not get through: ${run.narrowed.join(', ')}.`);
   if (out.left.length) {
@@ -513,6 +530,8 @@ export function routeResultText(doc: PcbDocument, plan: RoutingPlan, run: RouteR
   lines.push(out.violations ? `The design rule check finds ${out.violations} violation${out.violations === 1 ? '' : 's'} of the copper, hole and pair rules that ${out.violations === 1 ? 'was' : 'were'} not there before the run: ${out.drc.map((d) => `${kindLabel(d.kind)} ${d.n}`).join(', ')}.`
     : 'The design rule check finds no violation of the copper, hole and pair rules that was not there before the run.');
   if (out.drc.some((d) => d.kind === 'DiffPairsRouting')) lines.push('A pair that could not be laid side by side (its ends not on one layer, no room for both, or the two would have to cross) was routed one net at a time: its rule reports what is uncoupled.');
+  const back = returnText(out.returns);
+  if (back) lines.push(`${back}. The worst of them: ${out.returns.said.slice(0, 8).join('; ')}.`);
   for (const s of run.applied.skipped) lines.push(`Not as planned: ${s}.`);
   return lines.join('\n');
 }

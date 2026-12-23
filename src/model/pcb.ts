@@ -57,6 +57,12 @@ export interface PcbText {
   isComment: boolean; isDesignator: boolean;
   /** 0 stroke, 1 TrueType, 2 barcode */
   fontType: number; fontName: string; bold: boolean; italic: boolean;
+  /** A stroke text in one of the other two stroke fonts: 2 Sans Serif, 3 Serif. */
+  strokeFont?: number;
+  /** A text frame: a block in a box of its own (formats/gerber/stroke.ts); a text of several lines always is one. */
+  frame?: { w?: number; h?: number; place: number };
+  /** A TrueType text cut out of a filled box (model/textShapes.ts). */
+  inverted?: import('./textShapes').Inverted;
   /** Font BarCode: its settings (model/barcode.ts). */
   barcode?: import('./barcode').BarcodeSpec;
   /** Hidden by its component's NAMEON / COMMENTON — kept in the file, not drawn. */

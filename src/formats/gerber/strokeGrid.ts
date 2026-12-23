@@ -1,102 +1,93 @@
-import type { Vec2 } from '../../core/geom';
-
 /**
- * AD's Default stroke font as its DRC measures it [est: fitted to the distances its DRC reports
- * give between texts, pads, arcs and tracks; 214 of 218 to the 0.001 mil it prints]: capitals and
- * digits drawn on a grid 4 units wide and 6 high (a unit is a sixth of the text's height),
- * rounded corners cut off by one unit; 'I' and '1' 2 units wide with bars top and bottom, '.' a
- * unit square. Glyphs whose shape no report pinned down (B, Q, X, Z and the punctuation) follow
- * the same pattern [est]. Each entry: polylines 'x,y x,y;…' with y up from the baseline.
+ * The Default stroke font: the letters a board's plain texts are drawn, plotted and checked in.
+ *
+ * Every glyph stands on a grid whose unit is a sixth of the text's height: capitals 6 high and mostly
+ * 4 wide, small letters 4 high. Each entry: lines 'x,y x,y;…' with y up from the baseline. The first
+ * part is as the boards' own programs plot it: read from the Gerber files beside 133 public boards,
+ * 3,994 texts, where all but one or two in a hundred of each letter agree (26.262; until then this
+ * table was fitted to the distances of check reports, and was wrong in twenty letters). The rest is
+ * this project's own drawing on the same grid. A letter with an accent is the letter and the accent.
  */
 export const GRID_GLYPHS: Readonly<Record<string, string>> = {
-  '0': '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0',
-  '1': '0,5 1,6 1,0;0,0 2,0',
-  '2': '0,5 1,6 3,6 4,5 4,4 0,0 4,0',
-  '3': '0,5 1,6 3,6 4,5 4,4 3,3 4,2 4,1 3,0 1,0 0,1;1,3 3,3',
-  '4': '3,0 3,6 0,2 4,2',
-  '5': '4,6 0,6 0,3 3,3 4,2 4,1 3,0 1,0 0,1',
-  '6': '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2 3,3 0,3',
-  '7': '0,6 4,6 4,5 1,0',
-  '8': '1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3 1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3',
-  '9': '0,1 1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,4 1,3 4,3',
-  A: '0,0 0,5 1,6 3,6 4,5 4,0;0,3 4,3',
-  B: '0,0 0,6 3,6 4,5 4,4 3,3 4,2 4,1 3,0 0,0;0,3 3,3',
-  C: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1',
-  D: '0,0 0,6 3,6 4,5 4,1 3,0 0,0',
-  E: '4,6 0,6 0,0 4,0;0,3 3,3',
-  F: '4,6 0,6 0,0;0,3 3,3',
-  G: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 2,3',
-  H: '0,0 0,6;4,0 4,6;0,3 4,3',
-  I: '0,6 2,6;1,6 1,0;0,0 2,0',
-  J: '4,6 4,1 3,0 1,0 0,1',
-  K: '0,0 0,6;4,6 0,3 4,0',
-  L: '0,6 0,0 4,0',
-  M: '0,0 0,6 2,3 4,6 4,0',
-  N: '0,0 0,6 4,0 4,6',
-  O: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0',
-  P: '0,0 0,6 3,6 4,5 4,4 3,3 0,3',
-  Q: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0;2,2 4,0',
-  R: '0,0 0,6 3,6 4,5 4,4 3,3 0,3;2,3 4,0',
-  S: '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1',
-  T: '0,6 4,6;2,6 2,0',
-  U: '0,6 0,1 1,0 3,0 4,1 4,6',
-  V: '0,6 2,0 4,6',
-  W: '0,6 0,0 2,2 4,0 4,6',
-  X: '0,6 4,0;0,0 4,6',
-  Y: '0,6 2,3 4,6;2,3 2,0',
-  Z: '0,6 4,6 0,0 4,0',
-  '.': '0,0 1,0 1,1 0,1 0,0',
-  '-': '0,3 4,3',
-  '_': '0,0 4,0',
-  '+': '2,1 2,5;0,3 4,3',
-  '/': '0,0 4,6',
+  '!': '0,7 0,2;0,1 0,0', '(': '2,6 0,4 0,2 2,0', ')': '0,6 2,4 2,2 0,0', '*': '0,5 4,1;2,5 2,1;4,5 0,1;0,3 4,3', '+': '2,5 2,1;0,3 4,3',
+  ',': '2,0 0,-2;1,1 1,0 2,0 2,1 1,1', '-': '0,3 4,3', '.': '0,1 0,0 1,0 1,1 0,1', '/': '4,4 0,0', '0': '1,6 0,5 0,1 1,0 3,0 4,1 4,5 3,6 1,6',
+  '1': '0,5 1,6 1,0;0,0 2,0', '2': '0,5 1,6 3,6 4,5 4,4 0,0 4,0', '3': '0,5 1,6 3,6 4,5 4,4 3,3 2,3;3,3 4,2 4,1 3,0 1,0 0,1', '4': '4,3 0,3 3,6 3,0',
+  '5': '4,6 0,6 0,3 2,4 3,4 4,3 4,1 3,0 1,0 0,1', '6': '4,6 2,5 0,3 0,1 1,0 3,0 4,1 4,2 3,3 0,3', '7': '0,6 4,6 4,5 0,1 0,0',
+  '8': '1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3 1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3', '9': '4,3 1,3 0,4 0,5 1,6 3,6 4,5 4,1 3,0 1,0 0,1',
+  ':': '0,4 0,3 1,3 1,4 0,4;0,1 0,0 1,0 1,1 0,1', '=': '0,4 4,4;0,2 4,2', '?': '0,5 1,6 3,6 4,5 4,4 2,2;2,1 2,0',
+  '@': '3,2 2,2 2,3 3,3 3,2 4,3 4,5 3,6 1,6 0,5 0,1 1,0 4,0', A: '0,3 4,3;0,0 0,4 2,6 4,4 4,0', B: '0,3 3,3 4,2 4,1 3,0 0,0 0,6 3,6 4,5 4,4 3,3',
+  C: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1', D: '0,6 0,0 3,0 4,1 4,5 3,6 0,6', E: '4,6 0,6 0,0 4,0;0,3 2,3', F: '4,6 0,6 0,0;0,3 2,3',
+  G: '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 2,3', H: '0,6 0,0;4,6 4,0;0,3 4,3', I: '0,6 2,6;1,6 1,0;0,0 2,0', J: '2,6 4,6;3,6 3,1 2,0 1,0 0,1',
+  K: '0,6 0,0;4,6 0,2;1,3 4,0', L: '0,6 0,0 4,0', M: '0,0 0,6 2,4 4,6 4,0', N: '4,6 4,0 0,6 0,0', O: '1,6 0,5 0,1 1,0 3,0 4,1 4,5 3,6 1,6',
+  P: '0,2 3,2 4,3 4,5 3,6 0,6 0,0', Q: '2,2 4,0;1,6 0,5 0,1 1,0 3,0 4,1 4,5 3,6 1,6', R: '0,2 3,2 4,3 4,5 3,6 0,6 0,0;2,2 4,0',
+  S: '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1', T: '0,6 4,6;2,6 2,0', U: '0,6 0,1 1,0 3,0 4,1 4,6', V: '0,6 0,2 2,0 4,2 4,6',
+  W: '0,6 0,0 2,2 4,0 4,6', X: '0,6 4,0;4,6 0,0', Y: '0,6 0,5 2,3 2,0;4,6 4,5 2,3', Z: '0,6 4,6 4,5 0,1 0,0 4,0', '_': '0,-1 4,-1',
+  a: '1,4 3,4 4,3 4,0 1,0 0,1 1,2 4,2', b: '0,6 0,0 3,0 4,1 4,3 3,4 0,4', c: '4,4 1,4 0,3 0,1 1,0 4,0', d: '4,6 4,0 1,0 0,1 0,3 1,4 4,4',
+  e: '0,2 4,2 4,3 3,4 1,4 0,3 0,1 1,0 3,0', f: '2,6 1,5 1,0;0,3 2,3', g: '4,0 1,0 0,1 0,3 1,4 4,4 4,-1 3,-2 2,-2', h: '0,6 0,0;0,3 1,4 3,4 4,3 4,0',
+  i: '0,4 1,4 1,0;0,0 2,0', j: '2,4 2,-1 1,-2 0,-2', k: '0,6 0,0;3,4 0,2 3,0', l: '0,6 1,6 1,0;0,0 2,0', m: '2,3 1,4 0,4 0,0;2,0 2,3 3,4 4,3 4,0',
+  n: '0,0 0,4 3,4 4,3 4,0', o: '1,4 0,3 0,1 1,0 3,0 4,1 4,3 3,4 1,4', p: '0,0 3,0 4,1 4,3 3,4 0,4 0,-2', r: '0,4 0,0;3,4 2,4 0,2',
+  s: '4,4 1,4 0,3 1,2 3,2 4,1 3,0 0,0', t: '1,5 1,1 2,0;0,4 2,4', u: '0,4 0,1 1,0 4,0 4,4', v: '0,4 2,0 4,4', w: '0,4 0,1 1,0 2,1 3,0 4,1 4,4',
+  x: '0,4 4,0;4,4 0,0', y: '0,4 0,1 1,0 4,0;4,4 4,-1 3,-2 2,-2', z: '0,4 4,4 0,0 4,0',
+  // Not met in a plot: drawn on the same grid
+  '"': '0,6 0,4;2,6 2,4', '#': '1,6 1,0;3,6 3,0;0,4 4,4;0,2 4,2', '$': '4,5 3,6 1,6 0,5 0,4 1,3 3,3 4,2 4,1 3,0 1,0 0,1;2,7 2,-1',
+  '%': '4,6 0,0;0,6 1,6 1,5 0,5 0,6;3,1 4,1 4,0 3,0 3,1', '&': '4,0 1,4 1,5 2,6 3,5 3,4 0,2 0,1 1,0 2,0 4,2', "'": '0,6 0,4', ';': '0,4 0,3 1,3 1,4 0,4;2,0 0,-2;1,1 1,0 2,0 2,1 1,1',
+  '<': '3,6 0,3 3,0', '>': '0,6 3,3 0,0', '[': '2,6 0,6 0,0 2,0', ']': '0,6 2,6 2,0 0,0', '\\': '0,4 4,0', '^': '0,4 2,6 4,4', '`': '0,6 1,5',
+  '{': '3,6 2,6 1,5 1,4 0,3 1,2 1,1 2,0 3,0', '}': '0,6 1,6 2,5 2,4 3,3 2,2 2,1 1,0 0,0', '|': '0,6 0,-1', '~': '0,3 1,4 3,2 4,3', q: '4,0 1,0 0,1 0,3 1,4 4,4 4,-2',
+  '°': '1,6 0,5 1,4 2,5 1,6', '±': '2,6 2,2;0,4 4,4;0,0 4,0', '×': '0,5 4,1;4,5 0,1', '÷': '0,3 4,3;2,5 2,5;2,1 2,1', '·': '0,3 0,3', 'µ': '0,4 0,-2;0,1 1,0 3,0 4,1;4,4 4,0',
+  'Ω': '0,0 1,0 1,2 0,3 0,5 1,6 3,6 4,5 4,3 3,2 3,0 4,0', 'π': '0,4 4,4;1,4 1,0;3,4 3,0', 'Δ': '0,0 2,6 4,0 0,0', 'Ø': '1,6 0,5 0,1 1,0 3,0 4,1 4,5 3,6 1,6;0,0 4,6', 'ø': '1,4 0,3 0,1 1,0 3,0 4,1 4,3 3,4 1,4;0,0 4,4',
+  'ß': '0,0 0,5 1,6 2,6 3,5 3,4 2,3 3,3 4,2 4,1 3,0 2,0', 'æ': '0,3 1,4 2,3 2,1 1,0 0,1 1,2 5,2 5,3 4,4 3,4 2,3;2,1 3,0 5,0', '€': '5,5 4,6 3,6 1,4 1,2 3,0 4,0 5,1;0,4 3,4;0,2 3,2', '£': '4,5 3,6 2,6 1,5 1,0;0,3 3,3;0,0 4,0', '¡': '0,4 0,0;0,6 0,5', '¿': '2,6 2,5;2,4 0,2 0,1 1,0 3,0 4,1',
+  // Cyrillic, of this project's own drawing
+  'Б': '4,6 0,6 0,0 3,0 4,1 4,2 3,3 0,3', 'Г': '4,6 0,6 0,0', 'Д': '0,-1 0,0 5,0 5,-1;1,0 1,4 2,6 4,6 4,0', 'Ж': '3,6 3,0;0,6 3,3 0,0;6,6 3,3 6,0', 'З': '0,5 1,6 3,6 4,5 4,4 3,3 1,3;3,3 4,2 4,1 3,0 1,0 0,1',
+  'И': '0,6 0,0 4,6 4,0', 'Л': '0,0 1,1 1,5 2,6 4,6 4,0', 'П': '0,0 0,6 4,6 4,0', 'У': '0,6 0,4 1,3 4,3;4,6 4,1 3,0 1,0', 'Ф': '3,6 3,0;2,5 4,5 6,4 6,2 4,1 2,1 0,2 0,4 2,5', 'Ц': '0,6 0,0 5,0 5,-1;4,6 4,0', 'Ч': '0,6 0,4 1,3 4,3;4,6 4,0',
+  'Ш': '0,6 0,0 6,0 6,6;3,6 3,0', 'Щ': '0,6 0,0 7,0 7,-1;3,6 3,0;6,6 6,0', 'Ъ': '0,6 1,6 1,0 4,0 5,1 5,2 4,3 1,3', 'Ы': '0,6 0,0 2,0 3,1 3,2 2,3 0,3;5,6 5,0', 'Ь': '0,6 0,0 3,0 4,1 4,2 3,3 0,3', 'Э': '0,5 1,6 3,6 4,5 4,1 3,0 1,0 0,1;1,3 4,3',
+  'Ю': '0,6 0,0;0,3 2,3;3,6 2,5 2,1 3,0 5,0 6,1 6,5 5,6 3,6', 'Я': '4,3 1,3 0,4 0,5 1,6 4,6 4,0;2,3 0,0', 'Є': '4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1;0,3 3,3', 'Ґ': '4,7 4,6 0,6 0,0',
+  'б': '4,6 1,6 0,5 0,1 1,0 3,0 4,1 4,3 3,4 0,4', 'в': '0,2 3,2 4,3 3,4 0,4 0,0 3,0 4,1 3,2', 'г': '4,4 0,4 0,0', 'д': '0,-1 0,0 5,0 5,-1;1,0 1,3 2,4 4,4 4,0', 'ж': '3,4 3,0;0,4 3,2 0,0;6,4 3,2 6,0', 'з': '0,4 3,4 4,3 3,2 1,2;3,2 4,1 3,0 0,0',
+  'и': '0,4 0,0 4,4 4,0', 'к': '0,4 0,0;3,4 0,2 3,0', 'л': '0,0 1,1 1,3 2,4 4,4 4,0', 'м': '0,0 0,4 2,2 4,4 4,0', 'н': '0,4 0,0;4,4 4,0;0,2 4,2', 'п': '0,0 0,4 4,4 4,0', 'т': '0,4 4,4;2,4 2,0', 'ф': '3,6 3,-2;2,4 4,4 6,3 6,1 4,0 2,0 0,1 0,3 2,4',
+  'ц': '0,4 0,0 5,0 5,-1;4,4 4,0', 'ч': '0,4 0,3 1,2 4,2;4,4 4,0', 'ш': '0,4 0,0 6,0 6,4;3,4 3,0', 'щ': '0,4 0,0 7,0 7,-1;3,4 3,0;6,4 6,0', 'ъ': '0,4 1,4 1,0 4,0 5,1 4,2 1,2', 'ы': '0,4 0,0 2,0 3,1 2,2 0,2;5,4 5,0', 'ь': '0,4 0,0 3,0 4,1 3,2 0,2',
+  'э': '0,4 3,4 4,3 4,1 3,0 0,0;1,2 4,2', 'ю': '0,4 0,0;0,2 2,2;3,4 2,3 2,1 3,0 5,0 6,1 6,3 5,4 3,4', 'я': '4,2 1,2 0,3 1,4 4,4 4,0;2,2 0,0', 'є': '4,4 1,4 0,3 0,1 1,0 4,0;0,2 3,2', 'ґ': '4,5 4,4 0,4 0,0',
 };
 
-/** The glyphs' scale from the text's position, a unit a hair under a sixth of its height [est: fitted, the same at every height measured]. */
-const SCALE = 0.999686;
+/** Letters drawn as others are, small and capital. */
+const SAME: Record<string, string> = {
+  'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'І': 'I', 'Ј': 'J', 'Ѕ': 'S',
+  'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's',
+  '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"', '\u00a0': ' ', '\u03bc': 'µ', '\u2126': 'Ω', '\u2300': 'Ø', 'ı': 'i', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D',
+};
+/** Accents over a small letter (foot at 5) or a capital (at 7), about the letter's middle; under it for a cedilla or an ogonek. */
+const ACCENTS: Record<string, string> = {
+  '\u0300': '-1,1 0,0', '\u0301': '0,0 1,1', '\u0302': '-1,0 0,1 1,0', '\u0303': '-1,0 0,1 1,0 2,1', '\u0304': '-1,0 1,0', '\u0306': '-1,1 0,0 1,1', '\u0307': '0,0 0,0', '\u0308': '-1,0 -1,0;1,0 1,0', '\u030a': '0,0 -1,1 0,2 1,1 0,0', '\u030b': '-1,0 0,1;1,0 2,1', '\u030c': '-1,1 0,0 1,1',
+  '\u0327': '0,-1 0,-2 -1,-2', '\u0328': '0,-1 0,-2 1,-2',
+};
 
-const parsed = new Map<string, { pts: Vec2[][]; w: number }>();
-function glyph(ch: string) {
-  let g = parsed.get(ch);
-  if (!g) {
-    const src = GRID_GLYPHS[ch];
-    if (src === undefined) return undefined;
-    const pts = src.split(';').map((pl) => pl.split(' ').map((s) => { const [x, y] = s.split(',').map(Number); return { x: x!, y: y! }; }));
-    g = { pts, w: Math.max(...pts.flat().map((p) => p.x)) };
-    parsed.set(ch, g);
+export interface GridGlyph { /** Lines of points, in units. */ lines: [number, number][][]; /** From the first ink to the last. */ width: number; /** How far the pen moves on. */ advance: number }
+
+const read = (src: string): [number, number][][] => src.split(';').map((l) => l.split(' ').map((p) => p.split(',').map(Number) as [number, number]));
+const known = new Map<string, GridGlyph | null>();
+
+/** A character's glyph, or null when the font has none. A space has no lines. */
+export function gridGlyph(ch: string): GridGlyph | null {
+  let g = known.get(ch);
+  if (g !== undefined) return g;
+  const as = SAME[ch] ?? ch;
+  if (as === ' ' || as === '\t') g = { lines: [], width: 6, advance: 6 };
+  else {
+    let src = GRID_GLYPHS[as], marks: string[] = [];
+    if (src === undefined) { const [base, ...m] = as.normalize('NFD'); if (m.length && m.every((x) => ACCENTS[x])) { src = GRID_GLYPHS[SAME[base!] ?? base!]; marks = m; } }
+    if (src === undefined) g = null;
+    else {
+      const lines = read(src), width = Math.max(...lines.flat().map((p) => p[0])), top = Math.max(...lines.flat().map((p) => p[1])), mid = Math.floor(width / 2);
+      for (const m of marks) lines.push(...read(ACCENTS[m]!).map((l) => l.map(([x, y]) => [Math.max(0, mid + x), y < 0 ? y : top + 1 + y] as [number, number])));
+      const w = Math.max(width, ...lines.flat().map((p) => p[0]));
+      // The pen moves on by the ink and a third of the height, five sixths of it at least; r, j and k, a whole height; '!' no more than its ink asks
+      g = { lines, width: w, advance: as === '!' ? 2 : as === 'r' || as === 'j' || as === 'k' ? 6 : Math.max(w + 2, 5) };
+    }
   }
+  known.set(ch, g);
   return g;
 }
 
-/** Whether every character of the text has a grid glyph (spaces and line breaks aside). */
-export const gridCovers = (text: string): boolean => [...text].every((ch) => ch === ' ' || ch === '\n' || ch === '\r' || GRID_GLYPHS[ch] !== undefined);
+/** Whether the font has every character of the text. */
+export const gridCovers = (text: string): boolean => [...text].every((ch) => ch === '\n' || ch === '\r' || gridGlyph(ch) !== null);
 
-/**
- * Text in the grid font as polylines in board units, or null when a character has no glyph.
- * Laid out as strokeText lays it out: anchored at its bottom-left (bottom-right mirrored), the pen
- * moving on by the glyph's width and a third of the height, at least five sixths of it (a space
- * a whole height [est]), lines 1.4 heights apart [est].
- */
-export function gridStrokeText(text: string, at: Vec2, height: number, rotation = 0, mirrored = false): Vec2[][] | null {
-  if (!gridCovers(text)) return null;
-  const u = (height / 6) * SCALE;
-  const r = (rotation * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
-  const out: Vec2[][] = [];
-  const lines = text.replace(/\r/g, '').split('\n');
-  lines.forEach((line, li) => {
-    let pen = 0;
-    const base = -(lines.length - 1 - li) * height * 1.4;
-    for (const ch of line) {
-      if (ch === ' ') { pen += 6; continue; }
-      const g = glyph(ch)!;
-      for (const pl of g.pts) {
-        out.push(pl.map((p) => {
-          const lx = (pen + p.x) * u * (mirrored ? -1 : 1), ly = base + p.y * u;
-          return { x: at.x + lx * cos - ly * sin, y: at.y + lx * sin + ly * cos };
-        }));
-      }
-      pen += Math.max(g.w + 2, 5);
-    }
-  });
-  return out;
-}
+/** The glyphs' scale: a unit is a hair under a sixth of the text's height [est: fitted, the same at every height measured]. */
+export const GRID_SCALE = 0.999686;

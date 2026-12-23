@@ -72,7 +72,7 @@ export const logoPaths = (l: Label): { d: string; rule: 'evenodd' | 'nonzero'; k
 export function labelStrokes(l: Label, nozzle: number): { lines: P[][]; width: number; w: number; h: number } {
   if (l.logo) return { lines: [], width: 0, w: Math.max(1, l.size) * l.logo.aspect, h: Math.max(1, l.size) };
   const size = Math.max(1, l.size), width = Math.max(nozzle * 2, size * 0.14);
-  const lines = strokeText(l.text, { x: 0, y: 0 }, size);
+  const lines = strokeText(l.text, { x: 0, y: 0 }, size, 0, false, { font: 2 });
   const pts = lines.flat();
   if (!pts.length) return { lines: [], width, w: 0, h: 0 };
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { encodeText, readPcbDoc, rebuildPrims } from '../src/formats/altium/pcbdoc';
 import { TEXT, put } from '../src/formats/altium/pcbLayouts';
 import { demoPcbDoc } from '../src/formats/synthetic/demo';
-import { gridCovers, gridStrokeText } from '../src/formats/gerber/strokeGrid';
+import { gridCovers } from '../src/formats/gerber/strokeGrid';
+import { strokeText } from '../src/formats/gerber/stroke';
 import { runDrc } from '../src/model/drc';
 import { newRule, ruleKind } from '../src/formats/altium/rules';
 import { mil, mm } from '../src/core/units';
@@ -49,24 +50,25 @@ describe("AD's Default stroke font as its DRC measures it", () => {
   };
   it('capitals and digits on a grid two thirds of the height wide, from the baseline to the cap height', () => {
     for (const ch of ['E', 'O', '0', '8', 'M']) {
-      const e = extent(gridStrokeText(ch, { x: 0, y: 0 }, 6000)!);
+      const e = extent(strokeText(ch, { x: 0, y: 0 }, 6000));
       expect(e.minX).toBeCloseTo(0, 6);
       expect(e.maxX).toBeCloseTo(4000 * SCALE, 6);
       expect(e.minY).toBeCloseTo(0, 6);
       expect(e.maxY).toBeCloseTo(6000 * SCALE, 6);
     }
     // 'I' and '1' two units wide; the pen moves on six units after a capital, five after them
-    expect(extent(gridStrokeText('I', { x: 0, y: 0 }, 6000)!).maxX).toBeCloseTo(2000 * SCALE, 6);
-    expect(extent(gridStrokeText('1E', { x: 0, y: 0 }, 6000)!).maxX).toBeCloseTo(9000 * SCALE, 6);
-    expect(extent(gridStrokeText('EE', { x: 0, y: 0 }, 6000)!).maxX).toBeCloseTo(10000 * SCALE, 6);
+    expect(extent(strokeText('I', { x: 0, y: 0 }, 6000)).maxX).toBeCloseTo(2000 * SCALE, 6);
+    expect(extent(strokeText('1E', { x: 0, y: 0 }, 6000)).maxX).toBeCloseTo(9000 * SCALE, 6);
+    expect(extent(strokeText('EE', { x: 0, y: 0 }, 6000)).maxX).toBeCloseTo(10000 * SCALE, 6);
   });
-  it('mirrored to the left of its position; null when a character has no glyph', () => {
-    const e = extent(gridStrokeText('E', { x: 0, y: 0 }, 6000, 0, true)!);
+  it('mirrored to the left of its position; every character of ours has a glyph', () => {
+    const e = extent(strokeText('E', { x: 0, y: 0 }, 6000, 0, true));
     expect(e.minX).toBeCloseTo(-4000 * SCALE, 6);
     expect(e.maxX).toBeCloseTo(0, 6);
     expect(gridCovers('R30')).toBe(true);
-    expect(gridCovers('r30')).toBe(false);
-    expect(gridStrokeText('r30', { x: 0, y: 0 }, 6000)).toBeNull();
+    expect(gridCovers('r30 я')).toBe(true);
+    expect(gridCovers('漢')).toBe(false);
+    expect(strokeText('r30', { x: 0, y: 0 }, 6000).length).toBeGreaterThan(3);
   });
 });
 
@@ -84,9 +86,9 @@ describe('Silk To Solder Mask', () => {
     expect(v).toHaveLength(1);
     expect(v[0]!.message).toMatch(/^Silk To Solder Mask Clearance Constraint: \(9\.882mil < 10mil\) Between Text "R30" \(.*\) on Top Overlay And Pad Free-1\(.*\) on Top Layer \[Top Overlay\] to \[Top Solder\] clearance \[9\.882mil\]$/);
   });
-  it("text in Konium's stroke font (a character the grid font hasn't), or in the Sans Serif stroke font, keeps its slack", () => {
+  it('small letters and the Sans Serif stroke font are measured without slack too (26.262)', () => {
     const a = under('r30');
-    expect(run(a.doc, 'SilkToSolderMaskClearance', a.p, a.t)).toEqual([]);
+    expect(run(a.doc, 'SilkToSolderMaskClearance', a.p, a.t)).toHaveLength(1);
     // The same text with its record saying Sans Serif (font 2), and as the Default font (1)
     for (const font of [2, 1]) {
       const doc = board();
@@ -98,7 +100,7 @@ describe('Silk To Solder Mask', () => {
       const t = doc.prims.findIndex((q) => q.kind === 'text' && q.text === 'R30');
       expect(t).toBeGreaterThanOrEqual(0);
       const p = add(doc, pad([0, 0], 60, 20));
-      expect(run(doc, 'SilkToSolderMaskClearance', p, t)).toHaveLength(font === 1 ? 1 : 0);
+      expect(run(doc, 'SilkToSolderMaskClearance', p, t)).toHaveLength(1);
     }
   });
   it('an arc is measured as an arc, not by its chords', () => {

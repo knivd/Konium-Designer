@@ -488,6 +488,7 @@ export const PAGES: Page[] = [
       sw('pcbAllowViaPushing', 'Allow Via Pushing', 'Push and Hug And Push move free vias out of the way, the tracks ending on them coming along.'),
       { key: 'pcbHugStyle', label: 'Hugging Style', help: 'The corners of a route as it is placed: as routed, each an arc, or arcs round the round objects it hugs (vias, round pads).', type: { kind: 'enum', options: [['lines', 'Mitered With Lines'], ['arcs', 'Mitered With Arcs'], ['rounded', 'Rounded']] } },
       { key: 'pcbRouteStyle', label: 'Routing Style', help: 'The shape of the routes the autorouter and the Smart Router make, and of a route as it is placed: with corners (45° or 90°, as each tool sets them), or free-flowing: the direct way at any angle, each bend an arc round what it passes. Route › Make Free-Flowing reshapes routes that are there.', type: { kind: 'enum', options: [['corners', 'Corners'], ['flowing', 'Free-Flowing']] }, off: () => !featureOn('aiLayout') },
+      sw('pcbRouteReturns', 'Look After Return Paths', 'Auto Route and the Smart Router keep signals over unbroken copper of one net where there is a way: round a gap in a plane or a pour, not across it, and changing layers where the return current can follow.'),
       sw('pcbClearanceBoundaries', 'Display Clearance Boundaries', 'Where the route may not go, shaded while routing (Ctrl+W).'),
       sw('pcbReduceClearanceArea', 'Reduce Clearance Display Area', 'Only round the cursor.'),
     ] },

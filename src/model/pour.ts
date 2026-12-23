@@ -15,7 +15,7 @@ import { NO_NET, inPour, type PcbDocument, type PcbPolygon, type PcbPrim } from 
 import { boardIndex, clearanceGap, clearanceTable, ruleBetween, ruleFor, type Shape } from './drc';
 import { parseLength } from '../core/units';
 import { connectLength, connectValue, ruleLength } from '../formats/altium/rules';
-import { strokeCapHeight, strokeText } from '../formats/gerber/stroke';
+import { textInk } from './textShapes';
 
 type CL = typeof ClipperNS;
 const C: CL = (ClipperNS as unknown as { default?: CL }).default ?? ClipperNS;
@@ -328,8 +328,10 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
     if (p.kind !== 'text' || p.layer !== layer || p.hidden) continue;
     // A barcode keeps the pour off its whole box
     if (p.barcode) { obstacles.push(...grow([toPath(barcodeShape(p.text, p.at, p.rotation, p.mirrored, p.height, p.barcode).box)], clearanceGap(doc, self, p), true)); continue; }
-    const strokes = strokeText(p.text, p.at, strokeCapHeight(p), p.rotation, p.mirrored).map(toPath);
-    if (strokes.length) obstacles.push(...grow(strokes, (p.fontType === 1 ? strokeCapHeight(p) / 10 : p.strokeWidth || p.height / 10) / 2 + clearanceGap(doc, self, p), false));
+    const ink = textInk(p, doc);
+    if (ink?.lines?.length) obstacles.push(...grow(ink.lines.map(toPath), ink.width / 2 + clearanceGap(doc, self, p), false));
+    // (a filled letter's inside is left bare: the pour doesn't go into an O)
+    if (ink?.pieces?.length) obstacles.push(...grow(ink.pieces.map((q) => toPath(q.outline)), clearanceGap(doc, self, p), true));
   }
 
   const blocked = union(obstacles);

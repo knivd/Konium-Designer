@@ -2,6 +2,8 @@
  * Component placement on a board: text autoposition round a part (Altium's codes 1–9) and
  * positional re-annotation. Pure: the caller gives each part's extent.
  */
+import { strokeBox, strokeStyle } from '../formats/gerber/stroke';
+import { textShape } from './textShapes';
 import { mil, mm } from '../core/units';
 import type { BBox, Vec2 } from '../core/geom';
 import type { PcbDocument, PcbText } from './pcb';
@@ -9,10 +11,11 @@ import type { PcbDocument, PcbText } from './pcb';
 const GAP = mil(10);
 export type ReannotateOrder = 'xy' | 'x-y' | 'yx' | '-yx' | 'position';
 
-/** Where a text's box lies about its insertion point (Altium's: the bottom-left of the unturned text). */
+/** Where a text's box lies about its insertion point (the bottom left of the unturned text): its own shape's. */
 function textBox(t: PcbText): BBox {
-  const tw = t.height * 0.62 * Math.max(1, t.text.length), r = (t.rotation * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-  const pts = [[0, 0], [tw, 0], [tw, t.height], [0, t.height]].map(([x, y]) => { const xx = t.mirrored ? -x! : x!; return { x: xx * c - y! * s, y: xx * s + y! * c }; });
+  const o = { x: 0, y: 0 }, tt = t.fontType === 1 ? textShape({ ...t, at: o, hidden: false }) : null;
+  // (a stroke text by its lines' middles)
+  const pts = tt?.box ?? strokeBox(t.text, o, t.height, t.rotation, t.mirrored, { ...strokeStyle(t), strokeWidth: 0 });
   return { minX: Math.min(...pts.map((p) => p.x)), maxX: Math.max(...pts.map((p) => p.x)), minY: Math.min(...pts.map((p) => p.y)), maxY: Math.max(...pts.map((p) => p.y)) };
 }
 

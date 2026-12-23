@@ -43,6 +43,7 @@ import { clearanceGap, connectedCopper, connections, type Connection } from '../
 import { L, isSignal, type LayerId } from '../model/layers';
 import { equaliseNetLengths } from '../model/tuneEdit';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PcbTrack } from '../model/pcb';
+import { returnFaults, returnText } from '../model/returnCost';
 import { settings, updateSettings } from '../core/settings';
 import { formatAltiumLength, mil } from '../core/units';
 import { pickFileHandle } from '../platform/fs';
@@ -91,7 +92,7 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
   notify(`Auto Route ${what}: ${plural(conns.length, 'connection')}…`);
   try {
     const j = job, at = e.undo.checkpoint();
-    const r = await holding(e, 'Auto Route', () => autoroute(e.doc, conns, { dirs: setup.strategy === 'General Orthogonal' ? 4 : 8, job: j, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: ${i} of ${n}`); } }));
+    const r = await holding(e, 'Auto Route', () => autoroute(e.doc, conns, { dirs: setup.strategy === 'General Orthogonal' ? 4 : 8, job: j, returns: settings.pcbRouteReturns, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: ${i} of ${n}`); } }));
     if (!r) return;
     if (r.tracks.length || r.vias.length) {
       e.undo.transact(`Auto Route ${what}`, (tx) => {
@@ -105,7 +106,7 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
     let flowed = 0;
     if (routeFlowing() && setup.strategy !== 'General Orthogonal' && r.tracks.length && !j.cancelled) {
       const keys = new Set(r.tracks.map(trackKey));
-      const f = await holding(e, 'Auto Route', () => reflow(e.doc, tracksByKey(e.doc, keys), { job: j, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: free-flowing, ${i} of ${n}`); } }));
+      const f = await holding(e, 'Auto Route', () => reflow(e.doc, tracksByKey(e.doc, keys), { job: j, returns: settings.pcbRouteReturns, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: free-flowing, ${i} of ${n}`); } }));
       if (f?.reshaped) {
         e.undo.transact(`Auto Route ${what}`, (tx) => {
           tx.add(removePrims(e.doc, f.remove));
@@ -117,9 +118,12 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
         flowed = f.reshaped;
       }
     }
+    const back = settings.pcbRouteReturns && r.tracks.length ? returnText(returnFaults(e.doc, new Set(r.tracks.map((t) => t.net ?? NO_NET)))) : '';
     const secs = Math.max(1, Math.round(r.ms / 1000));
     const rows: { doc: string; level: 'info' | 'warn'; message: string }[] = [
       ...(r.ripped ? [{ doc: name, level: 'info' as const, message: `Rip-up and retry: ${plural(r.ripped, 'route')} ripped up and routed again over ${r.passes} pass${r.passes === 1 ? '' : 'es'}` }] : []),
+      ...(r.wayBack || r.noWayBack ? [{ doc: name, level: 'info' as const, message: `Return current: ${plural(r.wayBack, 'via')} set beside layer changes, joining the copper it runs in${r.noWayBack ? `; ${plural(r.noWayBack, 'layer change')} had no room for one` : ''}` }] : []),
+      ...(back ? [{ doc: name, level: 'info' as const, message: `${back} (Tools › EMC Check shows them)` }] : []),
       ...(flowed ? [{ doc: name, level: 'info' as const, message: `${plural(flowed, 'route')} made free-flowing (Preferences › PCB Editor › Interactive Routing › Routing Style)` }] : []),
       { doc: name, level: 'info', message: `Routing finished with ${plural(r.routed, 'connection')} routed. ${job.cancelled ? 'Stopped. ' : ''}Failed to complete ${plural(r.failed.length, 'connection')} in ${plural(secs, 'second')}` }];
     for (const c of r.failed) rows.push({ doc: name, level: 'warn', message: `Not routed: ${e.doc.nets[c.net]?.name ?? 'No Net'} from (${Math.round((c.a.x - e.doc.board.origin.x) / 1e4)}mil, ${Math.round((c.a.y - e.doc.board.origin.y) / 1e4)}mil)` });
@@ -143,7 +147,7 @@ async function runReflow(e: PcbEditor): Promise<void> {
   notify(picked.size ? 'Making the selected routes free-flowing…' : 'Making every route free-flowing…');
   try {
     const j = job;
-    const f = await holding(e, 'Make Free-Flowing', () => reflow(e.doc, picked.size ? picked : undefined, { job: j, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Make Free-Flowing: ${i} of ${n}`); } }));
+    const f = await holding(e, 'Make Free-Flowing', () => reflow(e.doc, picked.size ? picked : undefined, { job: j, returns: settings.pcbRouteReturns, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Make Free-Flowing: ${i} of ${n}`); } }));
     if (!f) return;
     if (!f.reshaped) { notify(f.kept ? 'These routes are as direct as their clearances allow: nothing to reshape' : 'No routes to reshape there'); return; }
     e.undo.transact('Make routes free-flowing', (tx) => {

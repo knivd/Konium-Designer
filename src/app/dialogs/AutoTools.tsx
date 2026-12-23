@@ -14,6 +14,7 @@ import { replaceRecords, replaceRules } from '../../model/pcbEdit';
 import { FLAG, PAD, VIA, get, put } from '../../formats/altium/pcbLayouts';
 import { NO_NET, type PcbPad, type PcbVia } from '../../model/pcb';
 import { L } from '../../model/layers';
+import { settings, updateSettings } from '../../core/settings';
 
 const footer = (ok: () => void, label = 'OK') => <><span class="spacer" /><button class="btn default" onClick={ok}>{label}</button><button class="btn" onClick={closeDialog}>Cancel</button></>;
 
@@ -22,9 +23,9 @@ export interface RouteSetup { strategy: (typeof STRATEGIES)[number]; lockPreRout
 
 /** Routing Strategies: the rules report, the strategy, Route All. */
 export function RouteSetupDialog({ ed, setup, onOk, routeAll }: { ed: PcbEditor; setup: RouteSetup; onOk: (s: RouteSetup) => void; routeAll?: boolean }) {
-  const [s, setS] = useState<RouteSetup>({ ...setup });
+  const [s, setS] = useState<RouteSetup>({ ...setup }), [returns, setReturns] = useState(settings.pcbRouteReturns);
   const rules = ed.doc.rules.filter((r) => /^(Width|RoutingVias|Clearance|RoutingLayers|RoutingCorners|RoutingTopology|DiffPairsRouting)$/.test(ruleKind(r)));
-  const ok = () => { closeDialog(); onOk(s); };
+  const ok = () => { closeDialog(); if (returns !== settings.pcbRouteReturns) updateSettings({ pcbRouteReturns: returns }); onOk(s); };
   return (
     <Dialog title="Routing Strategies" width={600} height={480} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok, routeAll ? 'Route All' : 'OK')}>
       <fieldset class="pd-group"><legend>Routing Setup Report</legend>
@@ -40,6 +41,7 @@ export function RouteSetupDialog({ ed, setup, onOk, routeAll }: { ed: PcbEditor;
           {STRATEGIES.map((k) => <option key={k}>{k}</option>)}</select></Row>
         <Check label="Lock All Pre-routes" checked={s.lockPreRoutes} onChange={(v) => setS({ ...s, lockPreRoutes: v })} />
         <Check label="Rip-up Violations After Routing" checked={s.ripUpViolations} onChange={(v) => setS({ ...s, ripUpViolations: v })} />
+        <Check label="Look After Return Paths" checked={returns} onChange={setReturns} title="Signals kept over unbroken copper of one net where there is a way, and layers changed where the return current can follow (also in Preferences › PCB Editor › Interactive Routing)" />
         <p class="muted small">Existing copper is always kept; connections that can't be completed are listed in Messages.</p>
       </fieldset>
     </Dialog>

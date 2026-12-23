@@ -434,6 +434,7 @@ export const PCB: Chapter = {
         ], head: ['Command', 'What it does'] },
         { p: '**Route › Fanout** gives surface-mount pads a short track to a via: All..., Power Plane Nets..., Signal Nets... (with Fanout Options: Fanout Pads Without Nets, Fanout Outer 2 Rows of Pads, Include escape routes after fanout completion), or the Net, Connection, Component, Selected Components, Pad or Room you click.' },
         { p: '**Route › Auto Route** routes connections for you: All..., a Net, Net Class..., Connection, Area, Room, Component, Component Class..., Connections On Selected Components or Connections Between Selected Components. All... first shows the routing rules that apply and the routing strategy, then Route All starts. Each connection goes over the signal layers at its Width and Routing Via Style rules, changing layer by a via; existing copper is kept. **Route › Auto Route › Stop** and **Pause** control a run, Messages lists the result, and the routing is one undo step.' },
+        { p: '**Return paths.** The return current of a signal runs in the nearest copper under its track. With **Look After Return Paths** ticked in the Auto Route window (or in **Preferences › PCB Editor › Interactive Routing**), Auto Route and the Smart Router go round a gap in a plane or a pour where the way round is shorter than the gap, keep a signal over one net\'s copper, change layers where the return current can follow, set vias so that their clearances do not join into a slot, and keep tracks out of copper that another layer runs over. Where a signal changes from beside one layer of a net\'s copper to beside another layer of it, such as two ground planes, a via of that net is set within 3 mm of the change if there is none, so that the return current has its way there; Messages says how many were set. Nets of supplies and grounds are not held to this, but for the last two. When the routing is done, Messages says how many nets still run over gaps, and **Tools › EMC Check...** shows where ([EMC check](#pcb-emc)).' },
         { p: 'To route with an outside autorouter that reads Specctra designs (such as Freerouting), **Route › Auto Route › Export Specctra Design...** writes the board as a .dsn: its copper layers, outline, keep-outs, footprints with their pads, parts, nets, vias, width and clearance rules, and the routes it has (locked ones protected). Route it there and save the router\'s session (in Freerouting, File › Export as a Specctra Session File). **Route › Auto Route › Import Specctra Session...** (or opening the .ses with the board in front) puts the session\'s routes in place of the board\'s and pours the polygon pours again round them, as one undo step. Parts moved in the router keep their places on the board: Messages says so.' },
       ],
     },
@@ -594,7 +595,7 @@ export const PCB: Chapter = {
         { table: [
           ['Make the Rules', 'Writes the plan onto the board without routing: a net class for each class of the plan; a Width rule, and a Clearance rule where the plan gives one, scoped to that class and placed above the board\'s own rules, which stay; a Routing Via Style rule; each pair as a differential pair with its Differential Pairs Routing rule; each pour as a polygon inside the outline. Look them over in **Design › Rules** and **Design › Classes**. The rules carry the comment *Smart Router plan*, so a later plan brings them up to date.'],
           ['Route by the Plan', 'Makes the rules if they are not there, then routes. A track wider than a pad it ends on is necked down at that pad. A connection that cannot get through at its class\'s width is tried once at the narrowest its rule allows, and listed.'],
-          ['The result', 'Connections routed and left, by class; vias and track length added; pairs laid side by side; and what the design rule check finds in the clearance, width, hole and pair rules that it did not find before the run.'],
+          ['The result', 'Connections routed and left, by class; vias and track length added; pairs laid side by side; the vias set for the return current, beside layer changes and where ground copper on two layers was far from any via; what is left in the return paths of the signals; and what the design rule check finds in the clearance, width, hole and pair rules that it did not find before the run.'],
           ['Plan Again', 'Sends the plan back with the result and what you want changed. Routing by the new plan takes the previous run back first, when that run is still the last thing done on the board.'],
         ], head: ['Button', 'What it does'] },
         { p: "**Differential pairs.** A pair in the plan is recorded on the board with its gap. Where both ends of the pair are on one layer and there is room, the autorouter lays its two tracks side by side at that gap. A pair it cannot lay so is routed one net at a time, and the result says so; route such a pair with **Route › Interactive Differential Pair Routing**." },
@@ -699,6 +700,25 @@ export const PCB: Chapter = {
           ['A pour', 'Is poured again after its corner is cut, as after any edit of its outline (Preferences › PCB Editor › General › Repour Polygons After Modification).'],
           ['Undo', 'Each cut is one step; every corner of an outline or of a selection at once is one step too.'],
         ], head: ['', 'What it is'] },
+      ],
+    },
+    {
+      id: 'pcb-text',
+      title: 'Text on the board',
+      blocks: [
+        { p: '**Place › String** puts a text on the layer in front; Tab, or a double-click later, opens the **String** window. What you see is what is made: the editor, the 3D view, the Gerber and ODB++ files, prints, pours and the design rule check all use one shape for each text.' },
+        { img: 'pcb-text', alt: 'A board with texts in the three stroke fonts, in Bulgarian, in Arial and in Times, and the String window of one of them: a sentence in Arial, the Font set to TrueType beside Stroke and BarCode, Bold, Italic and Inverted, a Border, and the Text Frame group with In a frame ticked, Text at Centre Top, and the frame\'s Width and Height.' },
+        { table: [
+          ['Stroke', 'Drawn in lines of the text\'s own Width, in one of three fonts: **Default**, **Sans Serif** and **Serif**. The Default font has small letters, accents and Cyrillic too. The Height is that of a capital letter.'],
+          ['TrueType', 'The letters\' own outlines, filled. The Height is that of the font\'s cell, from the top of its tallest accent to the foot of its tails, so a capital letter is about two thirds of it.'],
+          ['BarCode', 'Code 39 or Code 128, by its full width or by its thinnest bar, with the words under it if you want them.'],
+        ], head: ['Font', 'What it is'] },
+        { list: [
+          '**Inverted** (TrueType) cuts the text out of a filled box. **Border** is how far the box reaches past the letters.',
+          '**Text Frame.** With **In a frame** ticked the text stands in a box of its own **Width** and **Height**, at one of nine places in it, and is folded at its spaces where it is wider than the box. A text of several lines is always in a frame. An inverted text in a frame fills the whole of it.',
+          '**Fonts.** A TrueType text is drawn in the font the board carries, or in this computer\'s once you have let the browser read its fonts (**Preferences › PCB Editor › True Type Fonts › Allow Reading Fonts...**). Where there is neither, Arial and Times New Roman are drawn in fonts of the same widths and heights that Konium Designer brings with it, and any other font is stood in for: Messages names it when the board opens, and so do the notes of the files made from it. To be sure of the letters, put the fonts in the board (**Embed TrueType fonts inside PCB documents**).',
+          '**A character no font has** is drawn as a question mark, on the screen and in the files alike, and Messages says which.',
+        ] },
       ],
     },
     {
@@ -1145,6 +1165,7 @@ export const PCB: Chapter = {
           'Type the highest frequency that matters after **Up to**. For a digital signal that is set by its edges, not its rate: about 0.35 divided by its rise time, so a 1 ns edge reaches 350 MHz.',
           'Tick the rules to apply and click **Check**.',
           'Click a finding to go to the place, with its tracks, via or pads selected.',
+          'Where layer changes or ground copper are listed for want of a via, **Set the Vias** puts them in.',
         ] },
         { img: 'pcb-emc', alt: 'The demo board with the EMC Check panel open on the right. In the panel: Nets empty (every signal net), Up to 1000 MHz, the five rules ticked with their figures (gaps from 2.5 mm long; along an edge within 3 heights for 5 mm; layer changes with a via within 3 mm or a capacitor within 5 mm; decoupling with a capacitor within 5 mm of each supply pin; ground copper within reach of a via); under Results, one finding under the heading Supply pins with no capacitor close by: U1 has three supply pins with no capacitor to ground within 5.0 mm, the nearest, C1, 14 mm away. On the board the view has gone to U1, its three supply pads selected.' },
         { table: [
@@ -1156,6 +1177,7 @@ export const PCB: Chapter = {
         ], head: ['Rule', 'What it finds'] },
         { p: 'A layer most of whose tracks have nothing under them, such as a two-layer board with no pour, is said once and its gaps are not listed one by one. With **Nets** empty, the nets checked are those that are neither a supply nor a ground: nets with a plane or a pour, and nets named as supplies and grounds are (GND, VCC, +3V3 and the like), are left out.' },
         { note: 'The check knows the copper, not the signals. It cannot tell a fast clock from a slow enable line, so it lists every place of a kind and leaves it to you which of them matter; give it the nets that matter under **Nets** to keep the list short. It does not predict how much a board will radiate.' },
+        { p: '**Set the Vias** sets a via of the ground, or of whichever net\'s copper the signal runs beside, next to each layer change whose return current passes between two layers of that net with no via within the distance given, one for several changes where it can be, and one in each piece of ground copper that is far from any via. Each stands where it is clear of everything by the board\'s design rules, on the net\'s copper of two layers, in the size of the net\'s routing via; a place with no room is left as it is, and how many there were is said. The pours are poured again, the board is checked again, and it is one step to undo. A layer change between the copper of two nets wants a capacitor, which it does not place.' },
         { p: '**Report...**, the sheet at the right of **Results**, saves the findings as a text file. The rules and their figures are kept for each board, by its name, in this browser.' },
       ],
     },

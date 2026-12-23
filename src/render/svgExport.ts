@@ -1,3 +1,4 @@
+import type { Vec2 } from '../core/geom';
 import type { BBox } from '../core/geom';
 import { INSTANCE_FLOATS, Kind, type Scene, type TextItem } from './Scene';
 
@@ -68,6 +69,12 @@ function textSvg(t: TextItem, ox: number, oy: number, mode: SvgOptions['colours'
   const fam = name ? `'${name}', Arial, sans-serif` : 'Arial, sans-serif';
   const style = `font-family:${esc(fam)};font-size:${S(t.size)}px;${t.bold ? 'font-weight:700;' : ''}${t.italic ? 'font-style:italic;' : ''}`;
   const fill = cssColour(t.color, mode);
+  if (t.ink) {
+    // A board's string by its own shape, as it is plotted
+    const run = (l: Vec2[], end: string) => `M${l.map((p) => `${S(p.x - o.x + x)} ${S(-(p.y - o.y + y))}`).join('L')}${end}`, k = t.ink, o = k.at ?? { x: 0, y: 0 };
+    if (k.pieces) return `<path fill="${fill}" fill-rule="evenodd" d="${k.pieces.map((q) => [q.outline, ...q.holes].map((l) => run(l, 'Z')).join('')).join('')}"><title>${esc(t.text)}</title></path>`;
+    return `<path fill="none" stroke="${fill}" stroke-width="${S(k.width)}" stroke-linecap="round" stroke-linejoin="round" d="${(k.lines ?? []).map((l) => run(l.length > 1 ? l : [l[0]!, l[0]!], '')).join('')}"><title>${esc(t.text)}</title></path>`;
+  }
   if (t.frame) {
     // A text frame: lines from the top, wrapped by an estimate of the glyph width
     const fr = t.frame, m = fr.margin, w = fr.maxX - fr.minX - 2 * m;

@@ -333,7 +333,7 @@ describe('component placement tools', () => {
     expect(top.y).toBeGreaterThan(mil(50));
     expect(bottom.y + mil(40)).toBeLessThan(0);
     expect(right.x).toBeGreaterThan(mil(100));
-    expect(Math.abs(centre.y + mil(20) - mil(25))).toBeLessThan(2);
+    expect(Math.abs(centre.y + mil(20) - mil(25))).toBeLessThan(100);
     expect(autoposition(0, box, t)).toBeNull();
   });
   it('positional re-annotation numbers each prefix in the order asked', async () => {

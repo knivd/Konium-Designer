@@ -1,6 +1,45 @@
 {
  "releases": [
   {
+   "version": "26.265",
+   "title": "Text on a board made as it is seen; routing that looks after its return paths",
+   "sha256": "407f91b9fed1f10c1446bc16ce8cf637bcb330d720207c94bd86a08b836ecc97",
+   "items": [
+    {
+     "text": "Text on a board is made as it is seen. TrueType text goes into the Gerber and ODB++ files, the prints, the PDF and the 3D view as its letters' own outlines, filled, at the size the screen shows; until now those files had it in a stroke font. Polygon pours and the design rule check measure the same shapes.",
+     "image": "whats-new/26.265-text.webp",
+     "alt": "A board of texts in the PCB editor: the three stroke fonts, a line of accents and signs and one of Cyrillic, TrueType text in Arial and Times New Roman, RESET and OUT as dark letters out of filled boxes, texts of several lines in their frames, one text turned and one mirrored on the bottom."
+    },
+    {
+     "text": "Double-click a text for its new options: Inverted sets the letters out of a filled box with the border you give it, and Text Frame folds the text at the width of a box and sets it to one of nine places in it. Boards that have such texts already show them and make them.",
+     "image": "whats-new/26.265-string.webp",
+     "alt": "The String window over the board of texts: a text of three lines on the Top Overlay in the Default stroke font, and under Text Frame the place of the text in its frame, Left Bottom, with the frame's width and height."
+    },
+    {
+     "text": "The font of a text is taken from the board when it carries it, then from this computer once the browser may read its fonts. Another is drawn in its place when neither has it, brought to the same size where that is known, and Messages and the notes of the output say which."
+    },
+    {
+     "text": "The three stroke fonts, Default, Sans Serif and Serif, are drawn as the desktop software draws them, with accents and Cyrillic in the Default font. Put right: a stroke text of several lines came out in the Gerber files with its lines in reverse order. If a board has such a text on its silkscreen, make its files again."
+    },
+    {
+     "text": "Auto Route and the Smart Router look after the return paths of the signals. They go round a gap in a plane or a pour, keep a signal over one net's copper, and set vias so that the clearances about them do not join into a slot. When they are done, Messages says how many nets still run over gaps. It takes about twice as long; the tick is Look After Return Paths, in the Auto Route window and in Preferences.",
+     "image": "whats-new/26.265-returns.webp",
+     "alt": "A board with its ground poured on the bottom and a supply track that cuts the ground in two for most of its height. Auto Route has taken five of the six signals on the top round the two ends of the cut; the one in the middle, for which the way round is longest, goes straight over it."
+    },
+    {
+     "text": "Where a signal changes between two layers of one net's copper, such as two ground planes, the routers set a via of that net beside the change if there is none. The Smart Router also joins ground copper that is far from any via."
+    },
+    {
+     "text": "Tools › EMC Check: Set the Vias puts in the vias the check asks for, beside layer changes and in ground copper, where the design rules leave room. The pours are poured and the board is checked again, in one step to undo.",
+     "image": "whats-new/26.265-emc.webp",
+     "alt": "The EMC Check panel beside a four-layer board with two ground planes: six signals change from the top to the bottom, and Results lists the six layer changes with no via of GND within 3 mm, with the button Set the Vias above them."
+    },
+    {
+     "text": "Also: a frame's or a text's own size is used when the view goes to it, when prints are cut to what is drawn and when designators are set out by themselves; a via that joins two planes of its net is no longer reported as an antenna."
+    }
+   ]
+  },
+  {
    "version": "26.261",
    "title": "Tools › Add-ons shows its list",
    "sha256": "45c526a958aa60591273123beadb3a47c0165bd5e953fadeeeebb4672fb3e14f",

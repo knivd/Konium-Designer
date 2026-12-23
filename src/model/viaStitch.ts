@@ -12,6 +12,9 @@ import { ruleEnabled, ruleKind, ruleLength } from '../formats/altium/rules';
 import { checkCopper } from './drc';
 import { L, isSignal, type LayerId } from './layers';
 import type { ViaFields } from './pcbEdit';
+import { netRouting } from './autoroute';
+import { DEFAULT_EMC, emcCheck, type EmcResult } from '../analysis/emc';
+import { referenceOf } from '../analysis/reference';
 
 export interface StitchOptions { net: number; grid: number; diameter: number; hole: number; area?: BBox }
 export interface ShieldOptions { net: number; shielded: number; spacing: number; gap: number; diameter: number; hole: number }
@@ -133,3 +136,54 @@ export function shieldGroup(doc: PcbDocument, via: PcbVia): PcbVia[] {
   return doc.prims.filter((p): p is PcbVia => p.kind === 'via' && p.net === via.net && p.diameter === via.diameter && p.hole === via.hole
     && tracks.some((t) => Math.abs(segDist(p.at, t.a, t.b) - t.width / 2 - dist) < Math.max(20_000, via.diameter * 0.1)));
 }
+
+/** The first of these that is clear of the board and of the vias already chosen, looked at a few at a time, in their order. */
+function firstClear(doc: PcbDocument, chosen: ViaFields[], cands: ViaFields[]): ViaFields | undefined {
+  for (let k = 0; k < Math.min(cands.length, 320); k += 80) {
+    const got = keepClear(doc, [...chosen, ...cands.slice(k, k + 80)]).find((v) => !chosen.includes(v));
+    if (got) return got;
+  }
+  return undefined;
+}
+
+/**
+ * Vias for what an EMC check found (26.264, 26.265): one beside each layer change between two layers of one net's copper that has
+ * none of that net within reach (one for several where it can be, and so far off that the holes in the copper stay apart), and one for each
+ * piece of ground copper beyond a twentieth of a wavelength from the net's vias, as near its farthest place as it clears
+ * everything there, on the net's copper of two layers.
+ */
+export function planReturnVias(doc: PcbDocument, found: EmcResult, within: number): { vias: ViaFields[]; noRoom: number } {
+  const vias: ViaFields[] = [], ref = found.findings.some((f) => f.via || f.at) ? referenceOf(doc) : null;
+  let noRoom = 0;
+  if (!ref) return { vias, noRoom };
+  const joined = (net: number, q: Vec2) => { const c = ref.cell(q.x, q.y); return c >= 0 && ref.area.reduce((n, a) => n + (a[c] === net + 1 ? 1 : 0), 0) > 1; };
+  const layers = span(doc), of = (net: number, at: Vec2): ViaFields => ({ at, ...netRouting(doc, net).via, net, layerStart: layers[0]!, layerEnd: layers.at(-1)! });
+  const holes = doc.prims.filter((p): p is PcbPad | PcbVia => (p.kind === 'pad' || p.kind === 'via') && p.hole > 0);
+  for (const f of found.findings) if (f.via) {
+    const { net, at: by } = f.via, hole = netRouting(doc, net).via.hole;
+    if (vias.some((v) => v.net === net && Math.hypot(v.at.x - by.x, v.at.y - by.y) <= within)) continue;
+    const near = holes.filter((h) => h.net !== net && Math.hypot(h.at.x - by.x, h.at.y - by.y) < within + 2_000_000), cands: { v: ViaFields; d: number }[] = [];
+    for (let d = hole; d < within; d += 50_000) for (let k = 0; k < 24; k++) {
+      const at = { x: Math.round(by.x + d * Math.cos((k * Math.PI) / 12)), y: Math.round(by.y + d * Math.sin((k * Math.PI) / 12)) };
+      // (520,000: the clearance about one hole and the relief about the other, side by side)
+      if (joined(net, at)) cands.push({ v: of(net, at), d: d + (near.some((h) => Math.hypot(h.at.x - at.x, h.at.y - at.y) < (h.hole + hole) / 2 + 520_000) ? within : 0) });
+    }
+    const got = firstClear(doc, vias, cands.sort((a, b) => a.d - b.d).map((c) => c.v));
+    if (got) vias.push(got); else noRoom++;
+  } else if (f.at && f.net !== undefined) {
+    // (the copper of two layers over one another is found twice: one via joins both)
+    if (vias.some((v) => v.net === f.net && Math.hypot(v.at.x - f.at!.x, v.at.y - f.at!.y) <= found.lambda20)) continue;
+    const net = f.net, reach = found.lambda20 / 2, step = Math.max(netRouting(doc, net).via.diameter, reach / 12), cands: { v: ViaFields; d: number }[] = [];
+    for (let dx = -reach; dx <= reach; dx += step) for (let dy = -reach; dy <= reach; dy += step) {
+      const at = { x: Math.round(f.at.x + dx), y: Math.round(f.at.y + dy) }, d = Math.hypot(dx, dy);
+      if (d <= reach && joined(net, at)) cands.push({ v: of(net, at), d });
+    }
+    const got = firstClear(doc, vias, cands.sort((a, b) => a.d - b.d).map((c) => c.v));
+    if (got) vias.push(got); else noRoom++;
+  }
+  return { vias, noRoom };
+}
+
+/** The same for the ground copper alone, as the routers ask for it. */
+export const planFarStitching = (doc: PcbDocument): ViaFields[] =>
+  planReturnVias(doc, emcCheck(doc, { ...DEFAULT_EMC, gaps: false, edge: false, layerChange: false, decoupling: false }), 0).vias;

@@ -10,7 +10,7 @@ import { connections } from '../../model/drc';
 import { otherSide, placement, transformRecord, type PointMap, type XformOpts } from '../../formats/altium/pcbTransform';
 import { writeVertices } from '../../formats/altium/pcbdoc';
 import { TRACK, put } from '../../formats/altium/pcbLayouts';
-import { strokeCapHeight, strokeText } from '../../formats/gerber/stroke';
+import { textInk } from '../../model/textShapes';
 import { NO_NET, type PcbDocument, type PcbPrim } from '../../model/pcb';
 import { L, layerColour } from '../../model/layers';
 import { hexToRgb, settings } from '../../core/settings';
@@ -22,7 +22,7 @@ export interface PcbMoveSet { components: number[]; polygons: number[]; prims: P
 type Seg = NonNullable<ToolOverlay['segments']>[number];
 
 /** Outline preview of a primitive under a point map (the move tools draw these while moving). */
-export function previewPrim(p: PcbPrim, map: (v: Vec2) => Vec2, rot: number, segs: Seg[], circles: NonNullable<ToolOverlay['circles']>, mirror = false, flip = false): void {
+export function previewPrim(p: PcbPrim, map: (v: Vec2) => Vec2, rot: number, segs: Seg[], circles: NonNullable<ToolOverlay['circles']>, mirror = false, flip = false, doc?: PcbDocument): void {
   const col = (l: number) => layerColour(flip ? otherSide(l) : l);
   switch (p.kind) {
     case 'track': segs.push({ a: map(p.a), b: map(p.b), width: p.width, color: col(p.layer) }); break;
@@ -58,9 +58,10 @@ export function previewPrim(p: PcbPrim, map: (v: Vec2) => Vec2, rot: number, seg
         for (let i = 0; i < 4; i++) segs.push({ a: box[i]!, b: box[(i + 1) % 4]!, width: 0, color: col(p.layer) });
         break;
       }
-      for (const pl of strokeText(p.text, p.at, strokeCapHeight(p), p.rotation, p.mirrored)) {
+      const ink = textInk(p, doc);
+      for (const pl of ink?.lines ?? ink?.pieces?.flatMap((q) => [q.outline, ...q.holes].map((r) => [...r, r[0]!])) ?? []) {
         const q = pl.map(map);
-        for (let i = 1; i < q.length; i++) segs.push({ a: q[i - 1]!, b: q[i]!, width: p.strokeWidth || p.height / 10, color: col(p.layer) });
+        for (let i = 1; i < q.length; i++) segs.push({ a: q[i - 1]!, b: q[i]!, width: ink!.width, color: col(p.layer) });
       }
       break;
     }
@@ -362,8 +363,8 @@ export class PcbMoveTool implements Tool {
     const segments: Seg[] = [];
     const circles: NonNullable<ToolOverlay['circles']> = [];
     const comps = new Set(this.set.components);
-    for (const p of this.set.prims) previewPrim(p, map, this.rot, segments, circles, this.mirror, this.flip);
-    for (const p of doc.prims) if ('component' in p && comps.has(p.component) && !(p.kind === 'text' && p.hidden)) previewPrim(p, map, this.rot, segments, circles, this.mirror, this.flip);
+    for (const p of this.set.prims) previewPrim(p, map, this.rot, segments, circles, this.mirror, this.flip, doc);
+    for (const p of doc.prims) if ('component' in p && comps.has(p.component) && !(p.kind === 'text' && p.hidden)) previewPrim(p, map, this.rot, segments, circles, this.mirror, this.flip, doc);
     for (const i of this.set.dimensions ?? []) {
       const d = doc.dimensions[i];
       if (!d) continue;

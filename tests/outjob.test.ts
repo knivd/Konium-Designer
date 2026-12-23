@@ -21,7 +21,7 @@ import {
   dimensionEdges, dimensionFromBag, dimensionGeometry, joinDimensions, layoutDimension, newDimension, readDimensions, transformDimension,
 } from '../src/model/dimensions';
 import type { PcbPrim } from '../src/model/pcb';
-import { strokeText, strokeTextExtent } from '../src/formats/gerber/stroke';
+import { strokeText, strokeTextWidth } from '../src/formats/gerber/stroke';
 import { ercReportHtml, statusReport } from '../src/formats/reports';
 import { newOutJob, newOutput, outJobMedia, outJobOutputs, outputConfig, readOutJob, setOutJobKey, setOutJobOutputs, writeOutJob } from '../src/formats/altium/outjob';
 import { drillFromConfig, drillToConfig, gerberFromConfig, gerberToConfig, pnpFromConfig, pnpToConfig, printJobFromConfig, printJobToConfig } from '../src/formats/altium/outjobConfig';
@@ -94,8 +94,8 @@ describe('dimensions as AD17 prints them', () => {
   it('stroke text: ink from the position, digits a height apart, ° drawn', () => {
     const xs = (t: string) => strokeText(t, { x: 0, y: 0 }, mil(60)).flat().map((p) => p.x / 1e4);
     expect(Math.min(...xs('55.00'))).toBeCloseTo(0, 6);
-    expect(strokeTextExtent('55.00', mil(60)) / 1e4).toBeCloseTo(270, 0);
-    expect(strokeTextExtent('0.00', mil(60)) / 1e4).toBeCloseTo(210, 0);
+    expect(strokeTextWidth('55.00', mil(60)) / 1e4).toBeCloseTo(270, 0);
+    expect(strokeTextWidth('0.00', mil(60)) / 1e4).toBeCloseTo(210, 0);
     expect(strokeText('°', { x: 0, y: 0 }, mil(60)).length).toBe(1);
   });
   it('linear: arrows 60 along and 20 across, the pick gap off the track edge, the value centred as Auto puts it', () => {

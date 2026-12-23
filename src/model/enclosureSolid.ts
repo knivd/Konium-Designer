@@ -290,7 +290,7 @@ export function buildEnclosure(M: ManifoldToplevel, s: EnclosureSpec, b: BoardFa
           cs = sh.knock ? (cs ? k(cs.subtract(c)) : null) : cs ? k(cs.add(c)) : c;
         }
       } else {
-        const lines = strokeText(l.text, { x: 0, y: 0 }, size);
+        const lines = strokeText(l.text, { x: 0, y: 0 }, size, 0, false, { font: 2 });
         if (!lines.length) continue;
         const xs = lines.flat().map((p) => p.x), ys = lines.flat().map((p) => p.y);
         const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;

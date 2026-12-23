@@ -12,6 +12,7 @@
  * gap). A route tuned to a length loses its tuning: that is the designer's to leave
  * unselected.
  */
+import { ReturnCost } from './returnCost';
 import type { Vec2 } from '../core/geom';
 import { breathe } from '../core/breathe';
 import type { TrackFields } from '../formats/altium/pcbdoc';
@@ -62,7 +63,8 @@ const BATCH = 12;
  * Reshape the routes these tracks belong to (their indices in doc.prims), or every free route on
  * the board's signal layers when none are given.
  */
-export async function reflow(doc: PcbDocument, pick?: Set<number>, o: { job?: RouteJob; progress?: (done: number, of: number) => void } = {}): Promise<Reflowed> {
+export async function reflow(doc: PcbDocument, pick?: Set<number>, o: { job?: RouteJob; progress?: (done: number, of: number) => void; /** No route made worse for its return current (returnCost.ts). */ returns?: boolean } = {}): Promise<Reflowed> {
+  const ret = o.returns ? ReturnCost.of(doc) : null;
   const out: Reflowed = { remove: [], tracks: [], arcs: [], reshaped: 0, kept: 0, before: 0, after: 0, stopped: false };
   const paired = new Set<number>();
   for (const d of diffPairsOf(doc)) for (const name of [d.pos, d.neg]) { const i = doc.nets.findIndex((n) => n.name.toLowerCase() === name.toLowerCase()); if (i >= 0) paired.add(i); }
@@ -107,7 +109,8 @@ export async function reflow(doc: PcbDocument, pick?: Set<number>, o: { job?: Ro
       if (o.job?.cancelled) { out.stopped = true; return false; }
       const c = chains[k]!;
       const pieces = shape(c, lookFor(k));
-      if (pieces.length && flowLength(pieces) <= flowLength(c.pieces) + 2) update(k, pieces);
+      const worse = () => !!ret?.pays(c.net) && ret.path(layer, shadow(pieces, layer, c.width, c.net).flatMap((t, i) => (i ? [t.b] : [t.a, t.b]))) > ret.path(layer, c.orig) + 1;
+      if (pieces.length && flowLength(pieces) <= flowLength(c.pieces) + 2 && !worse()) update(k, pieces);
       return true;
     };
     // Twice pulled tight (the second time against the neighbours as they then lie), then the bends made arcs

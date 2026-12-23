@@ -14,6 +14,7 @@ import { PAT, Scene, css, rgba, type DrawGroup, type Pattern } from '../../rende
 import { hex4, type GridSpec, type Tint } from '../../render/gl/Renderer';
 import { L, drawOrder, drawZ, isMech, isPlane, kindZ, layerColour, isSignal, layerName, stackOrder, transparencyKey, type LayerId } from '../../model/layers';
 import { barcodeShape } from '../../model/barcode';
+import { barcodeWords, textInk, type TextPiece } from '../../model/textShapes';
 import { NO_NET, copperNet, netName, slotEnds, type PadStackLayer, type PcbDocument, type PcbPrim } from '../../model/pcb';
 import { removeComponents, removePolygons, removePrims, repour, repourMany, replaceRecords, setComponentProps, setPolygon } from '../../model/pcbEdit';
 import { pouredBefore } from '../../model/pour';
@@ -712,27 +713,22 @@ export class PcbEditor extends Editor {
           const text = shown(p);
           if (p.barcode) {
             // A barcode: its bars (or, inverted, the box less the bars), the words under them when shown
-            const bc = barcodeShape(text, p.at, p.rotation, p.mirrored, p.height, p.barcode);
+            const bc = barcodeShape(text, p.at, p.rotation, p.mirrored, p.height, p.barcode); let words: TextPiece[] | undefined;
             item(p.layer, bboxOf(bc.box), (q) => pointInPoly(q, bc.box), (s, g, c) => {
               if (c !== rgba(colour(p.layer)) && !(dimmed && c === rgba(colour(p.layer), fade))) { s.polygon(g, bc.box, [0, 1, 2, 0, 2, 3], (c & 0x00ffffff) | 0x50000000); return; }
               for (const r of bc.rects) s.polygon(g, r, [0, 1, 2, 0, 2, 3], c);
               // Inverted: the words cut out of the filled box (drawn in the board's colour)
               const lab = bc.label;
-              if (lab) for (const ch of lab.chars) s.text(g, ch.at, { text: ch.text, size: lab.em, rot: p.rotation, color: lab.knockout ? css(BOARD) : css(colour(p.layer), dimmed ? fade : 1), h: 1, v: 0, mirrored: p.mirrored, family: `"${p.barcode!.font}", "${settings.pcbSubstituteFont}", sans-serif` });
+              if (lab) s.text(g, p.at, { text: lab.text, size: lab.em, rot: p.rotation, color: lab.knockout ? css(BOARD) : css(colour(p.layer), dimmed ? fade : 1), h: 0, v: 0, ink: { pieces: words ??= barcodeWords(p, doc, lab), width: 0, box: bc.box } });
             }, undefined, (s, g, c) => s.polyline(g, bc.box, 0, c, true, OUTLINE_PX));
             break;
           }
-          const tw = p.height * 0.62 * Math.max(1, text.length);
-          const corners = [{ x: 0, y: 0 }, { x: tw, y: 0 }, { x: tw, y: p.height }, { x: 0, y: p.height }]
-            .map((v) => rotate({ x: p.at.x + (p.mirrored ? -v.x : v.x), y: p.at.y + v.y }, p.rotation, p.at));
+          // By its own shape, as it is plotted: its strokes, or its letters' outlines (a hidden text shown is one all the same)
+          const ink = textInk(p.hidden ? { ...p, hidden: false } : p, doc, text); if (!ink) break;
+          const corners = ink.box;
           item(p.layer, bboxOf(corners), (q) => pointInPoly(q, corners), (s, g, c) => {
             if (c !== rgba(colour(p.layer)) && !(dimmed && c === rgba(colour(p.layer), fade))) { s.polygon(g, corners, [0, 1, 2, 0, 2, 3], (c & 0x00ffffff) | 0x50000000); return; }
-            // Altium's text height is the capital height (KiCad maps stroke text 1:1, Arial TrueType ×0.63, others ×0.5)
-            const tt = p.fontType === 1 && p.fontName;
-            const cap = tt ? p.height * (/arial/i.test(p.fontName) ? 0.63 : 0.5) / 0.716 : p.height / 0.7;
-            s.text(g, p.at, { text, size: cap, rot: p.rotation, color: css(colour(p.layer), dimmed ? fade : 1), h: 0, v: 0, mirrored: p.mirrored,
-              bold: p.bold, italic: p.italic, family: tt ? `"${p.fontName}", "${settings.pcbSubstituteFont}", sans-serif` : undefined,
-              draftPx: settings.pcbDraftStrings, draftSize: p.height });
+            s.text(g, p.at, { text, size: p.height * (p.fontType === 1 ? 0.9 : 1.4), rot: p.rotation, color: css(colour(p.layer), dimmed ? fade : 1), h: 0, v: 0, ink, draftPx: settings.pcbDraftStrings, draftSize: p.height });
           }, undefined, (s, g, c) => s.polyline(g, corners, 0, c, true, OUTLINE_PX));
           break;
         }

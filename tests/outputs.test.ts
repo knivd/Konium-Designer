@@ -45,7 +45,7 @@ describe('Gerber', () => {
     const pl = strokeText('H', { x: 0, y: 0 }, mm(1));
     const ys = pl.flat().map((p) => p.y);
     expect(Math.min(...ys)).toBeCloseTo(0, 0);
-    expect(Math.max(...ys)).toBeCloseTo(mm(1), -2);
+    expect(Math.max(...ys) / mm(1)).toBeCloseTo(1, 3);
   });
 });
 

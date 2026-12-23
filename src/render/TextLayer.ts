@@ -1,10 +1,10 @@
 import type { Camera } from './Camera';
-import type { ImageItem, Scene, TextItem } from './Scene';
+import type { ImageItem, Scene, TextItem, TextOutline } from './Scene';
 import type { Vec2 } from '../core/geom';
 
 /**
- * Text is drawn on a 2D canvas above the GL canvas. Good enough to read real documents;
- * PCB stroke fonts and exact TrueType metrics come later as a GPU glyph path.
+ * Text is drawn on a 2D canvas above the GL canvas: a schematic's in the browser's fonts, a
+ * board's strings by their own shapes (TextItem.ink), as they are plotted.
  */
 /** The SVG filter hard-edged text is drawn through: each pixel in or out (PCB › Display › Antialiased Text off). */
 export const HARD_TEXT_FILTER = 'konium-hard-text';
@@ -49,6 +49,10 @@ export class TextLayer {
         if (t.frame) {
           const f = t.frame, o = scene.origin;
           if (f.maxX + o.x < vis.minX || f.minX + o.x > vis.maxX || f.maxY + o.y < vis.minY || f.minY + o.y > vis.maxY) continue;
+        } else if (t.ink) {
+          let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+          for (const p of t.ink.box) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+          if (x1 < vis.minX || x0 > vis.maxX || y1 < vis.minY || y0 > vis.maxY) continue;
         } else {
           const r = t.size * (t.text.length + 2) + pad;
           if (wx + r < vis.minX || wx - r > vis.maxX || wy + r < vis.minY || wy - r > vis.maxY) continue;
@@ -116,6 +120,7 @@ export class TextLayer {
 
   drawText(t: TextItem, at: Vec2, cam: Camera, dpr: number, alpha = 1): void {
     if (t.frame) { this.drawFrame(t, at, cam, dpr, alpha); return; }
+    if (t.ink) { this.drawInk(t, t.ink, at, cam, dpr, alpha); return; }
     if (t.objSize !== undefined && t.objSize * cam.scale < (t.objMinPx ?? 0)) return;
     let px = t.size * cam.scale;
     if (t.maxPx && px > t.maxPx) px = t.maxPx;
@@ -157,6 +162,36 @@ export class TextLayer {
       if (t.overline && l.includes('\\')) this.drawOverlined(l, t.h, y, px);
       else { ctx.textAlign = (['left', 'center', 'right'] as const)[t.h]; ctx.fillText(l, 0, y); }
     });
+    ctx.globalAlpha = 1;
+    if (this.hardText) ctx.filter = 'none';
+  }
+
+  /** A text by its own shape: as it is plotted, whatever fonts this computer has. */
+  private drawInk(t: TextItem, ink: TextOutline, at: Vec2, cam: Camera, dpr: number, alpha: number): void {
+    const px = t.size * cam.scale, draft = !!t.draftPx && (t.draftSize ?? t.size) * cam.scale < t.draftPx;
+    if (px < (draft ? 0.8 : t.minPx ?? 3.5)) return;
+    const ctx = this.ctx, s = cam.toScreen(at), k = cam.scale, flip = cam.flipX ? -1 : 1, o = ink.at ?? at;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = ctx.strokeStyle = t.color;
+    if (draft) {
+      // Too small to read: the box it takes
+      ctx.beginPath();
+      ink.box.forEach((p, i) => { const x = s.x + (p.x - o.x) * k * flip, y = s.y - (p.y - o.y) * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.closePath(); ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (!ink.path) {
+      const path = ink.path = new Path2D(), run = (l: Vec2[], close: boolean) => { l.forEach((p, i) => (i ? path.lineTo(p.x - o.x, p.y - o.y) : path.moveTo(p.x - o.x, p.y - o.y))); if (close) path.closePath(); else if (l.every((p) => p.x === l[0]!.x && p.y === l[0]!.y)) path.lineTo(l[0]!.x - o.x + 1, l[0]!.y - o.y); };
+      for (const q of ink.pieces ?? []) { run(q.outline, true); for (const h of q.holes) run(h, true); }
+      for (const l of ink.lines ?? []) run(l, false);
+    }
+    if (this.hardText) { hardTextFilter(this.canvas.ownerDocument); ctx.filter = `url(#${HARD_TEXT_FILTER})`; }
+    ctx.translate(s.x, s.y);
+    ctx.scale(k * flip, -k);
+    if (ink.pieces) ctx.fill(ink.path, 'evenodd');
+    else { ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(ink.width, 0.75 / k); ctx.stroke(ink.path); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; }
     ctx.globalAlpha = 1;
     if (this.hardText) ctx.filter = 'none';
   }

@@ -8,6 +8,7 @@
  * cross, or there is no room for both side by side) is not routed here: its nets are then routed
  * one by one, and the pair's rule reports what is uncoupled.
  */
+import type { NetCost } from './returnCost';
 import type { Vec2 } from '../core/geom';
 import { lanePath, lateral } from './busRoute';
 import { gridSearch, pull, simplify, tighten, type Look, type RouteWorld } from './router';
@@ -24,10 +25,10 @@ const mid = (a: Vec2, b: Vec2): Vec2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 
  * The two nets' paths on the world's layer, or null. `reach`: how far the pads at each end
  * extend from their centres (the pair gathers beyond them).
  */
-export function routePair(w: RouteWorld, netP: number, netN: number, width: number, gap: number, e: PairEnds, reach: { a: number; b: number }): { p: Vec2[]; n: Vec2[]; centre: Vec2[] } | null {
+export function routePair(w: RouteWorld, netP: number, netN: number, width: number, gap: number, e: PairEnds, reach: { a: number; b: number }, returns?: NetCost): { p: Vec2[]; n: Vec2[]; centre: Vec2[] } | null {
   const fat = 2 * width + gap, off = (width + gap) / 2;
   // The centre line is neither net's: both nets' copper lets it by
-  const both: Look = { skip: (it) => it.net === netP || it.net === netN };
+  const both: Look & { returns?: NetCost } = { skip: (it) => it.net === netP || it.net === netN, ...(returns ? { returns, cost: (q: Vec2[]) => returns.path(w.layer, q) } : {}) };
   const MA = mid(e.pa, e.na), MB = mid(e.pb, e.nb);
   /** Where the pair can first run side by side at an end: out from between its pads, across their line first, with where it leaves them. */
   const gather = (M: Vec2, p: Vec2, n: Vec2, toward: Vec2, r: number): { g: Vec2; from: Vec2 }[] => {

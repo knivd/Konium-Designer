@@ -26,7 +26,7 @@ export const OUTPUTS: Chapter = {
         { p: 'Most outputs need the board to be the active document: the Fabrication Outputs and Assembly Outputs menus are in the PCB editor\'s File menu.' },
         { p: '**Where the files go.** Konium Designer writes outputs where a project keeps them, in a folder named **Project Outputs for <project>** beside the project file. That needs a project you opened from its folder (see [Opening projects and files](#gs-open)); the browser may ask once whether Konium Designer may save changes to that folder. Otherwise, for example with the demo project or a board opened on its own, each run is packed into one zip, **Project Outputs for <project> - <output>.zip**, that you save where you choose (or that the browser downloads).' },
         { list: [
-          'The Messages panel lists what each run wrote, under **Output Generator: <output>**, with the folder or zip it went to. Notes about a run (for example TrueType text plotted with the stroke font) are listed there too.',
+          'The Messages panel lists what each run wrote, under **Output Generator: <output>**, with the folder or zip it went to. Notes about a run (for example a text plotted in another font because the board does not carry its own) are listed there too.',
           'A file of the same name in the outputs folder is replaced.',
           'Gerber, Gerber X2 and NC drill runs from the File menu also open what they wrote in a new CAM document, so you can look at the files straight away. See [The CAM editor](#out-cam).',
           'Some commands save one file where you choose instead: **Export...** in the BOM dialogs, STEP and STL export, and **Save...** in a report when the project wasn\'t opened from its folder.',

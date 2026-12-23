@@ -78,7 +78,9 @@ export const TEXT = {
   layer: f(0, 'u8'), net: f(3, 'u16'), component: f(7, 'u16'), x: f(13, 'i32'), y: f(17, 'i32'), height: f(21, 'i32'),
   font: f(25, 'u16'), rotation: f(27, 'f64'), mirrored: f(35, 'u8'), strokeWidth: f(36, 'i32'),
   isComment: f(40, 'u8'), isDesignator: f(41, 'u8'), fontType: f(43, 'u8'), bold: f(44, 'u8'), italic: f(45, 'u8'),
-  fontName: 46, /* 64 bytes UTF-16LE */ inverted: f(110, 'u8'), wideIndex: f(115, 'u32'),
+  fontName: 46, /* 64 bytes UTF-16LE */ inverted: f(110, 'u8'), invMargin: f(111, 'i32'), wideIndex: f(115, 'u32'),
+  /** A frame's box: its size and where in it the text stands (1 … 9). An inverted frame is filled to its box (invRect, set in every record seen), the text a margin in from the side it stands to. */
+  invRect: f(123, 'u8'), invWidth: f(124, 'i32'), invHeight: f(128, 'i32'), invPlace: f(132, 'u8'), invOffset: f(133, 'i32'),
   /**
    * AD17's longer texts (≥ 230 bytes): the barcode settings, the kind again (0 stroke, 1
    * TrueType, 2 barcode), the barcode's font and the V7 layer [est: from KiCad's reader and the
@@ -88,6 +90,8 @@ export const TEXT = {
   bcFullWidth: f(137, 'i32'), bcHeight: f(141, 'i32'), bcMarginX: f(145, 'i32'), bcMarginY: f(149, 'i32'), bcMinWidth: f(153, 'i32'),
   bcType: f(157, 'u8'), bcRender: f(158, 'u8'), bcInverted: f(159, 'u8'), kind: f(160, 'u8'), bcFont: 161, /* 64 bytes UTF-16LE */
   bcShowText: f(225, 'u8'), layerV7: f(226, 'u32'),
+  /** In records longer than 230: whether the text is a frame (its box is invWidth × invHeight). */
+  frame: f(230, 'u8'),
 } as const;
 
 /**
