@@ -41,6 +41,8 @@ export function EnclosurePictureDialog({ picture, save, scene: scene0, setScene,
   const [st, setSt] = useState(() => (views.some(([k]) => k === last.view) ? last : { ...last, view: subject?.view ?? '' }));
   const [sc, setSc] = useState(scene0);
   const [preview, setPreview] = useState<string | null>(null);
+  /** A side of the picture as it is being typed: the preview coming in meanwhile must not put the old number back. */
+  const [typed, setTyped] = useState<{ w?: string; h?: string }>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const url = useRef<string | null>(null);
@@ -81,8 +83,10 @@ export function EnclosurePictureDialog({ picture, save, scene: scene0, setScene,
       <div class="encpic-form">
         <label>Size<select aria-label="Size" value={st.size} onChange={(e) => set({ size: (e.target as HTMLSelectElement).value })}>{SIZES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         {st.size === 'own' && <span class="encpic-own">
-          <input type="number" aria-label="Width" min={16} max={8192} value={st.w} onChange={(e) => set({ w: Number((e.target as HTMLInputElement).value) || 16 })} /> ×
-          <input type="number" aria-label="Height" min={16} max={8192} value={st.h} onChange={(e) => set({ h: Number((e.target as HTMLInputElement).value) || 16 })} /> px
+          <input type="number" aria-label="Width" min={16} max={8192} value={typed.w ?? st.w} onInput={(e) => { const w = (e.target as HTMLInputElement).value; setTyped((t) => ({ ...t, w })); }}
+            onChange={(e) => { set({ w: Number((e.target as HTMLInputElement).value) || 16 }); setTyped((t) => ({ ...t, w: undefined })); }} /> ×
+          <input type="number" aria-label="Height" min={16} max={8192} value={typed.h ?? st.h} onInput={(e) => { const h = (e.target as HTMLInputElement).value; setTyped((t) => ({ ...t, h })); }}
+            onChange={(e) => { set({ h: Number((e.target as HTMLInputElement).value) || 16 }); setTyped((t) => ({ ...t, h: undefined })); }} /> px
         </span>}
         <label>View<select aria-label="View" value={st.view} onChange={(e) => set({ view: (e.target as HTMLSelectElement).value as ModelViewKind | '' })}>{views.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <div class="encpic-sub">Room</div>

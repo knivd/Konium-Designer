@@ -24,6 +24,7 @@ import { compileProject } from '../model/compile';
 import { boardHouseFiles, containerOutputs, containerPdfName, interactiveBomFile, outputFiles, outputPages, outputVariantName, statusEntry } from '../app/outjobRun';
 import { FAB_HOUSES } from '../model/fabSets';
 import { pagesPdf } from '../app/pdfExport';
+import { svgFiles } from '../app/svgFiles';
 import { PAPERS, pageSetup } from '../app/print';
 import { outputFolder } from '../app/dialogs/Outputs';
 import { bomFile } from '../app/dialogs/Bom';
@@ -51,7 +52,7 @@ export const CLI_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 /** The netlist output's type name as an Output Job file has it. */
 const NETLIST_TYPE = JOB_KINDS.find((k) => k.category === 'Netlist')!.types[0]![0];
 /** The kinds `outputs` takes, each the Output Job type the program writes it as. */
-export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string; print?: boolean; own?: 'ibom' | 'house' }> = {
+export const OUTPUT_KINDS: Record<string, { type: string; name: string; category: string; print?: boolean; svg?: boolean; own?: 'ibom' | 'house' }> = {
   gerber: { type: 'Gerber', name: 'Gerber Files', category: 'Fabrication' },
   'gerber-x2': { type: 'Gerber X2', name: 'Gerber X2 Files', category: 'Fabrication' },
   drill: { type: 'NC Drill', name: 'NC Drill Files', category: 'Fabrication' },
@@ -77,6 +78,9 @@ export const OUTPUT_KINDS: Record<string, { type: string; name: string; category
   'final-pdf': { type: 'Final', name: 'Final Artwork Prints', category: 'Fabrication', print: true },
   'mask-pdf': { type: 'Mask', name: 'Mask Set', category: 'Fabrication', print: true },
   'plane-pdf': { type: 'Plane', name: 'Power-Plane Set', category: 'Fabrication', print: true },
+  // The same pages as SVG files, one a page
+  ...Object.fromEntries(([['schematic', 'Schematic Print', 'Schematic Prints'], ['pcb', 'PCB Print', 'PCB Prints'], ['assembly', 'Assembly', 'Assembly Drawings'], ['drill', 'Drill', 'Drill Drawing'], ['final', 'Final', 'Final Artwork Prints'], ['mask', 'Mask', 'Mask Set'], ['plane', 'Plane', 'Power-Plane Set']] as const)
+    .map(([k, type, name]) => [`${k}-svg`, { type, name, category: 'Documentation', print: true, svg: true }])),
   // Konium Designer's own: the interactive BOM page, and a board house's files in one go
   ibom: { type: 'Interactive BOM', name: 'Interactive BOM', category: 'Assembly', own: 'ibom' },
   ...Object.fromEntries(FAB_HOUSES.map((h) => [h.id === 'generic' ? 'board-house' : h.id, { type: h.id, name: `Files For ${h.label}`, category: 'Fabrication', own: 'house' as const }])),
@@ -107,8 +111,8 @@ Commands
   licences                    The notices of the software built into this file.
 
 A design is a .PrjPcb project, a folder with one in it, a .PcbDoc or a .SchDoc, or another
-tool's files (KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, EDIF, IPC-2581), which are
-imported first.
+tool's files (KiCad, PADS, EasyEDA, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker, SOLIDWORKS PCB, OrCAD, Allegro, Fabmaster, EAGLE, DipTrace, EDIF, IPC-2581),
+which are imported first.
 
 Options
   -o, --out <folder>      Where the files go. Without it: the project's output folder
@@ -242,6 +246,13 @@ function ownOutput(t: Target, own: 'ibom' | 'house', house: string, variant: Var
   return own === 'ibom' ? [interactiveBomFile(t.project, b, variant)] : boardHouseFiles(t.project, b, house, notes, variant);
 }
 
+/** A print output as SVG files: each of its pages at its real size. */
+async function drawn(t: Target, out: OutJobOutput, notes: string[]): Promise<OutputFile[]> {
+  const pages = await outputPages(t.project, out, notes);
+  if (!pages.length && !notes.some((x) => x.startsWith(`${out.name}:`))) notes.push(`${out.name}: no pages to write`);
+  return svgFiles(pages, stemOf(t.project.name));
+}
+
 /** Print outputs as one PDF file: their pages on the paper asked for. */
 async function printed(t: Target, outs: OutJobOutput[], name: string, notes: string[]): Promise<OutputFile[]> {
   const pages = [];
@@ -259,7 +270,7 @@ async function cmdOutputs(io: Io, t: Target, kinds: string[], o: Options, say: (
   let failed = 0;
   for (const k of wanted) {
     const def = OUTPUT_KINDS[k]!, out = newOutput(def.type, def.name, def.category, '', !!def.print);
-    const made = def.print ? await printed(t, [out], `${stemOf(t.project.name)} - ${def.name}.pdf`, notes)
+    const made = def.svg ? await drawn(t, out, notes) : def.print ? await printed(t, [out], `${stemOf(t.project.name)} - ${def.name}.pdf`, notes)
       : def.own ? ownOutput(t, def.own, def.type, variant, notes)
       : k === 'bom' && o.bomFormat !== 'xlsx' ? bomIn(t, o.bomFormat, variant, notes) : await outputFiles(t.project, out, notes, variant);
     if (!made.length) failed++;

@@ -168,7 +168,7 @@ ${body}
   </main>
   <footer class="foot">
     <div class="wrap foot-row">
-      <p>Konium Designer is free and made independently. Altium Designer is a trademark of Altium Ltd; Konium Designer is not affiliated with it. KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace are their owners' trademarks.</p>
+      <p>Konium Designer is free and made independently. Altium Designer is a trademark of Altium Ltd; Konium Designer is not affiliated with it. KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS are their owners' trademarks.</p>
       <p><a href="${rel}download/">Install or download</a> <a href="${rel}whats-new/">What's New</a> <a href="${rel}measured/">Measured</a> <a href="${rel}guides/">Guides</a> <a href="${rel}support/">Contact</a> <a href="${rel}app/">Run it in a browser tab</a> <a href="${rel}llms.txt">llms.txt</a></p>
     </div>
   </footer>
@@ -316,6 +316,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
               <li>Multi-board and harness design, requirements, diagrams, version control and scripting.</li>
               <li>Add-ons: scripts, component libraries and colour themes from the library, installed from inside the program.</li>
               <li>Import and export for KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace, and Specctra files for Freerouting.</li>
+              <li>Import of Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB designs.</li>
               <li>A User Guide with pictures. F1 opens it at the section for what you are doing.</li>
               <li><a href="measured/">Measured</a>: its speed on large boards, its round trips and its simulator beside ngspice, in numbers anybody can make again.</li>
             </ul>
@@ -382,10 +383,13 @@ export const FEATURES = [
     p: ['Schematic symbols and PCB footprints, the Component Wizard and library reports. Database libraries read their Excel, CSV, Access or SQLite database in the browser. The IPC footprint wizard gives a footprint its package in 3D: the body, each lead, the balls of a BGA.',
       'The Component Builder makes a footprint and a symbol from a datasheet PDF: it reads the land pattern, measures it on the drawing and checks it against it, and lays out the pin table as a symbol. A long pin table is read a few pages at a time and what is still missing is said in numbers; a large part is drawn as a symbol in several parts, by function or as you ask in the Instructions field. It uses AI, which is off until you switch it on.'] },
   { id: 'outputs', h: 'Outputs and manufacturing', img: 'whats-new/26.089-draftsman.webp', alt: 'A Draftsman document for the demo board: assembly views, the fabrication view and the tables beside them.',
-    p: ['Gerber, Gerber X2, ODB++ and IPC-2581, NC drill, pick and place, bills of materials, test points (IPC-D-356A), Smart PDF and Output Jobs. PDF files are written by the program itself, with text that can be searched and copied. Gerber and drill files open in the CAM editor to be looked at and checked.',
+    p: ['Gerber, Gerber X2, ODB++ and IPC-2581, NC drill, pick and place, bills of materials, test points (IPC-D-356A), Smart PDF and Output Jobs. PDF files are written by the program itself, with text that can be searched and copied; sheets and boards also as SVG pictures. Gerber and drill files open in the CAM editor to be looked at and checked.',
       'For the board house: Files For JLCPCB and Files For PCBWay write the Gerber and drill files as one zip, with the bill of materials and the placement list in the columns each house publishes. Tools › Panelise Board makes a panel of the board, held by tabs with mouse bites or parted by V-cuts, with rails, fiducials and tooling holes, to the figures the house publishes.',
       'For the bench: the interactive BOM, one HTML file that opens in any browser with no connection and shows where each line\'s parts sit on the board.',
       'Draftsman documents (.PCBDwf): fabrication and assembly drawings with board views, drill, layer stack and BOM tables and title blocks, opened, edited, printed and saved.'] },
+  { id: 'import', h: 'Designs from other tools', img: 'whats-new/26.260-import-wizard.webp', alt: 'The Import Wizard over the demo board: CADSTAR Files chosen in the list of file types, and a schematic with its board ready to import.',
+    p: ['File › Import Wizard brings in designs from KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB, and boards as IPC-2581. A schematic and its board become one project, with libraries of the parts and footprints they use, and the board\'s nets have the names they have on the sheets. What could not be taken as it was is named in the Messages panel.',
+      'File › Export Wizard goes the other way: a project for KiCad, PADS, EasyEDA, EAGLE, DipTrace, or OrCAD and Allegro, or a board as a GenCAD file for test and assembly systems. <a href="../formats/">Formats</a> has every file type, and what comes back unchanged from a round trip.'] },
   { id: 'bom', h: 'BOM documents', img: 'whats-new/26.113-bom-supply.webp', alt: 'The demo project\'s BOM document grouped by comment and footprint for a quantity of 100, with suppliers, stock and prices.',
     p: ['ActiveBOM documents with part choices for each line: from the parts\' parameters, by hand, or searched for in a public copy of JLCPCB\'s parts list or at Digi-Key and Mouser. Stock and price breaks where given, the cost for a production quantity, BOM checks and JLCPCB\'s assembly BOM.'] },
   { id: 'simulation', h: 'Simulation and signal integrity', img: 'whats-new/26.184-live.webp', alt: 'A 555 timer flashing an LED in Live Simulation: the wires coloured by voltage with dots moving along them, the LED lit, test points reading out on the sheet, the palette of parts as their symbols on the right, and the scope drawing the output and the timing capacitor along the bottom.',
@@ -464,6 +468,14 @@ export const TOOLS = [
   ['Allegro and OrCAD PCB Editor', 'Boards (.brd)', 'ASCII files that Cadence\'s translators read', 'Unchanged, the file Allegro wrote, byte for byte.'],
   ['EAGLE', 'Version 6 and later: schematics, boards and libraries (.sch, .brd, .lbr)', 'Files for EAGLE 9 and Fusion, or for EAGLE 6 and 7', 'Unchanged, the files EAGLE wrote, byte for byte. A board with parts moved or nets rerouted is EAGLE\'s own file with those changes written in.'],
   ['DipTrace', 'XML files: schematics (.dchxml), boards (.dipxml), component and pattern libraries', 'DipTrace XML files', 'Unchanged, the files DipTrace wrote, byte for byte. Read back in, an export keeps every net, part, pad, via, pour and routed length. Not yet tried in DipTrace itself.'],
+  ['Proteus', 'Projects of Proteus 8 and 9 (.pdsprj), Proteus 7 schematics (.dsn), boards alone (.lyt), libraries of devices and packages (.lib)', '', ''],
+  ['LTspice', 'Schematics of LTspice IV and later (.asc) with their simulation set-up, and symbols (.asy)', '', ''],
+  ['gEDA and Lepton EDA', 'Schematics and symbols (.sch, .sym), and the boards and footprints of gEDA PCB and pcb-rnd (.pcb, .fp)', '', ''],
+  ['P-CAD', 'Schematics, boards and libraries (.sch, .pcb, .lib, .lia), as P-CAD 2004 saves them or as ASCII', '', ''],
+  ['CADSTAR', 'Archives of schematics (.csa) and boards (.cpa), and libraries (.lib)', '', ''],
+  ['CircuitStudio, CircuitMaker and SOLIDWORKS PCB', 'Projects with their boards (.CSPcbDoc, .CMPcbDoc, .SWPcbDoc), which open in place', 'The board as a .PcbDoc beside the original', ''],
+  ['Fabmaster', 'The text files Allegro and OrCAD PCB Editor write of a board for test and assembly programs (.txt, .fab)', '', ''],
+  ['GenCAD', '', 'The board as a GenCAD 1.4 file (.cad), for in-circuit test, inspection and assembly systems', 'Not yet tried in a test or assembly system itself.'],
   ['IPC-2581', 'Revisions A to C: the board with its layers, stack-up, parts, nets and copper, and its footprints', 'IPC-2581 files (a fabrication output)', ''],
   ['Specctra autorouters (Freerouting)', 'Sessions (.ses): the router\'s routes', 'Designs (.dsn)', 'Each pin goes where Freerouting\'s own code places it. A full round through Freerouting has yet to be tried.'],
   ['EDIF', 'EDIF 2 0 0 schematics and netlists (.edf, .edn, .edif, .eds) from OrCAD, Mentor xDX Designer, Cadence, FPGA tools and others', 'The schematics as one EDIF 2 0 0 file (.edf)', ''],
@@ -501,7 +513,7 @@ function formats(d) {
       <div class="table-wrap"><table class="formats">
         <thead><tr><th scope="col">Tool</th><th scope="col">Reads</th><th scope="col">Writes</th><th scope="col">Read and written back</th></tr></thead>
         <tbody>
-${TOOLS.map(([t, r, w, n]) => `          <tr><th scope="row">${esc(t)}</th><td>${esc(r) || '<span class="muted">No</span>'}</td><td>${esc(w)}</td><td>${esc(n)}</td></tr>`).join('\n')}
+${TOOLS.map(([t, r, w, n]) => `          <tr><th scope="row">${esc(t)}</th><td>${esc(r) || '<span class="muted">No</span>'}</td><td>${esc(w) || '<span class="muted">No</span>'}</td><td>${esc(n)}</td></tr>`).join('\n')}
         </tbody>
       </table></div>
       <p class="narrow-p muted">"Not yet tried" means the files have been checked by reading them back into Konium Designer and against the tool's own format, but not yet by opening them in that tool.</p>
@@ -512,7 +524,8 @@ ${TOOLS.map(([t, r, w, n]) => `          <tr><th scope="row">${esc(t)}</th><td>$
       <div class="table-wrap"><table class="plain">
         <tbody>
           <tr><th scope="row">Fabrication</th><td>Gerber, Gerber X2, ODB++, IPC-2581, NC drill, test points (IPC-D-356A, text, CSV)</td></tr>
-          <tr><th scope="row">Assembly</th><td>Pick and place, bills of materials, JLCPCB assembly BOM, Smart PDF, Draftsman drawings</td></tr>
+          <tr><th scope="row">Assembly</th><td>Pick and place, GenCAD, bills of materials, JLCPCB assembly BOM, Smart PDF, Draftsman drawings</td></tr>
+          <tr><th scope="row">Pictures</th><td>Schematics and boards as SVG files at their real size; the board in 3D as PNG</td></tr>
           <tr><th scope="row">3D</th><td>STEP models read and placed; boards written as STEP, STL, glTF, VRML, IDF and 3D PDF (U3D); enclosures as STL, 3MF and STEP</td></tr>
           <tr><th scope="row">Simulation</th><td>SPICE netlists (.nsx, .cir), models and subcircuits (.mdl, .ckt), results (.sdf)</td></tr>
           <tr><th scope="row">Diagrams</th><td>.DgmDoc (Konium Designer's own); .drawio and Visio .vsdx opened and saved; PNG and SVG export</td></tr>
@@ -521,7 +534,7 @@ ${TOOLS.map(([t, r, w, n]) => `          <tr><th scope="row">${esc(t)}</th><td>$
       </table></div>
     </div></section>
 `;
-  return layout({ page: PAGES[2], depth: 1, body, title: 'Formats and round trips: Konium Designer', description: '.PrjPcb, .SchDoc and .PcbDoc files opened and saved as they are; KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, IPC-2581, Specctra and EDIF read or written, and what comes back unchanged.' });
+  return layout({ page: PAGES[2], depth: 1, body, title: 'Formats and round trips: Konium Designer', description: '.PrjPcb, .SchDoc and .PcbDoc files opened and saved as they are; KiCad, EAGLE, Proteus, LTspice, P-CAD, CADSTAR, PADS, OrCAD, Allegro and more read or written, and what comes back unchanged.' });
 }
 
 /* ─── Download ─────────────────────────────────────────────────────────────────────── */
@@ -679,8 +692,8 @@ export const FAQ = [
     a: ['That is what it is made for: the menus, panels, dialogs and shortcut keys are the ones you know, so you can work as you do in the desktop software.'] },
   { id: 'affiliated', q: 'Is Konium Designer made by Altium?',
     a: ['No. Konium Designer is independent and not affiliated with Altium Ltd.'] },
-  { id: 'other-tools', q: 'Can it import KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE or DipTrace designs?',
-    a: ['Yes. File › Import Wizard brings them in as projects of its own, and File › Export Wizard writes a project for each of them. <a href="../formats/">Formats</a> says what each one reads and writes, and what comes back unchanged.'] },
+  { id: 'other-tools', q: 'Can it import designs from KiCad, EAGLE, Proteus, LTspice, OrCAD and other tools?',
+    a: ['Yes. File › Import Wizard brings in designs from KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB as projects of its own.', 'File › Export Wizard writes a project for the first seven of them. <a href="../formats/">Formats</a> says what each one reads and writes, and what comes back unchanged.'] },
   { id: 'library', q: 'Does it come with a library of parts?',
     a: ['Yes, a starter library, there from the first start: 170 generic symbols (a resistor, a capacitor, a transistor, an amplifier, a gate, a header and so on, one for each kind of part) and 224 footprints of the standard packages, from 0201 chips to DIP-40, pin headers and JST connectors. It is there to get a first board done without hunting for library files. It is not a catalogue of manufacturers\' parts: a specific part comes from the parts library by its number, or is built from its datasheet by the Component Builder. USB, card and RJ45 sockets are symbols only, since each maker\'s socket has its own footprint.',
       'How far to trust it: every footprint is drawn from a maker\'s package drawing, which its description names, and is published in the parts library by Konium Designer as Unverified. It becomes Confirmed when two people have compared it with its sheet, and Proven when a board built with it works; its page at konium.app/parts says where it stands today. Until a footprint is confirmed, compare it with the datasheet of the part you will solder before you order boards.'] },
@@ -1021,16 +1034,20 @@ function guides() {
     <section><div class="wrap narrow guide">
       <h2>Opening Altium Designer files</h2>
       <ul class="guides">
-${GUIDES.filter((g) => !g.converter).map(item).join('\n')}
+${GUIDES.filter((g) => !g.converter && !g.importer).map(item).join('\n')}
       </ul>
       <h2>Converting between Altium Designer and other tools</h2>
       <ul class="guides">
 ${GUIDES.filter((g) => g.converter).map(item).join('\n')}
       </ul>
+      <h2>Bringing designs in from other tools</h2>
+      <ul class="guides">
+${GUIDES.filter((g) => g.importer).map(item).join('\n')}
+      </ul>
       <p><a href="${rel}formats/">Formats</a> has every file type Konium Designer reads and writes.</p>
     </div></section>
 `;
-  return layout({ page: PAGES.find((p) => p.path === 'guides/index.html'), depth: 1, body, title: 'Guides: open and convert Altium Designer files with Konium Designer', description: 'How to open .PcbDoc and .SchDoc files without Altium Designer, view them free, use them on macOS and Linux, and convert between Altium Designer and KiCad, EAGLE, EasyEDA, OrCAD, Allegro, PADS and DipTrace.' });
+  return layout({ page: PAGES.find((p) => p.path === 'guides/index.html'), depth: 1, body, title: 'Guides: open and convert Altium Designer files with Konium Designer', description: 'How to open .PcbDoc and .SchDoc files without Altium Designer, view them free, use them on macOS and Linux, convert to and from KiCad, EAGLE, OrCAD and others, and bring in Proteus, LTspice and P-CAD designs.' });
 }
 
 /** Every page of the website: [path, html]. d: { version, sha256, mb, releases, size(path) → {w, h} | null }. */

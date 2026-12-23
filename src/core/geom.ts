@@ -122,42 +122,21 @@ export function pointInPoly(p: Vec2, poly: Vec2[]): boolean {
   return inside;
 }
 
-/** Ear-clipping triangulation of a simple polygon. Returns index triples. */
+/**
+ * A polygon's triangles as index triples, each anticlockwise. A point written twice in a row (many files close a
+ * polygon by repeating its first), one in the middle of a side and an outline that comes back to a corner are taken.
+ */
 export function triangulate(poly: Vec2[]): number[] {
-  const n = poly.length;
-  if (n < 3) return [];
-  let area = 0;
-  for (let i = 0, j = n - 1; i < n; j = i++) area += poly[j]!.x * poly[i]!.y - poly[i]!.x * poly[j]!.y;
-  const idx = [...Array(n).keys()];
-  if (area < 0) idx.reverse();
-  const out: number[] = [];
-  const cross = (a: Vec2, b: Vec2, c: Vec2) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  const inTri = (p: Vec2, a: Vec2, b: Vec2, c: Vec2) =>
-    cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
-  let guard = 0;
-  while (idx.length > 3 && guard++ < n * n) {
-    let clipped = false;
-    for (let i = 0; i < idx.length; i++) {
-      const i0 = idx[(i + idx.length - 1) % idx.length]!, i1 = idx[i]!, i2 = idx[(i + 1) % idx.length]!;
-      const a = poly[i0]!, b = poly[i1]!, c = poly[i2]!;
-      if (cross(a, b, c) <= 0) continue;
-      let ear = true;
-      for (const k of idx) {
-        if (k === i0 || k === i1 || k === i2) continue;
-        if (inTri(poly[k]!, a, b, c)) { ear = false; break; }
-      }
-      if (!ear) continue;
-      out.push(i0, i1, i2);
-      idx.splice(i, 1);
-      clipped = true;
-      break;
-    }
-    if (!clipped) break; // degenerate; give up on remainder
+  if (poly.length < 3) return [];
+  const flat = new Float64Array(poly.length * 2), { x: ox, y: oy } = poly[0]!;
+  poly.forEach((p, i) => { flat[i * 2] = p.x - ox; flat[i * 2 + 1] = p.y - oy; });
+  const out = earcut(flat);
+  for (let i = 0; i < out.length; i += 3) {
+    const a = poly[out[i]!]!, b = poly[out[i + 1]!]!, c = poly[out[i + 2]!]!;
+    if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) [out[i + 1], out[i + 2]] = [out[i + 2]!, out[i + 1]!];
   }
-  if (idx.length === 3) out.push(idx[0]!, idx[1]!, idx[2]!);
   return out;
 }
-
 
 /**
  * Triangulate an outline with holes. Returns a point list and triangle indices into it: the

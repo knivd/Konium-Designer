@@ -21,13 +21,14 @@ export function ImportWizardDialog({ files: given = [], type: given0 }: { files?
   const [off, setOff] = useState<Set<string>>(new Set());
   const [out, setOut] = useState<FileSystemDirectoryHandle | null>(lastOut);
   const [busy, setBusy] = useState<string | null>(null);
-  const mine = useMemo(() => files.filter((f) => importer.takes(f.name, headOf(f.bytes))), [files, importer]);
+  // Its own files, and what goes with them (a schematic's model files)
+  const mine = useMemo(() => files.filter((f) => importer.takes(f.name, headOf(f.bytes)) || importer.along?.takes(f.name)), [files, importer]);
   const items = useMemo(() => importer.list(mine.map((f) => ({ path: f.path ?? f.name, bytes: f.bytes }))), [mine, importer]);
   const chosen = items.filter((i) => !off.has(i.path));
-  const want = new RegExp(`(${importer.exts.map((e) => e.replace('.', '\\.')).join('|')})$`, 'i');
+  const want = new RegExp(`(${[...importer.exts, ...importer.along?.exts ?? []].map((e) => e.replace('.', '\\.')).join('|')})$`, 'i');
   const add = (more: PickedFile[]) => {
     const seen = new Set(files.map((f) => (f.path ?? f.name).toLowerCase()));
-    const fresh = more.filter((f) => importer.takes(f.name, headOf(f.bytes)) && !seen.has((f.path ?? f.name).toLowerCase()));
+    const fresh = more.filter((f) => (importer.takes(f.name, headOf(f.bytes)) || importer.along?.takes(f.name)) && !seen.has((f.path ?? f.name).toLowerCase()));
     if (more.length && !fresh.length) notify(`No ${importer.label} among them`, 'error');
     setFiles([...files, ...fresh]);
   };
@@ -36,7 +37,7 @@ export function ImportWizardDialog({ files: given = [], type: given0 }: { files?
     catch (e) { notify(`Couldn't read the folder: ${(e as Error).message}`, 'error'); }
   };
   const addFiles = async () => {
-    try { add(await pickImportFiles(importer.exts, importer.label)); } catch (e) { notify(`Couldn't read the files: ${(e as Error).message}`, 'error'); }
+    try { add(await pickImportFiles([...importer.exts, ...importer.along?.exts ?? []], importer.label)); } catch (e) { notify(`Couldn't read the files: ${(e as Error).message}`, 'error'); }
   };
   const browse = async () => {
     try { const d = await requestProjectFolder(out ?? undefined); if (d) { setOut(d); lastOut = d; } }
@@ -57,7 +58,7 @@ export function ImportWizardDialog({ files: given = [], type: given0 }: { files?
         <button class="btn default" disabled={!chosen.length || !!busy} onClick={() => void run()}>Import</button><button class="btn" disabled={!!busy} onClick={closeDialog}>Cancel</button></>}>
       <fieldset><legend>Select Type of Files to Import</legend>
         <div class="vc-list" role="listbox" aria-label="Type of files">
-          {importersOn().map((t) => <div key={t.id} role="option" aria-selected={type === t.id} class={`np-item${type === t.id ? ' on' : ''}`} onClick={() => { if (!busy) { setType(t.id); setOff(new Set()); } }}>{t.label}</div>)}
+          {importersOn().map((t) => <div key={t.id} ref={type === t.id ? (el) => { el?.scrollIntoView({ block: 'nearest' }); } : undefined} role="option" aria-selected={type === t.id} class={`np-item${type === t.id ? ' on' : ''}`} onClick={() => { if (!busy) { setType(t.id); setOff(new Set()); } }}>{t.label}</div>)}
         </div>
         <p class="muted small">{importer.note}</p>
       </fieldset>

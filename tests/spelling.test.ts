@@ -37,6 +37,7 @@ const ALLOWED: [file: RegExp, text: RegExp][] = [
   [/app\/DiagramView\.tsx$|app\/diagram\/library\.ts$/, /align=center;/], // the diagram format's style keys
   [/diagram\/vsdx\.ts$|formats\/vsdx\.ts$/, /Colors?\b/],                   // Visio's cell and element names (Color, Colors)
   [/formats\/threeMf\.ts$/, /unit="millimeter"/],                          // 3MF's unit keyword
+  [/formats\/ltspice\//, /^'Center'$/],                             // LTspice's word for where a text stands
   [/formats\/diptrace\//, /Center|Color/],                                  // DipTrace's XML values and attributes (HorzAlign="Center", Color)
 ];
 

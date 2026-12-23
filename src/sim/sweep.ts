@@ -17,9 +17,16 @@ export interface Run { suffix: string; label: string }
 const findEl = (c: Circuit, name: string): Element | undefined => c.elements.find((e) => e.name.toLowerCase() === name.toLowerCase());
 
 /** Set a part's value or a model parameter on a circuit (its own copy); `relative`: added to what it was. */
-export function setTarget(c: Circuit, target: string, v: number, relative: boolean): void {
+export function setTarget(c: Circuit, target: string, v: number, relative: boolean, reread = c.reread, asParam = false): void {
   if (/^temp$/i.test(target)) { c.options.temp = relative ? (typeof c.options.temp === 'number' ? c.options.temp : 27) + v : v; return; }
-  const m = /^([^[\]]+)(?:\[([^\]]+)\])?$/.exec(target.trim());
+  const m = /^([^[\]]+)(?:\[([^\]]+)\])?$/.exec(target.trim()), param = target.trim().toLowerCase();
+  // One of the netlist's own parameters: the netlist read again with it set, what a sweep of the options has done kept
+  if (param in c.params && (asParam || !findEl(c, param)) && reread) {
+    c.params[param] = relative ? c.params[param]! + v : v;
+    const { elements, models, ic, nodeset } = reread(c.params);
+    Object.assign(c, { elements, models, ic, nodeset });
+    return;
+  }
   if (!m) throw new SimError(`sweep: "${target}" isn't a part or a part's parameter`);
   const el = findEl(c, m[1]!);
   if (!el) throw new SimError(`sweep: there's no part ${m[1]} in the netlist`);
@@ -90,11 +97,13 @@ const MC_SESSION_SEED = Math.floor(Math.random() * 1e6);
 export function sweepDims(c: Circuit): Dim[] {
   const dims: Dim[] = [];
   const fmt = (v: number) => engineering(v).replace(/\.?0+(?=[a-zA-Zµ]*$)/, '').replace(/^-?$/, '0');
-  for (const s of c.steps as StepCard[]) {
+  // (the netlist's own parameters first: reading it again would undo what the others had set)
+  const early = (s: StepCard) => (s.target.toLowerCase() in c.params ? 0 : 1);
+  for (const s of [...c.steps].sort((a, b) => early(a) - early(b))) {
     const temp = /^temp$/i.test(s.target);
     dims.push({ kind: temp ? 't' : 'p', values: s.values.map((v) => ({
       label: `${temp ? 'TEMP' : s.target}${s.relative ? '+' : '='}${fmt(v)}${temp ? '°C' : ''}`,
-      apply: (cc: Circuit) => setTarget(cc, s.target, v, s.relative),
+      apply: (cc: Circuit) => setTarget(cc, s.target, v, s.relative, c.reread, s.param),
     })) });
   }
   if (c.temps.length > 1 && !c.steps.some((s) => /^temp$/i.test(s.target))) {

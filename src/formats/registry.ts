@@ -3,6 +3,7 @@ import { readSchDoc, writeSchDoc } from './altium/schdoc';
 import { readPcbDoc, writePcbDoc } from './altium/pcbdoc';
 import { isPcbAscii, readPcbAscii, writePcbAscii } from './altium/pcbAscii';
 import { isPcb5, pcb5To6 } from './altium/pcb5';
+import { asPcbDoc, isSister } from './altium/sisters';
 import { readPrjPcb, writePrjPcb, type PrjPcb } from './altium/prjpcb';
 import { bytesToBin } from './text';
 import type { DocKind } from '../model/common';
@@ -36,7 +37,7 @@ export function detect(bytes: Uint8Array, name: string): DocKind {
   if (isCfb(bytes)) {
     try {
       const { root } = readCfb(bytes);
-      if (cfbFind(root, 'Board6') || isPcb5(root)) return 'PcbDoc';
+      if (cfbFind(root, 'Board6') || isPcb5(root) || isSister(root)) return 'PcbDoc';
       if (cfbFind(root, 'Library')) return 'PcbLib';
       const fh = cfbStream(root, 'FileHeader');
       if (fh) {
@@ -91,6 +92,13 @@ export function load(input: Uint8Array, name: string): LoadedDoc {
       if (!isCfb(bytes)) return readPcbAscii(bytes, name);
       // A board in the binary format before the present one: read as the present one (formats/altium/pcb5)
       const cfb = readCfb(bytes);
+      // CircuitStudio's, CircuitMaker's or SOLIDWORKS PCB's: the same under other names (formats/altium/sisters)
+      if (isSister(cfb.root)) {
+        const s = asPcbDoc(cfb), doc = readPcbDoc(writeCfb(s.cfb), name);
+        doc.diags.info(`A ${s.program} board: read as the desktop software's own, and saved as one from now on`);
+        if (s.unknown) doc.diags.warn(`${s.unknown === 1 ? 'A part of the file is' : `${s.unknown} parts of the file are`} not known here, and left out`);
+        return doc;
+      }
       if (!isPcb5(cfb.root)) return readPcbDoc(bytes, name);
       const doc = readPcbDoc(writeCfb(pcb5To6(cfb)), name);
       doc.diags.info('A PCB 5.0 binary board: read as the present format, and saved in it from now on');

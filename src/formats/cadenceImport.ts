@@ -22,8 +22,8 @@ const yieldNow = breathe;
 
 /** An Allegro board by its name and first bytes (Allegro 16 on: a little-endian magic 0x0013xxxx–0x0016xxxx). */
 export const takesBrd = (name: string, head: string): boolean => /\.brd$/i.test(name) && head.length >= 4 && head.charCodeAt(3) === 0 && head.charCodeAt(2) >= 0x0f && head.charCodeAt(2) <= 0x16;
-/** A Capture design or library (a compound file, not a Specctra .dsn, which is text). */
-export const takesOrcad = (name: string, head: string): boolean => /\.(dsn|olb)$/i.test(name) && !/^\s*\(/.test(head);
+/** A Capture design or library (a compound file: not a Specctra .dsn, which is text, nor a schematic of Proteus's, which says what it is). */
+export const takesOrcad = (name: string, head: string): boolean => /\.(dsn|olb)$/i.test(name) && !/^\s*\(/.test(head) && !head.startsWith('ISIS ');
 
 type Kind = 'dsn' | 'olb' | 'brd';
 const kindOf = (path: string): Kind | null => (/\.dsn$/i.test(path) ? 'dsn' : /\.olb$/i.test(path) ? 'olb' : /\.brd$/i.test(path) ? 'brd' : null);

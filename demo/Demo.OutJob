@@ -19,7 +19,7 @@ Name=Demo.OutJob
 Description=
 TargetOutputMedium=Folder Structure
 VariantName=[No Variations]
-VariantScope=1
+VariantScope=0
 CurrentConfigurationName=
 TargetPrinter=
 PrinterOptions=Record=PrinterOptions|Copies=1|Duplex=1|TrueTypeOptions=3|Collate=1|PrintJobKind=1|PrintWhat=1

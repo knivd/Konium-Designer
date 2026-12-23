@@ -104,7 +104,7 @@ export function HomePage() {
             <Item icon="simDemo" label="Open the simulation demo" onClick={run('file.openSimDemo')} hint="A transistor amplifier: Design › Simulate › Mixed Sim runs its operating point, transient and AC analyses" />
             {featureOn('live') && <Item icon="liveSim" label="Live Simulation examples..." onClick={run('live.examples')} hint="Circuits that run as they open, to watch and to change: a divider, filters, rectifiers, amplifiers, oscillators and more" />}
             {featureOn('calculators') && <Item icon="calculator" label="Calculators..." onClick={run('tools.calculators')} hint="A divider, an LED's resistor, RC and LC, a regulator's feedback pair, a track's current and width, a via, spacing for a voltage, impedance: Tools › Calculators" />}
-            <Item icon="importWizard" label="Import from another tool..." onClick={run('file.importWizard')} hint="KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, IPC-2581: File › Import Wizard" />
+            <Item icon="importWizard" label="Import from another tool..." onClick={run('file.importWizard')} hint="KiCad, PADS, EasyEDA, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker, SOLIDWORKS PCB, OrCAD, Allegro, Fabmaster, EAGLE, DipTrace, IPC-2581: File › Import Wizard" />
             <Item icon="exportWizard" label="Export to another tool..." onClick={run('file.exportWizard')} hint="The open project as KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE or DipTrace files: File › Export Wizard" />
           </ul>
           <h2>New</h2>

@@ -548,3 +548,31 @@ As built in 26.247: component libraries. A symbol library, a footprint library o
 As built in 26.248: each add-on has a public page at konium.app/parts/add-ons, whose button opens the program on it, and the library opens with eight add-ons of Konium Designer's own, five scripts and three colour themes.
 
 Released as 26.248.
+
+## R29 (STAGE = 29): more formats, public from 26.260 (built from 26.249)
+
+Designs from more tools, one format a build.
+
+As built in 26.249: Proteus schematics. A Proteus 8 project (.pdsprj) or a Proteus 7 schematic (.DSN) opens as a project of its sheets and a schematic library of its parts. The connections and the pin numbers are taken from the file itself, not from the drawing, and the sheets are compiled and compared with them before they are handed over. Sub-circuits are sheet symbols with their sheets, and names join as Proteus joins them.
+
+As built in 26.250: Proteus boards, and the files of Proteus 9. The board of a project comes in beside its sheets, its nets named as they are, with its footprints as a library, its zones as pours, its classes and clearances as rules, and its parts' boxes in 3D. What the board and the sheets have differently is listed.
+
+As built in 26.251: Proteus libraries. A library of devices opens as a schematic library, its devices' elements as units and their packages as footprints, and a library of packages as a footprint library.
+
+As built in 26.252: LTspice schematics, ready to simulate. A schematic opens as a project of its sheet, with the analyses it asks for as the simulation set-up and its other directives in a model file; a block's schematic is a sheet of its own. The simulator reads LTspice's way of writing: parameters in any order, functions, sweeps of a parameter, the resistances of sources and parts.
+
+As built in 26.253: gEDA and Lepton EDA schematics and symbols. A schematic opens as a project of its sheet and a library of its parts; slots are the units of a package, supplies are hidden pins, a part's own schematic is a sheet of its own, and the pages of one design are one project.
+
+As built in 26.254: gEDA PCB's boards and footprints, by themselves or in one project with their schematic. The nets of tracks, vias and polygons, which the file does not say, are worked out from what they join; thermals and distances become rules.
+
+As built in 26.255: P-CAD's schematics, binary and text. A schematic opens as a project of its sheets and a library of its parts; the gates of a package are the units of a part, the pins that no symbol shows are hidden pins, supplies are power ports, and nets keep P-CAD's names.
+
+As built in 26.256: P-CAD's boards, binary and text, by themselves or in one project with their schematic: layers, parts on both sides, pads, tracks, vias, pours, planes, texts, clearances and net classes as rules, and a library of the footprints. P-CAD's libraries too: a schematic library of the components and a PCB library of the patterns.
+
+As built in 26.257: CADSTAR's archives of schematics and boards, by themselves or in one project, and its libraries of symbols, footprints and parts. Blocks are sheet symbols, copper areas keep the copper they are poured with in the file, and spacing codes are rules.
+
+As built in 26.258: boards of CircuitStudio, CircuitMaker and SOLIDWORKS PCB. A project of theirs opens as it is, its board as a .PcbDoc of the same name with everything it holds; the file it came from is not changed. Boards also come in from Allegro's Fabmaster files, the text it writes for test and assembly programs.
+
+As built in 26.259: two ways out. GenCAD, the file test and assembly systems read, with the parts, pins, nets, tracks and vias of a board; and SVG, the pages the program prints as pictures in vectors, one file a page.
+
+Released as 26.260.

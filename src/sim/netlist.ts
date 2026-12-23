@@ -65,9 +65,13 @@ export interface Circuit {
   steps: StepCard[];
   /** .MC: Monte Carlo runs with parts' values varied within their tolerances [est: Konium's card]. */
   mc?: McCard;
+  /** The netlist's own parameters (.param), by name in small letters: a sweep of one reads the netlist again with it set. */
+  params: Record<string, number>;
+  /** (not carried to a copy of the circuit) */
+  reread?: (params: Record<string, number>) => Circuit;
 }
 
-export interface StepCard { target: string; values: number[]; relative: boolean }
+export interface StepCard { target: string; values: number[]; relative: boolean; /** The card says PARAM: one of the netlist's own parameters where there is one of that name, before a part. */ param?: boolean }
 export interface McCard {
   runs: number; seed: number; dist: 'uniform' | 'gauss' | 'wcase';
   /** Tolerances as fractions: resistors, capacitors, inductors, transistors, DC sources; and by part. */
@@ -152,6 +156,44 @@ function pairs(toks: string[], scope: Scope): { kv: Record<string, number>; raw:
 
 const SOURCE_FNS = new Set(['SIN', 'PULSE', 'PWL', 'EXP', 'SFFM', 'AM']);
 
+/** The name=value words of a part that say one of these, taken out of its line. */
+function given(toks: string[], what: RegExp, scope: Scope): { toks: string[]; kv: Record<string, number> } {
+  const kv: Record<string, number> = {}, out: string[] = [];
+  for (let i = 0; i < toks.length; i++) if (toks[i + 1] === '=' && what.test(toks[i]!)) { kv[toks[i]!.toLowerCase()] = value(toks[i + 2], scope); i += 2; } else out.push(toks[i]!);
+  return { toks: out, kv };
+}
+
+/** Whether a name is used as a value: in braces. */
+const uses = (lines: Line[], name: string): boolean => lines.some((l) => [...l.text.matchAll(/\{[^{}]*\}/g)].some((m) => new RegExp(`(?<![\\w.$])${name}(?![\\w(])`, 'i').test(m[0])));
+/** .func name(a,b) {…}: each use of it put as what it stands for. */
+function macros(lines: Line[]): Line[] {
+  const f = new Map<string, { args: string[]; body: string }>();
+  const rest = lines.filter((l) => {
+    const m = /^\.func(?:tion)?\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*=?\s*([\s\S]+)$/i.exec(l.text);
+    if (m) f.set(m[1]!.toLowerCase(), { args: m[2]!.split(',').map((a) => a.trim().toLowerCase()).filter(Boolean), body: m[3]!.trim().replace(/^\{([\s\S]*)\}$|^'([\s\S]*)'$/, '$1$2') });
+    return !m;
+  });
+  if (!f.size) return lines;
+  const put = (s: string, deep: number): string => {
+    let out = '', i = 0;
+    for (const re = /[A-Za-z_]\w*/g; ;) {
+      re.lastIndex = i;
+      const m = re.exec(s), fn = m && f.get(m[0].toLowerCase());
+      if (!m) return out + s.slice(i);
+      const open = m.index + m[0].length;
+      if (!fn || s[open] !== '(' || /[\w.$]/.test(s[m.index - 1] ?? '')) { out += s.slice(i, open); i = open; continue; }
+      const args: string[] = [];
+      let d = 0, from = open + 1, j = open;
+      for (; j < s.length; j++) { const c = s[j]!; if (c === '(' || c === '{') d++; else if (c === ')' || c === '}') { if (!--d) break; } else if (c === ',' && d === 1) { args.push(s.slice(from, j)); from = j + 1; } }
+      args.push(s.slice(from, j));
+      const body = fn.body.replace(/[A-Za-z_]\w*/g, (w) => { const k = fn.args.indexOf(w.toLowerCase()); return k < 0 ? w : `(${(args[k] ?? '0').trim()})`; });
+      out += `${s.slice(i, m.index)}(${deep > 20 ? body : put(body, deep + 1)})`;
+      i = j + 1;
+    }
+  };
+  return rest.map((l) => ({ ...l, text: put(l.text, 0) }));
+}
+
 function source(toks: string[], scope: Scope): SourceSpec {
   const s: SourceSpec = { dc: 0, dcGiven: false, acMag: 0, acPhase: 0 };
   for (let i = 0; i < toks.length; i++) {
@@ -163,7 +205,7 @@ function source(toks: string[], scope: Scope): SourceSpec {
       if (!Number.isNaN(m)) { s.acMag = m; i++; const ph = value(toks[i + 1], scope); if (!Number.isNaN(ph)) { s.acPhase = ph; i++; } }
       continue;
     }
-    if (SOURCE_FNS.has(u)) {
+    if (SOURCE_FNS.has(u) || u === 'SINE') {
       const args: number[] = [];
       let j = i + 1;
       const paren = toks[j] === '(';
@@ -176,7 +218,7 @@ function source(toks: string[], scope: Scope): SourceSpec {
         if (Number.isNaN(v)) break;
         args.push(v);
       }
-      s.fn = { kind: u as SourceFn['kind'], args };
+      s.fn = { kind: (u === 'SINE' ? 'SIN' : u) as SourceFn['kind'], args };
       i = j - 1;
       continue;
     }
@@ -204,11 +246,11 @@ function modelCard(toks: string[], scope: Scope, prefix: string): ModelCard {
 /** Text of an included file, by the name the netlist gives (null: not found). */
 export type Includer = (name: string) => string | null;
 
-export interface ReadOptions { title?: boolean; include?: Includer; file?: string }
+export interface ReadOptions { title?: boolean; include?: Includer; file?: string; /** Parameters set whatever the netlist's .param says. */ params?: Record<string, number> }
 
 /** A netlist read and flattened. */
 export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
-  const c: Circuit = { title: '', elements: [], models: new Map(), options: {}, ic: new Map(), nodeset: new Map(), analyses: [], temps: [], errors: [], saves: [], steps: [] };
+  const c: Circuit = { title: '', elements: [], models: new Map(), options: {}, ic: new Map(), nodeset: new Map(), analyses: [], temps: [], errors: [], saves: [], steps: [], params: {} };
   const { title, out } = lines(text, opts.file ?? '', opts.title ?? true);
   c.title = title;
   const params = new Map<string, number>();
@@ -239,7 +281,7 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
     }
     return expand(body, true);
   });
-  const all = expand(out, false);
+  const all = macros(expand(out, false));
   // Subcircuit definitions (nested ones inside theirs), the rest top-level
   const top: Line[] = [];
   const subs = new Map<string, Subckt>();
@@ -269,12 +311,24 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
   }
   const scopeOf = (local: Map<string, number>): Scope => (n) => local.get(n.toLowerCase()) ?? params.get(n.toLowerCase());
   // .param, .global first (they may come after their use)
-  for (const l of top) {
-    const u = l.text.toUpperCase();
-    if (u.startsWith('.PARAM')) { const { kv } = pairs(tokens(l.text).slice(1), scopeOf(new Map())); for (const [k, v] of Object.entries(kv)) params.set(k, v); }
-    if (u.startsWith('.GLOBAL')) for (const g of tokens(l.text).slice(1)) globals.add(g.toLowerCase());
+  for (const l of top) if (/^\.global\b/i.test(l.text)) for (const g of tokens(l.text).slice(1)) globals.add(g.toLowerCase());
+  // A parameter may be worked out from one that comes after it: read until all that can be known is
+  const cards = top.filter((l) => /^\.param\b/i.test(l.text)).map((l) => tokens(l.text).slice(1)), over = Object.fromEntries(Object.entries(opts.params ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+  for (const [k, v] of Object.entries(over)) params.set(k, v);
+  for (let left = Infinity; ;) {
+    let unknown = 0;
+    for (const t of cards) for (const [k, v] of Object.entries(pairs(t, scopeOf(new Map())).kv)) { if (Number.isNaN(v)) unknown++; else if (!(k in over)) params.set(k, v); }
+    if (!unknown || unknown >= left) break;
+    left = unknown;
   }
+  // (a parameter that only its sweep names: the sweep's first value until it runs)
+  for (const l of top) { const m = /^\.step\s+param\s+([A-Za-z_]\w*)\s+(?:lin\s+|list\s+)?(\S+)/i.exec(l.text); if (m && !params.has(m[1]!.toLowerCase())) { const v = value(m[2], scopeOf(new Map())); if (!Number.isNaN(v) && !all.some((x) => x.text.toLowerCase().startsWith(`${m[1]!.toLowerCase()} `) && !uses(all, m[1]!))) params.set(m[1]!.toLowerCase(), v); } }
+  c.params = Object.fromEntries(params);
+  Object.defineProperty(c, 'reread', { enumerable: false, value: (p: Record<string, number>) => readNetlist(text, { ...opts, params: { ...opts.params, ...p } }) });
   for (const l of top) if (/^\.model\b/i.test(l.text)) { const m = modelCard(tokens(l.text), scopeOf(new Map()), ''); c.models.set(m.name, m); }
+
+  /** A part inside another: its resistance in series, its capacitance across. */
+  const extra = (line: number, of: string, kind: ElKind, nodes: string[], v: number): void => { c.elements.push({ name: `${of}#${kind.toLowerCase()}${c.elements.filter((e) => e.name.startsWith(`${of}#${kind.toLowerCase()}`)).length || ''}`, kind, nodes, value: v, params: {}, flags: [], line }); };
 
   // Elements, with subcircuits expanded: nodes and names scoped by the instance path
   const element = (l: Line, path: string, nodeMap: (n: string) => string, modelName: (n: string) => string, scope: Scope, localSubs: Map<string, Subckt>[], depth: number): void => {
@@ -284,7 +338,7 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
     const full = path ? `${path}.${name}` : name;
     const fail = (message: string) => c.errors.push({ line: l.n, message: `${full}: ${message}` });
     const nodesN = (n: number) => toks.slice(1, 1 + n).map(nodeMap);
-    const el = (kind: ElKind, nodes: string[], extra: Partial<Element>): void => { c.elements.push({ name: full, kind, nodes, params: {}, flags: [], line: l.n, ...extra }); };
+    const el = (kind: ElKind, nodes: string[], more: Partial<Element>): void => { c.elements.push({ name: full, kind, nodes, params: {}, flags: [], line: l.n, ...more }); };
     switch (k) {
       case 'R': case 'C': case 'L': {
         const nodes = nodesN(2);
@@ -300,7 +354,11 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
         }
         if (Number.isNaN(v) && kv[k.toLowerCase()] !== undefined) v = kv[k.toLowerCase()]!;
         if (Number.isNaN(v) && !model) { fail('no value'); return; }
-        el(k as ElKind, nodes, { value: v, params: kv, model, flags });
+        // What a real part has beside its value (Rser, Lser in series; Rpar, Cpar across it): parts of their own, inside it
+        let inner = nodes;
+        if (k !== 'R') for (const [p, kind] of [['rser', 'R'], ['lser', 'L']] as const) if (kv[p]! > 0) { const n = `${full}#${p}`; extra(l.n, full, kind, [inner[0]!, n], kv[p]!); inner = [n, inner[1]!]; }
+        if (k !== 'R') { if (kv.rpar! > 0) extra(l.n, full, 'R', nodes, kv.rpar!); if (kv.cpar! > 0) extra(l.n, full, 'C', nodes, kv.cpar!); }
+        el(k as ElKind, inner, { value: v, params: kv, model, flags });
         return;
       }
       case 'K': {
@@ -309,8 +367,10 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
         return;
       }
       case 'V': case 'I': {
-        const nodes = nodesN(2);
-        el(k as ElKind, nodes, { src: source(toks.slice(3), scope) });
+        const nodes = nodesN(2), { toks: own, kv } = given(toks.slice(3), /^(rser|cpar)$/i, scope);
+        // Its own resistance, in series (a current source's: across it), and capacitance, across what it drives
+        if (kv.rser! > 0 && k === 'V') { const inner = `${full}#src`; extra(l.n, full, 'R', [inner, nodes[0]!], kv.rser!); el('V', [inner, nodes[1]!], { src: source(own, scope) }); } else el(k as ElKind, nodes, { src: source(own, scope) });
+        if (kv.cpar! > 0) extra(l.n, full, 'C', nodes, kv.cpar!);
         return;
       }
       case 'E': case 'G': {
@@ -344,14 +404,30 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
       case 'B': {
         const nodes = nodesN(2);
         const m = /^\S+\s+\S+\s+\S+\s+([vi])\s*=\s*([\s\S]+)$/i.exec(l.text);
-        if (!m) { fail('expected V= or I='); return; }
-        try { el('B', nodes, { expr: scopedExpr(parseExpr(m[2]!), path, nodeMap, scope), exprKind: m[1]!.toUpperCase() as 'V' | 'I' }); } catch (e) { fail((e as Error).message); }
+        // (LTspice's: a resistance, or a power, which under a tenth of a volt is a resistance too)
+        const load = m ? null : /^\S+\s+\S+\s+\S+\s+([rp])\s*=\s*([\s\S]+)$/i.exec(l.text);
+        if (!m && !load) { fail('expected V= or I='); return; }
+        try {
+          const v: Expr = { k: 'call', fn: 'v', args: nodes.map((n) => ({ k: 'var', name: n })) }, num = (x: number): Expr => ({ k: 'num', v: x });
+          const e = scopedExpr(parseExpr((m ?? load)![2]!), path, nodeMap, scope);
+          const expr: Expr = m ? e : /r/i.test(load![1]!) ? { k: 'bin', op: '/', a: v, b: e } : { k: 'bin', op: '/', a: { k: 'bin', op: '*', a: e, b: v }, b: { k: 'call', fn: 'max', args: [{ k: 'bin', op: '*', a: v, b: v }, num(0.01)] } };
+          el('B', nodes, { expr, exprKind: m ? (m[1]!.toUpperCase() as 'V' | 'I') : 'I' });
+        } catch (e) { fail((e as Error).message); }
         return;
       }
       case 'D': {
         const nodes = nodesN(2);
         const { kv, bare } = pairs(toks.slice(4), scope);
         const area = bare.map((b) => value(b, scope)).find((x) => !Number.isNaN(x));
+        // LTspice's ideal diode: straight lines when on, off and broken down, by any of these figures
+        const ideal = c.models.get(modelName(toks[3] ?? '').toLowerCase())?.params;
+        if (ideal && ['ron', 'roff', 'vfwd', 'vrev', 'rrev'].some((p) => Number.isFinite(ideal[p]))) {
+          const P = (p: string, d: number) => (Number.isFinite(ideal[p]) ? ideal[p]! : d), many = (area ?? 1) * (kv.m ?? 1), off = 1 / P('roff', 1e12), on = 1 / P('ron', 1), back = 1 / P('rrev', P('ron', 1)), v = `V(${nodes[0]},${nodes[1]})`;
+          const cap = (i: string, limit: number) => (Number.isFinite(limit) && limit > 0 ? `${limit}*tanh((${i})/${limit})` : i);
+          const text = `${many}*(${v}*${off}+${cap(`${on - off}*knee(${v}-(${P('vfwd', 0)}),${Math.max(1e-6, P('epsilon', 0))})`, P('ilimit', Infinity))}${Number.isFinite(ideal.vrev) ? `-(${cap(`${back - off}*knee(0-${v}-(${ideal.vrev}),${Math.max(1e-6, P('revepsilon', 0))})`, P('revilimit', Infinity))})` : ''})`;
+          el('B', nodes, { expr: parseExpr(text), exprKind: 'I' });
+          return;
+        }
         el('D', nodes, { model: modelName(toks[3] ?? ''), params: { ...kv, ...(area !== undefined ? { area } : {}) }, flags: bare.filter((b) => /^(off)$/i.test(b)).map((b) => b.toUpperCase()) });
         return;
       }
@@ -400,6 +476,13 @@ export function readNetlist(text: string, opts: ReadOptions = {}): Circuit {
         return;
       }
       case 'S': {
+        // A hysteresis under nought is LTspice's word for a switch that goes gradually: over that width, by the logarithm of its resistance
+        const sw = c.models.get(modelName(toks[5] ?? '').toLowerCase())?.params;
+        if (sw && sw.vh! < 0) {
+          const [a, b, p, m] = nodesN(4), on = Math.log(1 / (sw.ron ?? 1)), off = Math.log(1 / (sw.roff ?? 1e12)), h = -sw.vh!;
+          el('B', [a!, b!], { expr: parseExpr(`V(${a},${b})*exp(${off}+(${on - off})*ease((V(${p},${m})-(${sw.vt ?? 0})+${h})/${2 * h}))`), exprKind: 'I' });
+          return;
+        }
         el('S', nodesN(4), { model: modelName(toks[5] ?? ''), flags: toks.slice(6).filter((b) => /^(on|off)$/i.test(b)).map((b) => b.toUpperCase()) });
         return;
       }
@@ -549,9 +632,10 @@ function dotCard(c: Circuit, l: Line, scope: Scope): void {
     case '.step': {
       // .STEP [PARAM] target start stop step [REL] — or .STEP target LIST v1 v2 …
       let i = 1;
-      if (/^param$/i.test(toks[i] ?? '')) i++;
+      const param = /^param$/i.test(toks[i] ?? '');
+      if (param) i++;
       const target = toks[i++] ?? '';
-      const rest = toks.slice(i);
+      const rest = toks.slice(i).filter((x) => x !== ',');
       const relative = rest.some((x) => /^rel(ative)?$/i.test(x));
       const list = /^list$/i.test(rest[0] ?? '');
       const nums = rest.filter((x) => !/^(rel|relative|list|lin)$/i.test(x)).map((x) => value(x, scope));
@@ -565,7 +649,7 @@ function dotCard(c: Circuit, l: Line, scope: Scope): void {
         }
       }
       if (!target || !values.length || values.some((v) => !Number.isFinite(v))) { c.errors.push({ line: l.n, message: '.step: target start stop step (or LIST values), at most 1000 values' }); break; }
-      c.steps.push({ target, values, relative });
+      c.steps.push({ target, values, relative, ...(param ? { param } : {}) });
       break;
     }
     case '.mc': {

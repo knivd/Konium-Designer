@@ -128,7 +128,7 @@ describe('outputs and the output job (26.223)', () => {
   it('every kind writes its files; a folder or one zip as asked; the BOM in the format asked; a kind that is not one gives status 2', async () => {
     const io = demo();
     // (every kind the demo board has something for: it has no internal planes, so no plane prints)
-    expect(await cli(['outputs', 'work', ...Object.keys(OUTPUT_KINDS).filter((k) => k !== 'plane-pdf'), '-o', 'out/all', '-q'], io)).toBe(0);
+    expect(await cli(['outputs', 'work', ...Object.keys(OUTPUT_KINDS).filter((k) => !k.startsWith('plane-')), '-o', 'out/all', '-q'], io)).toBe(0);
     const files = under(io, 'out/all');
     for (const f of ['Demo.GTL', 'Demo-Copper_Signal_Top.gbr', 'Demo.TXT', 'Pick Place for Demo.csv', 'Demo.xlsx', 'Demo.BOM', 'Demo.NET', 'Demo.xml', 'demo.tgz', 'Demo.step', 'Demo.ipc', 'Design Rule Check - Demo.html', 'Electrical Rules Check - Demo.html']) expect(files, f).toContain(f);
     expect(io.said).toEqual([]);

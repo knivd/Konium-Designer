@@ -86,9 +86,16 @@ export function projectNetlist(compiled: CompiledProject, sheetList: SheetInput[
   const ref = settings.reference.trim().toUpperCase() || 'GND';
   const node = (net: string) => (net.toUpperCase() === ref || net === '0' ? '0' : spiceNode(net));
   const netOf = new Map<string, string>();
-  for (const n of compiled.nets) for (const p of n.pins) netOf.set(`${p.designator}|${p.pin}`, node(n.name));
-  const namedNets = [...new Set(compiled.nets.filter((n) => !n.auto).map((n) => node(n.name)).filter((n) => n !== '0'))];
-  if (live) for (const n of compiled.nets) live.nets.set(n.name, node(n.name));
+  // Two nets of one name (a name local to two sheets) are two nodes
+  const nodeOf = new Map<CompiledProject['nets'][number], string>(), spent = new Set<string>();
+  for (const n of compiled.nets) {
+    let own = node(n.name);
+    if (own !== '0') { const first = own; for (let k = 2; spent.has(own.toLowerCase()); k++) own = `${first}_${k}`; spent.add(own.toLowerCase()); }
+    nodeOf.set(n, own);
+    for (const p of n.pins) netOf.set(`${p.designator}|${p.pin}`, own);
+  }
+  const namedNets = [...new Set(compiled.nets.filter((n) => !n.auto).map((n) => nodeOf.get(n)!).filter((n) => n !== '0'))];
+  if (live) for (const n of compiled.nets) if (!live.nets.has(n.name)) live.nets.set(n.name, nodeOf.get(n)!);
   const meters: string[] = [];
   /** A pin's node in a device's line: its net's; for Live Simulation a node of the pin's own, joined to the net through its meter. */
   const through = (des: string, pin: string, net: string): string => {
@@ -98,7 +105,7 @@ export function projectNetlist(compiled: CompiledProject, sheetList: SheetInput[
     if (!have) { const meter = meterName(des, pin); live.pins.set(key, { meter, node: net }); meters.push(`${meter} ${net} ${own} 0`); }
     return own;
   };
-  const nodes = new Set<string>(compiled.nets.map((n) => node(n.name)).filter((n) => n !== '0'));
+  const nodes = new Set<string>(compiled.nets.map((n) => nodeOf.get(n)!).filter((n) => n !== '0'));
 
   const lines: string[] = [];
   const devices: string[] = [];

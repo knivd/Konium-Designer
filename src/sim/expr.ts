@@ -37,8 +37,9 @@ function ternary(p: P): Expr {
   if (p.eat('?')) { const a = ternary(p); if (!p.eat(':')) p.fail('expected :'); const b = ternary(p); return { k: 'if', c, a, b }; }
   return c;
 }
-function or(p: P): Expr { let a = and(p); while (p.eat('||')) a = { k: 'bin', op: '||', a, b: and(p) }; return a; }
-function and(p: P): Expr { let a = cmp(p); while (p.eat('&&')) a = { k: 'bin', op: '&&', a, b: cmp(p) }; return a; }
+/** (one stroke or two: LTspice writes & and | for them) */
+function or(p: P): Expr { let a = and(p); while (p.eat('||') || p.eat('|')) a = { k: 'bin', op: '||', a, b: and(p) }; return a; }
+function and(p: P): Expr { let a = cmp(p); while (p.eat('&&') || p.eat('&')) a = { k: 'bin', op: '&&', a, b: cmp(p) }; return a; }
 function cmp(p: P): Expr {
   let a = add(p);
   for (;;) {
@@ -134,6 +135,12 @@ const FN: Record<string, (...a: number[]) => number> = {
   asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
   abs: Math.abs, min: Math.min, max: Math.max, pow: Math.pow, pwr: (a, b) => Math.sign(a) * Math.abs(a) ** b, floor: Math.floor, ceil: Math.ceil,
   int: Math.trunc, round: Math.round, sgn: Math.sign, sign: (a, b) => Math.abs(a) * Math.sign(b ?? 1), u: (x) => (x > 0 ? 1 : 0),
+  // LTspice's: 1 or 0 by which side of a half it is, a ramp, a power that keeps its sign, and a table of x, y pairs
+  buf: (x) => (x > 0.5 ? 1 : 0), inv: (x) => (x > 0.5 ? 0 : 1), uramp: (x) => Math.max(0, x), pwrs: (a, b) => Math.sign(a) * Math.abs(a) ** b, hypot: Math.hypot, asinh: Math.asinh, acosh: Math.acosh, atanh: Math.atanh,
+  // A ramp whose corner is rounded over a width, and a step from 0 to 1 that starts and ends level (LTspice's ideal diodes and its gradual switches)
+  knee: (x, w) => (x <= -w / 2 ? 0 : x >= w / 2 ? x : ((x + w / 2) * (x + w / 2)) / (2 * w)), ease: (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); },
+  arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, fabs: Math.abs, square: (x) => x * x,
+  table: (x, ...t) => { for (let i = 0; i + 1 < t.length; i += 2) if (x <= t[i]!) { if (!i) return t[1]!; const x0 = t[i - 2]!, y0 = t[i - 1]!; return y0 + ((t[i + 1]! - y0) * (x - x0)) / (t[i]! - x0 || 1); } return t.length % 2 ? NaN : t.at(-1) ?? NaN; },
   limit: (x, a, b) => Math.min(Math.max(x, Math.min(a, b)), Math.max(a, b)), if: (c, a, b) => (c ? a : b), db: (x) => 20 * Math.log10(Math.abs(x)),
 };
 

@@ -1,6 +1,45 @@
 {
  "releases": [
   {
+   "version": "26.260",
+   "title": "Designs from Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB; boards out as GenCAD, sheets and boards as SVG",
+   "sha256": "3d3d75d60d283c304e4fecfbe66fde34977d26df65c984e90b40b4e2c290cbf1",
+   "items": [
+    {
+     "text": "File › Import Wizard has seven more kinds of files. A schematic and its board become one project, with a schematic library of the parts and a footprint library, and the board's nets have the names they have on the sheets. File › Open, a file dropped on the window and the command-line tool take the same files. What could not be taken as it was, and what differs between a schematic and its board, is named in the Messages panel.",
+     "image": "whats-new/26.260-import-wizard.webp",
+     "alt": "The Import Wizard over the demo board: CADSTAR Files chosen in the list of file types, with what is taken from them under it, and a schematic with its board, Filter, ready to import."
+    },
+    {
+     "text": "Proteus: projects of versions 8 and 9 with their schematics and board, schematics of version 7, boards alone, and libraries of devices and packages. P-CAD: schematics, boards and libraries, as the program saves them or as ASCII. CADSTAR: the archives of schematics and boards, and libraries of symbols, footprints and parts."
+    },
+    {
+     "text": "LTspice schematics come in ready to simulate: their .tran, .ac, .dc, .noise and .tf directives are the set-up of Design › Simulate › Mixed Sim, the other directives go into a model file, and a block's own schematic is a sheet of its own. The simulator learnt what those files use: parameters and functions in any order, a parameter stepped through its values, series resistance in sources, capacitors and inductors, ideal diodes and gradual switches.",
+     "image": "whats-new/26.260-ltspice.webp",
+     "alt": "An LTspice schematic of a one-transistor amplifier opened as a sheet: its parts, wires and texts where they were, the .tran, .ac, .param and .model directives in their box, and under it a part named SPICE directives that brings in the model file."
+    },
+    {
+     "text": "gEDA and Lepton EDA: schematics and symbols, and the boards and footprints of gEDA PCB. Those boards say no net on their copper: tracks, vias and polygons get the net of the pins they join."
+    },
+    {
+     "text": "Boards of CircuitStudio (.CSPcbDoc), CircuitMaker (.CMPcbDoc) and SOLIDWORKS PCB (.SWPcbDoc) open in their projects with no import: File › Open Project... as with any other. Save writes a .PcbDoc of the same name beside the board, which is left as it was. For boards of Allegro there is also its Fabmaster file, the text it writes for test and assembly programs.",
+     "image": "whats-new/26.260-circuitstudio.webp",
+     "alt": "Konium's six-layer showcase board, kept as a CircuitStudio board in a project, opened in the PCB editor as Showcase.PcbDoc; the Projects panel lists the project's four sheets and the board."
+    },
+    {
+     "text": "File › Export Wizard writes a board as a GenCAD file (.cad), which in-circuit test, inspection and assembly systems read: the edge, the footprints with their heights and pins, the parts on both sides, the nets with their pins, the tracks and the vias."
+    },
+    {
+     "text": "File › Export SVG... writes schematics and boards as pictures in vectors, for a manual, a web page or a drawing program: a sheet or all of a project's, a board as it prints, a page for each layer or the assembly drawings, each file at its real size. The command-line tool writes them too.",
+     "image": "whats-new/26.260-svg.webp",
+     "alt": "The Export SVG window over the demo board: the board as it prints, a page for each layer or the assembly drawings; mono, colour or grey; and a white page behind the drawing or none."
+    },
+    {
+     "text": "Also: polygon pours keep their distance from cutouts inside the board as well as from its edge, and a narrow one on a board of many thousands of tracks is poured far quicker; a net spelled Vin on a sheet and VIN on the board is one net to Design › Update PCB Document; openings drawn on a solder mask layer show in the 3D view; small circles, such as the bubble of an inverted pin, are printed."
+    }
+   ]
+  },
+  {
    "version": "26.248",
    "title": "Add-ons: scripts, component libraries and colour themes from the library, installed from inside the program",
    "sha256": "7e36c915a9ea675525291686ecba7a7bdb080ced162b3a93d64a91866552cecf",

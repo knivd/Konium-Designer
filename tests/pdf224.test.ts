@@ -234,7 +234,7 @@ describe('the program\'s prints as PDFs (26.224)', () => {
 
   it('from the command line: print kinds as PDFs on the paper asked for, and an Output Job\'s PDF container', async () => {
     const io = demo();
-    expect(Object.keys(OUTPUT_KINDS).filter((k) => OUTPUT_KINDS[k]!.print)).toEqual(['schematic-pdf', 'pcb-pdf', 'assembly-pdf', 'drill-pdf', 'final-pdf', 'mask-pdf', 'plane-pdf']);
+    expect(Object.keys(OUTPUT_KINDS).filter((k) => OUTPUT_KINDS[k]!.print && k.endsWith('-pdf'))).toEqual(['schematic-pdf', 'pcb-pdf', 'assembly-pdf', 'drill-pdf', 'final-pdf', 'mask-pdf', 'plane-pdf']);
     expect(await cli(['outputs', 'work', 'schematic-pdf', 'pcb-pdf', 'assembly-pdf', '-o', 'out', '--paper', 'a3', '--portrait', '--colours', 'mono'], io)).toBe(0);
     for (const f of ['Demo - Schematic Prints.pdf', 'Demo - PCB Prints.pdf', 'Demo - Assembly Drawings.pdf']) {
       const pdf = io.files.get(`out/${f}`)!;

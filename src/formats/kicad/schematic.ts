@@ -84,16 +84,18 @@ export const fontPts = (mm: number) => Math.max(4, Math.round(mm / 0.127));
 export class Fonts {
   /** Font 1 is the system font (pins, power ports): KiCad's default text, 1.27 mm. */
   sizes: number[] = [fontPts(1.27) * 4];
-  id(mm: number, bold = false, italic = false): number {
+  /** The faces of those that are not Arial. */
+  private faces = new Map<number, string>();
+  id(mm: number, bold = false, italic = false, face = 'Arial'): number {
     const k = fontPts(mm) * 4 + (bold ? 1 : 0) + (italic ? 2 : 0);
-    let i = this.sizes.indexOf(k);
-    if (i < 0) { this.sizes.push(k); i = this.sizes.length - 1; }
+    let i = this.sizes.findIndex((s, j) => s === k && (this.faces.get(j) ?? 'Arial') === face);
+    if (i < 0) { this.sizes.push(k); i = this.sizes.length - 1; if (face !== 'Arial') this.faces.set(i, face); }
     return i + 1;
   }
   keys(): Record<string, string | number | boolean> {
     const o: Record<string, string | number | boolean> = { FONTIDCOUNT: Math.max(1, this.sizes.length) };
     if (!this.sizes.length) { o.SIZE1 = 6; o.FONTNAME1 = 'Arial'; }
-    this.sizes.forEach((k, i) => { o[`SIZE${i + 1}`] = k >> 2; o[`FONTNAME${i + 1}`] = 'Arial'; if (k & 1) o[`BOLD${i + 1}`] = true; if (k & 2) o[`ITALIC${i + 1}`] = true; });
+    this.sizes.forEach((k, i) => { o[`SIZE${i + 1}`] = k >> 2; o[`FONTNAME${i + 1}`] = this.faces.get(i) ?? 'Arial'; if (k & 1) o[`BOLD${i + 1}`] = true; if (k & 2) o[`ITALIC${i + 1}`] = true; });
     return o;
   }
 }

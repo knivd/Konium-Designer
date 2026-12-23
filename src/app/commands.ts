@@ -82,6 +82,7 @@ import { DrcDialog } from './dialogs/Drc';
 import { cmdUpdatePcb } from './eco';
 import { DrillSetupDialog, GerberSetupDialog, PickPlaceSetupDialog } from './dialogs/Outputs';
 import { Ipc2581Dialog, OdbSetupDialog, StepExportDialog } from './dialogs/FabOutputs';
+import { SvgExportDialog } from './dialogs/SvgExport';
 import { showBoardPicture } from './boardPictureDialog';
 import { clipboard } from '../editors/clipboard';
 import { snippetCommands } from './snippets';
@@ -175,6 +176,8 @@ commands.register(
   { id: 'file.exportCadence', label: 'OrCAD and Allegro (ASCII Files)', run: () => showDialog(ExportWizardDialog, { type: 'cadence' }) },
   { id: 'file.exportEagle', label: 'EAGLE Design Files', run: () => showDialog(ExportWizardDialog, { type: 'eagle' }) },
   { id: 'file.exportDiptrace', label: 'DipTrace XML Files', run: () => showDialog(ExportWizardDialog, { type: 'diptrace' }) },
+  { id: 'file.exportGencad', label: 'GenCAD (Test and Assembly)', run: () => showDialog(ExportWizardDialog, { type: 'gencad' }) },
+  { id: 'file.exportSvg', label: 'Export SVG...', scopes: ['sch', 'pcb', 'schlib', 'pcblib'], run: () => { const d = active.value; if (d?.editor) showDialog(SvgExportDialog, { od: d }); } },
   { id: 'file.exportSpecctra', label: 'Specctra Design (Autorouter)', run: () => showDialog(ExportWizardDialog, { type: 'specctra' }) },
   { id: 'file.exportEdif', label: 'EDIF Schematic', run: () => showDialog(ExportWizardDialog, { type: 'edif' }) },
   ...Array.from({ length: 9 }, (_, i): Command => ({
@@ -594,7 +597,7 @@ registerMenuProvider('@fabOutputs', () => [
   // Konium Designer's own: a board house's files in one go (model/fabSets)
   item('J', 'output.boardHouse.jlcpcb', 'Files For JLCPCB', true), item('W', 'output.boardHouse.pcbway', 'Files For PCBWay'), item('H', 'output.boardHouse.generic', 'Files For Another House'),
 ]);
-registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('F', 'file.exportGltf', 'glTF 3D'), item('V', 'file.exportVrml', 'VRML 3D'), item('I', 'file.exportIdf', 'IDF 3D'), item('3', 'file.exportPdf3d', 'PDF3D'), item('U', 'file.exportPicture3d', '3D Picture...'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
+registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('F', 'file.exportGltf', 'glTF 3D'), item('V', 'file.exportVrml', 'VRML 3D'), item('I', 'file.exportIdf', 'IDF 3D'), item('3', 'file.exportPdf3d', 'PDF3D'), item('U', 'file.exportPicture3d', '3D Picture...'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('N', 'file.exportGencad', 'GenCAD...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
 registerMenuProvider('@assemblyOutputs', () => [item('A', 'output.assemblyDrawings', 'Assembly Drawings'), item('G', 'output.pnp', 'Generates pick and place files'), item('T', 'output.testPoint', 'Test Point Report'), item('I', 'output.interactiveBom', 'Interactive BOM')]);
 const harnessKindOfActive = () => active.value?.doc.kind === 'SchDoc' && !!harnessKind(active.value.doc as SchDocument);
 registerMenuProvider('@reports', () => [

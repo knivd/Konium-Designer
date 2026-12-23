@@ -51,7 +51,7 @@ export function ExportWizardDialog({ type: given0 }: { type?: string }) {
         <button class="btn default" disabled={!what || !!busy} onClick={() => void run()}>Export</button><button class="btn" disabled={!!busy} onClick={closeDialog}>Cancel</button></>}>
       <fieldset><legend>Select Type of Files to Export</legend>
         <div class="vc-list" role="listbox" aria-label="Type of files">
-          {EXPORTERS.map((t) => <div key={t.id} role="option" aria-selected={type === t.id} class={`np-item${type === t.id ? ' on' : ''}`} onClick={() => { if (!busy) setType(t.id); }}>{t.label}</div>)}
+          {EXPORTERS.map((t) => <div key={t.id} ref={type === t.id ? (el) => { el?.scrollIntoView({ block: 'nearest' }); } : undefined} role="option" aria-selected={type === t.id} class={`np-item${type === t.id ? ' on' : ''}`} onClick={() => { if (!busy) setType(t.id); }}>{t.label}</div>)}
         </div>
         <p class="muted small">{exporter.note}</p>
       </fieldset>

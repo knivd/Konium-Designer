@@ -213,6 +213,8 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
     if (lv) raw.push({ level: lv === 1 ? 'warn' : 'error', fatal: lv === 3 || undefined, kind, sheet, message, refs, points });
   };
   const pins = new Map<string, CompiledPin>();             // node → pin
+  const ofAllUnits = new Set<CompiledPin>();               // the pins that every unit of a part shows (its supplies)
+  const takePin = (node: string, pin: CompiledPin, shared: boolean): void => { pins.set(node, pin); if (shared) ofAllUnits.add(pin); };
   /** 'member': a bus member a bus entry, port or off-sheet connector meets (joins as a label does, names a net only when nothing else does). */
   type NameKind = 'label' | 'power' | 'port' | 'hidden' | 'entry' | 'harness' | 'offsheet' | 'member';
   /** Names on each node; `inst` is the sheet instance whose scope a label or port belongs to. */
@@ -434,7 +436,7 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
             const partOk = owner?.kind === 'component' && (o.ownerPartId <= 0 || o.ownerPartId === owner.partId) && o.ownerDisplayMode === owner.displayMode;
             if (o.hidden && hiddenNet && partOk) {
               dsu.add(node); addRef(node, ref(o));
-              pins.set(node, { designator: desig, pin: o.designator, name: o.name, electrical: o.electrical, ref: ref(o), inst });
+              takePin(node, { designator: desig, pin: o.designator, name: o.name, electrical: o.electrical, ref: ref(o), inst }, o.ownerPartId <= 0);
               addName(node, hiddenNet, 'hidden', ref(o), inst);
             }
             break;
@@ -443,7 +445,7 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
           const end = { x: o.at.x + d.x * o.length, y: o.at.y + d.y * o.length };
           dsu.add(node); addRef(node, ref(o));
           hit(node, end);
-          pins.set(node, { designator: desig, pin: o.designator, name: o.name, electrical: o.electrical, ref: ref(o), inst });
+          takePin(node, { designator: desig, pin: o.designator, name: o.name, electrical: o.electrical, ref: ref(o), inst }, o.ownerPartId <= 0);
           items.set(node, { code: pinCode(o.electrical), label: `Pin ${desig}-${o.designator}`, ref: ref(o), inst });
           break;
         }
@@ -818,7 +820,8 @@ export function compileProject(sheets: SheetInput[], opts: CompileOptions = {}):
     if (!g.pins.length && !g.names.length) continue;
     // A lone unconnected pin, or a label / power object touching nothing, is not a net
     if (!g.wired && g.pins.length < 2 && !(g.pins.length === 1 && g.names.length)) continue;
-    g.pins.sort((a, b) => natural(a.designator, b.designator) || natural(a.pin, b.pin));
+    // A pin that all units of a part have (its supplies) comes once for each unit placed: it is one pin of the net
+    g.pins = g.pins.sort((a, b) => natural(a.designator, b.designator) || natural(a.pin, b.pin)).filter((p, i, l) => { const q = l[i - 1]; return !(q && ofAllUnits.has(p) && ofAllUnits.has(q) && p.pin && p.pin === q.pin && p.designator === q.designator && !/\?$/.test(p.designator)); });
     // Altium: net labels name nets; power ports too (lower priority); ports don't by default
     const labelNames = distinct(g.names.filter((n) => n.kind === 'label').map((n) => n.text)).sort(natural);
     const powerNames = distinct(g.names.filter((n) => n.kind === 'power' || n.kind === 'hidden').map((n) => n.text)).sort(natural);

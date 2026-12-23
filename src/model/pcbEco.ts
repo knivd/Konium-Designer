@@ -107,10 +107,23 @@ export function matchComponents(project: CompiledProject, doc: PcbDocument): Map
   return matched;
 }
 
+/**
+ * The sheets' nets as the board spells them: boards of older versions, of CircuitStudio, CircuitMaker
+ * and SOLIDWORKS PCB have their nets' names in capitals whatever the sheets have, and Vin on a sheet
+ * is VIN there, not another net. Only where one net of each is meant.
+ */
+export function spelledOnBoard(project: CompiledProject, doc: PcbDocument): CompiledProject {
+  const own = new Set(project.nets.map((n) => n.name)), there = new Set(doc.nets.map((n) => n.name)), said = new Map<string, number>(), board = new Map<string, string | null>();
+  for (const n of own) said.set(n.toLowerCase(), (said.get(n.toLowerCase()) ?? 0) + 1);
+  for (const n of there) if (!own.has(n)) board.set(n.toLowerCase(), board.has(n.toLowerCase()) ? null : n);
+  const as = (name: string): string => (there.has(name) || said.get(name.toLowerCase()) !== 1 ? name : board.get(name.toLowerCase()) ?? name);
+  return project.nets.some((n) => as(n.name) !== n.name) ? { ...project, nets: project.nets.map((n) => (as(n.name) === n.name ? n : { ...n, name: as(n.name) })) } : project;
+}
+
 export function planPcbUpdate(project0: CompiledProject, doc: PcbDocument, find: FootprintFinder, blocks?: BlockFinder): PcbEcoItem[] {
   const out: PcbEcoItem[] = [];
   // (the board has pads: a pin is each pad its part's footprint model sends it to)
-  const project = onPads(project0);
+  const project = spelledOnBoard(onPads(project0), doc);
   const sch = boardParts(project);
   const schByDesig = new Map(sch.map((c) => [c.designator, c]));
   const matched = matchComponents(project, doc); // schematic designator → PCB component index

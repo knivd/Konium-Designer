@@ -21,6 +21,11 @@ const f = (n: number) => (Math.round(n * 100) / 100).toString();
 /** World units per SVG unit: coordinates in the 1e8 range upset browsers' SVG, so draw in mils. */
 let K = 1;
 const S = (n: number) => f(n / K);
+/** How many triangles go into one path. */
+const TOGETHER = 2000;
+/** A triangle as a piece of a path, all of them the same way round: two that overlap must not cancel out. */
+const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): string => ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0
+  ? `M${S(ax)},${S(-ay)} L${S(cx)},${S(-cy)} L${S(bx)},${S(-by)}Z` : `M${S(ax)},${S(-ay)} L${S(bx)},${S(-by)} L${S(cx)},${S(-cy)}Z`);
 
 function rgbaCss(u: number, mode: SvgOptions['colours']): { c: string; a: number } {
   let r = u & 0xff, g = (u >>> 8) & 0xff, b = (u >>> 16) & 0xff;
@@ -99,9 +104,10 @@ export function sceneToSvg(scene: Scene, box: BBox, opts: SvgOptions): string {
     out.push(`<g${g.alpha < 1 ? ` opacity="${f(g.alpha)}"` : ''}>`);
     // Triangles batched outside record order (boards): under the rest of the group
     const tp = g.tris.pos, tc = g.tris.col;
-    for (let i = 0; i + 2 < tc.length; i += 3) {
-      const { c, a } = rgbaCss(tc[i]!, mode);
-      out.push(`<polygon points="${S(tp[i * 2]! + ox)},${S(-(tp[i * 2 + 1]! + oy))} ${S(tp[i * 2 + 2]! + ox)},${S(-(tp[i * 2 + 3]! + oy))} ${S(tp[i * 2 + 4]! + ox)},${S(-(tp[i * 2 + 5]! + oy))}" fill="${c}"${a < 1 ? ` fill-opacity="${f(a)}"` : ''}/>`);
+    for (let i = 0; i + 2 < tc.length;) {
+      const col = tc[i]!, { c, a } = rgbaCss(col, mode), d: string[] = [];
+      for (; i + 2 < tc.length && tc[i] === col && d.length < TOGETHER; i += 3) d.push(tri(tp[i * 2]! + ox, tp[i * 2 + 1]! + oy, tp[i * 2 + 2]! + ox, tp[i * 2 + 3]! + oy, tp[i * 2 + 4]! + ox, tp[i * 2 + 5]! + oy));
+      out.push(`<path d="${d.join('')}" fill="${c}"${a < 1 ? ` fill-opacity="${f(a)}"` : ''}/>`);
     }
     const p = g.prims, F = p.f32, U = p.u32;
     const runs = p.runs.length ? p.runs : [{ start: 0, min: false }];
@@ -119,16 +125,23 @@ export function sceneToSvg(scene: Scene, box: BBox, opts: SvgOptions): string {
           out.push(`<line x1="${S(x0)}" y1="${S(-y0)}" x2="${S(X1)}" y2="${S(-Y1)}" stroke="${c}" stroke-width="${S(Math.max(2 * hw, opts.minStroke))}" stroke-linecap="round"${op}/>`);
         } else if (kind === Kind.Arc) {
           const r = x1, s = F[o + 5]!, sw = F[o + 6]!;
-          const sw2 = Math.min(sw, Math.PI * 2 - 1e-4);
-          const ax = x0 + r * Math.cos(s), ay = y0 + r * Math.sin(s), bx = x0 + r * Math.cos(s + sw2), by = y0 + r * Math.sin(s + sw2);
           const sweepFlag = 0; // CCW in world = clockwise after the y flip
-          out.push(`<path d="M${S(ax)},${S(-ay)} A${S(r)},${S(r)} 0 ${sw2 > Math.PI ? 1 : 0},${sweepFlag} ${S(bx)},${S(-by)}${sw >= Math.PI * 2 - 1e-3 ? 'Z' : ''}" fill="none" stroke="${c}" stroke-width="${S(Math.max(2 * hw, opts.minStroke))}" stroke-linecap="round"${op}/>`);
+          // (a whole circle in two halves: an arc that ends where it begins, as a small one does once rounded, is drawn as nothing)
+          const whole = sw >= Math.PI * 2 - 1e-3, sw2 = whole ? Math.PI : sw;
+          const ax = x0 + r * Math.cos(s), ay = y0 + r * Math.sin(s), bx = x0 + r * Math.cos(s + sw2), by = y0 + r * Math.sin(s + sw2);
+          out.push(`<path d="M${S(ax)},${S(-ay)} A${S(r)},${S(r)} 0 ${sw2 > Math.PI ? 1 : 0},${sweepFlag} ${S(bx)},${S(-by)}${whole ? ` A${S(r)},${S(r)} 0 0,${sweepFlag} ${S(ax)},${S(-ay)}Z` : ''}" fill="none" stroke="${c}" stroke-width="${S(Math.max(2 * hw, opts.minStroke))}" stroke-linecap="round"${op}/>`);
         } else if (kind === Kind.Rect) {
           const rot = F[o + 5]!, cr = F[o + 7]!;
           const tr = rot ? ` transform="rotate(${f((-rot * 180) / Math.PI)} ${S(x0)} ${S(-y0)})"` : '';
           out.push(`<rect x="${S(x0 - x1)}" y="${S(-y0 - y1)}" width="${S(2 * x1)}" height="${S(2 * y1)}"${cr ? ` rx="${S(cr)}"` : ''} fill="${c}"${tr}${op}/>`);
         } else if (kind === Kind.Tri) {
-          out.push(`<polygon points="${S(x0)},${S(-y0)} ${S(x1 + ox)},${S(-(y1 + oy))} ${S(hw + ox)},${S(-(F[o + 5]! + oy))}" fill="${c}"${op}/>`);
+          // (the triangles of one fill together: apart, a viewer shows the seams between them)
+          const d = [tri(x0, y0, x1 + ox, y1 + oy, hw + ox, F[o + 5]! + oy)];
+          while (i + 1 < end && F[(i + 1) * INSTANCE_FLOATS + 8] === Kind.Tri && U[(i + 1) * INSTANCE_FLOATS + 9] === U[o + 9] && d.length < TOGETHER) {
+            const q = ++i * INSTANCE_FLOATS;
+            d.push(tri(F[q]! + ox, F[q + 1]! + oy, F[q + 2]! + ox, F[q + 3]! + oy, F[q + 4]! + ox, F[q + 5]! + oy));
+          }
+          out.push(`<path d="${d.join('')}" fill="${c}"${op}/>`);
         }
       }
       if (run.min) out.push('</g>');

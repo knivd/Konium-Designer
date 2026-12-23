@@ -5,6 +5,7 @@ import { rememberedDocs } from './sessionMemory';
 import { withTemplate } from './dataManagement';
 import { writeSchAscii, writeSchDoc } from '../formats/altium/schdoc';
 import { readPrjPcb, writePrjPcb, docBaseName, addDocument, newPrjPcb, newLibPkg, renameDocument, PROJECT_FILE as ANY_PROJECT } from '../formats/altium/prjpcb';
+import { madeNote, presentBoards, presentDocuments } from '../formats/altium/sisters';
 import { FEATURES, featureOn, type Feature } from '../core/release';
 import { readDsnWrk, resolvePath } from '../model/designWorkspace';
 import { dbSource } from '../formats/altium/dblib';
@@ -324,9 +325,15 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
     for (const { f, o } of olds) notify(`${f.name}: a ${o.what}, which is not read here. ${o.way}.`, 'error', 9000);
     files = files.filter((f) => !olds.some((x) => x.f === f));
   }
+  // Boards of CircuitStudio, CircuitMaker and SOLIDWORKS PCB: as boards of the present format, beside the file
+  const present = presentBoards(files);
+  files = present.files;
+  for (const m of present.made) log(m.to, [{ level: m.unknown ? 'warn' : 'info', message: madeNote(m) }]);
   // Other tools' files are imported (as File › Import Wizard does), the rest opened
   const byImporter = new Map<Importer, PickedFile[]>();
   for (const f of files) { const im = importerFor(f.name, f.bytes); if (im) byImporter.set(im, [...(byImporter.get(im) ?? []), f]); }
+  // (what goes with them, as a schematic's model files do)
+  for (const [im, list] of byImporter) if (im.along) list.push(...files.filter((f) => im.along!.takes(f.name) && ![...byImporter.values()].some((l) => l.includes(f))));
   for (const [im, list] of byImporter) {
     // A KiCad project file alone (browsers hand over only what was picked): the wizard, to add its folder
     const lone = im.list(list.map((f) => ({ path: f.path ?? f.name, bytes: f.bytes }))).some((i) => i.note);
@@ -357,10 +364,13 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
       const p: Project = { id: nextId('p'), name: pf.name, prj, handle: pf.handle, files: new Map(), folder, dir, path: pf.path };
       // A document is the file at its path from the project file (files picked one by one: by name)
       const at = (pf.path ?? '').split('/').slice(0, -1).join('/');
+      const fileAt = (path: string): PickedFile | undefined => {
+        const k = docBaseName(path).toLowerCase(), full = pf.path !== undefined ? resolvePath(at, path) : null;
+        return full !== null ? byPath.get(full.toLowerCase()) ?? (byPath.size ? undefined : byName.get(k)) : byName.get(k);
+      };
+      if (presentDocuments(prj, (d) => !!fileAt(d))) p.dirty = true;
       for (const path of prj.documents) {
-        const k = docBaseName(path).toLowerCase();
-        const full = pf.path !== undefined ? resolvePath(at, path) : null;
-        const f = full !== null ? byPath.get(full.toLowerCase()) ?? (byPath.size ? undefined : byName.get(k)) : byName.get(k);
+        const k = docBaseName(path).toLowerCase(), f = fileAt(path);
         if (f) { p.files.set(k, f); claimed.add(f); }
       }
       // The databases its links and database libraries name: kept with the project (read from there), not opened

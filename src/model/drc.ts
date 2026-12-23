@@ -612,7 +612,7 @@ function otherNetRule(doc: PcbDocument, rules: Scoped[], a: PcbPrim, b: PcbPrim,
  */
 interface ClearanceTable { generic: number; table: Map<string, number>; max: number; ignorePadsInFootprint: boolean }
 const tables = new WeakMap<PcbRule, ClearanceTable>();
-function clearanceTable(r: PcbRule): ClearanceTable {
+export function clearanceTable(r: PcbRule): ClearanceTable {
   let t = tables.get(r);
   if (t) return t;
   const generic = r.bag.has('GENERICCLEARANCE') ? ruleLength(r, 'GENERICCLEARANCE', '10mil') : ruleLength(r, 'GAP', '10mil');

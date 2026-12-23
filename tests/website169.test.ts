@@ -34,7 +34,7 @@ const site = renderSite({ version: '26.169', sha256: SHA, mb: '11.1', releases: 
 const page = (p: string) => site.find(([f]) => f === p)![1];
 const text = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 type Row = { head?: string[]; table?: string[][] };
-type Guide = { slug: string; h1: string; description: string; converter?: boolean; name?: string; tools?: string[]; imports?: string[][]; exports?: string[][]; related: string[] };
+type Guide = { slug: string; h1: string; description: string; converter?: boolean; importer?: boolean; brings?: string[]; name?: string; tools?: string[]; imports?: string[][]; exports?: string[][]; related: string[] };
 /** The User Guide's text without its markup. */
 const plain = (s: string) => s.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/ \(see [^)]*\)/g, '');
 
@@ -143,8 +143,8 @@ describe('the guides: the pages for what people search for (26.169)', () => {
   const guides = GUIDES as Guide[];
   const guide = (g: Guide) => page(`guides/${g.slug}/index.html`);
 
-  it('eleven guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
-    expect(guides.length).toBe(11);
+  it('seventeen guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
+    expect(guides.length).toBe(17);
     for (const [f, html] of site) {
       const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
       expect([...nav.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]), f).toEqual(['Features', 'Formats', 'Install', "What's New", 'FAQ', 'Support']);
@@ -159,7 +159,7 @@ describe('the guides: the pages for what people search for (26.169)', () => {
       expect(html, g.slug).toMatch(/<title>[^<]*Altium[^<]*: Konium Designer<\/title>/);
       expect(g.description.length, g.slug).toBeGreaterThanOrEqual(120);
       expect(g.description.length, g.slug).toBeLessThanOrEqual(165);
-      expect(hub, g.slug).toContain(`<a href="${g.slug}/">`);
+      expect(hub.split(`<a href="${g.slug}/">`).length - 1, `${g.slug}: once in the index`).toBe(1);
       expect(html, g.slug).toContain('<a class="btn primary install" href="../../app/?install">Install Konium Designer</a>');
       expect(html, g.slug).toContain('<a href="../">Guides</a>');
       const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!) as { '@type': string; itemListElement?: { item: string }[]; headline?: string }[];
@@ -198,6 +198,22 @@ describe('the guides: the pages for what people search for (26.169)', () => {
       }
       expect(t).toContain('File › Import Wizard');
       expect(t).toContain('File › Export Wizard');
+    }
+  });
+
+  it("the pages for tools whose designs only come in: each sentence of what comes in is the User Guide's own, the files are its table's, the Formats table says No to writing", () => {
+    const files = GUIDE_REFERENCE.sections.find((s) => s.id === 'ref-files')!, imports = (files.blocks as Row[]).find((b) => b.head?.[0] === 'Import Wizard type')!.table!;
+    const only = guides.filter((g) => g.importer);
+    expect(only.map((g) => g.name)).toEqual(['Proteus', 'LTspice', 'gEDA and Lepton EDA', 'P-CAD', 'CADSTAR', 'CircuitStudio, CircuitMaker and SOLIDWORKS PCB']);
+    for (const g of only) {
+      const t = text(guide(g)).replace(/&quot;/g, '"'), row = imports.find((r) => r[0] === g.imports![0]![0])!;
+      expect(row, g.slug).toBeDefined();
+      expect(row[1], g.slug).toBe(g.imports![0]![1]);
+      for (const line of g.brings!) { expect(plain(row[2]!), g.slug).toContain(line); expect(t, g.slug).toContain(line); }
+      expect(t, g.slug).toContain(`The files: ${row[1]}. Not written back`);
+      const tool = (TOOLS as string[][]).find((r) => r[0] === g.tools![0]);
+      expect(tool, g.slug).toBeDefined();
+      expect(tool![3], g.slug).toBe('');
     }
   });
 

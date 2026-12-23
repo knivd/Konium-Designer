@@ -12,7 +12,7 @@ import * as ClipperNS from 'clipper-lib';
 import type { Vec2 } from '../core/geom';
 import { L, type LayerId } from './layers';
 import { NO_NET, inPour, type PcbDocument, type PcbPolygon, type PcbPrim } from './pcb';
-import { boardIndex, clearanceGap, ruleBetween, ruleFor, type Shape } from './drc';
+import { boardIndex, clearanceGap, clearanceTable, ruleBetween, ruleFor, type Shape } from './drc';
 import { parseLength } from '../core/units';
 import { connectLength, connectValue, ruleLength } from '../formats/altium/rules';
 import { strokeCapHeight, strokeText } from '../formats/gerber/stroke';
@@ -209,6 +209,24 @@ export function computePour(doc: PcbDocument, poly: PcbPolygon, aroundAll = fals
   try { return pourAbout(doc, poly, aroundAll); } finally { [OX, OY, S] = was as [number, number, number]; }
 }
 
+/** The widest clearance any rule asks for, those of parts and polygons among them. */
+const widestGap = (doc: PcbDocument): number => Math.max(0, ...doc.rules.flatMap((r) => { const k = r.bag.get('RULEKIND'); return k === 'Clearance' ? [clearanceTable(r).max] : k === 'PolygonConnect' ? [ruleLength(r, 'AIRGAPWIDTH', '10mil')] : []; }));
+/** Whether a box comes within a distance of a ring or lies in it. */
+function reaches(ring: Vec2[], by: number): (b: { minX: number; minY: number; maxX: number; maxY: number }) => boolean {
+  const within = (x: number, y: number): boolean => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]!, d = ring[j]!; if ((a.y > y) !== (d.y > y) && x < ((d.x - a.x) * (y - a.y)) / (d.y - a.y) + a.x) c = !c; } return c; };
+  return (b) => {
+    const x0 = b.minX - by, y0 = b.minY - by, x1 = b.maxX + by, y1 = b.maxY + by;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const p = ring[j]!, q = ring[i]!, dx = q.x - p.x, dy = q.y - p.y;
+      // The part of the edge in the box's columns, then in its rows
+      let t0 = 0, t1 = 1;
+      for (const [d, lo, hi] of [[dx, x0 - p.x, x1 - p.x], [dy, y0 - p.y, y1 - p.y]] as const) { if (!d) { if (lo > 0 || hi < 0) t1 = -1; continue; } const a = Math.min(lo / d, hi / d), z = Math.max(lo / d, hi / d); t0 = Math.max(t0, a); t1 = Math.min(t1, z); }
+      if (t0 <= t1) return true;
+    }
+    return within((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+  };
+}
+
 function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): PourResult {
   const b = poly.bag;
   // A shelved pour keeps its outline and nothing else (Tools › Polygon Pours › Shelve)
@@ -218,21 +236,22 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
   const self = pourPrim(poly);
   // Region: the outline, inside the board shape
   let region: Paths = [toPath(poly.outline)];
+  const bo = ruleFor(doc, 'BoardOutlineClearance', self), inset = bo ? ruleLength(bo, 'GAP', '0mil') : 0;
   if (doc.board.outline.length >= 3) {
-    const bo = ruleFor(doc, 'BoardOutlineClearance', self);
-    const inset = bo ? ruleLength(bo, 'GAP', '0mil') : 0;
     const board = inset > 0 ? grow([toPath(doc.board.outline)], -inset, true) : [toPath(doc.board.outline)];
     region = clip(region, board, C.ClipType.ctIntersection);
   }
   // (board cutouts away from the pour left out: they'd change nothing)
-  const pb = bboxOf(poly.outline);
-  for (const p of doc.prims) if (p.kind === 'region' && p.boardCutout && overlaps(bboxOf(p.outline), pb)) region = clip(region, [toPath(p.outline)], C.ClipType.ctDifference);
+  const pb0 = bboxOf(poly.outline), pb = { minX: pb0.minX - inset, minY: pb0.minY - inset, maxX: pb0.maxX + inset, maxY: pb0.maxY + inset };
+  for (const p of doc.prims) if (p.kind === 'region' && p.boardCutout && overlaps(bboxOf(p.outline), pb)) region = clip(region, inset > 0 ? grow([toPath(p.outline)], inset, true) : [toPath(p.outline)], C.ClipType.ctDifference);
 
   const tree = boardIndex(doc);
   const box = poly.outline.reduce((a, p) => ({ minX: Math.min(a.minX, p.x), minY: Math.min(a.minY, p.y), maxX: Math.max(a.maxX, p.x), maxY: Math.max(a.maxY, p.y) }),
     { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
   const margin = 2_000_000; // 200 mil: beyond any sensible clearance
-  const near = tree.search({ minX: box.minX - margin, minY: box.minY - margin, maxX: box.maxX + margin, maxY: box.maxY + margin }).filter((s) => s.layer === layer);
+  const found = tree.search({ minX: box.minX - margin, minY: box.minY - margin, maxX: box.maxX + margin, maxY: box.maxY + margin }).filter((s) => s.layer === layer);
+  // (a long pour that winds through a full board: of all in its box, what is far from the pour itself is left out)
+  const near = found.length > 2000 ? found.filter(reaches(poly.outline, Math.min(margin, widestGap(doc) + 200_000))) : found;
   // POUROVER: SameNet = over all same-net objects (default); SameNetPolygon = only over same-net
   // pours, so same-net tracks keep clearance; None = over nothing
   const pourOverSameNet = pourOverOf(b) === 'SameNet';
@@ -259,6 +278,8 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
       const r = ruleBetween(doc, 'PolygonConnect', p, self);
       const style = ((r && connectValue(r, 'CONNECTSTYLE', p)) ?? 'Relief').toLowerCase();
       anchors.push(p.at);
+      // (its middle may be cut out by a track of the net that is not poured over: the copper then holds on to its edge)
+      if (style === 'direct') { const g = s.g; if (g.t === 'circle') for (let k = 0; k < 8; k++) anchors.push({ x: g.c.x + g.r * Math.cos((k * Math.PI) / 4), y: g.c.y + g.r * Math.sin((k * Math.PI) / 4) }); else if (g.t === 'poly') anchors.push(...g.pts); }
       if (style === 'direct' || doneRelief.has(s.prim)) continue;
       doneRelief.add(s.prim);
       if (style === 'noconnect') { obstacle(s, clearanceGap(doc, self, p) || len('10mil', '10mil')); continue; }
@@ -275,6 +296,7 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
         const a = ((rot + k * 90) * Math.PI) / 180;
         const end = { x: p.at.x + Math.cos(a) * ext, y: p.at.y + Math.sin(a) * ext };
         spokes.push(...grow([toPath([p.at, end])], cw / 2, false).map((q) => q));
+        anchors.push({ x: p.at.x + Math.cos(a) * (ext - cw - gap / 2), y: p.at.y + Math.sin(a) * (ext - cw - gap / 2) });
       }
     } else {
       if (!pourOverSameNet) obstacle(s, clearanceGap(doc, self, p) || len('10mil', '10mil'));
@@ -313,11 +335,12 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
   const blocked = union(obstacles);
   const open = clip(region, blocked, C.ClipType.ctDifference);
   let copper = clip(open, union(gaps), C.ClipType.ctDifference);
-  // Remove Necks When Copper Width Less Than: copper narrower than the threshold goes (shrunk by half of it, grown back)
+  // Remove Necks When Copper Width Less Than: copper narrower than the threshold goes (shrunk by half of it, grown back,
+  // and nothing beyond what there was: where a neck was cut, the corner grown back would stand out into the clearance)
   if (b.bool('REMOVENECKS')) {
     const wr = b.bool('NECKWIDTHFROMRULE') ? ruleFor(doc, 'Width', self) : undefined;
     const neck = wr ? ruleLength(wr, 'MINLIMIT', '5mil') : len(b.get('NECKWIDTHTHRESHOLD'), '5mil');
-    if (neck > 0) copper = sharpGrow(sharpGrow(copper, -neck / 2), neck / 2);
+    if (neck > 0) copper = clip(sharpGrow(sharpGrow(copper, -neck / 2), neck / 2), copper, C.ClipType.ctIntersection);
   }
   if (spokes.length) copper = union(copper, clip(union(spokes), open, C.ClipType.ctIntersection));
 

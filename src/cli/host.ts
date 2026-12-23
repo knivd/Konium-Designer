@@ -12,6 +12,7 @@ import type { PickedFile } from '../platform/fs';
 import { addDocument, docBaseName, newPrjPcb, readPrjPcb } from '../formats/altium/prjpcb';
 import { load } from '../formats/registry';
 import { importerFor, type ImportFile, type ImportMessage } from '../formats/importers';
+import { SISTER_BOARD, madeNote, presentBoards, presentDocuments, presentName } from '../formats/altium/sisters';
 import type { PcbDocument } from '../model/pcb';
 import { baseOf, dirOf, extOf, joinPath, stemOf, type Io } from './io';
 
@@ -29,9 +30,9 @@ export interface Target {
 }
 
 /** The files a project works with (as the program takes them from a folder), and the folders left alone. */
-const KEPT = /\.(prjpcb|schdoc|pcbdoc|schlib|pcblib|intlib|outjob|harness|bomdoc|dblink|dblib|nsx|mdl|ckt|cir|lib|inc|sub|mod|step|stp)$/i;
+const KEPT = /\.(prjpcb|schdoc|(?:cs|cm|sw|pw)?pcbdoc|schlib|pcblib|intlib|outjob|harness|bomdoc|dblink|dblib|nsx|mdl|ckt|cir|lib|inc|sub|mod|step|stp)$/i;
 const SKIPPED = /^(history|__previews|node_modules|\..*|project logs for .*|project outputs for .*)$/i;
-const NATIVE = new Set(['prjpcb', 'schdoc', 'pcbdoc', 'schlib', 'pcblib']);
+const NATIVE = new Set(['prjpcb', 'schdoc', 'pcbdoc', 'cspcbdoc', 'cmpcbdoc', 'swpcbdoc', 'schlib', 'pcblib']);
 
 /** The files under a folder, as paths relative to it ('/'-separated), a few levels deep. */
 function filesUnder(io: Io, dir: string, depth: number, take: (name: string) => boolean, prefix = '', out: string[] = []): string[] {
@@ -40,6 +41,16 @@ function filesUnder(io: Io, dir: string, depth: number, take: (name: string) => 
     if (io.isDir(joinPath(dir, rel))) { if (depth > 0 && !SKIPPED.test(name)) filesUnder(io, dir, depth - 1, take, rel, out); } else if (take(name)) out.push(rel);
   }
   return out;
+}
+
+/** The boards of CircuitStudio, CircuitMaker and SOLIDWORKS PCB among a design's files, as the program opens them. */
+function asPresent(files: Map<string, PickedFile>): ImportMessage[] {
+  if (![...files.values()].some((f) => SISTER_BOARD.test(f.name))) return [];
+  // (by their names, as the files are kept here: a board that is there under its present name goes before)
+  const { files: now, made } = presentBoards([...files.values()].map((f) => ({ name: f.name, bytes: f.bytes })));
+  for (const m of made) files.delete(m.from.toLowerCase());
+  for (const f of now) if (!files.has(f.name.toLowerCase())) files.set(f.name.toLowerCase(), f);
+  return made.map((m) => ({ level: m.unknown ? 'warn' : 'info', source: m.to, message: madeNote(m) }));
 }
 
 function projectAt(io: Io, path: string): Target {
@@ -55,15 +66,17 @@ function projectAt(io: Io, path: string): Target {
     const key = docBaseName(doc).toLowerCase(), at = joinPath(dir, doc.replace(/\\/g, '/'));
     if (!files.has(key) && io.exists(at) && !io.isDir(at)) files.set(key, { name: docBaseName(doc), bytes: io.read(at) });
   }
-  return { project: { id: 'cli', name, prj, files, folder: baseOf(dir) }, dir, from: 'project', messages: [] };
+  const messages = asPresent(files);
+  presentDocuments(prj, (d) => files.has(docBaseName(d).toLowerCase()));
+  return { project: { id: 'cli', name, prj, files, folder: baseOf(dir) }, dir, from: 'project', messages };
 }
 
 function loneDocument(io: Io, path: string): Target {
   const dir = dirOf(path), name = baseOf(path);
   const prj = newPrjPcb(`${stemOf(name)}.PrjPcb`);
-  addDocument(prj, name);
-  const files = new Map<string, PickedFile>([[name.toLowerCase(), { name, bytes: io.read(path) }]]);
-  return { project: { id: 'cli', name: prj.name, prj, files, folder: baseOf(dir) }, dir, from: 'document', messages: [] };
+  addDocument(prj, presentName(name));
+  const files = new Map<string, PickedFile>([[name.toLowerCase(), { name, bytes: io.read(path) }]]), messages = asPresent(files);
+  return { project: { id: 'cli', name: prj.name, prj, files, folder: baseOf(dir) }, dir, from: 'document', messages };
 }
 
 async function imported(io: Io, path: string): Promise<Target> {
@@ -71,7 +84,7 @@ async function imported(io: Io, path: string): Promise<Target> {
   const imp = importerFor(name, bytes);
   if (!imp) throw new UsageError(`${name}: not a file Konium Designer reads`);
   // With the files beside it that the same importer takes: a project's sheets and board, a board's schematic
-  const exts = new Set(imp.exts.map((e) => e.toLowerCase()));
+  const exts = new Set([...imp.exts, ...imp.along?.exts ?? []].map((e) => e.toLowerCase()));
   const rels = filesUnder(io, dir, 3, (n) => exts.has(`.${extOf(n)}`));
   if (!rels.includes(name)) rels.push(name);
   const files: ImportFile[] = rels.map((rel) => ({ path: rel, bytes: rel === name ? bytes : io.read(joinPath(dir, rel)) }));

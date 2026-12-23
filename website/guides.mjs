@@ -148,7 +148,7 @@ const alternative = {
       'PCB layout with interactive routing, differential pairs, length tuning, polygon pours, design rules and the design rule check.',
       'Gerber, Gerber X2, ODB++, IPC-2581, NC drill, pick and place, BOM, Smart PDF and Draftsman drawings.',
       '3D with STEP models, SPICE simulation and signal integrity.',
-      'Import and export for KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace.',
+      'Import and export for KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace; import of Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB designs.',
     ] },
     { p: '[Features](features/) describes each part, with pictures.' },
     { h2: 'What is different' },
@@ -285,10 +285,11 @@ const orcad = converter({
   slug: 'orcad-allegro-to-altium', pic: 'orcad', name: 'OrCAD and Allegro', tools: ['OrCAD Capture', 'Allegro and OrCAD PCB Editor'],
   description: 'Convert OrCAD Capture designs and Allegro boards to Altium Designer files, or an Altium Designer project to ASCII files Cadence\'s importers read. Free.',
   lead: 'Konium Designer converts both ways. It reads OrCAD Capture designs and Allegro boards and saves them as .SchDoc and .PcbDoc files, and it writes an Altium Designer project in the ASCII form that Cadence\'s own importers read.',
-  choose: 'OrCAD Designs and Libraries Files for Capture designs and libraries, or Allegro Design Files for boards',
+  choose: 'OrCAD Designs and Libraries Files for Capture designs and libraries, Allegro Design Files for boards, or Fabmaster Files for the text files Allegro writes of a board',
   imports: [
     ['OrCAD Designs and Libraries Files', 'OrCAD Capture designs (16.0 and later) with their parts as a schematic library, and Capture libraries. A board of the design\'s name becomes its PCB.', '.dsn, .olb, .brd'],
     ['Allegro Design Files', 'Allegro and OrCAD PCB Editor boards, 16.0 to 19: layers, components, nets, tracks, vias, shapes as polygon pours, keep-outs, drawings and text, constraint sets as rules, and the symbols as a PCB library.', '.brd'],
+    ['Fabmaster Files', 'Boards as Allegro and OrCAD PCB Editor write them for test and assembly programs (a text file, usually named cds2f_ and the board\'s name). Of use where the .brd itself is of a version that is not read, or only this file was sent. The parts come in with their pads (each layer\'s shape, slots, shapes of their own, mask and paste), the tracks and arcs, vias, dynamic shapes as polygons with the copper they are poured with, other shapes, the board\'s edge and cutouts, route and via keep-outs, and the drawings and texts of every class on layers of their names. The file does not hold the constraints: the board has this program\'s usual rules.', '.txt, .fab'],
   ],
   exports: [['OrCAD and Allegro (ASCII Files)', 'The project, its sheet tree, every schematic and the board in ASCII form, for the importers in OrCAD Capture and PCB Editor 17.2 and later. Embedded images and 3D models aren\'t carried.']],
   related: ['pads-to-altium', 'altium-to-kicad', 'open-pcbdoc'],
@@ -315,4 +316,123 @@ const diptrace = converter({
   related: ['eagle-to-altium', 'altium-to-kicad', 'open-pcbdoc'],
 });
 
-export const GUIDES = [openPcbDoc, openSchDoc, viewer, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace];
+/**
+ * A page for a tool whose designs come in and are not written back. brings: what comes in, each a
+ * sentence of the User Guide's table for it (Reference › Files); tools: its rows of the Formats table.
+ */
+const importer = ({ slug, name, pic, h1, short, description, lead, before, choose, add, imports, brings, tools, more = [], related }) => ({
+  slug, importer: true, name, tools, imports, brings, h1: h1 ?? `Convert ${name} to Altium`, short: short ?? `${name} to Altium`, description, lead: `${lead} ${FREE}`,
+  blocks: [
+    { h2: 'How to convert' },
+    ...(before ? [{ p: before }] : []),
+    { steps: importSteps(choose ?? imports[0][0], add) },
+    { shot: [`assets/img/import-${pic}.webp`, `Konium Designer's Import Wizard with ${imports[0][0]} chosen in the list of file types, the note under the list saying what is taken from them, the Files to Import list with its Add Folder... and Add Files... buttons, and the Output Folder field.`, `File › Import Wizard, with ${imports[0][0]} chosen.`], dialog: true },
+    { p: RESULT },
+    { h2: 'What comes in' },
+    { list: brings },
+    { p: `The files: ${imports.map(([, ext]) => ext).join(', ')}. Not written back: a design from there goes on as Altium Designer files.` },
+    { h2: 'Good to know' },
+    { list: [...more, 'What could not be taken as it was is named in the Messages panel, so that you know where to look.', 'Other tools\' designs come in the same way: [Formats](formats/) lists them all.'] },
+  ],
+  related,
+});
+
+const proteus = importer({
+  slug: 'proteus-to-altium', pic: 'proteus', name: 'Proteus', tools: ['Proteus'],
+  description: 'Convert Proteus 7, 8 and 9 designs and libraries to Altium Designer files: schematics, board and footprints from .pdsprj, .dsn, .lyt and .lib. Free.',
+  lead: 'Konium Designer reads Proteus projects, schematics, boards and libraries as Proteus saves them, and saves them as .PrjPcb, .SchDoc, .PcbDoc and library files.',
+  imports: [['Proteus Design Files', '.pdsprj, .dsn, .lyt, .lib']],
+  brings: [
+    'The connections and the pin numbers are the file\'s own, and names join as they do in Proteus: a power terminal\'s in the whole design, any other in its sheet or sub-circuit.',
+    'The simulator\'s probes and generators are drawn as they are, its graphs left out.',
+    'The board comes with its parts, pads of every style (polygons and pad stacks too), tracks, vias, drawings, texts and dimensions, its edge as the board shape, its stack-up, its net classes and clearances as rules, a footprint library, and the boxes that Proteus shows its parts as in 3D.',
+    'A zone is a polygon pour with its gap, relief and narrowest width, poured again here; an empty zone is a cutout.',
+    'A library of packages becomes a footprint library; add both files together and the symbols look for their footprints in it.',
+  ],
+  more: ['Proteus takes pads of one number in a part for joined inside it: the Messages panel names those parts.'],
+  related: ['eagle-to-altium', 'altium-to-kicad', 'open-pcbdoc'],
+});
+
+const ltspice = importer({
+  slug: 'ltspice-to-altium', pic: 'ltspice', name: 'LTspice', tools: ['LTspice'],
+  description: 'Convert LTspice schematics (.asc) to Altium Designer .SchDoc files, with their simulation set-up, and run them in Konium Designer. Free, on your own computer.',
+  lead: 'Konium Designer reads LTspice schematics and saves them as .SchDoc sheets that can be simulated, and that a board can be made from.',
+  imports: [['LTspice Schematics', '.asc, .asy']],
+  add: 'Click Add Files... and choose the schematic, with the symbols (.asy) and models (.lib, .sub) of any maker\'s parts it uses; or Add Folder... for the folder that holds them.',
+  brings: [
+    'Parts, wires, net names, ports, drawings and texts come in where they were; a block\'s own schematic, given with it, is a sheet of its own.',
+    'The .tran, .ac, .dc, .noise and .tf directives become the simulation set-up.',
+    'The others (.param, .func, .model, .step, .ic) are kept in a model file, which a box on the sheet brings in.',
+    'LTspice\'s general symbols need no files.',
+    'LTspice\'s logic parts, its plain and universal amplifiers and its 555 have stand-ins of Konium Designer\'s own.',
+    'Not simulated: transmission lines, .meas, and the parts that Messages names.',
+  ],
+  more: ['LTspice keeps the models of its transistors and diodes in lists of its own: add standard.bjt, standard.dio, standard.mos or standard.jft too when Messages says that a model is missing.', 'Design › Simulate › Mixed Sim runs it, with the set-up it came with.'],
+  related: ['open-schdoc', 'altium-alternative', 'proteus-to-altium'],
+});
+
+const geda = importer({
+  slug: 'geda-to-altium', pic: 'geda', name: 'gEDA and Lepton EDA', tools: ['gEDA and Lepton EDA'],
+  description: 'Convert gEDA and Lepton EDA schematics, and gEDA PCB or pcb-rnd boards, to Altium Designer files. Free, and it runs on your own computer.',
+  lead: 'Konium Designer reads the schematics and symbols of gEDA and Lepton EDA and the boards and footprints of gEDA PCB, and saves them as .SchDoc, .PcbDoc and library files.',
+  imports: [['gEDA and Lepton EDA Files', '.sch, .sym, .pcb, .fp']],
+  brings: [
+    'A schematic is a project of its sheet with a schematic library of its parts: the slots of a package are the units of one component, and supplies that a symbol has by name (net=Vcc:14) are hidden pins.',
+    'Nets, buses, net names, power symbols, attributes, drawings, texts and pictures come in where they were.',
+    'A board of the schematic\'s name, given with it, is in the same project, its nets named as on the sheets.',
+    'The file says no net on its tracks, vias and polygons: they get the net of the pins they join.',
+    'Polygons become polygon pours, their thermals Polygon Connect Style rules, and their distances clearance rules.',
+  ],
+  more: ['Symbols kept in the schematic and the general ones of gEDA need no files: add the others (.sym) with the schematic.', 'pcb-rnd\'s boards are read when they are saved in gEDA PCB\'s format.'],
+  related: ['altium-to-kicad', 'eagle-to-altium', 'open-pcbdoc'],
+});
+
+const pcad = importer({
+  slug: 'pcad-to-altium', pic: 'pcad', name: 'P-CAD', tools: ['P-CAD'],
+  description: 'Convert P-CAD schematics, boards and libraries, saved as binary or ASCII, to Altium Designer files: .SchDoc, .PcbDoc, .SchLib and .PcbLib. Free.',
+  lead: 'Konium Designer reads P-CAD schematics, boards and libraries, as P-CAD saves them or as ASCII, and saves them as .SchDoc, .PcbDoc and library files.',
+  imports: [['P-CAD Files', '.sch, .pcb, .lib, .lia']],
+  brings: [
+    'A schematic is a project of its sheets with a schematic library of its parts: the gates of a package are the units of one component, and supply pins that no symbol shows are hidden pins.',
+    'Wires, buses, ports, net names, power symbols, attributes, drawings, texts and the title block come in where they were, and nets keep their names.',
+    'A board comes with its parts, pads (of a shape of their own too), tracks, vias, copper pours, cutouts, keep-outs, planes, texts, clearances and net classes as rules, and a PCB library; a plane cut into pieces is a signal layer with a polygon for each.',
+    'The board of a schematic\'s name, given with it, is in the same project, its nets named as on the sheets, and Messages names what differs between the two.',
+    'A library gives a schematic library of its components and a PCB library of its patterns; a component whose pins have other numbers than the pads has a pin map.',
+  ],
+  more: ['Saved files were checked with P-CAD 2004; when one of another version does not open, save it as ASCII in P-CAD and import that.'],
+  related: ['cadstar-to-altium', 'orcad-allegro-to-altium', 'open-pcbdoc'],
+});
+
+const cadstar = importer({
+  slug: 'cadstar-to-altium', pic: 'cadstar', name: 'CADSTAR', tools: ['CADSTAR'],
+  description: 'Convert CADSTAR archives, schematics (.csa) and boards (.cpa), and CADSTAR libraries to Altium Designer files. Free, on your own computer.',
+  lead: 'Konium Designer reads CADSTAR\'s archives, a schematic (.csa) and a board (.cpa), and its libraries, and saves them as .SchDoc, .PcbDoc and library files.',
+  before: 'CADSTAR\'s own .scm and .pcb files are binary and are not read: make the archives of them in CADSTAR first.',
+  imports: [['CADSTAR Files', '.csa, .cpa, .lib']],
+  brings: [
+    'A schematic is a project of its sheets with a schematic library of its parts: the gates of a part are the units of one component, supplies are power ports, references from sheet to sheet are ports, and blocks are sheet symbols.',
+    'The board given with it goes in the same project: layers, pad and via shapes with their mask and paste openings, slots, parts on both sides, tracks and arcs, texts, dimensions, drawings, copper areas as polygons with the copper they are poured with in the file, areas with no tracks or vias as keep-outs, spacing and route codes as rules.',
+    'Libraries given together (symbols .csa, footprints .cpa, parts .lib) make one schematic library and one PCB library.',
+    'Checked with archives of CADSTAR 8 to 2020.',
+  ],
+  related: ['pcad-to-altium', 'pads-to-altium', 'open-pcbdoc'],
+});
+
+const sisters = importer({
+  slug: 'circuitstudio-circuitmaker-solidworks-pcb', pic: 'sisters', name: 'CircuitStudio, CircuitMaker and SOLIDWORKS PCB', tools: ['CircuitStudio, CircuitMaker and SOLIDWORKS PCB'],
+  h1: 'Open CircuitStudio, CircuitMaker and SOLIDWORKS PCB files as Altium files', short: 'CircuitStudio, CircuitMaker and SOLIDWORKS PCB',
+  description: 'Open .CSPcbDoc, .CMPcbDoc and .SWPcbDoc boards without their programs and save them as .PcbDoc, Altium Designer\'s own format. Free, on your own computer.',
+  lead: 'Konium Designer opens the projects of CircuitStudio, CircuitMaker and SOLIDWORKS PCB, and saves their boards as .PcbDoc files.',
+  choose: 'CircuitStudio, CircuitMaker and SOLIDWORKS PCB Files',
+  before: 'With a whole project there is nothing to import: open its .PrjPcb or its folder with File › Open Project..., and its board opens as a .PcbDoc of the same name. For boards on their own, or files picked one by one, there is the wizard:',
+  imports: [['CircuitStudio, CircuitMaker and SOLIDWORKS PCB Files', '.CSPcbDoc, .CMPcbDoc, .SWPcbDoc']],
+  brings: [
+    'Boards of these three programs, with everything they hold: layers and stack, parts, nets, copper, polygons as they are poured, rules, classes, texts, 3D models.',
+    'Save writes that .PcbDoc beside the board it came from, which is not changed, and the project then lists the .PcbDoc.',
+    'These programs keep net names in capitals on the board: Design › Update PCB takes Vin on a sheet and VIN on the board for one net.',
+  ],
+  more: ['Their schematics and libraries (.SchDoc, .SchLib, .PcbLib) are in Altium Designer\'s own formats and open as they are.'],
+  related: ['open-pcbdoc', 'open-schdoc', 'altium-viewer'],
+});
+
+export const GUIDES = [openPcbDoc, openSchDoc, viewer, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace, proteus, ltspice, geda, pcad, cadstar, sisters];

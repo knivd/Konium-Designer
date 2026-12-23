@@ -19,6 +19,7 @@ import { exportEagle } from './eagle/write';
 import { exportEdif } from './edif/write';
 import { exportDipTrace } from './diptrace/write';
 import { exportSpecctra } from './specctra/dsn';
+import { exportGencad } from './gencad';
 
 export interface ExportProject {
   name: string;
@@ -108,10 +109,16 @@ const specctra: Exporter = {
   run: (p) => exportSpecctra(p),
 };
 
+const gencad: Exporter = {
+  id: 'gencad', label: 'GenCAD (Test and Assembly)',
+  note: 'The board as one GenCAD 1.4 file (.cad), which in-circuit test, inspection and assembly systems read: the edge and cutouts, each footprint once with its outline, height and pins, the parts placed on both sides with their values, every net with its pins, and the tracks, vias and free pads by net, with the solder mask of each. Polygon pours are written as their outlines, slots as round holes of their width.',
+  run: (p) => exportGencad(p),
+};
+
 const edif: Exporter = {
   id: 'edif', label: 'EDIF Schematic',
   note: 'The schematics as one EDIF 2 0 0 file (.edf), for the tools that read EDIF schematics: a library of the symbols placed (each part of a multi-part symbol a cell of its own, its pins ports with their numbers and directions), the power port symbols, a library for each of the project\'s schematic libraries, and the design — a page for each sheet (each channel of a multi-channel sheet, with its designators and nets), parts turned and mirrored as placed with their designators, comments, footprints and parameters, every net by the name the project compiles it to (EDIF joins a name\'s nets across the pages), drawn as wired, with its labels, power ports, ports and off-sheet connectors. Sheet symbols, bus entries, drawings and texts are comment graphics; harnesses, images, IEEE symbols and directives are left out (the report lists what was). The board has no place in an EDIF schematic.',
   run: (p) => exportEdif(p),
 };
 
-export const EXPORTERS: Exporter[] = [kicad, kicadOlder(7), kicadOlder(6), pads, easyeda, easyedaPro, cadence, eagle, eagleOlder, diptrace, specctra, edif];
+export const EXPORTERS: Exporter[] = [kicad, kicadOlder(7), kicadOlder(6), pads, easyeda, easyedaPro, cadence, eagle, eagleOlder, diptrace, specctra, gencad, edif];

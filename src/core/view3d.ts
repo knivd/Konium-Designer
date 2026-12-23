@@ -106,6 +106,8 @@ export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t
 export interface SideLook {
   /** The face where nothing is printed (laminate, under the mask when there is one). */
   laminate: string;
+  /** The laminate where the mask is open. */
+  board: string;
   /** Copper under the mask (or bare, without a mask). */
   copper: string;
   /** Pads open in the mask. */
@@ -125,7 +127,7 @@ export function sideLook(v: View3D, side: 'top' | 'bottom', layerHex?: { copper:
   const silkShow = top ? v.silkTopShow : v.silkBottomShow;
   const maskShow = top ? v.maskTopShow : v.maskBottomShow;
   if (v.colouring === 'layers' && layerHex) {
-    return { laminate: maskShow ? layerHex.mask : layerHex.board, copper: layerHex.copper, finish: layerHex.copper, silk: silkShow ? layerHex.silk : null, silkAlpha: 1, cutouts: v.showCutouts };
+    return { laminate: maskShow ? layerHex.mask : layerHex.board, board: layerHex.board, copper: layerHex.copper, finish: layerHex.copper, silk: silkShow ? layerHex.silk : null, silkAlpha: 1, cutouts: v.showCutouts };
   }
   const core = hexRgb(v.core), cu = hexRgb(v.copper);
   const op = (top ? v.maskTopOpacity : v.maskBottomOpacity) / 100;
@@ -140,7 +142,7 @@ export function sideLook(v: View3D, side: 'top' | 'bottom', layerHex?: { copper:
     copper = [under[0] * lift, under[1] * lift, under[2] * lift];
   }
   return {
-    laminate: rgbHex(laminate), copper: rgbHex(copper), finish: v.copper,
+    laminate: rgbHex(laminate), board: v.core, copper: rgbHex(copper), finish: v.copper,
     silk: silkShow ? (top ? v.silkTop : v.silkBottom) : null,
     silkAlpha: (top ? v.silkTopOpacity : v.silkBottomOpacity) / 100,
     cutouts: v.showCutouts,

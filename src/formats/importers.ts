@@ -3,7 +3,8 @@
  * what it lists of them to choose from, and the import itself — AD projects, documents and
  * libraries, and a report. File › Open and drops route files they recognise here too.
  */
-import { addDocument, iniSet, newPrjPcb, writePrjPcb } from './altium/prjpcb';
+import { addDocument, docBaseName, iniSet, newPrjPcb, readPrjPcb, renameDocument, writePrjPcb } from './altium/prjpcb';
+import { SISTER_BOARD, madeNote, presentBoards, presentDocuments } from './altium/sisters';
 import { importKicad, kicadContents, KICAD_FILE } from './kicad/project';
 import { convertIpc2581, ipcFootprintLibrary } from './ipc2581read';
 import { convertPadsLayout, isPadsLayout } from './pads/layout';
@@ -13,6 +14,12 @@ import { importEasyeda, listEasyeda, takesEasyeda } from './easyeda/import';
 import { importCadence, listCadence, takesBrd, takesOrcad } from './cadenceImport';
 import { importEagle, listEagle, takesEagle } from './eagle/import';
 import { importDipTrace, listDipTrace, takesDipTrace } from './diptrace/import';
+import { importProteus, listProteus, takesProteus } from './proteus/import';
+import { alongGeda, importGeda, listGeda, takesGeda } from './geda/import';
+import { importCadstar, listCadstar, takesCadstar } from './cadstar/import';
+import { importFabmaster, listFabmaster, takesFabmaster } from './fabmaster/import';
+import { importPcad, listPcad, takesPcad } from './pcad/import';
+import { alongLtspice, importLtspice, listLtspice, takesLtspice } from './ltspice/import';
 import { isProtelAscii } from './protel/pcbAscii';
 import { convertProtelAscii } from './protel/convert';
 import { importEdif, listEdif, takesEdif } from './edif/import';
@@ -42,6 +49,8 @@ export interface Importer {
   /** What the files hold to import. */
   list(files: { path: string; bytes?: Uint8Array }[]): ImportItem[];
   run(files: ImportFile[], opts?: ImportOptions): Promise<ImportResult>;
+  /** Files that go with this type's own when they come together, and are something else on their own (a model file). */
+  along?: { exts: `.${string}`[]; takes(name: string): boolean };
   /** Offered only while this holds (a feature of a later release). */
   on?: () => boolean;
 }
@@ -202,6 +211,15 @@ const diptrace: Importer = {
   run: importDipTrace,
 };
 
+const proteus: Importer = {
+  id: 'proteus', label: 'Proteus Design Files',
+  note: 'Proteus 8 and 9 projects (.pdsprj), schematics and board together, Proteus 7 schematics (.DSN), boards alone (.LYT) and libraries (.LIB): the sheets with their parts, wires, labels and drawings, sub-circuits as sheet symbols with their sheets; the board with its parts, pads, tracks, vias, zones as polygon pours, edge, drawings and rules, its nets named as on the sheets; and libraries of the symbols and footprints. A library of devices becomes a schematic library, one of packages a footprint library. The connections are the file\'s own, and the sheets are compared with them.',
+  exts: ['.pdsprj', '.dsn', '.lyt', '.lib'],
+  takes: takesProteus,
+  list: (files) => listProteus(files),
+  run: importProteus,
+};
+
 const edif: Importer = {
   id: 'edif', label: 'EDIF Files',
   note: 'EDIF 2 0 0 schematics and netlists (.edf, .edn, .edif, .eds; told by their content under any name) from OrCAD, Mentor, Cadence, FPGA tools and others: the pages as SchDocs with the SchLib of their cells, parts placed and turned as drawn, nets as their wires with their names; a pin EDIF joins to a net that no wire reaches gets a net label of it. A netlist with no drawings: its parts as boxes in rows, each pin\'s net named at it.',
@@ -262,7 +280,88 @@ const pcb28: Importer = {
   },
 };
 
-export const IMPORTERS: Importer[] = [kicad, ipc, pads, easyeda, orcad, allegro, eagle, diptrace, edif, pcb28, diagram];
+/** LTspice's schematics, ready to simulate. */
+const ltspice: Importer = {
+  id: 'ltspice', label: 'LTspice Schematics',
+  note: 'LTspice schematics (.asc) of LTspice IV and later: each a project of its sheet, ready to simulate, with its symbols as a schematic library, its analyses as the simulation set-up, and its other directives (.param, .model, .step) in a model file. A block\'s schematic becomes a sheet of its own. Add the symbols (.asy) of makers\' parts and their models (.lib, .sub) with the schematic; LTspice\'s general symbols are known without their files.',
+  exts: ['.asc', '.asy'],
+  takes: takesLtspice, along: alongLtspice,
+  list: (files) => listLtspice(files),
+  run: importLtspice,
+};
+
+/** gEDA's and Lepton EDA's schematics and symbols, gEDA PCB's boards and footprints. */
+const geda: Importer = {
+  id: 'geda', label: 'gEDA and Lepton EDA Files',
+  note: 'Schematics (.sch) and symbols (.sym) of gEDA and Lepton EDA, boards (.pcb) and footprints (.fp) of gEDA PCB and pcb-rnd. A schematic is a project of its sheets, the pages that a gsch2pcb project file lists together, with its board when that is given too. Symbols kept in the schematic and gEDA\'s general ones need no files; add the others (.sym) with it. From pcb-rnd, save the board in the gEDA PCB format.',
+  exts: ['.sch', '.sym', '.pcb', '.fp'],
+  takes: takesGeda, along: alongGeda,
+  list: (files) => listGeda(files),
+  run: importGeda,
+};
+
+/** P-CAD's schematics, boards and libraries, binary and text. */
+const pcad: Importer = {
+  id: 'pcad', label: 'P-CAD Files',
+  note: 'Schematics (.sch), boards (.pcb) and libraries (.lib, .lia) of P-CAD, as they are saved or as ASCII. A schematic is a project of its sheets, with a library of its symbols; the board of its name, given with it, goes in the same project. A library is a schematic library and a PCB library. When a saved file does not open, save it as ASCII in P-CAD and import that.',
+  exts: ['.sch', '.pcb', '.lib', '.lia'],
+  takes: takesPcad,
+  list: (files) => listPcad(files),
+  run: importPcad,
+};
+
+/** CADSTAR's archives of schematics and boards, and its libraries. */
+const cadstar: Importer = {
+  id: 'cadstar', label: 'CADSTAR Files',
+  note: 'Archives of CADSTAR: a schematic (.csa) and a board (.cpa), the text files it exchanges designs in (its own .scm and .pcb are binary, and are not read). A schematic is a project of its sheets, with a library of its symbols; the board given with it goes in the same project. Libraries of symbols (.csa), footprints (.cpa) and parts (.lib) given together are one library.',
+  exts: ['.csa', '.cpa', '.lib'],
+  takes: takesCadstar,
+  list: (files) => listCadstar(files),
+  run: importCadstar,
+};
+
+/** What Allegro writes of a board for test and assembly. */
+const fabmaster: Importer = {
+  id: 'fabmaster', label: 'Fabmaster Files',
+  note: 'Boards as Allegro and OrCAD PCB Editor write them for test and assembly programs (a text file, usually named cds2f_ and the board\'s name, whose first line begins A!REFDES). A way in for boards of versions whose .brd is not read here. The parts with their pads, the tracks, vias, shapes and drawings come in; the file has no constraints, so the rules are this program\'s usual ones.',
+  exts: ['.txt', '.fab'],
+  takes: takesFabmaster,
+  list: (files) => listFabmaster(files),
+  run: importFabmaster,
+};
+
+/** Boards of the programs made from the desktop software's own source; File › Open opens them in place. */
+const sisters: Importer = {
+  id: 'sisters', label: 'CircuitStudio, CircuitMaker and SOLIDWORKS PCB Files',
+  note: 'Boards of CircuitStudio (.CSPcbDoc), CircuitMaker (.CMPcbDoc) and SOLIDWORKS PCB (.SWPcbDoc), as .PcbDoc boards with everything they hold. Choose the project (.PrjPcb) and its sheets with the board and they stay one project; the sheets and the libraries of these programs are read as they are. The files themselves are not changed.',
+  exts: ['.CSPcbDoc', '.CMPcbDoc', '.SWPcbDoc'],
+  takes: (name) => SISTER_BOARD.test(name),
+  list: (files) => files.filter((f) => SISTER_BOARD.test(f.path)).map((f) => ({ path: f.path, kind: 'PCB' })),
+  along: { exts: ['.PrjPcb', '.SchDoc', '.SchLib', '.PcbLib'], takes: (name) => /\.(prjpcb|schdoc|schlib|pcblib)$/i.test(name) },
+  async run(files, opts = {}) {
+    const out: ImportResult = { projects: [], libraries: [], messages: [] };
+    const { files: all, made } = presentBoards(files.filter((f) => !SISTER_BOARD.test(f.path) || !opts.only || opts.only.has(f.path)).map((f) => ({ ...f, name: docBaseName(f.path) })));
+    for (const m of made) out.messages.push({ level: m.unknown ? 'warn' : 'info', source: m.to, message: madeNote(m) });
+    const boards = new Set(made.map((m) => m.to)), at = (dir: string, d: string) => { const want = `${dir}${d}`.toLowerCase(); return all.find((f) => f.path.toLowerCase() === want) ?? all.find((f) => f.name.toLowerCase() === docBaseName(d).toLowerCase()); };
+    const used = new Set<ImportFile>();
+    for (const f of all) {
+      if (!/\.prjpcb$/i.test(f.name)) continue;
+      const prj = readPrjPcb(f.bytes, f.name), dir = f.path.slice(0, f.path.length - f.name.length), documents: ImportedDoc[] = [];
+      if (!presentDocuments(prj, (d) => boards.has(docBaseName(d)) && !!at(dir, d))) continue;
+      for (const d of [...prj.documents]) {
+        const x = at(dir, d);
+        if (!x || documents.some((q) => q.name === x.name)) continue;
+        if (d !== x.name) renameDocument(prj, d, x.name);
+        documents.push({ name: x.name, bytes: x.bytes }); used.add(x);
+      }
+      out.projects.push({ name: stemOf(f.name), prj: { name: f.name, bytes: writePrjPcb(prj) }, documents });
+    }
+    for (const f of all) if (boards.has(f.name) && !used.has(f)) out.projects.push(boardProject(stemOf(f.name), { name: f.name, bytes: f.bytes }));
+    return out;
+  },
+};
+
+export const IMPORTERS: Importer[] = [kicad, ipc, pads, easyeda, proteus, ltspice, geda, pcad, cadstar, sisters, orcad, allegro, fabmaster, eagle, diptrace, edif, pcb28, diagram];
 /** The importers offered now. */
 export const importersOn = () => IMPORTERS.filter((i) => !i.on || i.on());
 export const importerFor = (name: string, bytes: Uint8Array): Importer | undefined => { const head = headOf(bytes); return importersOn().find((i) => i.takes(name, head)); };

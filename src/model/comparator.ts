@@ -12,7 +12,7 @@ import { SR, bagOf, type SchDocument } from './sch';
 import { addRecords, setProps } from './schEdit';
 import { footprintModelBag } from './libModels';
 import { PropertyBag } from '../formats/altium/props';
-import { boardParts, matchComponents, planPcbUpdate, type FootprintFinder, type PcbEcoItem } from './pcbEco';
+import { boardParts, matchComponents, planPcbUpdate, type FootprintFinder, type PcbEcoItem, spelledOnBoard } from './pcbEco';
 
 /** A change the schematics take, on every part of the package. */
 export type SchEcoItem =
@@ -69,7 +69,7 @@ export function compareProject(project: CompiledProject, doc: PcbDocument, find:
     }
   }
   // Nets only the board has (with pads on them): the board keeps them until they're removed there [est]
-  const schNets = new Set(project.nets.map((n) => n.name));
+  const schNets = new Set(spelledOnBoard(project, doc).nets.map((n) => n.name));
   const padNets = new Set(doc.prims.filter((p) => p.kind === 'pad' && p.net !== NO_NET).map((p) => (p.kind === 'pad' ? p.net : -1)));
   for (const n of doc.nets) if (n.name && !schNets.has(n.name) && padNets.has(n.index)) out.push({ group: 'Extra Nets', sch: '', pcb: n.name });
   return out.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || natural(a.sch || a.pcb, b.sch || b.pcb));

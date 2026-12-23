@@ -1268,7 +1268,7 @@ label.np-row > input { grid-column: 2 / span 2; }
 .cw-preview { display: flex; align-items: flex-start; justify-content: center; }
 /* File › Import Wizard: the type, the files (a checklist), the output folder */
 .importwizard .dlg-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
-.importwizard .vc-list { flex: none; }
+.importwizard .vc-list { flex: none; height: 176px; }
 .iw-buttons { display: flex; gap: 6px; margin-bottom: 6px; }
 .iw-list { height: 190px; }
 /* The files list takes the room the types leave, so the Output Folder stays in view */

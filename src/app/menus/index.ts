@@ -12,13 +12,13 @@ import { CONTEXT, MENUBAR, PLANNED, POPUPS, SHORTCUTS, TOOLBARS, type MenuSpec }
 /**
  * File › Import Wizard: an extension's item, which AD17's resources leave out of the File menu,
  * after Smart PDF in every editor's File menu, as AD17 lists it [est: its place]; Konium's Export
- * Wizard (to other tools' files) after it.
+ * Wizard (to other tools' files) and Export SVG (the printed pages as pictures) after it.
  */
 for (const bar of Object.values(MENUBAR)) {
   const file = bar.find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&File' && Array.isArray(s[1]));
   if (!file || file[1].some((s) => Array.isArray(s) && s[1] === 'file.importWizard')) continue;
   const at = file[1].findIndex((s) => Array.isArray(s) && s[0] === 'S&mart PDF...');
-  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec);
+  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec);
 }
 
 /**

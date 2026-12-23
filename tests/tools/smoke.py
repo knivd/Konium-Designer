@@ -2632,8 +2632,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.248 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.248" in first and more == "Earlier releases (41)" and rels_all == 44 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 111
+    check(f"Help › What's New: the Home page's feature log — 26.260 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.260" in first and more == "Earlier releases (42)" and rels_all == 45 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 115
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -4880,7 +4880,7 @@ with sync_playwright() as p:
     raw = ("\r\n".join(lines) + "\r\n").encode("cp1251")
     pg.evaluate("(a) => window.konium.openBatch([{ name: 'Supply.SchDoc', bytes: Uint8Array.from(atob(a), c => c.charCodeAt(0)) }])", base64.b64encode(raw).decode()); pg.wait_for_timeout(1500)
     got = pg.evaluate(f"(() => {{ const e = {ED}; return [e.doc.records.filter(r => r.bag && r.bag.int('RECORD', -1) === 4).map(r => r.bag.get('TEXT')), e.doc.sheet.width, e.doc.sheet.height]; }})()")
-    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
     shot(pg, "163-cyrillic-portrait.png")
     check(f"Text in a Windows code page (26.163): a sheet written on a Bulgarian system reads in Cyrillic ({got[0]}); portrait A1 stands on its end ({got[1] // 100000} × {got[2] // 100000})",
           got[0] == ["ЗАХРАНВАНЕ 12 V", "Входове"] and got[1] == 2230 * 100000 and got[2] == 3150 * 100000)
@@ -4908,13 +4908,13 @@ with sync_playwright() as p:
           sorted(d.split('/')[-1].split(chr(92))[-1] for d in docs164) == ["Probe.PcbDoc", "Probe.PcbLib", "Probe.SchDoc", "Probe.SchLib"])
     if pg.locator(".doctab", has_text="Probe.PcbDoc").count(): pg.locator(".doctab", has_text="Probe.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(800)
     brdinfo = pg.evaluate("(() => { const d = window.konium.state.docs.value.find(x => x.name === 'Probe.PcbDoc'); if (!d) return null; const doc = d.editor.doc; return [doc.components.map(c => c.designator).sort(), doc.prims.filter(q => q.kind === 'via').length, doc.polygons.length, doc.nets.map(n => n.name).sort()]; })()")
-    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(600)
     shot(pg, "164-diptrace-board.png")
     check(f"…the board: its components, the trace's via and the static via, the copper pour, the nets ({brdinfo})",
           brdinfo is not None and brdinfo[0] == ["J1", "R1"] and brdinfo[1] == 2 and brdinfo[2] == 1 and brdinfo[3] == ["GND", "VIN"])
     if pg.locator(".doctab", has_text="Probe.SchDoc").count(): pg.locator(".doctab", has_text="Probe.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(800)
     schinfo = pg.evaluate("(() => { const d = window.konium.state.docs.value.find(x => x.name === 'Probe.SchDoc'); if (!d) return null; const o = d.editor.doc.objects; return [o.filter(q => q.kind === 'component').map(q => q.designator).sort(), o.filter(q => q.kind === 'power').map(q => q.text), o.filter(q => q.kind === 'noerc').length, o.filter(q => q.kind === 'wire').length]; })()")
-    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(600)
     shot(pg, "164-diptrace-sheet.png")
     check(f"…the sheet: its parts, the net port a power port of its net, the not-connected mark, the wire ({schinfo})",
           schinfo is not None and schinfo[0] == ["R1", "R2"] and schinfo[1] == ["VIN"] and schinfo[2] == 1 and schinfo[3] >= 1)
@@ -5114,7 +5114,7 @@ with sync_playwright() as p:
         seen[u or "/"].append(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     pg.set_viewport_size({"width": 1366, "height": 860})
     check(f"the website's {len(pages)} pages (26.169; Measured from 26.217), the seven, Measured and the guides: each titled, one heading, the trademark line, no sideways scroll on a phone ({[k for k, v in seen.items() if v != [True, 1, 1, True]] or 'all'})",
-          len(pages) == 20 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
+          len(pages) == 26 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
     # A guide: reached from the footer, through the guides' index; its steps numbered; Install going to the app's install window
     pg.goto(SITE); pg.locator("footer a", has_text="Guides").click(); pg.wait_for_url(SITE + "guides/")
     pg.locator("main a", has_text="Convert Altium to KiCad").click(); pg.wait_for_url(SITE + "guides/altium-to-kicad/")
@@ -6608,7 +6608,7 @@ with sync_playwright() as p:
     off = lp.inner_text()
     pin = pg.locator("button[aria-label='Pin Layout Planner']")
     if pin.count(): pin.first.click(); pg.wait_for_timeout(500)
-    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(600)
     pg.evaluate("window.konium.prefs.set({ aiMode: 'konium' })"); pg.wait_for_timeout(900)
     before = lp.inner_text()
     tm = ""
@@ -6739,7 +6739,7 @@ with sync_playwright() as p:
     off = sr.inner_text()
     pin = pg.locator("button[aria-label='Pin Smart Router']")
     if pin.count(): pin.first.click(); pg.wait_for_timeout(500)
-    pg.evaluate("window.konium.run('view.fitDocument')"); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(600)
     pg.evaluate("window.konium.prefs.set({ aiMode: 'konium' })"); pg.wait_for_timeout(900)
     before = sr.inner_text()
     pg.locator(".menubar-item", has_text="Tools").first.click(); pg.wait_for_timeout(200)
@@ -10895,20 +10895,495 @@ E1 out 0 in 0 1
     check(f"Opened from an add-on's page (26.248): Tools › Add-ons is open with it chosen ({sel248}, {card248}), nothing installed ({here248}); one that is gone is said to be ({gone248[:60]!r})",
           sel248 == ["Nudge the parts"] and card248 == ["Nudge the parts"] and here248 is None and "not in the library" in gone248)
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
-    first248 = pg.locator("main h2").first.inner_text()
+    first248 = pg.locator("main h2", has_text="26.248").first.inner_text()
     pics248 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.248-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
-    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
-    size248 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    pg.evaluate("[...document.querySelectorAll('main img')].find((i) => /26\\.248-/.test(i.getAttribute('src') || '')).scrollIntoView()"); pg.wait_for_timeout(800)
+    size248 = pg.evaluate("(() => { const i = [...document.querySelectorAll('main img')].find((i) => /26\\.248-/.test(i.getAttribute('src') || '')); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
     shot(pg, "248-whats-new.png")
     pg.goto(SITE + "features/#addons"); pg.wait_for_timeout(500)
     sec248 = pg.locator("[id='addons']").inner_text()
     shot(pg, "248-features-addons.png")
     pg.goto(SITE); pg.wait_for_timeout(500)
     home248 = pg.locator("main").inner_text()
-    check(f"Website (26.248): What's New opens with {first248[:44]!r} and its pictures {pics248}, the first of them loaded ({size248}); Features has the section on add-ons ({sec248[:50]!r}); the home page's list names them",
+    check(f"Website (26.248): What's New has {first248[:44]!r} and its pictures {pics248}, the first of them loaded ({size248}); Features has the section on add-ons ({sec248[:50]!r}); the home page's list names them",
           first248.startswith("26.248") and pics248 == ["26.248-add-ons.webp", "26.248-read-script.webp", "26.248-library.webp", "26.248-theme.webp", "26.248-publish.webp"]
           and size248 == [1180, 760, "26.248-add-ons.webp"] and all(t in sec248 for t in ["Tools › Add-ons", "sandbox", "konium.app/parts/add-ons", "Konium Designer's own"])
           and "Add-ons: scripts, component libraries and colour themes from the library, installed from inside the program." in home248)
+    c.close()
+    # 26.249 (R29): Proteus files opened: a Proteus 8 project and a Proteus 7 schematic, of this project's own making
+    # (tests/tools/proteus). Each is a project with its sheets and its library, the nets as the file has them.
+    c, pg = site_page("26.249-proteus")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    pr249 = os.path.join(OUT, "proteus")
+    subprocess.run(["npx", "vite-node", "tests/tools/proteus/main.ts", "--", pr249], check=True, capture_output=True)
+    lamp249, amp249 = (list(open(os.path.join(pr249, n), "rb").read()) for n in ("Lamp.pdsprj", "Amp.DSN"))
+    pg.evaluate("(a) => window.konium.openBatch([{ name: 'Lamp.pdsprj', path: 'Lamp.pdsprj', bytes: new Uint8Array(a) }])", lamp249)
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'Lamp.PrjPcb')"): break
+    DOCS249 = "((n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; })"
+    docs249 = pg.evaluate(f"{DOCS249}('Lamp.PrjPcb')")
+    if pg.locator(".doctab", has_text="Lamp.SchDoc").count(): pg.locator(".doctab", has_text="Lamp.SchDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(900)
+    lampinfo = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'component').map(q => q.designator).sort(), o.filter(q => q.kind === 'text' && q.role === 'netlabel').map(q => q.text).sort(), o.filter(q => q.kind === 'power').length, o.filter(q => q.kind === 'image').length]; }})()")
+    shot(pg, "249-proteus-sheet.png")
+    pg.evaluate("window.konium.dock.showPanel('messages')"); pg.wait_for_timeout(500)
+    log249 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).join(' | ')")
+    shot(pg, "249-proteus-messages.png")
+    check(f"File › Open a Proteus 8 project (26.249): a project of its sheet and its library ({docs249}); its parts, a name's places labels, its supplies and its picture ({lampinfo}); Messages says what it was and what was made of it",
+          sorted(docs249) == ["Lamp.SchDoc", "Lamp.SchLib"] and lampinfo == [["C1", "D1", "R1", "R2", "U1", "U2"], ["OUT", "OUT", "OUT", "TRIG", "TRIG"], 6, 1]
+          and "From Proteus 8.17: 1 sheet, 6 parts, 5 nets of two or more pins; 5 symbols" in log249 and "led round it" in log249 and "drawn otherwise" not in log249)
+    pg.evaluate("(a) => window.konium.openBatch([{ name: 'Amp.DSN', path: 'Amp.DSN', bytes: new Uint8Array(a) }])", amp249)
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'Amp.PrjPcb')"): break
+    adocs249 = pg.evaluate(f"{DOCS249}('Amp.PrjPcb')")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Amp 1.SchDoc").first.dblclick(); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(700)
+    shot(pg, "249-proteus-blocks.png")
+    blocks249 = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'sheetentry').map(q => q.name), o.filter(q => q.kind === 'text' && q.role === 'sheetfile').map(q => q.text)]; }})()")
+    check(f"…a Proteus 7 schematic with sub-circuits: a sheet above its two root sheets, a sheet for each sub-circuit ({adocs249}); the boxes are sheet symbols with their ports as entries ({blocks249[0]})",
+          sorted(adocs249) == ["Amp 1.SchDoc", "Amp 2.SchDoc", "Amp STAGE1.SchDoc", "Amp STAGE2.SchDoc", "Amp.SchDoc", "Amp.SchLib"] and blocks249[0] == ["IN", "OUT", "IN", "OUT"])
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz249 = pg.locator(".dlg", has_text="Import Wizard")
+    kinds249 = wiz249.inner_text()
+    pg.locator(".dlg .listbox >> text=Proteus Design Files").first.click() if pg.locator(".dlg .listbox >> text=Proteus Design Files").count() else wiz249.get_by_text("Proteus Design Files", exact=True).first.click()
+    pg.wait_for_timeout(300)
+    note249 = wiz249.inner_text(); shot(pg, "249-proteus-wizard.png")
+    check(f"File › Import Wizard lists Proteus Design Files and says what is taken from them",
+          "Proteus Design Files" in kinds249 and "Proteus 8 and 9 projects (.pdsprj), schematics and board together, Proteus 7 schematics (.DSN)" in note249)
+    c.close()
+    # 26.250 (R29): a Proteus 8 project with its board (tests/tools/proteus/lyt.ts): the board beside the sheets, its
+    # nets by their names, in two and in three dimensions, and the sheets' changes for it.
+    c, pg = site_page("26.250-proteus-board")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    pr250 = os.path.join(OUT, "proteus")
+    subprocess.run(["npx", "vite-node", "tests/tools/proteus/main.ts", "--", pr250], check=True, capture_output=True)
+    pg.evaluate("(a) => window.konium.openBatch([{ name: 'Lampboard.pdsprj', path: 'Lampboard.pdsprj', bytes: new Uint8Array(a) }])", list(open(os.path.join(pr250, "Lampboard.pdsprj"), "rb").read()))
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'Lampboard.PrjPcb')"): break
+    docs250 = pg.evaluate("(() => { const p = window.konium.state.projects.value.find(p => p.name === 'Lampboard.PrjPcb'); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; })()")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Lampboard.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(900)
+    board250 = pg.evaluate(f"(() => {{ const d = {ED}.doc, n = (k) => d.prims.filter(p => p.kind === k).length; return [d.components.map(c => c.designator).sort(), d.board.copperStack.length, n('via'), d.polygons.length, d.nets.map(q => q.name).filter(Boolean).sort()]; }})()")
+    shot(pg, "250-proteus-board.png")
+    log250 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).join(' | ')")
+    check(f"File › Open a Proteus 8 project with a board (26.250): sheet, board and both libraries ({docs250}); the board has its parts, four layers, two vias, a pour, and the sheet's names for its nets ({board250})",
+          sorted(docs250) == ["Lampboard.PcbDoc", "Lampboard.PcbLib", "Lampboard.SchDoc", "Lampboard.SchLib"]
+          and board250 == [["C1", "D1", "R1", "R2", "U1", "X9"], 4, 2, 1, ["GND", "NetR1_1", "OUT", "TRIG", "VCC/VDD"]]
+          and "1 part on the board only: X9" in log250 and "1 part on the sheets only: U2" in log250 and "another net" not in log250)
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(2500)
+    shot(pg, "250-proteus-3d.png")
+    bodies250 = pg.evaluate(f"{ED}.doc.prims.filter(p => p.kind === 'body').length")
+    # The lamp's two wedges are open in the mask: gold, not green (its triangle stands at the right of the picture)
+    import io
+    from PIL import Image
+    im250 = Image.open(io.BytesIO(pg.screenshot())).convert("RGB")
+    w250, h250 = im250.size
+    gold250 = sum(1 for px in im250.crop((int(w250 * 0.775), int(h250 * 0.51), int(w250 * 0.87), int(h250 * 0.64))).getdata() if px[0] > 170 and px[1] > 130 and px[2] < 130)
+    check(f"…in 3D the mask is open over pads of a shape of their own: {gold250} pixels of their finish", gold250 > 1200)
+    pg.evaluate("window.konium.run('view.mode2d')"); pg.wait_for_timeout(700)
+    # The sheets' changes for the board: only the part that is not on it, and the one that is on it alone
+    pg.locator(".projects .tree-row, .tree-row", has_text="Lampboard.SchDoc").first.dblclick(); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.run('design.updatePcb')"); pg.wait_for_timeout(1500)
+    eco250 = pg.locator(".dlg.eco")
+    lines250 = [" ".join(l.split()) for l in eco250.locator(".grid-body .grid-row:not(.eco-group)").all_inner_texts()] if eco250.count() else []
+    shot(pg, "250-proteus-eco.png")
+    check(f"…its boxes are 3D bodies ({bodies250}); Design › Update PCB finds the parts linked and the nets the same: what it would change is the part on each side alone, U2 and X9, and two footprints that the sheet has otherwise ({lines250})",
+          bodies250 == 4 and any("Add U2" in l for l in lines250) and any("X9" in l for l in lines250) and all("U2" in l or "X9" in l or l.startswith(("Modify C1: CAP10 -> 0805", "Modify D1: LAMP -> 0805")) for l in lines250))
+    c.close()
+    # 26.251 (R29): Proteus libraries (tests/tools/proteus/lib.ts), opened together: a schematic library and a
+    # footprint library, the symbols' footprints found in it.
+    c, pg = site_page("26.251-proteus-libraries")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    pr251 = os.path.join(OUT, "proteus")
+    subprocess.run(["npx", "vite-node", "tests/tools/proteus/main.ts", "--", pr251], check=True, capture_output=True)
+    libs251 = [list(open(os.path.join(pr251, n), "rb").read()) for n in ("USERDVC.LIB", "USERPKG.LIB")]
+    pg.evaluate("(a) => window.konium.openBatch([{ name: 'USERDVC.LIB', path: 'USERDVC.LIB', bytes: new Uint8Array(a[0]) }, { name: 'USERPKG.LIB', path: 'USERPKG.LIB', bytes: new Uint8Array(a[1]) }])", libs251)
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.locator(".doctab", has_text="USERPKG.PcbLib").count() and pg.locator(".doctab", has_text="USERDVC.SchLib").count(): break
+    tabs251 = [" ".join(t.split()) for t in pg.locator(".doctab").all_inner_texts()]
+    pg.locator(".doctab", has_text="USERDVC.SchLib").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    names251 = pg.evaluate(f"{ED}.lib.symbols.map(s => s.libRef).sort()")
+    pg.evaluate(f"(() => {{ const e = {ED}; e.showSymbol(e.lib.symbols.findIndex(s => s.libRef === 'KAMP (SOT23-5)')); }})()"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(700)
+    shot(pg, "251-proteus-symbol.png")
+    log251 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).join(' | ')")
+    pg.locator(".doctab", has_text="USERPKG.PcbLib").first.dispatch_event("mousedown"); pg.wait_for_timeout(900)
+    prints251 = pg.evaluate(f"{ED}.lib.footprints.map(f => f.name)")
+    pg.evaluate(f"{ED}.showFootprint({ED}.lib.footprints.findIndex(f => f.name === 'DIL08'))"); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(700)
+    shot(pg, "251-proteus-footprint.png")
+    check(f"File › Open Proteus libraries (26.251): devices as a schematic library, one more symbol for the package that numbers the pins otherwise ({names251}), packages as a footprint library ({prints251}; {tabs251})",
+          names251 == ["KAMP", "KAMP (SOT23-5)", "KBUF2", "KRELAY", "KTIM8"] and prints251 == ["0805", "CAP10", "DIL08", "LAMP"]
+          and "5 devices, 5 symbols, 1 of them for a package with other pin numbers" in log251 and "4 packages, 4 footprints" in log251)
+    # A picture's width as it is typed: the preview that comes in meanwhile does not put the old number back
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.run('file.exportPicture3d')")
+    d251 = pg.locator(".dlg.encpic"); d251.locator(".encpic-preview img").wait_for(timeout=40000)
+    d251.locator("select[aria-label='Size']").select_option("own"); pg.wait_for_timeout(2500)
+    pg.evaluate("""() => { const f = document.querySelector(".dlg.encpic input[aria-label='Width']"); f.focus(); f.value = '800'; f.dispatchEvent(new Event('input', { bubbles: true })); }""")
+    d251.locator("select[aria-label='View']").select_option("top"); pg.wait_for_timeout(2500)
+    typed251 = pg.evaluate("document.querySelector(\".dlg.encpic input[aria-label='Width']\").value")
+    check(f"A picture's width being typed stays as typed while the preview is drawn again (26.251): {typed251}", typed251 == "800")
+    c.close()
+    # 26.252 (R29): LTspice schematics (tests/tools/ltspice): one opened and simulated as it is; two blocks as sheets
+    # of their own; a maker's part with its symbol and its model, all given together.
+    c, pg = site_page("26.252-ltspice")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    lt252 = os.path.join(OUT, "ltspice")
+    subprocess.run(["npx", "vite-node", "tests/tools/ltspice/main.ts", "--", lt252], check=True, capture_output=True)
+    def open252(*names):
+        pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[n, list(open(os.path.join(lt252, n), "rb").read())] for n in names])
+    def docs252(prj):
+        for _ in range(40):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("(n) => window.konium.state.projects.value.some(p => p.name === n)", prj): break
+        pg.wait_for_timeout(800)
+        return pg.evaluate("(n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; }", prj)
+    open252("Preamp.asc")
+    pre252 = docs252("Preamp.PrjPcb")
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(900)
+    shot(pg, "252-ltspice-sheet.png")
+    log252 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).join(' | ')")
+    pg.evaluate("window.konium.run('sim.mixedSim')"); pg.wait_for_selector(".analyses-setup")
+    an252 = pg.locator(".analyses-setup .as-analyses li").all_inner_texts(); on252 = pg.locator(".analyses-setup .as-analyses input[type=checkbox]:checked").count()
+    pg.locator(".analyses-setup .as-item", has_text="Transient Analysis").click(); pg.wait_for_timeout(200)
+    stop252 = pg.locator("input[aria-label='Transient Stop Time']").input_value()
+    pg.locator(".analyses-setup").get_by_role("button", name="OK").click()
+    pg.wait_for_selector(".simview", timeout=20000); pg.wait_for_timeout(900)
+    tabs252 = pg.locator(".sv-tab").all_inner_texts(); names252 = pg.locator(".sv-name").all_text_contents()
+    sim252 = pg.evaluate("window.konium.state.messages.value.filter(m => m.source === 'Mixed Sim').map(m => m.level + ' ' + m.message)")
+    shot(pg, "252-ltspice-waves.png")
+    check(f"File › Open an LTspice schematic (26.252): a project of its sheet, its library and its directives ({pre252}); Messages says what it is; Mixed Sim has its analyses set up (stop {stop252}) and runs it as it is ({tabs252}, {names252}; {sim252})",
+          pre252 == ["Preamp.SchDoc", "Preamp.SchLib", "Preamp directives.ckt"] and "From LTspice: 1 sheet, 11 parts" in log252 and "set up to simulate: operating point, transient, AC sweep" in log252
+          and stop252 == "5m" and tabs252 == ["Transient Analysis", "AC Analysis", "Operating Point"] and "OUT" in names252 and not any(m.startswith("error") for m in sim252))
+    open252("chain.asc", "pole.asc", "pole.asy")
+    ch252 = docs252("chain.PrjPcb")
+    pg.locator(".projects .tree-row, .tree-row", has_text="chain.SchDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(700)
+    blocks252 = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'sheetentry').map(q => q.name), o.filter(q => q.kind === 'text' && q.role === 'filename').map(q => q.text), o.filter(q => q.kind === 'text' && q.role === 'netlabel').map(q => q.text).sort()]; }})()")
+    shot(pg, "252-ltspice-blocks.png")
+    check(f"…with its blocks' schematic and symbol: a sheet of its own, two sheet symbols with their entries, a name for each net between them ({ch252}, {blocks252})",
+          ch252 == ["chain.SchDoc", "pole.SchDoc", "chain.SchLib"] and blocks252 == [["IN", "OUT", "IN", "OUT"], ["pole.SchDoc", "pole.SchDoc"], ["VO", "X1_IN", "X1_OUT"]])
+    open252("m.asc", "KTEN.asy", "kten.lib")
+    mk252 = docs252("m.PrjPcb")
+    tabs = [" ".join(t.split()) for t in pg.locator(".doctab").all_inner_texts()]
+    check(f"…a maker's part: its symbol and its model given with the schematic are in the project, not opened beside it ({mk252}; {tabs})",
+          mk252 == ["m.SchDoc", "m.SchLib", "m directives.ckt", "kten.lib"] and not any(t.startswith(("kten.lib", "KTEN")) for t in tabs))
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz252 = pg.locator(".dlg", has_text="Import Wizard"); wiz252.get_by_text("LTspice Schematics", exact=True).first.click(); pg.wait_for_timeout(300)
+    note252 = wiz252.inner_text(); shot(pg, "252-ltspice-wizard.png")
+    over252 = pg.evaluate("(() => { const [a, b, c] = [...document.querySelectorAll('.importwizard fieldset')].map((f) => f.getBoundingClientRect()), l = document.querySelector('.importwizard .iw-files .iw-list').getBoundingClientRect(); return Math.max(l.bottom - b.bottom, a.bottom - b.top, b.bottom - c.top); })()")
+    check("File › Import Wizard lists LTspice Schematics and says what is taken from them; its boxes keep clear of each other", "LTspice schematics (.asc) of LTspice IV and later" in note252 and "ready to simulate" in note252 and over252 <= 0)
+    c.close()
+    # 26.253 (R29): gEDA's schematics (tests/tools/geda): two pages that a project file joins; two blocks as sheets
+    # of their own; the files' own symbols as a library; an .sch of EAGLE's still goes to EAGLE's importer.
+    c, pg = site_page("26.253-geda")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    ge253 = os.path.join(OUT, "geda")
+    subprocess.run(["npx", "vite-node", "tests/tools/geda/main.ts", "--", ge253], check=True, capture_output=True)
+    def open253(prj, *names):
+        pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[n, list(open(os.path.join(ge253, n), "rb").read())] for n in names])
+        for _ in range(40):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("(n) => window.konium.state.projects.value.some(p => p.name === n)", prj): break
+        pg.wait_for_timeout(800)
+        return pg.evaluate("(n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; }", prj)
+    pages253 = open253("clock.PrjPcb", "clock.sch", "driver.sch", "project")
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(900)
+    shot(pg, "253-geda-sheet.png")
+    msgs253 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    tabs = [" ".join(t.split()) for t in pg.locator(".doctab").all_inner_texts()]
+    pg.locator(".projects .tree-row, .tree-row", has_text="driver.SchDoc").first.dblclick(); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(700)
+    shot(pg, "253-geda-driver.png")
+    check(f"File › Open gEDA schematics (26.253): the two pages that a project file lists are one project ({pages253}; tabs {tabs}); Messages says what came in and complains of nothing ({[m for m in msgs253 if 'gEDA' in m]})",
+          pages253 == ["clock.SchDoc", "driver.SchDoc", "clock.SchLib"] and "info From gEDA: 2 sheets, 7 parts, 6 symbols" in msgs253 and not any(m.startswith(("warn", "error")) for m in msgs253) and not any(t.startswith("project") for t in tabs))
+    two253 = open253("two.PrjPcb", "two.sch", "filter.sch", "filter.sym")
+    pg.locator(".projects .tree-row, .tree-row", has_text="two.SchDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(700)
+    ent253 = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'sheetentry').map(q => q.name), o.filter(q => q.kind === 'text' && q.role === 'filename').map(q => q.text)]; }})()")
+    shot(pg, "253-geda-blocks.png")
+    check(f"…a part with a schematic of its own is a sheet symbol, its schematic a sheet ({two253}, {ent253})",
+          two253 == ["two.SchDoc", "filter.SchDoc", "two.SchLib"] and ent253 == [["A", "B", "A", "B"], ["filter.SchDoc", "filter.SchDoc"]])
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz253 = pg.locator(".dlg", has_text="Import Wizard"); wiz253.get_by_text("gEDA and Lepton EDA Files", exact=True).first.click(); pg.wait_for_timeout(300)
+    note253 = wiz253.inner_text(); shot(pg, "253-geda-wizard.png")
+    check("File › Import Wizard lists gEDA and Lepton EDA Files and says what is taken from them", "Schematics (.sch) and symbols (.sym) of gEDA and Lepton EDA" in note253 and "boards (.pcb) and footprints (.fp) of gEDA PCB" in note253)
+    c.close()
+    # 26.254 (R29): gEDA PCB's boards (tests/tools/geda/board.ts): one with its schematic, a project of both; one alone,
+    # with no netlist: its nets are what its copper joins; a footprint file as a library.
+    c, pg = site_page("26.254-geda-pcb")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    ge253 = os.path.join(OUT, "geda254")
+    subprocess.run(["npx", "vite-node", "tests/tools/geda/main.ts", "--", ge253], check=True, capture_output=True)
+    def open254(prj, *names):
+        pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[n, list(open(os.path.join(ge253, n), "rb").read())] for n in names])
+        for _ in range(40):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("(n) => window.konium.state.projects.value.some(p => p.name === n)", prj): break
+        pg.wait_for_timeout(800)
+        return pg.evaluate("(n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; }", prj)
+    both254 = open254("clock.PrjPcb", "clock.sch", "driver.sch", "project", "clock.pcb")
+    pg.locator(".projects .tree-row, .tree-row", has_text="clock.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(1200)
+    shot(pg, "254-geda-board.png")
+    msgs254 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    brd254 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.map(n => n.name).sort(), d.components.map(q => q.designator + ' ' + q.pattern + ' ' + q.rotation), d.polygons.length, d.prims.filter(p => p.kind === 'region' && p.polygon === 0).length, d.prims.filter(p => (p.kind === 'track' || p.kind === 'via') && p.component === 65535 && p.net === 65535 && p.layer !== 33).length]; }})()")
+    check(f"File › Open a gEDA PCB board with its schematic (26.254): one project of both ({both254}), the nets named as on the sheets, on every track and via, the ground polygon poured, a part's turn worked out ({brd254}); Messages says what is not on the board ({[m for m in msgs254 if 'only' in m]})",
+          both254 == ["clock.SchDoc", "driver.SchDoc", "clock.PcbDoc", "clock.SchLib", "clock.PcbLib"] and brd254[0] == ["CLK", "GND", "NetC1_2", "NetR1_1", "NetR1_2", "NetR2_1", "Vcc"] and "R2 0805 270" in brd254[1] and brd254[2:] == [1, 1, 0]
+          and "info 1 part on the sheets only: D1" in msgs254 and not any(m.startswith(("warn", "error")) for m in msgs254))
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(3000)
+    shot(pg, "254-geda-3d.png")
+    pg.evaluate("window.konium.run('view.mode2d')"); pg.wait_for_timeout(600)
+    alone254 = open254("alone.PrjPcb", "alone.pcb")
+    pg.locator(".projects .tree-row, .tree-row", has_text="alone.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    drc254 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.length, d.nets.every(n => n.name.startsWith('Net'))]; }})()")
+    check(f"…a board on its own with no netlist: its nets are what its copper joins, named after a pin ({alone254}, {drc254})",
+          alone254 == ["alone.PcbDoc", "alone.PcbLib"] and drc254 == [7, True] and any("The board has no netlist" in m for m in pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")))
+    c.close()
+
+    # 26.255 (R29): P-CAD's schematics (tests/tools/pcad): the same design as it is saved (binary) and as ASCII; .sch is
+    # EAGLE's and gEDA's too.
+    c, pg = site_page("26.255-pcad")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    pc255 = os.path.join(OUT, "pcad")
+    subprocess.run(["npx", "vite-node", "tests/tools/pcad/main.ts", "--", pc255], check=True, capture_output=True)
+    def open255(prj, name):
+        pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[name, list(open(os.path.join(pc255, name), "rb").read())]])
+        for _ in range(40):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("(n) => window.konium.state.projects.value.some(p => p.name === n)", prj): break
+        pg.wait_for_timeout(800)
+        return pg.evaluate("(n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; }", prj)
+    bin255 = open255("Filter.PrjPcb", "Filter.sch")
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(900)
+    shot(pg, "255-pcad-input.png")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Filter Output.SchDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    pg.evaluate("window.konium.run('view.fitObjects')"); pg.wait_for_timeout(700)
+    shot(pg, "255-pcad-output.png")
+    got255 = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'port').map(q => q.name), o.filter(q => q.kind === 'busentry').length, o.filter(q => q.kind === 'power').length, o.filter(q => q.kind === 'component').map(q => q.designator + ' ' + q.partId + (q.mirrored ? ' turned over' : '')).sort()]; }})()")
+    msgs255 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    check(f"File › Open a P-CAD schematic as it is saved (26.255): a project of its two sheets and a library ({bin255}), its ports, bus entries, supplies and the second gate turned over ({got255}); nothing complained of ({[m for m in msgs255 if 'P-CAD' in m]})",
+          bin255 == ["Filter Input.SchDoc", "Filter Output.SchDoc", "Filter.SchLib"] and sorted(got255[0]) == ["BUF", "BUF"] and got255[1:3] == [2, 3] and "U1 2 turned over" in got255[3]
+          and "info From P-CAD 2004 Schematic V18.04.6156: 2 sheets, 9 parts, 5 symbols" in msgs255 and not any(m.startswith(("warn", "error")) for m in msgs255))
+    txt255 = open255("Text.PrjPcb", "Text.sch")
+    check(f"…the same as ASCII ({txt255})", txt255 == ["Text Input.SchDoc", "Text Output.SchDoc", "Text.SchLib"] and any("From P-CAD 2006 Schematic V19.02.958: 2 sheets, 9 parts, 5 symbols" in m for m in pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")))
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz255 = pg.locator(".dlg", has_text="Import Wizard"); wiz255.get_by_text("P-CAD Files", exact=True).first.click(); pg.wait_for_timeout(300)
+    note255 = wiz255.inner_text(); shot(pg, "255-pcad-wizard.png")
+    check("File › Import Wizard lists P-CAD Files and says what is taken from them", "Schematics (.sch), boards (.pcb) and libraries (.lib, .lia) of P-CAD, as they are saved or as ASCII" in note255)
+    c.close()
+
+    # 26.256 (R29): P-CAD's boards (tests/tools/pcad/boards.ts): as saved with its schematic, one project of both; as
+    # ASCII alone, with planes.
+    c, pg = site_page("26.256-pcad-pcb")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    pc255 = os.path.join(OUT, "pcad256")
+    subprocess.run(["npx", "vite-node", "tests/tools/pcad/main.ts", "--", pc255], check=True, capture_output=True)
+    def open256(prj, *names):
+        pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[n, list(open(os.path.join(pc255, n), "rb").read())] for n in names])
+        for _ in range(40):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("(n) => window.konium.state.projects.value.some(p => p.name === n)", prj): break
+        pg.wait_for_timeout(800)
+        return pg.evaluate("(n) => { const p = window.konium.state.projects.value.find(p => p.name === n); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; }", prj)
+    both256 = open256("Filter.PrjPcb", "Filter.sch", "Filter.pcb")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Filter.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(1200)
+    shot(pg, "256-pcad-board.png")
+    msgs256 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    brd256 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.map(n => n.name).sort(), d.components.map(q => q.designator + ' ' + q.pattern + ' ' + q.rotation + (q.layer === 32 ? ' lower' : '')), d.polygons.length]; }})()")
+    check(f"File › Open a P-CAD board with its schematic (26.256): one project of both ({both256}), the nets named as on the sheets, a part on the lower side, the ground polygon ({brd256}); nothing complained of ({[m for m in msgs256 if 'board' in m]})",
+          both256 == ["Filter Input.SchDoc", "Filter Output.SchDoc", "Filter.PcbDoc", "Filter.SchLib", "Filter.PcbLib"] and "NetR3_2" in brd256[0] and "BUF" in brd256[0] and "U2 SOT23-6 90 lower" in brd256[1] and brd256[2] == 1
+          and "info Its board: 2 copper layers, 9 parts, 33 pads, 1 via, 5 tracks, 1 polygon, 11 nets" in msgs256 and not any(m.startswith(("warn", "error")) for m in msgs256))
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(3000)
+    shot(pg, "256-pcad-3d.png")
+    pg.evaluate("window.konium.run('view.mode2d')"); pg.wait_for_timeout(600)
+    alone256 = open256("Text.PrjPcb", "Text.pcb")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Text.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(1000)
+    shot(pg, "256-pcad-planes.png")
+    lay256 = pg.evaluate(f"{ED}.doc.board.copperStack.length")
+    check(f"…a board as ASCII on its own ({alone256}): four layers of copper, one a plane and one cut into pieces ({lay256})",
+          alone256 == ["Text.PcbDoc", "Text.PcbLib"] and lay256 == 4 and any("A plane cut into pieces" in m for m in pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")))
+    pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [["Parts.lib", list(open(os.path.join(pc255, "Parts.lib"), "rb").read())]]); pg.wait_for_timeout(2500)
+    lib256 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).filter((m) => m.startsWith('P-CAD library'))")
+    tabs = [" ".join(t.split()) for t in pg.locator(".doctab").all_inner_texts()]
+    shot(pg, "256-pcad-library.png")
+    check(f"…a library as it is saved ({lib256}): its components and its patterns, a library of each ({[t for t in tabs if t.startswith('Parts')]})",
+          lib256 == ["P-CAD library: 7 components, 5 footprints"] and any(t.startswith("Parts.SchLib") for t in tabs) and any(t.startswith("Parts.PcbLib") for t in tabs))
+    c.close()
+
+    # 26.257 (R29): CADSTAR's archives (tests/tools/cadstar): a schematic with a sheet above its two and its board in one
+    # project; its libraries, given together, as one of each kind.
+    c, pg = site_page("26.257-cadstar")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    cs257 = os.path.join(OUT, "cadstar")
+    subprocess.run(["npx", "vite-node", "tests/tools/cadstar/main.ts", "--", cs257], check=True, capture_output=True)
+    give257 = lambda *names: pg.evaluate("(l) => window.konium.openBatch(l.map(([name, b]) => ({ name, path: name, bytes: new Uint8Array(b) })))", [[n, list(open(os.path.join(cs257, n), "rb").read())] for n in names])
+    give257("Filter.csa", "Filter.cpa")
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'Filter.PrjPcb')"): break
+    pg.wait_for_timeout(800)
+    docs257 = pg.evaluate("(() => { const p = window.konium.state.projects.value.find(p => p.name === 'Filter.PrjPcb'); return p ? p.prj.documents.map(d => d.split(/[\\\\/]/).pop()) : []; })()")
+    def show257(name, fit):
+        pg.locator(".projects .tree-row, .tree-row", has_text=name).first.dblclick(); pg.wait_for_timeout(1200)
+        pg.evaluate(f"window.konium.run('{fit}')"); pg.wait_for_timeout(1000)
+    show257("Filter Main.SchDoc", "view.fitObjects"); shot(pg, "257-cadstar-main.png")
+    main257 = pg.evaluate(f"(() => {{ const o = {ED}.doc.objects; return [o.filter(q => q.kind === 'sheetsymbol').length, o.filter(q => q.kind === 'sheetentry').map(q => q.name).sort()]; }})()")
+    show257("Filter Output.SchDoc", "view.fitObjects"); shot(pg, "257-cadstar-output.png")
+    msgs257 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    check(f"File › Open a CADSTAR schematic and its board (26.257): one project of both ({docs257}), the blocks of the sheet above as sheet symbols ({main257}); nothing complained of ({[m for m in msgs257 if 'CADSTAR' in m or 'board' in m]})",
+          docs257 == ["Filter Main.SchDoc", "Filter Input.SchDoc", "Filter Output.SchDoc", "Filter.PcbDoc", "Filter.SchLib", "Filter.PcbLib"] and main257 == [2, ["BUF", "BUF", "CLK"]]
+          and "info From CADSTAR 18.0: 3 sheets, 9 parts, 5 symbols" in msgs257 and "info Its board: 3 copper layers, 11 parts, 33 pads, 1 via, 5 tracks, 2 polygons, 11 nets" in msgs257 and not any(m.startswith(("warn", "error")) for m in msgs257))
+    show257("Filter.PcbDoc", "view.fit"); shot(pg, "257-cadstar-board.png")
+    brd257 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.map(n => n.name).filter(n => /BUF|OUT|GND/.test(n)).sort(), d.components.filter(q => q.layer === 32).map(q => q.designator), d.prims.filter(p => p.kind === 'region' && p.polygon === 0).length, d.board.copperStack.length]; }})()")
+    check(f"…its board: the sheets' names for its nets, a part on the lower side, the copper its ground is poured with ({brd257})", brd257 == [["BUF", "GND", "OUT"], ["U2"], 1, 3])
+    give257("Parts.csa", "Parts.cpa", "Parts.lib"); pg.wait_for_timeout(2500)
+    lib257 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message).filter((m) => m.startsWith('CADSTAR library'))")
+    tabs = [" ".join(t.split()) for t in pg.locator(".doctab").all_inner_texts()]
+    shot(pg, "257-cadstar-library.png")
+    check(f"…symbols, footprints and parts given together are one library of each kind ({lib257}, {[t for t in tabs if t.startswith('Parts')]})",
+          lib257 == ["CADSTAR library: 5 components, 5 footprints"] and any(t.startswith("Parts.SchLib") for t in tabs) and any(t.startswith("Parts.PcbLib") for t in tabs))
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz257 = pg.locator(".dlg", has_text="Import Wizard"); wiz257.get_by_text("CADSTAR Files", exact=True).first.click(); pg.wait_for_timeout(300)
+    note257 = wiz257.inner_text(); shot(pg, "257-cadstar-wizard.png")
+    check("File › Import Wizard lists CADSTAR Files and says what is taken from them", "(.csa)" in note257 and "(.cpa)" in note257)
+    c.close()
+
+    # 26.258 (R29): boards of CircuitStudio, CircuitMaker and SOLIDWORKS PCB (tests/tools/sisters): with their project, in
+    # place; alone; one that was saved here before.
+    c, pg = site_page("26.258-sisters")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    si258 = os.path.join(OUT, "sisters")
+    subprocess.run(["npx", "vite-node", "tests/tools/sisters/main.ts", "--", si258], check=True, capture_output=True)
+    give258 = lambda names, folder="": pg.evaluate("(l) => window.konium.openBatch(l.map(([name, path, b]) => ({ name, path, bytes: new Uint8Array(b) })))", [[n, folder + n, list(open(os.path.join(si258, n), "rb").read())] for n in names])
+    give258([f for f in sorted(os.listdir(si258)) if not f.startswith(("Lamp", "Case"))], "Lamp/"); pg.wait_for_timeout(2500)
+    prj258 = pg.evaluate("(() => { const p = window.konium.state.projects.value.find(p => p.name === 'Demo.PrjPcb'); return [p.prj.documents.map(d => d.split(/[\\\\/]/).pop()).filter(d => /PcbDoc/i.test(d)), !!p.dirty, window.konium.state.docs.value.map(d => d.name)]; })()")
+    said258 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(900)
+    shot(pg, "258-sister-board.png")
+    in258 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.length, d.components.map(c => c.designator).sort(), d.polygons.length, d.prims.length > 40]; }})()")
+    check(f"File › Open a CircuitStudio project (26.258): its board opens as Demo.PcbDoc in the same project ({prj258}), with its parts, nets and polygon ({in258}); Messages says what became of the file ({[m for m in said258 if not m.startswith('info')]})",
+          prj258[0] == ["Demo.PcbDoc"] and prj258[1] and "Demo.PcbDoc" in prj258[2] and in258[2] == 1 and in258[3]
+          and "info Demo.CSPcbDoc is a CircuitStudio board: opened as Demo.PcbDoc, which is what is saved. The file itself stays as it is." in said258 and not any(m.startswith(("warn", "error")) for m in said258))
+    give258(["Lamp.CMPcbDoc", "Case.SWPcbDoc"]); pg.wait_for_timeout(1800)
+    lone258 = pg.evaluate("window.konium.state.docs.value.filter(d => !d.projectId).map(d => [d.name, d.doc.kind, d.doc.components.length])")
+    check(f"…CircuitMaker's and SOLIDWORKS PCB's on their own, each a board ({lone258})", lone258 == [["Lamp.PcbDoc", "PcbDoc", len(in258[1])], ["Case.PcbDoc", "PcbDoc", len(in258[1])]])
+    shot(pg, "258-sister-alone.png")
+    pg.evaluate("window.konium.run('file.importWizard')"); pg.wait_for_timeout(500)
+    wiz258 = pg.locator(".dlg", has_text="Import Wizard"); wiz258.get_by_text("CircuitStudio, CircuitMaker and SOLIDWORKS PCB Files", exact=True).first.click(); pg.wait_for_timeout(300)
+    note258 = wiz258.inner_text(); shot(pg, "258-sister-wizard.png")
+    check("File › Import Wizard lists them too", ".CSPcbDoc" in note258 and ".SWPcbDoc" in note258)
+    c.close()
+
+    # 26.258 (R29): a Fabmaster file of Allegro's (tests/tools/fabmaster), whose name and extension say nothing.
+    c, pg = site_page("26.258-fabmaster")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    import subprocess
+    fm258 = os.path.join(OUT, "fabmaster")
+    subprocess.run(["npx", "vite-node", "tests/tools/fabmaster/main.ts", "--", fm258], check=True, capture_output=True)
+    pg.evaluate("(b) => window.konium.openBatch([{ name: 'cds2f_lamp.txt', path: 'cds2f_lamp.txt', bytes: new Uint8Array(b) }])", list(open(os.path.join(fm258, "cds2f_lamp.txt"), "rb").read()))
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'cds2f_lamp.PrjPcb')"): break
+    pg.wait_for_timeout(800)
+    pg.locator(".projects .tree-row, .tree-row", has_text="cds2f_lamp.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(1000)
+    shot(pg, "258-fabmaster-board.png")
+    fab258 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.map(n => n.name).sort(), d.components.map(q => q.designator + ' ' + q.pattern + (q.layer === 32 ? ' lower' : '')), d.polygons.length, d.board.copperStack.length]; }})()")
+    fmsg258 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
+    check(f"File › Open a Fabmaster file (26.258): its board with its parts on both sides, nets, layers and its polygon ({fab258}); nothing complained of ({[m for m in fmsg258 if 'Fabmaster' in m]})",
+          fab258 == [["GND", "OUT", "VCC"], ["R1 RES0805", "U1 SO4 lower", "J1 JACK2"], 1, 3]
+          and "info Board from Fabmaster: 3 copper layers, 3 parts, 8 pads, 2 vias, 6 tracks, 1 polygon, 3 nets" in fmsg258 and not any(m.startswith(("warn", "error")) for m in fmsg258))
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(2500)
+    shot(pg, "258-fabmaster-3d.png")
+    c.close()
+
+    # 26.259 (R29): GenCAD and SVG out.
+    c, pg = site_page("26.259-out")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.run('file.exportGencad')"); pg.wait_for_timeout(700)
+    gen259 = pg.locator(".dlg", has_text="Export Wizard").inner_text(); see259 = pg.evaluate("(() => { const o = document.querySelector('.importwizard [aria-selected=true]').getBoundingClientRect(), l = document.querySelector('.importwizard [role=listbox]').getBoundingClientRect(); return o.top >= l.top - 1 && o.bottom <= l.bottom + 1; })()"); shot(pg, "259-gencad-wizard.png")
+    check("File › Export › GenCAD opens the Export Wizard at it, the row in sight, with what the file holds", see259 and "GenCAD (Test and Assembly)" in gen259 and "in-circuit test" in gen259)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    pg.evaluate("window.showSaveFilePicker = undefined")
+    pg.evaluate("window.konium.run('file.exportSvg')"); pg.wait_for_timeout(600)
+    dlg259 = pg.locator(".dlg", has_text="Export SVG"); say259 = dlg259.inner_text(); shot(pg, "259-svg-board.png")
+    with pg.expect_download(timeout=20000) as dl259: dlg259.get_by_role("button", name="OK").click()
+    dl259.value.save_as(os.path.join(OUT, "259-board.svg"))
+    svg259 = open(os.path.join(OUT, "259-board.svg"), encoding="utf-8").read()
+    import re as re259, xml.dom.minidom as dom259
+    size259 = re259.search(r'width="([\d.]+)mm" height="([\d.]+)mm"', svg259)
+    dom259.parseString(svg259.encode("utf-8"))
+    check(f"File › Export SVG on a board: as printed, a page for each layer, or assembly drawings; one page is one file ({dl259.value.suggested_filename}, {size259.groups() if size259 else None} mm)",
+          "A page for each layer" in say259 and "Assembly drawings" in say259 and dl259.value.suggested_filename.endswith(".svg") and size259 is not None and 40 < float(size259.group(1)) < 80 and "</svg>" in svg259)
+    pg.wait_for_timeout(500)
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.SchDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    pg.evaluate("window.konium.run('file.exportSvg')"); pg.wait_for_timeout(600)
+    dlg259 = pg.locator(".dlg", has_text="Export SVG"); dlg259.get_by_text("Every sheet of the project").click(); shot(pg, "259-svg-sheets.png")
+    with pg.expect_download(timeout=20000) as dl259: dlg259.get_by_role("button", name="OK").click()
+    dl259.value.save_as(os.path.join(OUT, "259-sheets.zip"))
+    import zipfile as zip259
+    in259 = sorted(zip259.ZipFile(os.path.join(OUT, "259-sheets.zip")).namelist())
+    check(f"…on a sheet: every sheet of the project, a file each ({in259})", sum(n.endswith(".svg") for n in in259) == 3)
+    c.close()
+
+    # 26.260 (R29, public): the website tells of the release. What's New opens with it and its four pictures, the first
+    # of them loaded; the Features page has the section on other tools' designs; six new guides, each with its picture
+    # of the Import Wizard; the table of formats has their rows.
+    c, pg = site_page("26.260-site")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(600)
+    first260 = pg.locator("main h2").first.inner_text()
+    pics260 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.260-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
+    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size260 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    shot(pg, "260-whats-new.png")
+    pg.goto(SITE + "features/#import"); pg.wait_for_timeout(500)
+    sec260 = pg.locator("[id='import']").inner_text(); shot(pg, "260-features-import.png")
+    pg.goto(SITE + "formats/"); pg.wait_for_timeout(500)
+    rows260 = pg.locator("table.formats").first.inner_text(); shot(pg, "260-formats.png")
+    pg.goto(SITE + "guides/"); pg.wait_for_timeout(400); shot(pg, "260-guides.png")
+    seen260 = {}
+    for g in ["proteus-to-altium", "ltspice-to-altium", "geda-to-altium", "pcad-to-altium", "cadstar-to-altium", "circuitstudio-circuitmaker-solidworks-pcb"]:
+        pg.goto(SITE + "guides/" + g + "/"); pg.wait_for_timeout(300)
+        pg.evaluate("document.querySelector('main .guide img').scrollIntoView()"); pg.wait_for_timeout(500)
+        seen260[g] = pg.evaluate("document.querySelector('main .guide img').naturalWidth")
+        shot(pg, f"260-guide-{g}.png")
+    check(f"Website (26.260): What's New opens with {first260[:44]!r} and its pictures {pics260}, the first of them loaded ({size260}); Features has designs from other tools ({sec260[:40]!r}); the formats table their rows; six new guides, each with its picture ({seen260})",
+          first260.startswith("26.260") and pics260 == ["26.260-import-wizard.webp", "26.260-ltspice.webp", "26.260-circuitstudio.webp", "26.260-svg.webp"] and size260 == [1180, 760, "26.260-import-wizard.webp"]
+          and all(t in sec260 for t in ["File › Import Wizard", "Proteus", "CADSTAR", "GenCAD"]) and all(t in rows260 for t in [".pdsprj", ".asy", ".csa", ".SWPcbDoc", "GenCAD 1.4"]) and all(w == 1440 for w in seen260.values()))
     c.close()
     b.close()
 

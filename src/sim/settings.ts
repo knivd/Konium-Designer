@@ -221,7 +221,7 @@ export function analysisCards(s: SimSettings, o: { sourceFrequencies: number[]; 
   const opts = Object.entries(s.options).filter(([k, v]) => { const d = OPTION_DEFAULTS.find(([dk]) => dk === k); return !d || spiceNumber(d[1]) !== spiceNumber(v); });
   const optText = [...opts.map(([k, v]) => `${k}=${v}`), ...(s.method === 'Gear' ? ['METHOD=GEAR'] : [])];
   if (optText.length) lines.push(`.OPTIONS ${optText.join(' ')}`);
-  const bad = (what: string, v: string) => { if (!Number.isFinite(spiceNumber(v))) errors.push(`${what}: "${v}" is not a number`); };
+  const bad = (what: string, v: string) => { if (!Number.isFinite(spiceNumber(v)) && !/^\{.+\}$/.test(v.trim())) errors.push(`${what}: "${v}" is not a number`); };
   if (s.tran.on) {
     const w = transientWindow(s, o.sourceFrequencies);
     if (!s.tran.useDefaults) { bad('Transient Stop Time', s.tran.stop); bad('Transient Step Time', s.tran.step); }

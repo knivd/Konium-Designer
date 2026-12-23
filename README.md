@@ -12,7 +12,7 @@ browser, with no licence and nothing installed.
 - The whole flow: schematic → Compile → Update PCB Document (ECO) → place → interactive routing with push-and-shove and design rules → DRC → Gerber, NC Drill and Pick and Place outputs, with library editors.
 - Simulation: SPICE analyses whose answers are measured beside ngspice's, and Live Simulation, which runs the sheet as a circuit while you draw it.
 - Analysis of the board: power, thermal, EMC, signal integrity, impedance and delay from the layer stack, a printed antenna.
-- 3D with STEP models, an enclosure designer for the board, and import and export of KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace designs.
+- 3D with STEP models, an enclosure designer for the board, import and export of KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace designs, and import of Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB designs.
 - One self-contained HTML file: it runs in Chrome or Edge on Windows, macOS and Linux, on your own computer, offline, and no file of yours is uploaded.
 
 > **Yes, AI wrote this code.** If that alone settles your opinion, stop reading here: nothing below will change a mind made up before the evidence. An opinion formed before trying something is not a review, it is a reflex. Everyone else: try it, break it, report it.
@@ -89,8 +89,8 @@ gathers them from the packages in `package.json`).
 
 "Konium", "Konium Designer" and the Konium mark are the author's: a changed version that is
 passed on should carry another name. Not affiliated with or endorsed by Altium. Altium Designer
-is a trademark of Altium Limited; KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace are
-their owners' trademarks. No code or artwork of any of them is used.
+is a trademark of Altium Limited; KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE, DipTrace, Proteus,
+LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS are their owners' trademarks. No code or artwork of any of them is used.
 
 Versions are the year and the build within it: 26.009 is 2026's ninth build (package.json keeps
 it as semver, 26.9.0).
@@ -148,12 +148,16 @@ editors draw with the 2D canvas instead, the same picture, slower on big boards;
 
 **File › Import Wizard** brings in KiCad projects and libraries (KiCad 6 and later), PADS and
 EasyEDA designs, OrCAD Capture designs and libraries, Allegro boards, EAGLE designs and libraries,
-DipTrace designs and libraries, EDIF schematics, IPC-2581 boards and diagrams: Add Folder takes a project's folder (its schematics, board and libraries come
+DipTrace designs and libraries, Proteus, P-CAD and CADSTAR designs and libraries, LTspice
+schematics with their simulation set-up, gEDA and Lepton EDA schematics and gEDA PCB boards, boards
+of CircuitStudio, CircuitMaker and SOLIDWORKS PCB, Allegro's Fabmaster files, EDIF schematics,
+IPC-2581 boards and diagrams: Add Folder takes a project's folder (its schematics, board and libraries come
 with it), Import converts and opens it as an AD project, saved into the output folder if one is
 chosen. Opening or dropping such files does the same. **File › Export Wizard** goes the other
 way: the open project as a KiCad project (for KiCad 8 and later, for KiCad 7 or for KiCad 6), PADS
 ASCII, EasyEDA source, OrCAD and Allegro ASCII, EAGLE (for EAGLE 9, or for EAGLE 6 and 7), DipTrace
-or EDIF files, into a folder or as a zip.
+or EDIF files, or its board as a GenCAD file for test and assembly systems, into a folder or as a
+zip. **File › Export SVG** writes sheets and boards as pictures in vectors.
 
 **Lengths on the board.** A length tuning stays one object, with handles for its stretch and its
 height and its own properties. **Reports › Measure Path Between Pads** gives the

@@ -40,18 +40,23 @@ docs/FORMATS.md field by field):
 1. **Published standards and the makers' own documentation**: Gerber (Ucamco's specification),
    Excellon, IPC-D-356A, IPC-2581, ODB++, STEP (ISO 10303-21 and AP214), EDIF 2 0 0, SPICE, the
    Specctra design and session files, draw.io's XML, KiCad's own file format documentation, the
-   EasyEDA Standard and Pro format documentation, DipTrace's XML exports, PADS ASCII and Eagle's
-   XML.
+   EasyEDA Standard and Pro format documentation, DipTrace's XML exports, PADS ASCII, Eagle's
+   XML, gEDA's and gEDA PCB's file format documentation, and P-CAD's ASCII reference manual.
 2. **Reading other open programs' sources for the facts of a format** (where a byte is, what a
    value means), then writing Konium Designer's own reader:
-   - KiCad's importers for Altium, PADS, Allegro, OrCAD and Eagle files (GPL, version 3 or later);
+   - KiCad's importers for Altium, PADS, Allegro, OrCAD, Eagle, P-CAD, CADSTAR, Fabmaster,
+     CircuitStudio, CircuitMaker and SOLIDWORKS PCB files (GPL, version 3 or later), its developers'
+     page on CADSTAR's archives, and its GenCAD writer;
+   - OpenBoardView's grammar of GenCAD;
    - python-altium's description of the schematic format;
    - a public converter for the 1990s' Protel files, and public descriptions of that format;
    - Freerouting's source, for how an autorouter reads a Specctra design and writes its session.
 3. **Files saved by the programs themselves**: designs opened and saved in Altium Designer and the
    others, compared byte by byte with what Konium Designer writes. Third-party sample designs were
-   read for this on the author's own machine and are not in the repository; the files under
-   `demo/` and those the tests make (`src/formats/synthetic/`) are Konium Designer's own.
+   read for this on the author's own machine and are not in the repository. Proteus's formats,
+   LTspice's schematics and P-CAD's binary files were worked out so, from designs made with those
+   programs. The files under `demo/` and those the tests make (`src/formats/synthetic/`,
+   `tests/tools/`) are Konium Designer's own.
 
 Where a field's meaning could not be confirmed it is marked as an estimate, and Konium Designer
 keeps what it does not understand as it found it, so that a file goes back out with it.

@@ -167,6 +167,42 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
   const copper: LayerId = side === 'top' ? L.TOP : L.BOTTOM;
   const silk: LayerId = side === 'top' ? L.TOP_OVERLAY : L.BOTTOM_OVERLAY;
 
+  // What is drawn on the mask's own layer is open in it (polygon pads have their openings there): the laminate bare, its copper in the finish
+  const maskLayer: LayerId = side === 'top' ? L.TOP_SOLDER : L.BOTTOM_SOLDER;
+  const open = doc.prims.filter((p) => 'layer' in p && p.layer === maskLayer && p.kind !== 'pad');
+  const openings = (laminate: string): void => {
+    if (!open.length || laminate !== look.laminate || look.board === laminate) return;
+    const sheet = (): { c: AnyCanvas; x: Ctx } | null => {
+      const c = makeCanvas(cw, ch), x = c.getContext('2d') as Ctx | null;
+      if (!x) return null;
+      x.setTransform(k, 0, 0, -k, -rect.minX * k, rect.maxY * k);
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      return { c, x };
+    };
+    const shape = sheet(), bare = sheet();
+    if (!shape || !bare) return;
+    for (const p of open) drawPrim(shape.x, p);
+    bare.x.globalAlpha = baseAlpha;
+    bare.x.fillStyle = look.board;
+    bare.x.fillRect(rect.minX, rect.minY, w, h);
+    bare.x.globalAlpha = 1;
+    bare.x.fillStyle = bare.x.strokeStyle = look.finish;
+    for (const p of doc.prims) {
+      if (('layer' in p && p.layer === copper && p.kind !== 'pad') || p.kind === 'via') drawPrim(bare.x, p, look.board);
+      else if (p.kind === 'pad' && (p.layer === L.MULTI || p.layer === copper)) { const st = p.layer === L.MULTI && side === 'bottom' ? p.bot : p.top; if (st.w > 0 && st.h > 0) { padPath(bare.x, p.at, st, p.rotation); bare.x.fill(); } }
+    }
+    bare.x.setTransform(1, 0, 0, 1, 0, 0);
+    bare.x.globalCompositeOperation = 'destination-in';
+    bare.x.drawImage(shape.c, 0, 0);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(shape.c, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(bare.c, 0, 0);
+    ctx.restore();
+  };
+
   // Mask over laminate, clipped to the board shape; then the regions without mask on this side, over it
   const layers = (laminate: string, copperColour: string, withSilk: boolean) => {
     ctx.globalAlpha = baseAlpha;
@@ -189,6 +225,8 @@ export function paintSide(doc: PcbDocument, side: 'top' | 'bottom', outline: Vec
     // Copper text on the side (logos, labels) shows as copper too
     ctx.fillStyle = ctx.strokeStyle = copperColour;
     for (const p of doc.prims) if (p.kind === 'text' && p.layer === copper) drawPrim(ctx, p, laminate);
+
+    openings(laminate);
 
     // Silkscreen, at its opacity
     if (withSilk && look.silk && look.silkAlpha > 0) {

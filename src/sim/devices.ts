@@ -213,14 +213,16 @@ export function sourceValue(s: SourceSpec, t: number | null, tstep: number, tsto
   switch (f.kind) {
     case 'SIN': {
       const vo = arg(0, 0), va = arg(1, 0), fr = arg(2, 1 / tstop), td = arg(3, 0), th = arg(4, 0), ph = (arg(5, 0) * Math.PI) / 180;
-      if (t <= td) return vo + va * Math.sin(ph);
+      // (a seventh number, LTspice's: how many cycles, then as before them)
+      if (t <= td || (a[6]! > 0 && t >= td + a[6]! / fr)) return vo + va * Math.sin(ph);
       return vo + va * Math.exp(-(t - td) * th) * Math.sin(2 * Math.PI * fr * (t - td) + ph);
     }
     case 'PULSE': {
       const v1 = arg(0, 0), v2 = arg(1, 0), td = arg(2, 0), tr = arg(3, tstep) || tstep, tf = arg(4, tstep) || tstep, pw = arg(5, tstop), per = arg(6, tstop) || Infinity;
       if (t < td) return v1;
       let tt = t - td;
-      if (Number.isFinite(per) && per > 0) tt %= per;
+      // (an eighth number, as ngspice and LTspice have it: how many of them; the last runs to its end)
+      if (Number.isFinite(per) && per > 0) tt = a[7]! > 0 ? tt - per * Math.min(Math.floor(tt / per), Math.ceil(a[7]!) - 1) : tt % per;
       if (tt < tr) return v1 + ((v2 - v1) * tt) / tr;
       if (tt < tr + pw) return v2;
       if (tt < tr + pw + tf) return v2 + ((v1 - v2) * (tt - tr - pw)) / tf;
@@ -265,7 +267,7 @@ export function sourceBreaks(s: SourceSpec, tstop: number, tstep: number): numbe
     }
   } else if (f.kind === 'PWL') for (let i = 0; i < a.length; i += 2) out.push(a[i]!);
   else if (f.kind === 'EXP') out.push(a[2] ?? 0, a[4] ?? (a[2] ?? 0) + tstep);
-  else if (f.kind === 'SIN' && a[3]) out.push(a[3]);
+  else if (f.kind === 'SIN') out.push(a[3] ?? 0, ...(a[6]! > 0 && a[2]! > 0 ? [(a[3] ?? 0) + a[6]! / a[2]!] : []));
   return out.filter((t) => t > 0 && t < tstop);
 }
 
