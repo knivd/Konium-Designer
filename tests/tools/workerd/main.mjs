@@ -12,7 +12,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), need = createRequire(join(process.env.MINIFLARE ?? join(root, 'node_modules'), 'x.js'));
 const { Miniflare, Response: Answer } = need('miniflare'), { build } = createRequire(join(root, 'package.json'))('esbuild');
-const bundle = async (entry, more) => (await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', write: false, target: 'es2022', logLevel: 'error', alias: { '@': join(root, 'src') }, ...more })).outputFiles[0].text;
+// (the PDF's fonts are packed by Vite; nothing here draws text)
+const noFonts = { name: 'no-pdf-fonts', setup(b) { b.onResolve({ filter: /^virtual:pdffonts$/ }, () => ({ path: 'fonts', namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const faces = {};' })); } };
+const bundle = async (entry, more) => (await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', write: false, target: 'es2022', logLevel: 'error', plugins: [noFonts], alias: { '@': join(root, 'src') }, ...more })).outputFiles[0].text;
 const dir = mkdtempSync(join(tmpdir(), 'workerd-'));
 let bad = 0, steps = 0;
 try {

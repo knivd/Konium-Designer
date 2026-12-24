@@ -107,14 +107,18 @@ export function PcbPrintoutDialog({ doc, job, onOk, keep = true }: { doc: PcbDoc
             <label class="out-check"><input type="checkbox" checked={po.bottom} onChange={() => setPo(sel.po, { bottom: !po.bottom })} />Include Bottom-Side</label>
             <label class="out-check"><input type="checkbox" checked={po.multi} onChange={() => setPo(sel.po, { multi: !po.multi })} />Include Double-Sided</label>
             <div class="pp-sub">Options</div>
-            <label class="out-check"><input type="checkbox" checked={po.holes} onChange={() => setPo(sel.po, { holes: !po.holes })} />Show Holes</label>
-            <label class="out-check"><input type="checkbox" checked={po.mirror} onChange={() => setPo(sel.po, { mirror: !po.mirror })} />Mirror Layers</label>
-            <label class="out-check"><input type="checkbox" checked={po.padNumbers} onChange={() => setPo(sel.po, { padNumbers: !po.padNumbers })} />Show Pad Numbers</label>
-            <label class="out-check"><input type="checkbox" checked={po.padNets} onChange={() => setPo(sel.po, { padNets: !po.padNets })} />Show Pad Nets</label>
+            <div class="pp-pairs">
+              <label class="out-check"><input type="checkbox" checked={po.holes} onChange={() => setPo(sel.po, { holes: !po.holes })} />Show Holes</label>
+              <label class="out-check"><input type="checkbox" checked={po.mirror} onChange={() => setPo(sel.po, { mirror: !po.mirror })} />Mirror Layers</label>
+              <label class="out-check"><input type="checkbox" checked={po.padNumbers} onChange={() => setPo(sel.po, { padNumbers: !po.padNumbers })} />Show Pad Numbers</label>
+              <label class="out-check"><input type="checkbox" checked={po.padNets} onChange={() => setPo(sel.po, { padNets: !po.padNets })} />Show Pad Nets</label>
+            </div>
           </fieldset>}
           <fieldset><legend>Print Area</legend>
-            <label class="out-check"><input type="radio" name="pparea" checked={j.area === 'extent'} onChange={() => setJ({ ...j, area: 'extent' })} />Design Extent</label>
-            <label class="out-check"><input type="radio" name="pparea" checked={j.area === 'sheet'} onChange={() => setJ({ ...j, area: 'sheet' })} />Entire Sheet</label>
+            <div class="pp-pairs">
+              <label class="out-check"><input type="radio" name="pparea" checked={j.area === 'extent'} onChange={() => setJ({ ...j, area: 'extent' })} />Design Extent</label>
+              <label class="out-check"><input type="radio" name="pparea" checked={j.area === 'sheet'} onChange={() => setJ({ ...j, area: 'sheet' })} />Entire Sheet</label>
+            </div>
           </fieldset>
           <fieldset><legend>Drill Drawing Symbols</legend>
             <select aria-label="Symbol kind" value={j.symbols.kind} onChange={(e) => setJ({ ...j, symbols: { ...j.symbols, kind: (e.target as HTMLSelectElement).value as DrillSymbolKind } })}>

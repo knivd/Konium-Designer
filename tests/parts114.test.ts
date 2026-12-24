@@ -165,18 +165,18 @@ describe('the BOM with Digi-Key and Mouser parts (26.114)', () => {
     expect(c.prices[0]).toEqual({ qty: 1, price: 0.08 });
   });
 
-  it('totals in pounds and dollars are added up each on its own, never together', () => {
+  it('totals in pounds and dollars are added up each on its own while no currency is asked for (26.266: tests/currency266.test.ts)', () => {
     const line = (cur: string, price: number) => ({ quantity: 1, parts: [{}], designators: ['X'], item: { choices: [supplierChoiceBag({ supplier: 'S', spn: 'a', mpn: 'b', manufacturer: '', description: '', prices: [{ qty: 1, price }], currency: cur, lifecycle: '', url: '', packaging: '' })] } }) as unknown as BomLine;
     const t = bomTotals([line('GBP', 1), line('USD', 2), line('GBP', 3)], 10);
     expect(t.mixed).toBe(true);
-    expect(t.byCurrency).toEqual([{ currency: 'GBP', run: 40, perBoard: 4, lines: 2 }, { currency: 'USD', run: 20, perBoard: 2, lines: 1 }]);
+    expect(t.byCurrency).toEqual([{ currency: 'GBP', run: 40, perBoard: 4, lines: 2, about: false }, { currency: 'USD', run: 20, perBoard: 2, lines: 1, about: false }]);
     expect(t.priced).toBe(3);
   });
 
   it('the app asks konium.app\'s parts service; its refusal is shown as it says it', async () => {
     let asked = '', sent = '';
     const f = (async (url: string, init?: RequestInit) => { asked = url; sent = String(init?.body ?? ''); return new Response(JSON.stringify({ error: 'Konium\'s Mouser searches for today are used up: try again tomorrow (UTC)' }), { status: 429 }); }) as typeof fetch;
-    await expect(searchSupplier('mouser', ' RC0603 ', false, f)).rejects.toThrow(/used up/);
+    await expect(searchSupplier('mouser', ' RC0603 ', {}, f)).rejects.toThrow(/used up/);
     expect(asked).toBe('https://konium.app/api/parts/search');
     expect(JSON.parse(sent)).toEqual({ source: 'mouser', q: 'RC0603', exact: false });
     const gone = (async () => { throw new Error('offline'); }) as typeof fetch;

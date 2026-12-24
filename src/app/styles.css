@@ -457,6 +457,7 @@ body.dock-dragging, body.dock-dragging * { cursor: move !important; user-select:
 .home-foot input { accent-color: var(--accent); margin: 0; }
 .home-netbox label { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 4px; }
 .home-netbox input { margin: 2px 0 0; accent-color: var(--accent); }
+.home-netbox .link { padding: 0; }
 .home-netbox label:has(input:disabled) { opacity: 0.55; }
 
 .empty-stage { position: absolute; inset: 0; display: grid; place-items: center; background: var(--stage); color: var(--text-dim); }
@@ -555,12 +556,14 @@ button.primary { background: var(--accent); color: #fff; padding: 4px 12px; }
 .changed-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-left: auto; }
 .prefs-page-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--field); border: 1px solid var(--input-line); padding: 0 12px 12px; }
 .prefs-page-title { margin: 0 -12px 10px; padding: 8px 12px; font-size: 14px; font-weight: 400; background: linear-gradient(var(--bar-a), var(--bar-b)); border-bottom: 1px solid var(--line); }
-.prefs-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+/* (frames side by side are of one height) */
+.prefs-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
 .prefs-sections.one { grid-template-columns: minmax(0, 1fr); }
 .pref-section.wide { grid-column: 1 / -1; }
 @media (max-width: 900px) { .prefs-sections { grid-template-columns: minmax(0, 1fr); } }
-.prefs-note { margin: 0 0 8px; }
-.pref-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 46%) 22px; align-items: center; gap: 8px; padding: 2px 0; }
+.prefs .prefs-note { margin: 0 0 12px; }
+.prefs .ai-modes > p { margin-bottom: 4px; }
+.pref-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 46%) 22px; align-items: baseline; gap: 8px; padding: 2px 0; }
 .pref-row.is-radio { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.4fr) 22px; align-items: start; }
 .pref-row.pref-todo { color: var(--text-faint); }
 .pref-row.pref-todo .pref-label { color: var(--text-faint); }
@@ -587,7 +590,7 @@ button.primary { background: var(--accent); color: #fff; padding: 4px 12px; }
 .wheel-table tr.pref-todo td { color: var(--text-faint); }
 .pref-row.is-check { grid-template-columns: 16px minmax(0, 1fr) 0 22px; }
 /* The tick at its own size (its margins would squeeze it in the 16 px column) */
-.pref-row.is-check > input[type='checkbox'] { margin: 0; width: 13px; height: 13px; justify-self: start; }
+.pref-row.is-check > input[type='checkbox'] { position: relative; top: 2px; margin: 0; width: 13px; height: 13px; justify-self: start; }
 .pref-label { display: flex; flex-direction: column; gap: 1px; }
 .pref-context { color: var(--text-faint); font-size: 11px; }
 .pref-help { color: var(--text-faint); font-size: 11px; }
@@ -1418,6 +1421,7 @@ label.np-row > input { grid-column: 2 / span 2; }
 .pp-addlayer { display: flex; gap: 4px; }
 .pp-addlayer select { flex: 1; min-width: 0; }
 .pp-sub { font-weight: 600; margin-top: 4px; }
+.pp-pairs { display: grid; grid-template-columns: 140px 1fr; gap: 3px 6px; }
 
 /* Output Job editor (26.028) */
 .outjob { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; height: 100%; padding: 10px; box-sizing: border-box; background: var(--panel); overflow: hidden; font-size: 12px; }
@@ -1606,7 +1610,7 @@ input.ir-val { width: 110px; }
 .pp-combo input { border: none; flex: 1; min-width: 0; }
 .pp-combo input[aria-invalid=true] { color: var(--err); }
 .pp-drop { border: none; background: none; padding: 0 6px; cursor: pointer; color: var(--text); }
-.pp-buttons { display: flex; gap: 6px; }
+.placepart2 .pp-buttons { flex-direction: row; gap: 6px; }
 .bl-left .grid:last-child { flex: 0 0 120px; }
 .schbrowse .bl-left .grid:first-of-type { flex: 1; }
 .sbl-right { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -1733,7 +1737,7 @@ input.ir-val { width: 110px; }
 .bomdoc .bom-side select { width: 100%; }
 .bomdoc .bom-side .out-check { display: flex; margin-top: 4px; }
 .bomdoc tr.nf td { color: var(--muted); text-decoration: line-through; }
-.bomdoc-foot { display: flex; align-items: center; gap: 6px; }
+.bomdoc-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dblink fieldset { margin: 0; }
 .dbl-source { display: grid; grid-template-columns: auto minmax(200px, 1fr) auto auto auto; gap: 6px; align-items: center; }
 .dbl-ok { color: #2f6b4b; font-weight: 600; }
@@ -2233,10 +2237,20 @@ input.ir-val { width: 110px; }
 .hw-swatch { display: inline-block; width: 22px; height: 10px; border: 1px solid var(--line); vertical-align: middle; }
 .hw-note { color: var(--text-dim); padding: 0 8px; }
 /* BOM document: ActiveBOM's supply, cost and checks */
-.bom-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bom-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.bom-fields, .bom-acts { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; }
+.bom-acts { gap: 6px; }
+.bom-top select { width: 190px; }
 .bom-top label { display: flex; align-items: center; gap: 6px; }
 .bom-top input[type=number] { width: 70px; }
+/* The cost: a line of its own under the fields and the buttons */
+.bom-total { flex: 1 0 100%; }
 .bom-total b { font-variant-numeric: tabular-nums; }
+.bom-money { white-space: nowrap; }
+/* (the table's top level with the frames beside it: a frame's line runs through its title) */
+.bom-table { padding-top: 8px; }
+/* The numbers in the checker's options one under another */
+.drc-n { display: inline-block; min-width: 232px; }
 .bomdoc .bom-body3 { grid-template-columns: 220px minmax(0, 1fr) 340px; }
 .bom-right { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
 .bom-right fieldset { margin: 0; padding: 4px 6px 6px; min-width: 0; }
@@ -2255,12 +2269,13 @@ input.ir-val { width: 110px; }
 .bom-solutions p { margin: 0; }
 .bom-choice { border: 1px solid var(--line); background: var(--field); padding: 3px 6px; }
 .bom-choice.top { border-color: var(--accent); }
-.bom-choice-acts { display: flex; gap: 10px; }
+.bom-choice-acts { display: flex; gap: 2px; margin-left: -8px; }
+.bom-add .link, .panel-empty .link { padding: 0; }
 .bom-lib { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; font-size: 10px; border: 1px solid var(--line); }
 .bom-lib.basic { background: color-mix(in srgb, var(--ok) 20%, transparent); }
 .bom-lib.preferred { background: color-mix(in srgb, var(--info) 20%, transparent); }
 .bom-add { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.bom-search { display: flex; gap: 4px; }
+.bom-search { display: flex; flex-wrap: wrap; gap: 4px; }
 .bom-search input { flex: 1; min-width: 0; }
 .bom-hits { font-size: 11px; width: 100%; }
 .bom-hits td { white-space: nowrap; vertical-align: top; }
@@ -2871,6 +2886,15 @@ h4.dg-lib-head { cursor: default; }
 .vcd-hist-files ul { margin: 4px 0; padding-left: 16px; }
 .vcd-oid { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
 .vcd-facts th { text-align: left; padding-right: 12px; font-weight: 600; }
+.bom-search select { flex: 1 0 100%; width: 100%; min-width: 0; }
+/* A supplier's box: what it says in two lines, its fields, then its buttons at the foot, so that boxes side by side line up */
+.sup-key { display: flex; flex-direction: column; }
+.sup-key .pref-help { margin: 0 0 6px; min-height: 2.6em; line-height: 1.3; }
+.sup-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 5px; }
+.sup-row input, .sup-row select { width: 100%; min-width: 0; box-sizing: border-box; }
+.sup-acts { display: flex; gap: 6px; align-items: center; margin-top: auto; padding-top: 6px; }
+.sup-acts a { margin-left: auto; }
+.sup-key p.small { margin: 2px 0 0; min-height: 1.4em; }
 .vcd-prefs { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .vcd-prefs h4 { margin: 8px 0 0; }
 .vcd-prefs p { margin: 0; }
@@ -2901,7 +2925,8 @@ h4.dg-lib-head { cursor: default; }
 .scripts { overflow: hidden; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
 .scr-bar, .scr-run { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .scr-run { gap: 6px; }
-.scr-bar select { flex: 1 1 140px; min-width: 0; }
+.scr-bar select { flex: 1 1 100%; min-width: 0; max-width: 420px; }
+.scr-bar select + .link { padding-left: 0; }
 .scr-bar .link, .scr-run .link { padding: 0 5px; }
 .scr-bar .link.on, .scr-run .link.on { text-decoration: underline; }
 .scr-name { width: 100%; box-sizing: border-box; }
@@ -2969,12 +2994,12 @@ h4.dg-lib-head { cursor: default; }
 .powerpanel h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
 .powerpanel p { margin: 4px 0; }
 /* A field: its name, its box and its unit each in a column of their own, so that a panel's boxes start on one line and are one length */
-.powerpanel .pw-field { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 3.4em; align-items: center; gap: 0 6px; padding: 2px 0; }
+.powerpanel .pw-field { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 3.4em; align-items: center; gap: 0 6px; min-height: 30px; padding: 2px 0; }
 .powerpanel .pw-field select, .powerpanel .pw-field input:not([type=checkbox]) { grid-column: 2; width: 100%; min-width: 0; height: 21px; box-sizing: border-box; }
 /* …but one beside a button is a run of words */
 .powerpanel .pw-run .pw-field { display: flex; gap: 6px; white-space: nowrap; }
 .powerpanel .pw-run .pw-field input:not([type=checkbox]) { width: 5.5em; }
-.powerpanel .pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; }
+.powerpanel .pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; }
 .powerpanel .pw-loads .pcbp-table { flex: none; height: 150px; }
 .powerpanel .pw-results .pcbp-table { flex: none; height: 120px; }
 .powerpanel .pcbp-row input[type=text] { height: 18px; padding: 0 3px; }
@@ -2990,7 +3015,7 @@ h4.dg-lib-head { cursor: default; }
 .powerpanel .pw-ramp { flex: 1; height: 10px; border: 1px solid var(--line-strong); }
 /* Thermal Analysis shares Power Analysis's layout */
 .powerpanel .th-find { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
-.powerpanel .linklike { border: 0; background: none; padding: 0; font: inherit; color: var(--link, #1a6fd0); cursor: pointer; text-decoration: underline; }
+.powerpanel .linklike { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .powerpanel .pw-issues .linklike { color: inherit; text-decoration: none; }
 .powerpanel label.small { display: flex; align-items: center; gap: 6px; }
 .powerpanel .th-warmup { margin: 6px 0 0; }
@@ -3033,6 +3058,7 @@ h4.dg-lib-head { cursor: default; }
 .fieldpanel .field-figures dd, .calcpanel .field-figures dd { margin: 0; font-variant-numeric: tabular-nums; }
 /* Calculators (Tools › Calculators): a box that is worked out, not typed, reads as a result */
 .calcpanel .pw-field { grid-template-columns: 8.6em minmax(0, 1fr) 2.6em; }
+.calcpanel .field-figures { grid-template-columns: minmax(8.6em, auto) 1fr; gap: 2px 6px; }
 .calcpanel .calc-found input { background: var(--panel-2, var(--field)); font-weight: 600; cursor: default; }
 .calcpanel .btn { align-self: flex-start; margin-top: 4px; }
 .fieldpanel .pw-run .pw-field input { width: 4.5em; }
@@ -3427,3 +3453,37 @@ h4.dg-lib-head { cursor: default; }
 .tp-none { padding: 10px; color: var(--text-dim); border-style: dashed !important; }
 p.kv-empty { margin: 0; }
 
+/* ─── Frames side by side ───
+ * Level at the top and at the foot: the columns of a window are of one height, and the last frame of a column reaches it.
+ */
+.poly-cols, .pd-two, .do-cols, .schprops-cols, .sp-cols, .compprops-cols { align-items: stretch; }
+:is(.poly-cols, .pd-two, .do-cols, .schprops-cols, .sp-cols, .compprops-cols) > div { display: flex; flex-direction: column; }
+:is(.poly-cols, .pd-two, .do-cols, .schprops-cols, .sp-cols, .compprops-cols) > div > fieldset:last-child { flex: 1 0 auto; }
+/* (a mask over one list and a heading over the other take the same height) */
+.mm-left > .pcblib-mask, .mm-right > .pcblib-sub { box-sizing: border-box; height: 24px; margin: 0; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; }
+.oj-side fieldset { margin: 0; }
+/* (the first frames of both columns of one height, so the second ones begin level) */
+@supports (grid-template-rows: subgrid) {
+  .pcbcomp .pd-two, .compprops-cols { grid-template-rows: auto auto 1fr; row-gap: 10px; }
+  .pcbcomp .pd-two > div, .compprops-cols > div { display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; }
+  .pcbcomp .pd-two > div > fieldset { margin-top: 0; margin-bottom: 0; }
+  .pcbcomp .pd-two > div:last-child > fieldset:last-child, .compprops-cols > div:last-child > fieldset:last-child { grid-row: 2 / span 2; }
+}
+.tune-grid { align-items: stretch; }
+.tune-grid > div { display: flex; flex-direction: column; }
+.tune-grid > div > fieldset:last-child { flex: 1 0 auto; }
+/* (a list beside a frame begins where the frame's line is, not where its heading is) */
+.reannotate .ra-list { padding-top: 8px; }
+@container (min-width: 821px) { .sipanel .si-nets, .sipanel .si-pins { margin-top: 8px; } }
+.pagesetup .do-row > select, .pagesetup .do-row > input { width: 150px; box-sizing: border-box; }
+.compprops .cp-check > input[type=checkbox] { margin-left: 0; }
+
+/* ─── One look for frames, fields, ticks and links everywhere ───
+ * (in documents and panels as in windows; of no weight, so any rule of a part's own wins)
+ */
+:where(fieldset) { border: 1px solid var(--line); }
+:where(fieldset > legend) { color: var(--accent); }
+:where(a[href]) { color: var(--accent); }
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit']), select, textarea) {
+  background: var(--field); border: 1px solid var(--input-line); border-radius: 0; padding: 2px 4px; }
+:root { accent-color: var(--accent); }

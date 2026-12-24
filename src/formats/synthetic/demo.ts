@@ -206,8 +206,8 @@ export function demoPcbDoc(): Uint8Array {
     encodeText({ layer: L.TOP_OVERLAY, at: P(20.6, 17.5), height: mm(1), text: 'U1', component: CMP.U1, isDesignator: true }),
     encodeText({ layer: L.TOP_OVERLAY, at: P(31.1, 16.4), height: mm(1), text: 'C2', component: CMP.C2, isDesignator: true }),
     encodeText({ layer: L.TOP_OVERLAY, at: P(20.6, 8), height: mm(1), text: 'LDO 3V3', component: CMP.U1, isComment: true }), // hidden: COMMENTON=FALSE
-    encodeText({ layer: L.TOP_OVERLAY, at: P(2, 22), height: mm(1.4), text: 'Konium demo board v0.1' }),
-    encodeText({ layer: L.BOTTOM_OVERLAY, at: P(38, 22), height: mm(1.2), text: 'Bottom side', mirrored: true }),
+    encodeText({ layer: L.TOP_OVERLAY, at: P(2, 22), height: mm(0.9), text: 'Konium demo board v0.1' }),
+    encodeText({ layer: L.BOTTOM_OVERLAY, at: P(38, 22), height: mm(0.8), text: 'Bottom side', mirrored: true }),
     // The drill table's place on the Drill Drawing layer, below the board
     encodeText({ layer: L.DRILL_DRAWING, at: P(0, -5), height: mm(1.2), text: '.Legend' }),
   ];

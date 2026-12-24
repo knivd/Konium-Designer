@@ -16,9 +16,10 @@ import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTok
 import { choiceBag, lcscUrl, lineChoices, unitPrice, type BomLine, type Choice } from '../../model/activeBom';
 import { verifyPart, type JlcPart } from '../../platform/jlcSearch';
 import type { PropertyBag } from '../../formats/altium/props';
+import type { PricesIn } from '../../model/currency';
+import { shownPrice } from '../prices';
 
 interface Row { s: MpnSuggestion; line: BomLine; part: JlcPart | null; note: string; keep: boolean }
-const SYM: Record<string, string> = { USD: '$' };
 
 /** A line as the model sees it: what it says, nothing of the drawing or the nets. */
 export function mpnLine(l: BomLine, id: string): MpnLine {
@@ -28,7 +29,7 @@ export function mpnLine(l: BomLine, id: string): MpnLine {
   return { id, designators: l.designators.join(', '), comment: it.Comment ?? '', description: it.Description ?? '', footprint: it.Footprint ?? '', params };
 }
 
-export function BomAiFillDialog({ lines, production, add }: { lines: BomLine[]; production: number; add: (line: BomLine, b: PropertyBag) => void }) {
+export function BomAiFillDialog({ lines, production, prices, add }: { lines: BomLine[]; production: number; prices: PricesIn; add: (line: BomLine, b: PropertyBag) => void }) {
   const mode = settings.aiMode;
   const empty = lines.filter((l) => !lineChoices(l).length);
   const [which, setWhich] = useState<'empty' | 'all'>(empty.length ? 'empty' : 'all');
@@ -122,7 +123,7 @@ export function BomAiFillDialog({ lines, production, add }: { lines: BomLine[]; 
                   <td>{r.s.mpn ? <><b>{r.s.mpn}</b><div class="muted">{r.s.manufacturer}</div></> : <span class="muted">none</span>}</td>
                   <td class={`bom-ai-conf ${r.s.confidence}`}>{r.s.confidence}</td>
                   <td>{r.part ? <><a href={lcscUrl(r.part.lcsc)} target="_blank" rel="noopener noreferrer">{r.part.lcsc}</a><span class={`bom-lib ${r.part.library.toLowerCase()}`}>{r.part.library}</span>
-                    <div class="muted">stock {r.part.stock === undefined ? 'not given' : r.part.stock.toLocaleString(locale())}{price !== undefined ? ` · ${SYM.USD}${price < 1 ? price.toFixed(4) : price.toFixed(2)}` : ''}</div></> : <span class="muted">{r.note || 'not found'}</span>}
+                    <div class="muted">stock {r.part.stock === undefined ? 'not given' : r.part.stock.toLocaleString(locale())}{price !== undefined && <> · <span title={shownPrice(price, 'USD', prices).title}>{shownPrice(price, 'USD', prices).text}</span></>}</div></> : <span class="muted">{r.note || 'not found'}</span>}
                     {r.part && r.note && <div class="muted small">{r.note}</div>}</td>
                   <td class="small">{r.s.why}</td>
                 </tr>

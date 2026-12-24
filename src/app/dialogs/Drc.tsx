@@ -92,14 +92,14 @@ export function DrcDialog({ ed, onRun }: { ed: PcbEditor; onRun?: (r: DrcReport)
               <label><input type="checkbox" checked={opts.drilledSmt} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, drilledSmt: v }); store({ drilledSmt: v }, 'Report Options'); }} />Report Drilled SMT Pads</label>
               <label><input type="checkbox" checked={opts.zeroHole} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, zeroHole: v }); store({ zeroHole: v }, 'Report Options'); }} />Report Multilayer Pads with 0 size Hole</label>
               <label><input type="checkbox" checked={opts.brokenPlanes} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, brokenPlanes: v }); store({ brokenPlanes: v }, 'Report Options'); }} />Report Broken Planes</label>
-              <label><input type="checkbox" checked={opts.deadCopper} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, deadCopper: v }); store({ deadCopper: v }, 'Report Options'); }} />Report Dead Copper larger than
+              <label><input type="checkbox" checked={opts.deadCopper} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, deadCopper: v }); store({ deadCopper: v }, 'Report Options'); }} /><span class="drc-n">Report Dead Copper larger than</span>
                 <input type="number" min={0} value={opts.deadArea} style={{ width: '70px' }} onChange={(e) => { const n = Math.max(0, +(e.target as HTMLInputElement).value || 0); setOpts({ ...opts, deadArea: n }); store({ deadArea: n }, 'Report Options'); }} />
                 sq. mils</label>
-              <label><input type="checkbox" checked={opts.starved} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, starved: v }); store({ starved: v }, 'Report Options'); }} />Report Starved Thermals with less than
+              <label><input type="checkbox" checked={opts.starved} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOpts({ ...opts, starved: v }); store({ starved: v }, 'Report Options'); }} /><span class="drc-n">Report Starved Thermals with less than</span>
                 <input type="number" min={0} max={100} value={opts.starvedPct} style={{ width: '70px' }} onChange={(e) => { const n = Math.min(100, Math.max(0, Math.round(+(e.target as HTMLInputElement).value || 0))); setOpts({ ...opts, starvedPct: n }); store({ starvedPct: n }, 'Report Options'); }} />
                 % copper</label>
               <p class="muted small">Broken planes and dead copper are checked with the Un-Routed Net rule ticked for Batch; these reports are warnings.</p>
-              <label><input type="checkbox" checked={stopOn} onChange={(e) => setStopOn((e.target as HTMLInputElement).checked)} />Stop when
+              <label><input type="checkbox" checked={stopOn} onChange={(e) => setStopOn((e.target as HTMLInputElement).checked)} /><span class="drc-n">Stop when</span>
                 <input type="number" min={1} value={stop} style={{ width: '70px' }} onChange={(e) => { const n = Math.max(1, Math.round(+(e.target as HTMLInputElement).value || 500)); setStop(n); store({ stopAt: n }, 'Stop When'); }} />
                 violations found</label>
               <p class="muted small">Online DRC also needs Preferences › PCB Editor › General › Online DRC ({settings.pcbOnlineDrc ? 'on' : 'off'}).</p>

@@ -19,9 +19,11 @@ new_sqlite_classes = ["Store"]
 [vars]
 # New searches a day for each user (by IP address); searches already made answer from what was kept
 LOOKUPS_PER_USER = "100"
+# Searches a day for each user with keys of their own (nothing of them is kept)
+OWN_PER_USER = "2000"
 # How long an answer is kept and given again, hours
 CACHE_HOURS = "24"
-# Digi-Key's prices and descriptions: its UK site, in pounds
+# Digi-Key's descriptions in this language; for a search that names no currency (Konium before 26.266), its UK site, in pounds
 DIGIKEY_SITE = "UK"
 DIGIKEY_LANGUAGE = "en"
 DIGIKEY_CURRENCY = "GBP"

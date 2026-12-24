@@ -9,7 +9,7 @@ import { webLink } from '../core/webLink';
 import { locale } from '../core/locale';
 import { PLANNED_NOTE, featureOn } from '../core/release';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { docs, notify, projects, tick, type OpenDoc, type Project } from './state';
+import { docs, notify, prefsPage, projects, showPrefs, tick, type OpenDoc, type Project } from './state';
 import type { BomDocument } from '../formats/altium/bomdoc';
 import type { PropertyBag } from '../formats/altium/props';
 import type { DbLinkDocument } from '../formats/altium/dblink';
@@ -19,7 +19,7 @@ import { bomColumns, bomItems, inBom, wireLinkBomItems } from '../model/bom';
 import { boardOf } from './reqFacts';
 import {
   SUPPLY_COLUMNS, addChoice, bomChecks, bomLines, bomTotals, choiceBag, choiceOf, designKeys, ensureItem, jlcBomCsv, lcscUrl, lineCells, lineChoices, lineCost, refreshChoice, supplierChoiceBag,
-  searchFor, setLineNumbers, sortLines, unitPrice, type BomCheck, type BomLine, type Choice, type PriceBreak,
+  searchFor, setLineNumbers, sortLines, unitPrice, type BomCheck, type BomLine, type Choice, type LineCost, type PriceBreak,
 } from '../model/activeBom';
 import { readVariants, variantComponents } from '../model/variants';
 import { findRecord } from '../model/dbParams';
@@ -31,7 +31,11 @@ import { dbLibData, defaultsOf } from './dbLib';
 import { partDbLib } from './dbLibActions';
 import { searchJlc, type JlcPart } from '../platform/jlcSearch';
 import { partsConfig, searchSupplier, type PartsConfig } from '../platform/supplierSearch';
-import { SUPPLIER_NAMES, supplierIdOf, type SupplierId, type SupplierPart } from '../model/suppliers';
+import { canSearch, keysTick, supplierKeys } from '../platform/supplierKeys';
+import { CURRENCIES, moneyText, type PricesIn } from '../model/currency';
+import { ensureRates } from '../platform/rates';
+import { bomPrices, shownPrice } from './prices';
+import { SHARED, SUPPLIER_NAMES, supplierIdOf, type SupplierId, type SupplierPart } from '../model/suppliers';
 import { showDialog } from './dialogs';
 import { BomAiFillDialog } from './dialogs/BomAiFill';
 
@@ -39,8 +43,9 @@ const projectOf = (od: OpenDoc): Project | null => (od.projectId ? projects.valu
 type Format = 'xlsx' | 'csv' | 'txt' | 'html';
 /** The supply and cost columns (Line # is AD's own, kept). */
 const SUPPLY_ONLY = SUPPLY_COLUMNS.filter((c) => c !== 'Line #');
-const SYM: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' };
-const money = (v: number | undefined, cur: string) => (v === undefined ? '—' : `${SYM[cur] ?? `${cur} `}${v < 1 ? v.toFixed(4) : v.toFixed(2)}`);
+const costText = (k: LineCost, v: number | undefined) => (v === undefined ? '—' : moneyText(v, k.currency, !!k.given));
+/** A date as it is written here (the rates' day). */
+const dayText = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const lineKey = (l: BomLine) => `${l.uid}|${l.hash}|${l.designators[0] ?? ''}`;
 
 export function BomDocView({ od }: { od: OpenDoc }) {
@@ -96,10 +101,14 @@ export function BomDocView({ od }: { od: OpenDoc }) {
   // Supply, cost and checks: shown as planned until their release (AD's supply columns kept, not shown)
   const supply = featureOn('bomSupply');
   const shownCols = supply ? s.columns : s.columns.filter((c) => !SUPPLY_ONLY.includes(c));
-  const lines = useMemo(() => sortLines(bomLines(items, s, bd), s, bd.production), [items, s.group.join('|'), s.sort?.column, s.sort?.descending, bd.production, tick.value]);
-  const rows = lines.map((l) => lineCells(l, shownCols, bd.production));
+  const m = bomPrices(bd);
+  const lines = useMemo(() => sortLines(bomLines(items, s, bd), s, bd.production, m), [items, s.group.join('|'), s.sort?.column, s.sort?.descending, bd.production, tick.value, m.currency, m.rates]);
+  const rows = lines.map((l) => lineCells(l, shownCols, bd.production, m));
   const checks = useMemo(() => bomChecks(bd, lines, bd.production), [lines, bd.production, tick.value]);
-  const totals = bomTotals(lines, bd.production);
+  const totals = bomTotals(lines, bd.production, m);
+  // A price in another currency than the BOM's: the day's exchange rates are asked for
+  const about = totals.byCurrency.some((t) => t.about), foreign = about || totals.byCurrency.some((t) => t.currency !== m.currency);
+  useEffect(() => { if (foreign) void ensureRates(); }, [foreign, m.currency]);
   const status = new Map<BomLine, BomCheck['level']>();
   for (const c of checks) if (c.line && status.get(c.line) !== 'error') status.set(c.line, c.level);
   const line = lines.find((l) => lineKey(l) === sel) ?? null;
@@ -118,15 +127,15 @@ export function BomDocView({ od }: { od: OpenDoc }) {
     await save(f.name, f.bytes ?? new TextEncoder().encode(f.text), 'Bill of Materials');
   };
   // Every LCSC part choice (and every line whose parts name an LCSC number) looked up again at JLCPCB's parts
-  // list, and every Digi-Key and Mouser choice through Konium's parts service: stock, prices (lifecycle)
+  // list (or LCSC itself, with the user's key), and every other supplier's choice through Konium's parts service: stock, prices (lifecycle)
   const updateSupply = async () => {
-    type Todo = { l: BomLine; b: PropertyBag | null; c: string; at: SupplierId | 'jlc' };
+    type Todo = { l: BomLine; b: PropertyBag | null; c: string; at: SupplierId | 'jlc'; mpn?: string };
     const todo = lines.flatMap((l): Todo[] => {
       const own = l.item?.choices.flatMap((b): Todo[] => {
         const spn = b.get('SUPPLIERPARTNO') ?? '', sup = b.get('SUPPLIER') ?? '';
-        if (/lcsc|jlc/i.test(sup) && /^C\d+$/i.test(spn)) return [{ l, b, c: spn, at: 'jlc' }];
+        if (/lcsc|jlc/i.test(sup) && /^C\d+$/i.test(spn)) return [{ l, b, c: spn, at: canSearch('lcsc') ? 'lcsc' : 'jlc' }];
         const id = supplierIdOf(sup);
-        return id && spn ? [{ l, b, c: spn, at: id }] : [];
+        return id && spn ? [{ l, b, c: spn, at: id, mpn: b.get('MANUFACTURERPARTNO') ?? '' }] : [];
       }) ?? [];
       if (own.length) return own;
       const c = lineChoices(l)[0];
@@ -144,7 +153,8 @@ export function BomDocView({ od }: { od: OpenDoc }) {
           if (t.b) refreshChoice(t.b, { stock: hit.stock, prices: hit.prices, currency: 'USD', library: hit.library });
           else ensureItem(bd, t.l).choices.unshift(jlcChoice(hit, lineChoices(t.l)[0]?.manufacturer ?? ''));
         } else {
-          const hit = (await searchSupplier(t.at, t.c, true)).parts.find((p) => p.spn.toLowerCase() === t.c.toLowerCase());
+          if (!canSearch(t.at)) throw new Error(`${SUPPLIER_NAMES[t.at]} needs a key of your own: Preferences › Data Management › Suppliers`);
+          const hit = (await supplierPart(t.at, t.c, t.mpn ?? '', m.currency)).find((p) => p.spn.toLowerCase() === t.c.toLowerCase());
           if (!hit) { missing.push(t.c); continue; }
           refreshChoice(t.b!, { stock: hit.stock, prices: hit.prices, currency: hit.currency, library: undefined, lifecycle: hit.lifecycle });
         }
@@ -168,19 +178,25 @@ export function BomDocView({ od }: { od: OpenDoc }) {
   return (
     <div class="bomdoc" aria-label={`BOM document ${od.name}`}>
       <div class="bom-top">
-        {!supply && <span class="planned-feature" title={PLANNED_NOTE}>Supply and cost<span class="planned-tag">Planned</span></span>}
-        <label class={supply ? '' : 'planned-feature'} title={supply ? undefined : PLANNED_NOTE}>Production Quantity <input type="number" min={1} step={1} aria-label="Production Quantity" value={bd.production} disabled={!supply}
-          onChange={(e) => { const n = Math.max(1, Math.round(Number((e.target as HTMLInputElement).value) || 1)); bd.production = n; changed(); }} /></label>
-        {supply && <span class="bom-total" aria-label="Cost">
-          Per board <b>{totals.byCurrency.length ? totals.byCurrency.map((t) => money(t.perBoard, t.currency)).join(' + ') : money(undefined, '')}</b> · for {bd.production} <b>{totals.byCurrency.length ? totals.byCurrency.map((t) => money(t.run, t.currency)).join(' + ') : money(undefined, '')}</b>
-          <span class="muted"> ({totals.priced} of {totals.lines} lines priced{totals.mixed ? '; each currency added up on its own' : ''})</span>
-        </span>}
-        <span class="spacer" />
-        {busy && <span class="muted">{busy}</span>}
-        <button class="btn" disabled={!lines.length || !supply} onClick={() => showDialog(BomAiFillDialog, { lines, production: bd.production, add: (l: BomLine, b: PropertyBag) => { addChoice(bd, l, b); changed(); } })}
-          title={supply ? 'A manufacturer part for each line, suggested by the AI model chosen in Preferences and looked up at JLCPCB' : PLANNED_NOTE}>Fill Part Numbers With AI...</button>
-        <button class="btn" disabled={!lines.length} onClick={() => { setLineNumbers(bd, lines); changed(); }}>Set Line Numbers</button>
-        <button class="btn" disabled={!lines.length || !!busy || !supply} onClick={() => void updateSupply()} title={supply ? 'Stock and prices again: LCSC parts from JLCPCB\'s parts list, Digi-Key and Mouser parts through Konium\'s parts service' : PLANNED_NOTE}>Update Supplier Data</button>
+        <div class="bom-fields">
+          {!supply && <span class="planned-feature" title={PLANNED_NOTE}>Supply and cost<span class="planned-tag">Planned</span></span>}
+          <label class={supply ? '' : 'planned-feature'} title={supply ? undefined : PLANNED_NOTE}>Production Quantity <input type="number" min={1} step={1} aria-label="Production Quantity" value={bd.production} disabled={!supply}
+            onChange={(e) => { const n = Math.max(1, Math.round(Number((e.target as HTMLInputElement).value) || 1)); bd.production = n; changed(); }} /></label>
+          {supply && <label title="The currency this BOM's prices are shown in. Digi-Key is asked for its own prices in it; prices a supplier gives only in another are converted at the day's rates and marked ≈">Currency <select aria-label="Currency" value={m.currency}
+            onChange={(e) => { bd.currency = (e.target as HTMLSelectElement).value; bd.currencySet = true; changed(); }}>
+            {[...new Set([...Object.keys(CURRENCIES), m.currency])].sort().map((c) => <option key={c} value={c}>{CURRENCIES[c] ? `${c}, ${CURRENCIES[c]}` : c}</option>)}</select></label>}
+        </div>
+        <div class="bom-acts">
+          {busy && <span class="muted">{busy}</span>}
+          <button class="btn" disabled={!lines.length || !supply} onClick={() => showDialog(BomAiFillDialog, { lines, production: bd.production, prices: m, add: (l: BomLine, b: PropertyBag) => { addChoice(bd, l, b); changed(); } })}
+            title={supply ? 'A manufacturer part for each line, suggested by the AI model chosen in Preferences and looked up at JLCPCB' : PLANNED_NOTE}>Fill Part Numbers With AI...</button>
+          <button class="btn" disabled={!lines.length} onClick={() => { setLineNumbers(bd, lines); changed(); }}>Set Line Numbers</button>
+          <button class="btn" disabled={!lines.length || !!busy || !supply} onClick={() => void updateSupply()} title={supply ? 'Stock and prices again: LCSC parts from JLCPCB\'s parts list, Digi-Key and Mouser parts through Konium\'s parts service' : PLANNED_NOTE}>Update Supplier Data</button>
+        </div>
+        {supply && <div class="bom-total" aria-label="Cost">
+          Per board <b class="bom-money">{totals.byCurrency.map((t) => moneyText(t.perBoard, t.currency, t.about)).join(' + ') || '—'}</b> · for {bd.production} <b class="bom-money">{totals.byCurrency.map((t) => moneyText(t.run, t.currency, t.about)).join(' + ') || '—'}</b>
+          <span class="muted"> ({totals.priced} of {totals.lines} lines priced{totals.mixed ? '; no exchange rate for some, so each currency is added up on its own' : ''}{about && m.rates ? `; ≈ converted at the European Central Bank's rates of ${dayText(m.rates.date)}` : ''})</span>
+        </div>}
       </div>
       <div class="bom-body bom-body3">
         <div class="bom-side">
@@ -246,7 +262,7 @@ export function BomDocView({ od }: { od: OpenDoc }) {
               ))}</div>
             )}
           </fieldset>
-          <Solutions bd={bd} line={line} changed={changed} />
+          <Solutions bd={bd} line={line} prices={m} changed={changed} />
         </div>}
       </div>
     </div>
@@ -259,6 +275,11 @@ function summarise(checks: BomCheck[]): [string, BomCheck[]][] {
   return [...m].sort((a, b) => Number(b[1][0]!.level === 'error') - Number(a[1][0]!.level === 'error'));
 }
 
+/** One part by its supplier's number (Arrow is asked for the maker's, and gives its lines of stock). */
+async function supplierPart(at: SupplierId, spn: string, mpn: string, currency: string): Promise<SupplierPart[]> {
+  return (await searchSupplier(at, at === 'arrow' ? mpn || spn : spn, { exact: true, currency, ...(at === 'arrow' ? { spn } : {}) })).parts;
+}
+
 /** A part found at JLCPCB as a part choice (LCSC as the supplier). */
 export function jlcChoice(h: JlcPart, manufacturer = '') {
   return choiceBag({ manufacturer, mpn: h.mpn, supplier: 'LCSC', spn: h.lcsc, stock: h.stock, prices: h.prices, currency: 'USD', lifecycle: '', url: lcscUrl(h.lcsc), description: h.description, library: h.library }, 'JLCPCB');
@@ -267,27 +288,35 @@ export function jlcChoice(h: JlcPart, manufacturer = '') {
 /** A search result from any source, as the Solutions panel lists it. */
 interface Hit { spn: string; url: string; mpn: string; manufacturer: string; detail: string; library?: string; stock?: number; prices: PriceBreak[]; currency: string; description: string; make: () => PropertyBag }
 type Source = 'jlc' | SupplierId;
-const SOURCE_NAMES: Record<Source, string> = { jlc: 'JLCPCB\'s parts list', ...SUPPLIER_NAMES };
+const SOURCE_NAMES: Record<Source, string> = { jlc: 'JLCPCB\'s parts list', ...SUPPLIER_NAMES, farnell: 'Farnell, Newark, element14' };
 let lastSource: Source = 'jlc';
 
-/** The selected line's part choices: best first, moved, removed, added by hand, or found in JLCPCB's parts list, at Digi-Key or at Mouser. */
-function Solutions({ bd, line, changed }: { bd: BomDocument; line: BomLine | null; changed: () => void }) {
+/** A price in the BOM's currency; pointed at, as its supplier gives it. */
+function Price({ v, cur, prices }: { v: number | undefined; cur: string; prices: PricesIn }) {
+  const p = shownPrice(v, cur, prices);
+  return <span class="bom-money" title={p.title}>{p.text}</span>;
+}
+
+/** The selected line's part choices: best first, moved, removed, added by hand, or found in JLCPCB's parts list or at a supplier. */
+function Solutions({ bd, line, prices, changed }: { bd: BomDocument; line: BomLine | null; prices: PricesIn; changed: () => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [state, setState] = useState('');
   const [source, setSourceState] = useState<Source>(lastSource);
   const [cfg, setCfg] = useState<PartsConfig | null | undefined>(undefined);
   const [left, setLeft] = useState<number | undefined>(undefined);
-  // The parts service is asked what it searches only once Digi-Key or Mouser is chosen
-  useEffect(() => { if (source !== 'jlc' && cfg === undefined) void partsConfig().then((c) => { setCfg(c); setLeft(c?.left); }); }, [source]);
+  void keysTick.value;
+  // The parts service is asked what it searches only once Digi-Key or Mouser is chosen (and searched with Konium's key)
+  const own = source !== 'jlc' && !!supplierKeys(source), needs = source !== 'jlc' && !canSearch(source);
+  useEffect(() => { if (source !== 'jlc' && !own && !needs && cfg === undefined) void partsConfig().then((c) => { setCfg(c); setLeft(c?.left); }); }, [source]);
   const setSource = (s: Source) => { lastSource = s; setSourceState(s); setHits(null); setState(''); };
   const [manual, setManual] = useState<null | { manufacturer: string; mpn: string; supplier: string; spn: string; price: string; stock: string }>(null);
   const key = line ? lineKey(line) : '';
   useEffect(() => { setQ(line ? searchFor(line) : ''); setHits(null); setState(''); setManual(null); }, [key]);
-  if (!line) return <fieldset class="bom-solutions"><legend>Solutions</legend><p class="muted small">Pick a line to see its part choices, add one, or search for it in JLCPCB's parts list, at Digi-Key or at Mouser</p></fieldset>;
+  if (!line) return <fieldset class="bom-solutions"><legend>Solutions</legend><p class="muted small">Pick a line to see its part choices, add one, or search for it in JLCPCB's parts list or at a supplier</p></fieldset>;
   const choices = lineChoices(line);
   const units = line.quantity * bd.production;
-  const cost = lineCost(line, bd.production);
+  const cost = lineCost(line, bd.production, prices);
   const manufacturerOf = (mpn: string) => choices.find((c) => c.mpn.toLowerCase() === mpn.toLowerCase())?.manufacturer ?? '';
   const search = async () => {
     const name = SOURCE_NAMES[source];
@@ -295,26 +324,37 @@ function Solutions({ bd, line, changed }: { bd: BomDocument; line: BomLine | nul
     try {
       if (source === 'jlc') {
         const r = await searchJlc(q);
+        if (r.length && prices.currency !== 'USD') void ensureRates();
         setHits(r.slice(0, 30).map((h: JlcPart): Hit => ({ spn: h.lcsc, url: lcscUrl(h.lcsc), mpn: h.mpn, manufacturer: '', detail: h.package, library: h.library, stock: h.stock, prices: h.prices, currency: 'USD', description: `${h.description}${h.category ? `\n${h.category}` : ''}`, make: () => jlcChoice(h, manufacturerOf(h.mpn)) })));
         setState(r.length ? '' : `Nothing found in ${name}`);
       } else {
-        const a = await searchSupplier(source, q);
+        const a = await searchSupplier(source, q, { currency: prices.currency });
         setLeft(a.left);
+        if (a.parts.some((p) => p.currency && p.currency !== prices.currency)) void ensureRates();
         setHits(a.parts.slice(0, 30).map((p: SupplierPart): Hit => ({ spn: p.spn, url: p.url, mpn: p.mpn, manufacturer: p.manufacturer, detail: [p.packaging, p.moq && p.moq > 1 ? `min ${p.moq.toLocaleString(locale())}` : '', p.lifecycle && !/^active$/i.test(p.lifecycle) ? p.lifecycle : ''].filter(Boolean).join(' · '), stock: p.stock, prices: p.prices, currency: p.currency, description: p.description, make: () => supplierChoiceBag(p) })));
         setState(a.parts.length ? (a.cached ? `As found at ${name} ${new Date(a.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}, kept by the service` : '') : `Nothing found at ${name}`);
       }
     } catch (e) { setState(`Couldn't search: ${(e as Error).message}`); }
   };
-  const notReady = source !== 'jlc' && cfg ? !cfg.sources.find((s) => s.id === source)?.ready : false;
+  const notReady = needs || (SHARED.includes(source as SupplierId) && !own && cfg ? !cfg.sources.find((s) => s.id === source)?.ready : false);
   const add = (b: ReturnType<typeof choiceBag>) => {
     addChoice(bd, line, b);
     changed();
+  };
+  // (Digi-Key's search gives its list prices: with an account number of one's own, the part is asked for again with the prices agreed)
+  const addHit = async (h: Hit) => {
+    let b = h.make();
+    if (source === 'digikey' && supplierKeys('digikey')?.account) {
+      setState('Asking for your own price…');
+      try { const p = (await supplierPart('digikey', h.spn, h.mpn, prices.currency)).find((x) => x.spn === h.spn); if (p) b = supplierChoiceBag(p); setState(''); } catch (e) { setState(`Added at the list price: ${(e as Error).message}`); }
+    }
+    add(b);
   };
   const move = (i: number) => { const it = line.item; if (!it || i <= 0) return; const [b] = it.choices.splice(i, 1); it.choices.unshift(b!); changed(); };
   const remove = (i: number) => { const it = line.item; if (!it) return; it.choices.splice(i, 1); changed(); };
   return (
     <fieldset class="bom-solutions"><legend>Solutions: {line.designators.slice(0, 4).join(', ')}{line.designators.length > 4 ? '…' : ''}</legend>
-      <p class="small muted">{line.quantity} per board · {units} for {bd.production} board{bd.production === 1 ? '' : 's'} · {cost.unit === undefined ? 'no price' : `${money(cost.unit, cost.currency)} each, ${money(cost.subtotal, cost.currency)}`}</p>
+      <p class="small muted">{line.quantity} per board · {units} for {bd.production} board{bd.production === 1 ? '' : 's'} · {cost.unit === undefined ? 'no price' : <><span class="bom-money">{costText(cost, cost.unit)}</span> each, <span class="bom-money">{costText(cost, cost.subtotal)}</span></>}</p>
       {!choices.length && <p class="small muted">No part choices yet</p>}
       {choices.map((c: Choice, i) => (
         <div key={i} class={`bom-choice${i === 0 ? ' top' : ''}`}>
@@ -323,7 +363,7 @@ function Solutions({ bd, line, changed }: { bd: BomDocument; line: BomLine | nul
           <div class="small">{c.supplier || 'No supplier'}{c.spn && <> {webLink(c.url) ? <a href={webLink(c.url)} target="_blank" rel="noopener noreferrer">{c.spn}</a> : c.spn}</>}
             {c.library && <span class={`bom-lib ${c.library.toLowerCase()}`}>{c.library}</span>}
             {c.stock !== undefined && <span> · stock {c.stock.toLocaleString(locale())}</span>}
-            {c.prices.length > 0 && <span> · {money(unitPrice(c, units), c.currency)} at {units}</span>}
+            {c.prices.length > 0 && <span> · <Price v={unitPrice(c, units)} cur={c.currency} prices={prices} /> at {units}</span>}
             {c.lifecycle && <span> · {c.lifecycle}</span>}</div>
           {c.description && <div class="small muted">{c.description}</div>}
           {c.from === 'choice' && <div class="bom-choice-acts">
@@ -340,8 +380,10 @@ function Solutions({ bd, line, changed }: { bd: BomDocument; line: BomLine | nul
             onKeyDown={(e) => { if (e.key === 'Enter' && !notReady) void search(); }} /><button class="btn" disabled={!q.trim() || notReady} onClick={() => void search()}>Search</button></div>
         <p class="small muted">{source === 'jlc'
           ? 'Looks the part up at jlcsearch.tscircuit.com (a public copy of JLCPCB\'s parts list): only what is in the box is sent.'
+          : needs ? <>To search here, give a key of your own, which the supplier gives free. <button class="link" onClick={() => { prefsPage.value = 'dm-suppliers'; showPrefs.value = true; }}>Give Your Key...</button></>
           : notReady ? `${SOURCE_NAMES[source]} searches aren't set up on Konium's parts service yet.`
-          : `Searches ${SOURCE_NAMES[source]} through Konium's parts service (konium.app), which holds Konium Designer's key: only what is in the box is sent. A search is kept by the service for ${cfg?.cacheHours ?? 24} hours${left !== undefined ? `; ${left} new search${left === 1 ? '' : 'es'} left for you today` : ''}.`}</p>
+          : own ? `Searches ${SOURCE_NAMES[source]} with your own key, through Konium's parts service (konium.app), which passes on what is in the box, the currency and the key, and keeps none of it.`
+          : `Searches ${SOURCE_NAMES[source]} through Konium's parts service (konium.app), which holds Konium Designer's key: only what is in the box is sent${source === 'digikey' ? ', and the currency for its prices' : ''}. A search is kept by the service for ${cfg?.cacheHours ?? 24} hours${left !== undefined ? `; ${left} new search${left === 1 ? '' : 'es'} left for you today` : ''}.`}</p>
         {state && <p class="small">{state}</p>}
         {hits && hits.length > 0 && (
           <div class="bom-hits-wrap"><table class="sd-table bom-hits" aria-label={`Parts found: ${SOURCE_NAMES[source]}`}><thead><tr><th>{source === 'jlc' ? 'LCSC' : SOURCE_NAMES[source]}</th><th>Part</th><th>Stock</th><th>Price</th><th /></tr></thead>
@@ -350,20 +392,20 @@ function Solutions({ bd, line, changed }: { bd: BomDocument; line: BomLine | nul
                 <td>{webLink(h.url) ? <a href={webLink(h.url)} target="_blank" rel="noopener noreferrer">{h.spn}</a> : h.spn}</td>
                 <td>{h.mpn}{h.manufacturer && <span class="muted"> · {h.manufacturer}</span>}<div class="muted">{h.detail}{h.library && <span class={`bom-lib ${h.library.toLowerCase()}`}>{h.library}</span>}</div></td>
                 <td class="num" title={h.stock === undefined ? 'The stock isn\'t given' : undefined}>{h.stock === undefined ? '?' : h.stock.toLocaleString(locale())}</td>
-                <td class="num">{h.prices.length ? money(unitPrice({ prices: h.prices } as Choice, units), h.currency) : ''}</td>
-                <td><button class="link" onClick={() => add(h.make())}>Add</button></td>
+                <td class="num">{h.prices.length ? <Price v={unitPrice({ prices: h.prices } as Choice, units)} cur={h.currency} prices={prices} /> : ''}</td>
+                <td><button class="link" onClick={() => void addHit(h)}>Add</button></td>
               </tr>
             ))}</tbody></table></div>
         )}
         {manual ? (
           <div class="bom-manual">
-            {([['manufacturer', 'Manufacturer'], ['mpn', 'Part Number'], ['supplier', 'Supplier'], ['spn', 'Supplier Part Number'], ['price', 'Unit Price'], ['stock', 'Stock']] as const).map(([k, label]) => (
+            {([['manufacturer', 'Manufacturer'], ['mpn', 'Part Number'], ['supplier', 'Supplier'], ['spn', 'Supplier Part Number'], ['price', `Unit Price (${prices.currency})`], ['stock', 'Stock']] as const).map(([k, label]) => (
               <label key={k}>{label}<input aria-label={label} value={manual[k]} onInput={(e) => setManual({ ...manual, [k]: (e.target as HTMLInputElement).value })} /></label>
             ))}
             <div><button class="btn" disabled={!manual.mpn.trim() && !manual.spn.trim()} onClick={() => {
               const price = Number(manual.price), stock = manual.stock.trim() === '' ? undefined : Number(manual.stock);
               add(choiceBag({ manufacturer: manual.manufacturer.trim(), mpn: manual.mpn.trim(), supplier: manual.supplier.trim(), spn: manual.spn.trim(), stock: Number.isFinite(stock) ? stock : undefined,
-                prices: manual.price.trim() && Number.isFinite(price) ? [{ qty: 1, price }] : [], currency: bd.currency, lifecycle: '', url: '', description: '' }));
+                prices: manual.price.trim() && Number.isFinite(price) ? [{ qty: 1, price }] : [], currency: prices.currency, lifecycle: '', url: '', description: '' }));
               setManual(null);
             }}>Add</button> <button class="btn" onClick={() => setManual(null)}>Cancel</button></div>
           </div>

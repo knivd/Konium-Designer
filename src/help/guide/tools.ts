@@ -224,7 +224,7 @@ export const TOOLS: Chapter = {
           ['Tallest part underneath', 'How far the tallest part stands below it.'],
           ['Parts', 'Parts in the BOM of the compiled design.'],
           ['Different parts (BOM lines)', 'Lines in the BOM: different parts to buy.'],
-          ['Parts cost per board', 'The parts\' cost per board at the quantity given, from the prices in the project\'s BOM document (see [BOM documents, part choices and costs](#out-bom-document)).'],
+          ['Parts cost per board', 'The parts\' cost per board at the quantity given, in the currency of the project\'s BOM document and from its prices (see [BOM documents, part choices and costs](#out-bom-document)).'],
           ['Parts work across', 'Every part\'s operating temperature range covers the range given. The range is read from a parameter named like Operating Temperature or Temperature Range (for example `-40°C ~ 85°C`).'],
           ['Narrowest track', 'The narrowest track or arc on the board.'],
           ['Smallest hole', 'The smallest drilled hole, in pads and vias.'],

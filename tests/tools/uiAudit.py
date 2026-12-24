@@ -1,7 +1,7 @@
 """A look over the whole UI for fields out of line: every picture recipe's dialog or panel and every Preferences page.
 For each, the labelled boxes and lists stacked in one column of a container are measured: where each starts and how long it
 is; and every control is checked against its frame. A column whose boxes start at different places or are of different
-lengths, and a control that stands out of its frame, are listed, with a screenshot to look at. To run before a public
+lengths, a control that stands out of its frame, and frames side by side or stacked whose edges do not meet, are listed, with a screenshot to look at. To run before a public
 release, with the preview serving the build: python3 -I tests/tools/uiAudit.py <folder for the screenshots> [names...].
 With --commands it runs every command instead, with each kind of document in front, and looks at each dialog that opens
 (tab by tab) and at every panel: python3 -I tests/tools/uiAudit.py --commands <folder> [pcb,sch,schlib,pcblib,none].
@@ -18,12 +18,12 @@ MODE = "commands" if "--commands" in sys.argv else "views" if "--views" in sys.a
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 OUT = ARGS[0]
 ONLY = ARGS[1].split(',') if len(ARGS) > 1 else None
-PREFS = "sys-general sys-view sys-transparency sys-nav sys-projects sys-files sys-wheel sys-network sys-keys sys-ai dm-libs dm-search dm-templates dm-backup dm-vcs dm-history sch-general sch-edit sch-wheel sch-compiler sch-autofocus sch-libzoom sch-grids sch-breakwire sch-units sch-primitives sch-orcad sch-devsheets sch-paramsets sch-portrefs pcb-general pcb-display pcb-insight pcb-insightmodes pcb-insightcolours pcb-drcdisplay pcb-routing pcb-ttf pcb-wheel pcb-defaults pcb-reports pcb-layers pcb-models text-general text-display text-colours".split()
+PREFS = "sys-general sys-view sys-transparency sys-nav sys-projects sys-files sys-wheel sys-network sys-keys sys-ai dm-libs dm-search dm-templates dm-backup dm-suppliers dm-vcs dm-history sch-general sch-edit sch-wheel sch-compiler sch-autofocus sch-libzoom sch-grids sch-breakwire sch-units sch-primitives sch-orcad sch-devsheets sch-paramsets sch-portrefs pcb-general pcb-display pcb-insight pcb-insightmodes pcb-insightcolours pcb-drcdisplay pcb-routing pcb-ttf pcb-wheel pcb-defaults pcb-reports pcb-layers pcb-models text-general text-display text-colours".split()
 
 AUDIT = r"""
 (() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && el.offsetParent !== null; };
-  const roots = [...document.querySelectorAll('.dlg, section.dock-group .panel-body, .dock-float .panel-body, .dd-props, .dg-sidebar, .reqdoc-side, .sd-side, .oj-side, .bom-side, .ex-left')].filter(vis);
+  const roots = [...document.querySelectorAll('.dlg, .bomdoc, section.dock-group .panel-body, .dock-float .panel-body, .dd-props, .dg-sidebar, .reqdoc-side, .sd-side, .oj-side, .bom-side, .ex-left')].filter(vis);
   const out = [];
   for (const root of roots) {
     const title = (root.querySelector('.dlg-title, header h2, h2, h3')?.textContent || root.closest('section')?.querySelector('header')?.textContent || '').trim().slice(0, 50);
@@ -48,6 +48,26 @@ AUDIT = r"""
       if (!n || !vis(n) || n.children.length || !/^(SPAN|LABEL|DIV)$/.test(n.tagName) || !n.textContent.trim()) continue;
       const lh = parseFloat(getComputedStyle(n).lineHeight) || parseFloat(getComputedStyle(n).fontSize) * 1.3;
       if (n.getBoundingClientRect().height > lh * 1.8 && n.textContent.trim().length < 40) out.push({ title, head: '', kind: 'name on two lines', what: n.textContent.trim().slice(0, 30), by: Math.round(n.getBoundingClientRect().height) });
+    }
+    // Frames side by side whose tops or bottoms nearly meet and do not (a fieldset's top is the line through its title), and
+    // frames of one container, side by side in it, that end at different heights; frames one over another of different widths
+    const frames = [...root.querySelectorAll('fieldset, div, section, table, ul')].filter((el) => {
+      if (!vis(el) || el === root || el.closest('svg, canvas, .toolbar, .menubar, td')) return false;
+      const st = getComputedStyle(el), r = el.getBoundingClientRect();
+      return r.width > 110 && r.height > 44 && ['Top', 'Right', 'Bottom', 'Left'].every((k) => parseFloat(st['border' + k + 'Width']) >= 1 && st['border' + k + 'Style'] !== 'none');
+    }).map((el) => { const r = el.getBoundingClientRect(), l = el.tagName === 'FIELDSET' && el.querySelector(':scope > legend'), lr = l && l.getBoundingClientRect(); return { el, l: r.left, r: r.right, t: lr ? lr.top + lr.height / 2 : r.top, b: r.bottom, name: ((l || el.querySelector('legend, h3, h4, th'))?.textContent || el.className || el.tagName).toString().trim().slice(0, 28) }; });
+    const top = frames.filter((f) => !frames.some((g) => g !== f && g.el.contains(f.el)));
+    for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) {
+      const f = top[i], g = top[j], beside = f.r <= g.l + 1 || g.r <= f.l + 1, over = Math.min(f.b, g.b) - Math.max(f.t, g.t), same = f.el.parentElement === g.el.parentElement;
+      const say = (kind, by) => out.push({ title, head: f.name, kind, what: g.name, by: Math.round(by) });
+      if (beside && over > 20) {
+        const dt = Math.abs(f.t - g.t), db = Math.abs(f.b - g.b);
+        if (dt > 1.2 && dt <= 14) say('frames start unevenly', dt);
+        if (db > 1.2 && (db <= 26 || (same && dt <= 14))) say('frames end unevenly', db);
+      } else if (!beside && same && over < 0) {
+        if (Math.abs(f.l - g.l) > 1.2 && Math.abs(f.l - g.l) < 30) say('frames stacked, left sides apart', f.l - g.l);
+        if (Math.abs(f.l - g.l) <= 1.2 && Math.abs(f.r - g.r) > 1.2 && !top.some((h) => h !== f && h !== g && Math.abs(h.r - Math.max(f.r, g.r)) <= 1.2)) say('frames stacked, of different widths', f.r - g.r);
+      }
     }
     const ctrls = all.filter((c) => (c.tagName === 'SELECT' || (c.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit'].includes(c.type)))
       && !c.closest('table, [role=grid], [role=row], .pcbp-table, .toolbar, .pw-run, .menubar, thead, tbody'));

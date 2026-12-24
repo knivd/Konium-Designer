@@ -590,3 +590,9 @@ As built in 26.263: the autorouter and the Smart Router look after the return pa
 As built in 26.264: the autorouter and the Smart Router set a via of the ground (or of whichever net's copper the signal runs beside) next to a layer change that has none, and the Smart Router joins ground copper that is far from any via. Differential pairs laid side by side look after their return paths too.
 
 As built in 26.265: the EMC Check sets the vias it asks for (Set the Vias): beside layer changes and in ground copper far from any via, one step to undo.
+
+## 26.267: part prices in other currencies, and more suppliers
+
+A BOM document's prices and costs in the currency chosen for it, one of 31. Digi-Key is asked for its own prices in the 26 currencies it has; Mouser's and JLCPCB's are converted at the European Central Bank's reference rates of the day and marked so. One total for parts from several suppliers. `cloudflare/parts` is deployed with it.
+
+Farnell with Newark and element14, TME, Arrow and LCSC searched from a BOM document with the user's own key; Digi-Key and Mouser without one as before, or with one. `cloudflare/parts` passes such a search on and keeps nothing of it; it is deployed with this build.

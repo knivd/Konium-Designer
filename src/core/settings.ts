@@ -372,6 +372,8 @@ export interface Settings {
   pcbReports: Record<string, { show: boolean; generate: boolean; format: 'TXT' | 'HTML' }>;
   /** Dates, times and numbers written as this computer's language writes them; off, as in Britain. */
   localised: boolean;
+  /** The currency part prices are shown in: 'auto', this computer's place's, or an ISO code (26.266). */
+  currency: string;
   /** The Projects panel shows how many versions each document has in Local History (Konium's stand-in for version control status). */
   projHistoryStatus: boolean;
   /* View Configurations once greyed (26.108) */
@@ -711,7 +713,7 @@ export const DEFAULTS: Settings = {
   textInsertKey: false, orcadFootprintField: 'Part Field 1', orcadPorts: false, schDefaultsPermanent: false,
   schCompiledDesignators: true, schCompiledNetLabels: true, schCompiledPorts: true, schCompiledPower: true, schCompiledDocNumber: true, schCompiledSheetNumber: true,
   pcbReports: Object.fromEntries(['netStatus', 'boardInfo', 'bgaEscape', 'originToGrid', 'stackup'].map((k) => [k, { show: true, generate: false, format: 'TXT' as const }])),
-  localised: false, projHistoryStatus: false,
+  localised: false, currency: 'auto', projHistoryStatus: false,
   pcbMechSingleLayer: [],
   pcbDrcMarkerColour: '#00ff00', pcbDrcDetailColour: '#00ff00', pcbGridColourLarge: '#8a9a93', pcbHighlightColour: '#ffffff', pcbBoardLineColour: '#5c6b65',
   pcbSheetLineColour: '#000000', pcbSheetAreaColour: '#ffffff', pcbWorkspaceEnd: '#0f1513', pcbDimLine1: '#d2b04c', pcbDimLine2: '#d2b04c',

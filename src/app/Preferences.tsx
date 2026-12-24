@@ -38,6 +38,7 @@ import { AiPreferences } from './AiPreferences';
 import { VcsPreferences } from './VcsPreferences';
 import { featureOn } from '../core/release';
 import { NetworkConnections } from './NetworkPreferences';
+import { SupplierPreferences } from './SupplierPreferences';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Draft = Settings;
@@ -158,6 +159,7 @@ function PreferencesDialog() {
                 {page.custom === 'deviceFolders' && <DeviceFolders />}
                 {page.custom === 'modelFolders' && <ModelFolders />}
                 {page.custom === 'ai' && <AiPreferences draft={draft} set={setDraft} />}
+                {page.custom === 'suppliers' && <SupplierPreferences />}
                 {page.custom === 'vcs' && <VcsPreferences />}
                 {page.custom === 'network' && <NetworkConnections draft={draft} />}
               </div>

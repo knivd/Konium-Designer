@@ -3,6 +3,8 @@ import { packagesOf } from '../model/starter/packages';
 import { DIODE_PACKAGES, polarisedChoices } from '../model/starter/symbols';
 import { featureOn, type Feature } from '../core/release';
 import { VIEW3D_PRESETS } from '../core/view3d';
+import { CURRENCIES } from '../model/currency';
+import { placeCurrency } from './prices';
 
 /**
  * The Preferences window, page by page as Altium Designer 17's tree lays it out (System,
@@ -39,7 +41,7 @@ export interface Field {
   notYet?: boolean;
 }
 export interface Section { title: string; fields: Field[]; /** Spans both columns. */ wide?: boolean }
-export type CustomPage = 'ai' | 'vcs' | 'network' | 'layers' | 'shortcuts' | 'wheel' | 'gridPresets' | 'fileTypes' | 'reports' | 'schPrimitives' | 'pcbPrimitives' | 'installedLibs' | 'deviceFolders' | 'modelFolders';
+export type CustomPage = 'ai' | 'vcs' | 'suppliers' | 'network' | 'layers' | 'shortcuts' | 'wheel' | 'gridPresets' | 'fileTypes' | 'reports' | 'schPrimitives' | 'pcbPrimitives' | 'installedLibs' | 'deviceFolders' | 'modelFolders';
 export interface Page { id: string; group: string; title: string; sections: Section[]; custom?: CustomPage; note?: string; feature?: Feature }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -79,6 +81,8 @@ export const PAGES: Page[] = [
       { key: 'showInfoMessages', label: 'Include information messages', type: B },
     ] },
     { title: 'Localisation', fields: [sw('localised', 'Use localised resources', 'Dates, times and numbers written as this computer\'s language writes them; off, as in Britain. Konium Designer\'s own words stay in English.'),
+      en('currency', 'Currency of part prices', [['auto', `Automatic: ${placeCurrency()}`], ...Object.entries(CURRENCIES).map(([c, n]): [string, string] => [c, `${c}, ${n}`])],
+        'What a new BOM document shows its prices in, and one in which no currency was chosen. Each document has its own under Currency.'),
       en('textCodePage', 'Text without Unicode', [['auto', 'Automatic (from the text and this browser\'s language)'], ['1252', 'Western European (1252)'], ['1250', 'Central European (1250)'], ['1251', 'Cyrillic (1251)'], ['1253', 'Greek (1253)'], ['1254', 'Turkish (1254)'], ['1255', 'Hebrew (1255)'], ['1256', 'Arabic (1256)'], ['1257', 'Baltic (1257)'], ['1258', 'Vietnamese (1258)']],
         'Older files keep their text in the Windows code page of the computer that wrote them (Cyrillic on a Bulgarian or Russian one). Automatic tells it from the text; documents opened from now on are read in it, and their text changed is written back in it.')] },
   ] },
@@ -177,6 +181,8 @@ export const PAGES: Page[] = [
         { key: 'starterTransistor', label: 'Transistor', help: 'A kind of transistor that does not come in this package comes in the first it has.', type: { kind: 'enum', options: ['SOT-23', 'SC-70', 'SC-75', 'SOT-523', 'SOT-223', 'SOT-89', 'DPAK', 'D2PAK'].map((n) => [n, n]) } },
       ] },
     ] },
+  { id: 'dm-suppliers', group: 'Data Management', title: 'Suppliers', custom: 'suppliers', feature: 'bomSupply', sections: [],
+    note: 'Where a BOM document looks parts up. A key of your own for a supplier is free, is kept in this browser only and goes only to that supplier, through Konium Designer\'s parts service at konium.app, which keeps neither the key nor the answer.' },
   { id: 'dm-vcs', group: 'Data Management', title: 'Version Control', custom: 'vcs', feature: 'versionControl',
     note: 'A project opened from its folder can be put under version control (Project › Version Control): every version kept in a Git repository in its folder, and kept with the team in Konium\'s store or on the team\'s own Git server.',
     sections: [

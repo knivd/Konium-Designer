@@ -819,7 +819,7 @@ with sync_playwright() as p:
     npages = page.locator(".prefs-page").count()
     ptext = page.locator(".prefs").inner_text()
     check(f"Preferences: AD's page tree ({npages} pages: System, Data Management, Schematic, PCB Editor, Text Editors), no 'Altium'",
-          npages == 47 and all(g in ptext for g in ["Data Management", "Board Insight Display", "Break Wire", "Port Cross References", "Starter Library"]) and "Altium" not in ptext)
+          npages == 48 and all(g in ptext for g in ["Data Management", "Board Insight Display", "Break Wire", "Port Cross References", "Starter Library", "Suppliers"]) and "Altium" not in ptext)
     page.locator(".prefs-page", has_text="Break Wire").click()
     check("Break Wire page drives the tool settings", page.locator(".prefs-page-body .pref-row").count() >= 4)
     page.locator(".prefs-page", has_text="Interactive Routing").click()
@@ -2044,6 +2044,8 @@ with sync_playwright() as p:
     def parts_route(route):
         if route.request.url.endswith("/config"):
             return route.fulfill(status=200, content_type="application/json", body=json.dumps({"sources": [{"id": "digikey", "name": "Digi-Key", "ready": True}, {"id": "mouser", "name": "Mouser", "ready": False}], "left": 100, "perDay": 100, "cacheHours": 24}))
+        if route.request.url.endswith("/rates"):   # (no exchange rates to be had: each currency added up on its own, as before 26.266)
+            return route.fulfill(status=503, content_type="application/json", body="{}")
         parts_asked.append(json.loads(route.request.post_data))
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"parts": [{"supplier": "Digi-Key", "spn": "497-1234-1-ND", "mpn": "LD1117S33TR", "manufacturer": "STMicroelectronics", "description": "IC REG LINEAR 3.3V 800MA SOT223",
             "stock": 25000, "prices": [{"qty": 1, "price": 0.52}, {"qty": 100, "price": 0.31}], "currency": "GBP", "lifecycle": "Active", "url": "https://www.digikey.co.uk/x", "packaging": "Cut Tape (CT)", "moq": 1}], "at": 0, "left": 99}))
@@ -2059,8 +2061,8 @@ with sync_playwright() as p:
     bom.locator(".bom-hits tbody tr", has_text="497-1234-1-ND").locator(".link").click(); page.wait_for_timeout(300)
     tot2 = bom.locator(".bom-total").inner_text(); u1 = u1row().first.inner_text()
     check(f"BOM document › Solutions › Search at Digi-Key, through Konium's parts service (stubbed): Mouser shown as not set up there; the part found added to U1 in pounds; the cost added up per currency ('{tot2.splitlines()[0] if tot2 else ''}')",
-          "aren't set up" in mouser_note and mouser_off and parts_asked and parts_asked[0] == {"source": "digikey", "q": "LD1117 3.3V SOT-223", "exact": False} and dk_hits == 1 and "99 new searches left" in dk_note
-          and "497-1234-1-ND" in u1 and "£" in tot2 and "$" in tot2 and " + " in tot2 and "each currency added up on its own" in tot2)
+          "aren't set up" in mouser_note and mouser_off and parts_asked and parts_asked[0] == {"source": "digikey", "q": "LD1117 3.3V SOT-223", "exact": False, "currency": bom.locator("select[aria-label='Currency']").input_value()} and dk_hits == 1 and "99 new searches left" in dk_note
+          and "497-1234-1-ND" in u1 and "£" in tot2 and "$" in tot2 and " + " in tot2 and "each currency is added up on its own" in tot2)
     page.unroute("https://konium.app/api/parts/**")
     bom.locator("select[aria-label='Search at']").select_option("jlc"); page.wait_for_timeout(200)
     page.evaluate("() => { window.fetch = window.__fetch0; }")
@@ -2633,8 +2635,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.265 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.265" in first and more == "Earlier releases (44)" and rels_all == 47 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 119
+    check(f"Help › What's New: the Home page's feature log — 26.267 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.267" in first and more == "Earlier releases (45)" and rels_all == 48 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 122
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -3686,7 +3688,7 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('help.about')"); page.wait_for_timeout(300)
     about_rows = page.locator(".about-net tbody tr").count()
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 18)   # (18 from 26.246, 17 from 26.210: the world parts library's connection is in the release)
+    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 20)   # (18 from 26.246, 17 from 26.210: the world parts library's connection is in the release)
     check(f"Release stage (R8, 26.146): nothing in File › New greyed as planned ({planned}, {tags} tags); Diagram, Draftsman, Multi-board Schematic, Enclosure and Requirements on; File › New › Enclosure and › Requirements make one each ({enc_tabs}, {req_tabs}); the Requirements panel opens ({req_panel})",
           planned == [] and tags == 0 and "planned" not in diagram_cls and "planned" not in enc_cls and "planned" not in req_cls
           and "planned" not in draftsman and "planned" not in mbs and "planned feature" not in toast.lower() and enc_tabs >= 1 and enc_view >= 1
@@ -3794,7 +3796,7 @@ with sync_playwright() as p:
     pr = page.locator(".dlg.prefs")
     prt = pr.inner_text() if pr.count() else ""
     check("Preferences › System › Network Activity: Allow network activity, Check konium.app for updates, the connections listed",
-          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 18)
+          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 20)
     shot(page, "99-network-activity.png")
     pr.locator(".btn", has_text="Cancel").click(); page.wait_for_timeout(200)
     net.locator(".link", has_text="What Konium Designer connects to").click(); page.wait_for_timeout(400)
@@ -3806,7 +3808,7 @@ with sync_playwright() as p:
           and "Copyright (C) 2026" in ab.inner_text() and ab.locator(".btn", has_text="Contact the Author").count() == 1
           and src_link.count() == 1 and src_link.get_attribute("href") == "https://github.com/knivd/konium-designer" and "noopener" in (src_link.get_attribute("rel") or "")
           and ab.locator(".btn", has_text="Licence...").count() == 1 and ab.locator(".btn", has_text="Third-Party Software...").count() == 1
-          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 18 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
+          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 20 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
           and any("konium.app, then OpenRouter (openrouter.ai)" in r for r in rows) and any("konium.app, then Digi-Key (api.digikey.com) or Mouser (api.mouser.com)" in r for r in rows) and "ko-fi.com" in rows[-1]
           and ab.evaluate("e => e.scrollTop") > 100)
     shot(page, "98-about-connections.png")
@@ -3847,7 +3849,7 @@ with sync_playwright() as p:
     rows = page.locator(".about-net tbody tr").all_inner_texts()
     page.keyboard.press("Escape")
     check(f"Offline: the page's policy refuses outside connections ({tried}, {len(viol)} refused), What's New not asked for, About says each is stopped, the service worker told",
-          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 18 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
+          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 20 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
           and net.locator("input").nth(1).is_disabled() and page.locator(".menubar-chip.offline").count() == 1)
     shot(page, "98-offline.png")
     # Loaded again with Offline on: sealed before the app could connect; the demo, its board and 3D work with nothing refused
@@ -7633,7 +7635,7 @@ with sync_playwright() as p:
     rows_rel = pg.locator(".about-net tbody tr").all_inner_texts()
     lib_row = next((r for r in rows_all if r.startswith("World parts library")), "")
     check(f"…About's list of connections: with every feature on, {len(rows_all)} rows, the world library's among them ('{lib_row[:70]}…'); in the release itself {len(rows_rel)}, with it too",
-          len(rows_all) == 18 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 18 and any(r.startswith("World parts library") for r in rows_rel))
+          len(rows_all) == 20 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 20 and any(r.startswith("World parts library") for r in rows_rel))
     c.close()
 
     # 26.203 (R21, step 3, planned): approval. A part of the library reviewed from the shelf (it is right; a board with it works; something is
@@ -11538,19 +11540,142 @@ E1 out 0 in 0 1
           was265 == 6 and 2 <= set265 <= 5 and left265 == 0 and again265 == 0 and pg.evaluate(VIAS265) == n265)
     c.close()
 
-    # 26.265 on the website: What's New opens with it and its pictures; Features tells of the text, the return paths and Set the Vias.
+    # 26.265 on the website: What's New has it and its pictures; Features tells of the text, the return paths and Set the Vias.
     c, pg = site_page("26.265-website")
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
-    first265 = pg.locator("main h2").first.inner_text()
+    first265 = pg.locator("main h2", has_text="26.265").first.inner_text()
     pics265 = pg.evaluate("[...document.querySelectorAll('main img')].filter((i) => /26\\.265-/.test(i.getAttribute('src') || '')).map((i) => i.getAttribute('src').split('/').pop().split('?')[0])")
-    pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
-    size265 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
+    pg.evaluate("[...document.querySelectorAll('main img')].find((i) => /26\\.265-/.test(i.getAttribute('src') || '')).scrollIntoView()"); pg.wait_for_timeout(800)
+    size265 = pg.evaluate("(() => { const i = [...document.querySelectorAll('main img')].find((x) => /26\\.265-/.test(x.getAttribute('src') || '')); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()")
     shot(pg, "265-whats-new.png")
     pg.goto(SITE + "features/#layout"); pg.wait_for_timeout(500)
     feat265 = pg.locator("main").inner_text(); shot(pg, "265-features.png")
-    check(f"Website (26.265): What's New opens with {first265[:48]!r}, its pictures {pics265}, the first loaded ({size265}); Features tells of the board's text, the return paths and Set the Vias",
+    check(f"Website (26.265): What's New has {first265[:48]!r}, its pictures {pics265}, the first loaded ({size265}); Features tells of the board's text, the return paths and Set the Vias",
           first265.startswith("26.265") and pics265 == ["26.265-text.webp", "26.265-string.webp", "26.265-returns.webp", "26.265-emc.webp"] and size265 == [1180, 760, "26.265-text.webp"]
           and all(t in feat265 for t in ["TrueType text as its letters' own outlines", "look after the signals' return paths", "Set the Vias"]))
+    c.close()
+
+    # 26.266: part prices in the document's currency. On a computer set for Berlin a new BOM document is in euros: Digi-Key (its
+    # service a stand-in here) is asked for euros, a Mouser price in pounds and a JLCPCB one in dollars are converted at the day's
+    # rates and marked, with one total; another currency chosen is kept in the file, Digi-Key asked in it by Update Supplier Data.
+    c = b.new_context(viewport={"width": 1366, "height": 860}, accept_downloads=True, timezone_id="Europe/Berlin")
+    pg = c.new_page(); pg.on("pageerror", lambda e: errors.append(f"pageerror (26.266): {e}"))
+    asked266 = []
+    def parts266(route):
+        url, js = route.request.url, "application/json"
+        if url.endswith("/config"):
+            return route.fulfill(status=200, content_type=js, body=json.dumps({"sources": [{"id": "digikey", "name": "Digi-Key", "ready": True}, {"id": "mouser", "name": "Mouser", "ready": True}], "left": 100, "perDay": 100, "cacheHours": 24}))
+        if url.endswith("/rates"):
+            asked266.append("rates"); return route.fulfill(status=200, content_type=js, body=json.dumps({"date": "2026-12-23", "per": {"USD": 1.25, "GBP": 0.8, "PLN": 4}}))
+        q = json.loads(route.request.post_data); asked266.append(f"{q['source']} {q.get('currency')}")
+        dk = q["source"] == "digikey"; price = {"EUR": 0.4, "PLN": 1.7}.get(q.get("currency"), 9)
+        route.fulfill(status=200, content_type=js, body=json.dumps({"parts": [{"supplier": "Digi-Key" if dk else "Mouser", "spn": "497-1234-1-ND" if dk else "511-LD1117S33", "mpn": "LD1117S33TR", "manufacturer": "STMicroelectronics", "description": "IC REG LINEAR 3.3V 800MA SOT223",
+            "stock": 25000, "prices": [{"qty": 1, "price": price if dk else 0.16}], "currency": q.get("currency") if dk else "GBP", "lifecycle": "Active", "url": "https://www.example.com/x", "packaging": "", "moq": 1}], "at": 0, "left": 99}))
+    pg.route("https://konium.app/api/parts/**", parts266)
+    pg.route("https://jlcsearch.tscircuit.com/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps({"components": [
+        {"lcsc": 60490, "mfr": "RC0402FR-0710KL", "package": "0402", "description": "Thick film resistor 10k 0402", "stock": 4000000, "price": '[{"qFrom":1,"qTo":null,"price":0.0025}]', "is_basic": True}]})))
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.run('ad:WorkspaceManager:NewBOM')"); pg.wait_for_timeout(900)
+    bom = pg.locator(".bomdoc"); cur266 = bom.locator("select[aria-label='Currency']").input_value()
+    bom.locator("input[aria-label='Production Quantity']").fill("100"); bom.locator("input[aria-label='Production Quantity']").blur()
+    def give(ref, at, name):
+        bom.locator("tbody tr").filter(has=pg.locator("td", has_text=re.compile(rf"^{ref}$"))).first.click(); pg.wait_for_timeout(250)
+        bom.locator("select[aria-label='Search at']").select_option(at); pg.wait_for_timeout(300)
+        bom.locator(".bom-search input").fill("part"); bom.locator(".bom-search .btn").click(); pg.wait_for_timeout(700)
+        shown = bom.locator(".bom-hits tbody tr").first.locator("td.num").last; got = (shown.inner_text(), shown.locator("span").get_attribute("title"))
+        bom.locator(".bom-hits tbody tr").first.locator(".link").click(); pg.wait_for_timeout(300)
+        return got
+    dk266, mo266, jl266 = give("U1", "digikey", "Digi-Key"), give("C1", "mouser", "Mouser"), give("R1", "jlc", "JLCPCB")
+    pg.wait_for_timeout(400); tot266 = bom.locator(".bom-total").inner_text().replace("\n", " "); shot(pg, "266-euros.png")
+    check(f"Part prices in a currency (26.266): a new BOM document on a computer set for Berlin is in {cur266}; Digi-Key asked in it, its price as it gives it ({dk266}); Mouser's pounds and JLCPCB's dollars converted and marked, pointed at as given ({mo266}, {jl266}); one total ({tot266!r}); the rates asked for once ({asked266})",
+          cur266 == "EUR" and dk266 == ("€0.4000", None) and mo266 == ("≈ €0.2000", "£0.1600 as the supplier gives it") and jl266 == ("≈ €0.0020", "$0.0025 as the supplier gives it")
+          and "Per board ≈ €0.6020 · for 100 ≈ €60.20" in tot266 and "European Central Bank's rates of 23 Dec 2026" in tot266 and " + " not in tot266 and asked266 == ["digikey EUR", "mouser EUR", "rates"])
+    bom.locator("select[aria-label='Currency']").select_option("PLN"); pg.wait_for_timeout(400)
+    u266 = bom.locator("tbody tr").filter(has=pg.locator("td", has_text=re.compile(r"^U1$"))).first.inner_text()
+    bom.locator(".btn", has_text="Update Supplier Data").click(); pg.wait_for_timeout(2500)
+    v266 = bom.locator("tbody tr").filter(has=pg.locator("td", has_text=re.compile(r"^U1$"))).first.inner_text(); shot(pg, "266-zloty.png")
+    tot2662 = bom.locator(".bom-total").inner_text().replace("\n", " ")
+    kept266 = pg.evaluate("(() => { const d = window.konium.state.active.value.doc; return [d.currency, d.currencySet, d.items.flatMap((i) => i.choices.map((b) => b.get('CURRENCY'))).sort().join(' ')]; })()")
+    check(f"…zloty chosen: Digi-Key's euro price converted at first ('≈ PLN 1.60' in the row: {'≈ PLN 1.60' in u266}), and its own after Update Supplier Data (PLN 1.70: {'PLN 1.70' in v266}); kept in the document ({kept266}); {tot2662!r}",
+          "≈ PLN 1.60" in u266 and "PLN 1.70" in v266 and "≈ PLN 1.70" not in v266 and "digikey PLN" in asked266 and kept266[0] == "PLN" and kept266[1] and "GBP" in kept266[2] and "PLN" in kept266[2] and "USD" in kept266[2] and "EUR" not in kept266[2])
+    pg.evaluate("window.konium.run('tools.preferences')"); pg.wait_for_timeout(700)
+    pg.locator(".prefs-tree .prefs-page", has_text="General").first.click(); pg.wait_for_timeout(300)
+    f266 = pg.locator("select", has=pg.locator("option", has_text="Automatic: EUR")); f266.scroll_into_view_if_needed(); shot(pg, "266-preferences.png")
+    check(f"…Preferences › System › General has Currency of part prices, Automatic: EUR, and {f266.locator('option').count()} choices", f266.count() == 1 and f266.locator("option").count() == 32)
+    c.close()
+
+    # 26.267: suppliers searched with one's own key. In a BOM document Farnell asks for a key and opens Preferences at Suppliers;
+    # the key given there is tested, kept apart from the settings and sent with that supplier's searches only; its prices come in
+    # its store's currency; TME, Arrow and LCSC the same way; Digi-Key is searched without a key as before.
+    c = b.new_context(viewport={"width": 1366, "height": 860}, accept_downloads=True, timezone_id="Europe/Paris")
+    pg = c.new_page(); pg.on("pageerror", lambda e: errors.append(f"pageerror (26.267): {e}"))
+    sent267 = []
+    def parts267(route):
+        url, js = route.request.url, "application/json"
+        if url.endswith("/config"):
+            return route.fulfill(status=200, content_type=js, body=json.dumps({"sources": [{"id": "digikey", "name": "Digi-Key", "ready": True}, {"id": "mouser", "name": "Mouser", "ready": True}], "left": 100, "perDay": 100, "cacheHours": 24}))
+        if url.endswith("/rates"):
+            return route.fulfill(status=200, content_type=js, body=json.dumps({"date": "2026-12-23", "per": {"USD": 1.25, "GBP": 0.8}}))
+        q = json.loads(route.request.post_data); sent267.append(q)
+        if q["source"] == "farnell" and q["keys"]["key"] == "wrong":
+            return route.fulfill(status=502, content_type=js, body=json.dumps({"error": "Farnell: the key was refused: look at it in Preferences › Data Management › Suppliers"}))
+        name = {"farnell": "Farnell", "tme": "TME", "arrow": "Arrow", "lcsc": "LCSC", "digikey": "Digi-Key", "mouser": "Mouser"}[q["source"]]
+        spn = {"lcsc": "C6186", "arrow": "V36:1"}.get(q["source"], f"{name}-1")
+        route.fulfill(status=200, content_type=js, body=json.dumps({"parts": [{"supplier": name, "spn": q.get("spn") or spn, "mpn": "LD1117S33TR", "manufacturer": "STMicroelectronics", "description": "LDO 3.3 V", "stock": 25000,
+            "prices": [{"qty": 1, "price": 0.5}], "currency": "USD" if q["source"] == "arrow" else "EUR", "lifecycle": "", "url": "https://www.example.com/x", "packaging": "", "moq": 1}], "at": 0, "left": 99}))
+    pg.route("https://konium.app/api/parts/**", parts267)
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.run('ad:WorkspaceManager:NewBOM')"); pg.wait_for_timeout(900)
+    bom = pg.locator(".bomdoc")
+    bom.locator("tbody tr").filter(has=pg.locator("td", has_text=re.compile(r"^U1$"))).first.click(); pg.wait_for_timeout(250)
+    names267 = bom.locator("select[aria-label='Search at'] option").all_inner_texts()
+    bom.locator("select[aria-label='Search at']").select_option("farnell"); pg.wait_for_timeout(300)
+    note267 = bom.locator(".bom-add").inner_text(); off267 = bom.locator(".bom-search .btn").is_disabled(); shot(pg, "267-needs-key.png")
+    bom.get_by_role("button", name="Give Your Key...").click(); pg.wait_for_timeout(600)
+    page267 = pg.locator(".prefs-page-title").inner_text()
+    fa = pg.locator("fieldset[aria-label='Farnell']"); store267 = fa.locator("select").input_value()
+    fa.get_by_label("Farnell: API key").fill("wrong"); fa.get_by_role("button", name="Keep and Test").click(); pg.wait_for_timeout(700)
+    bad267 = fa.get_by_role("status").inner_text()
+    fa.get_by_label("Farnell: API key").fill("k-farnell"); fa.get_by_role("button", name="Keep and Test").click(); pg.wait_for_timeout(700)
+    good267 = fa.get_by_role("status").inner_text(); shot(pg, "267-suppliers.png")
+    for name, fields in {"TME": {"Token": "k-tme", "Application secret": "s"}, "Arrow": {"Login": "me", "API key": "k-arrow"}, "LCSC": {"API key": "k-lcsc", "API secret": "s"}}.items():
+        fs = pg.locator(f"fieldset[aria-label='{name}']")
+        for k, v in fields.items(): fs.get_by_label(f"{name}: {k}").fill(v)
+        fs.get_by_role("button", name="Keep and Test").click(); pg.wait_for_timeout(600)
+    pg.locator("fieldset[aria-label='LCSC']").scroll_into_view_if_needed(); shot(pg, "267-suppliers-more.png")
+    states267 = pg.locator(".sup-key .pref-help").all_inner_texts()
+    held267 = pg.evaluate("(() => { const s = JSON.parse(localStorage.getItem('konium.supplierKeys') || '{}'); const others = Object.keys(localStorage).filter((k) => k !== 'konium.supplierKeys' && /k-farnell|k-tme|k-lcsc|k-arrow/.test(localStorage.getItem(k))); return [Object.keys(s).sort().join(' '), others]; })()")
+    pg.locator(".dlg", has_text="Preferences").last.get_by_role("button", name="OK").click(); pg.wait_for_timeout(400)
+    check(f"Suppliers with one's own key (26.267): a BOM document searches at {names267}; Farnell asks for a key ({off267}) and opens {page267!r}, the store of the place chosen ({store267}); a key refused is said ({bad267!r}), one that works too ({good267!r}); kept on their own ({held267})",
+          names267 == ["JLCPCB's parts list", "Digi-Key", "Mouser", "Farnell, Newark, element14", "TME", "Arrow", "LCSC"] and off267 and "a key of your own, which the supplier gives free" in note267 and "Suppliers" in page267 and store267 == "fr.farnell.com"
+          and "the key was refused" in bad267 and "It works: 1 part found for NE555" in good267 and held267 == ["arrow farnell lcsc tme", []] and sum("Searched with your own key." in x for x in states267) == 4 and sum("without a key of yours" in x for x in states267) == 2)
+    sent267.clear()
+    for at in ["farnell", "tme", "arrow", "lcsc", "digikey"]:
+        bom.locator("select[aria-label='Search at']").select_option(at); pg.wait_for_timeout(300)
+        bom.locator(".bom-search input").fill("LD1117"); bom.locator(".bom-search .btn").click(); pg.wait_for_timeout(600)
+        bom.locator(".bom-hits tbody tr").first.locator(".link").click(); pg.wait_for_timeout(300)
+    keys267 = {q["source"]: sorted((q.get("keys") or {}).values()) for q in sent267}
+    choices267 = bom.locator(".bom-choice").all_inner_texts(); shot(pg, "267-choices.png")
+    sent267.clear(); bom.locator(".btn", has_text="Update Supplier Data").click(); pg.wait_for_timeout(3000)
+    again267 = [(q["source"], q["q"], q["exact"], q.get("spn")) for q in sent267]
+    check(f"…each searched with its own key and no other ({keys267}); a choice of each ({len(choices267)}); Update Supplier Data asks each again by its number, Arrow by the maker's ({again267})",
+          keys267 == {"farnell": ["fr.farnell.com", "k-farnell"], "tme": ["k-tme", "s"], "arrow": ["k-arrow", "me"], "lcsc": ["k-lcsc", "s"], "digikey": []} and len(choices267) == 5 and any("Farnell Farnell-1" in x and "€0.5000" in x and "≈" not in x for x in choices267)
+          and any("Arrow" in x and "≈ €0.4000" in x for x in choices267) and again267 == [("farnell", "Farnell-1", True, None), ("tme", "TME-1", True, None), ("arrow", "LD1117S33TR", True, "V36:1"), ("lcsc", "C6186", True, None), ("digikey", "Digi-Key-1", True, None)])
+    c.close()
+
+    # 26.267 on the website: What's New opens with it; Features names the suppliers, the list of connections one's own keys
+    c, pg = site_page("26.267-website")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
+    first267 = pg.locator("main h2").first.inner_text(); pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size267 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "267-whats-new.png")
+    pg.goto(SITE + "features/#bom"); pg.wait_for_timeout(500); feat267 = pg.locator("main").inner_text()
+    pg.goto(SITE + "faq/"); pg.wait_for_timeout(500); faq267 = pg.locator("main").evaluate("(e) => e.textContent")
+    check(f"Website (26.267): What's New opens with {first267!r}, its picture loaded ({size267}); Features has the currencies and names Farnell, TME, Arrow and LCSC, the list of connections one's own keys and the exchange rates",
+          first267.startswith("26.267") and size267 == [1180, 760, "26.267-currency.webp"] and all(t in feat267 for t in ["one of 31", "Farnell", "TME", "Arrow", "LCSC", "a key of your own"]) and "with your own key" in faq267 and "ips.lcsc.com" in faq267 and "Exchange rates" in faq267)
     c.close()
     b.close()
 

@@ -87,6 +87,8 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.262 | 946 | 7 MB | 2.6 ms | 84.5 ms | 8.0 ms | 40.1 ms | 53.7 ms | 6.5 ms | 89.6 ms |
 | 26.263 | 946 | 7 MB | 4.4 ms | 77.8 ms | 7.5 ms | 38.5 ms | 51.5 ms | 6.0 ms | 76.7 ms |
 | 26.265 | 946 | 7 MB | 2.1 ms | 77.2 ms | 7.1 ms | 42.2 ms | 51.2 ms | 7.1 ms | 84.1 ms |
+| 26.266 | 946 | 7 MB | 3.6 ms | 68.1 ms | 9.9 ms | 30.5 ms | 46.5 ms | 5.1 ms | 62.5 ms |
+| 26.267 | 946 | 7 MB | 1.7 ms | 59.5 ms | 7.5 ms | 28.6 ms | 39.1 ms | 5.0 ms | 60.5 ms |
 
 #### A board of about 10,000 objects
 
@@ -141,6 +143,8 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.262 | 10,032 | 62 MB | 15.7 ms | 664 ms | 71.9 ms | 567 ms | 822 ms | 49.2 ms | 1.20 s |
 | 26.263 | 10,032 | 62 MB | 17.2 ms | 833 ms | 89.3 ms | 688 ms | 1.04 s | 65.5 ms | 1.30 s |
 | 26.265 | 10,032 | 62 MB | 17.9 ms | 858 ms | 106 ms | 782 ms | 1.02 s | 56.9 ms | 1.36 s |
+| 26.266 | 10,032 | 62 MB | 10.5 ms | 540 ms | 62.8 ms | 435 ms | 764 ms | 41.7 ms | 979 ms |
+| 26.267 | 10,032 | 62 MB | 12.8 ms | 496 ms | 59.9 ms | 451 ms | 693 ms | 38.6 ms | 913 ms |
 
 #### A board of about 50,000 objects
 
@@ -195,6 +199,8 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.262 | 50,978 | 308 MB | 95.3 ms | 3.75 s | 382 ms | 6.63 s | 5.44 s | 411 ms | 9.71 s |
 | 26.263 | 50,978 | 308 MB | 98.1 ms | 4.16 s | 407 ms | 9.30 s | 5.57 s | 419 ms | 9.78 s |
 | 26.265 | 50,978 | 308 MB | 101 ms | 3.98 s | 378 ms | 6.07 s | 5.44 s | 408 ms | 9.63 s |
+| 26.266 | 50,978 | 308 MB | 123 ms | 2.88 s | 332 ms | 4.61 s | 4.04 s | 220 ms | 7.69 s |
+| 26.267 | 50,978 | 308 MB | 65.7 ms | 2.91 s | 288 ms | 4.18 s | 3.71 s | 207 ms | 6.77 s |
 
 #### A board of about 200,000 objects
 
@@ -249,6 +255,8 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.262 | 201,074 | 1,219 MB | 942 ms | 20.3 s | 1.59 s | 54.0 s | 27.4 s | 1.21 s | 59.4 s |
 | 26.263 | 201,074 | 1,219 MB | 1.38 s | 21.0 s | 2.07 s | 52.7 s | 33.0 s | 1.44 s | 66.1 s |
 | 26.265 | 201,074 | 1,219 MB | 1.02 s | 22.1 s | 1.54 s | 46.1 s | 27.2 s | 1.23 s | 58.4 s |
+| 26.266 | 201,074 | 1,219 MB | 756 ms | 17.2 s | 1.35 s | 46.0 s | 26.4 s | 1.24 s | 56.0 s |
+| 26.267 | 201,074 | 1,220 MB | 732 ms | 15.1 s | 1.15 s | 32.0 s | 20.5 s | 1.26 s | 43.6 s |
 
 ### The machines
 
@@ -303,12 +311,14 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.262 | 2026-12-23 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 61.1 ms |
 | 26.263 | 2026-12-23 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 61.7 ms |
 | 26.265 | 2026-12-23 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 63.8 ms |
+| 26.266 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 48.4 ms |
+| 26.267 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 47.4 ms |
 
 Pace is the time the machine takes for a fixed piece of arithmetic (sorting 400,000 numbers and four million square roots): it tells machines apart, and a machine that is busy.
 
 ## Round trips
 
-A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.265 on 2026-12-23.
+A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.267 on 2026-12-24.
 
 ### How the numbers are made
 
@@ -347,7 +357,7 @@ A design taken through a file format and back, and what comes back set beside wh
 
 ## The simulator, against ngspice
 
-The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.265 on 2026-12-23.
+The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.267 on 2026-12-24.
 
 ### How the numbers are made
 

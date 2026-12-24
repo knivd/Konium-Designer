@@ -43,7 +43,10 @@ export interface BomDocument {
   includeDb: boolean;
   /** Production Quantity: boards to build (prices and stock are for this many). */
   production: number;
+  /** The currency its prices are shown in (and those added by hand are in). */
   currency: string;
+  /** The currency was chosen: in Konium Designer, or by whoever wrote a file in another than dollars (which is what a document nobody chose one for says). */
+  currencySet: boolean;
   dirty: boolean;
 }
 
@@ -83,7 +86,7 @@ export function readBomDoc(bytes: Uint8Array, name: string): BomDocument {
   const text = bytesToBin(bytes);
   if (/^\s*\[ActiveBOM\]/.test(text)) return readKoniumIni(text, name);
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const d: BomDocument = { kind: 'BomDoc', name, head: [], items: [], eol, setup: defaultBomSetup(), widths: {}, variant: '', showNotFitted: false, includeDb: false, production: 1, currency: 'USD', dirty: false };
+  const d: BomDocument = { kind: 'BomDoc', name, head: [], items: [], eol, setup: defaultBomSetup(), widths: {}, variant: '', showNotFitted: false, includeDb: false, production: 1, currency: 'USD', currencySet: false, dirty: false };
   for (const line of text.split(eol)) {
     if (!line.startsWith('|')) continue;
     const b = PropertyBag.parse(binToBytes(line));
@@ -96,7 +99,8 @@ export function readBomDoc(bytes: Uint8Array, name: string): BomDocument {
   }
   const bom = rec(d, 'BOM'), opts = rec(d, 'GeneralOptions');
   d.production = Math.max(1, bom?.int('PRODUCTIONQUANTITY', 1) ?? 1);
-  d.currency = bom?.get('CURRENCY') || 'USD';
+  d.currency = (bom?.get('CURRENCY') || 'USD').toUpperCase();
+  d.currencySet = d.currency !== 'USD' || (bom?.bool('KONIUMCURRENCY') ?? false);
   d.variant = bom?.get('VARIANTNAME') ?? '';
   d.showNotFitted = opts?.bool('NOTFITTED') ?? false;
   d.includeDb = opts?.bool('INCLUDEDBPARAMETERS') ?? false;
@@ -128,6 +132,9 @@ function readKoniumIni(text: string, name: string): BomDocument {
 export function writeBomDoc(d: BomDocument): Uint8Array {
   const bom = headRec(d, 'BOM');
   setIf(bom, 'CURRENCY', d.currency);
+  // Dollars chosen, not only never changed
+  if (d.currencySet && d.currency === 'USD') setIf(bom, 'KONIUMCURRENCY', 'True');
+  else bom.delete('KONIUMCURRENCY');
   setIf(bom, 'PRODUCTIONQUANTITY', String(d.production));
   if (d.variant || bom.has('VARIANTNAME')) setIf(bom, 'VARIANTNAME', d.variant);
   const opts = headRec(d, 'GeneralOptions');
@@ -149,13 +156,13 @@ export function writeBomDoc(d: BomDocument): Uint8Array {
 export const NEW_COLUMNS = ['Line #', 'Comment', 'Description', 'Designator', 'Footprint', 'Quantity', 'Manufacturer 1', 'Manufacturer Part Number 1', 'Supplier 1',
   'Supplier Part Number 1', 'Supplier Stock 1', 'Supplier Unit Price 1', 'Supplier Subtotal 1'];
 
-/** A new BOM document, with AD's records and its defaults. */
-export function newBomDoc(name: string, when = new Date()): BomDocument {
+/** A new BOM document, with AD's records and its defaults; its prices in `currency`, when one is given. */
+export function newBomDoc(name: string, when = new Date(), currency = ''): BomDocument {
   const p2 = (n: number) => String(n).padStart(2, '0');
   const stem = name.replace(/\.[^.]+$/, '');
   const head: [string, Record<string, string>][] = [
     ['BOM', { VERSION: '3', FILENAME: `${stem}.$$$`, KIND: 'ALTIUM_DESIGNER_LIVEBOM', DATE: `${p2(when.getDate())}.${p2(when.getMonth() + 1)}.${when.getFullYear()}`,
-      TIME: `${p2(when.getHours())}:${p2(when.getMinutes())}:${p2(when.getSeconds())}`, CURRENCY: 'USD', PRODUCTIONQUANTITY: '1', PERUNITTARGETPRICE: '0', PERUNITACTUALPRICE: '0' }],
+      TIME: `${p2(when.getHours())}:${p2(when.getMinutes())}:${p2(when.getSeconds())}`, CURRENCY: currency || 'USD', PRODUCTIONQUANTITY: '1', PERUNITTARGETPRICE: '0', PERUNITACTUALPRICE: '0' }],
     ['GeneralOptions', { OPENEXPORTED: 'False', ADDTOPROJECT: 'False', FORCEFIT: 'False', NOTFITTED: 'False', TEMPLATEFILENAME: '', BATCHMODE: '0', SUPPLIERPRODQTY: '0', SUPPLIERAUTOQTY: 'False',
       SUPPLIERUSECACHEDPRICING: 'False', SUPPLIERCURRENCY: '', SOLUTIONSPERITEM: '1', SUPPLIERSPERSOLUTION: '1', DISPLAYTOTALROW: 'False', DISPLAYSUBTOTALSFORGROUPS: 'False',
       INCLUDEPCBPARAMETERS: 'False', INCLUDEDBPARAMETERS: 'False', INCLUDEVAULTPARAMETERS: 'False', INCLUDECLOUDPARAMETERS: 'False', INCLUDEDOCUMENTPARAMETERS: 'False', FILTEROUTRISKYSOLUTIONS: 'True', DESIGNATORGROUPING: 'No' }],
@@ -168,7 +175,7 @@ export function newBomDoc(name: string, when = new Date()): BomDocument {
   const setup = defaultBomSetup();
   return {
     kind: 'BomDoc', name, head: head.map(([r, o]) => PropertyBag.fromEntries([['RECORD', r], ...Object.entries(o)], false)), items: [], eol: '\r\n',
-    setup: { ...setup, group: [], columns: NEW_COLUMNS, sort: { column: 'Designator', descending: false } }, widths: {}, variant: '', showNotFitted: false, includeDb: false, production: 1, currency: 'USD', dirty: true,
+    setup: { ...setup, group: [], columns: NEW_COLUMNS, sort: { column: 'Designator', descending: false } }, widths: {}, variant: '', showNotFitted: false, includeDb: false, production: 1, currency: currency || 'USD', currencySet: !!currency, dirty: true,
   };
 }
 

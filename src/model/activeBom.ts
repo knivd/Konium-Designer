@@ -9,6 +9,7 @@
  * schematic supplier links: Manufacturer 1 / Manufacturer Part Number 1 (or Manufacturer and
  * MPN …), and an LCSC part number (LCSC, LCSC Part #, JLCPCB Part # …) as a supplier.
  */
+import { convert, moneyText, type PricesIn } from './currency';
 import type { SupplierPart } from './suppliers';
 import { FORMERS_UP } from '../core/former';
 /** A part choice's JLCPCB library as BOMs saved under the app's earlier names keep it. */
@@ -196,19 +197,25 @@ export function addChoice(d: BomDocument, line: BomLine, b: PropertyBag): void {
 /* ─── Columns, cost ─── */
 
 export const SUPPLY_COLUMNS = ['Line #', 'Manufacturer 1', 'Manufacturer Part Number 1', 'Manufacturer Lifecycle 1', 'Supplier 1', 'Supplier Part Number 1', 'Supplier Stock 1', 'Supplier Unit Price 1', 'Supplier Subtotal 1', 'JLCPCB Library 1'];
-const money = (v: number | undefined, cur: string) => (v === undefined ? '' : `${cur === 'USD' ? '$' : cur === 'EUR' ? '€' : cur === 'GBP' ? '£' : `${cur} `}${v < 1 ? v.toFixed(4) : v.toFixed(2)}`);
+const money = (v: number | undefined, k: LineCost) => (v === undefined ? '' : moneyText(v, k.currency, !!k.given));
 
-export interface LineCost { units: number; unit?: number; subtotal?: number; currency: string }
-/** What a line costs for the run: each board's quantity times the boards, at the price for that many. */
-export function lineCost(line: BomLine, production: number): LineCost {
+/** `given`: the price as the supplier gives it, when it is in another currency than the one asked for. */
+export interface LineCost { units: number; unit?: number; subtotal?: number; currency: string; given?: { unit: number; currency: string } }
+/**
+ * What a line costs for the run: each board's quantity times the boards, at the price for that
+ * many; in the currency asked for (at the day's rates) where there is one and a rate for it.
+ */
+export function lineCost(line: BomLine, production: number, m?: PricesIn): LineCost {
   const c = lineChoices(line)[0];
   const units = line.quantity * production;
-  const unit = c ? unitPrice(c, units) : undefined;
-  return { units, unit, subtotal: unit === undefined ? undefined : unit * units, currency: c?.currency ?? 'USD' };
+  const own = c ? unitPrice(c, units) : undefined, cur = c?.currency ?? 'USD';
+  const other = own !== undefined && m && m.currency !== cur ? convert(own, cur, m.currency, m.rates) : undefined;
+  const unit = other ?? own;
+  return { units, unit, subtotal: unit === undefined ? undefined : unit * units, currency: other === undefined ? cur : m!.currency, ...(other === undefined ? {} : { given: { unit: own!, currency: cur } }) };
 }
 
 /** A supply column's value for a line. */
-export function supplyCell(line: BomLine, col: string, production: number): string {
+export function supplyCell(line: BomLine, col: string, production: number, m?: PricesIn): string {
   const c = lineChoices(line)[0];
   switch (col) {
     case 'Line #': return line.item?.bag.get('LINENUMBER') ?? '';
@@ -218,17 +225,17 @@ export function supplyCell(line: BomLine, col: string, production: number): stri
     case 'Supplier 1': return c?.supplier ?? '';
     case 'Supplier Part Number 1': return c?.spn ?? '';
     case 'Supplier Stock 1': return c?.stock === undefined ? '' : String(c.stock);
-    case 'Supplier Unit Price 1': { const k = lineCost(line, production); return money(k.unit, k.currency); }
-    case 'Supplier Subtotal 1': { const k = lineCost(line, production); return money(k.subtotal, k.currency); }
+    case 'Supplier Unit Price 1': { const k = lineCost(line, production, m); return money(k.unit, k); }
+    case 'Supplier Subtotal 1': { const k = lineCost(line, production, m); return money(k.subtotal, k); }
     case 'JLCPCB Library 1': return c?.library ?? '';
   }
   return '';
 }
 
 /** Each line's cells, in the columns shown. */
-export function lineCells(line: BomLine, columns: string[], production: number): string[] {
+export function lineCells(line: BomLine, columns: string[], production: number, m?: PricesIn): string[] {
   return columns.map((col) => {
-    if (SUPPLY_COLUMNS.includes(col)) return supplyCell(line, col, production);
+    if (SUPPLY_COLUMNS.includes(col)) return supplyCell(line, col, production, m);
     if (col === 'Quantity') return String(line.quantity);
     if (col === 'Designator') return line.designators.join(', ');
     return [...new Set(line.parts.map((x) => x[col] ?? ''))].filter((v) => v !== '').join(', ');
@@ -236,9 +243,9 @@ export function lineCells(line: BomLine, columns: string[], production: number):
 }
 
 /** Lines sorted as the setup says (else by designator); Line # and Quantity as numbers. */
-export function sortLines(lines: BomLine[], setup: BomSetup, production: number): BomLine[] {
+export function sortLines(lines: BomLine[], setup: BomSetup, production: number, m?: PricesIn): BomLine[] {
   const col = setup.sort?.column ?? 'Designator';
-  const key = (l: BomLine) => lineCells(l, [col], production)[0]!;
+  const key = (l: BomLine) => lineCells(l, [col], production, m)[0]!;
   const numeric = col === 'Quantity' || col === 'Line #' || col === 'Supplier Stock 1';
   const money2 = /Price|Subtotal/.test(col);
   const num = (s: string) => (s === '' ? Infinity : Number(s.replace(/[^0-9.]/g, '')));
@@ -246,22 +253,24 @@ export function sortLines(lines: BomLine[], setup: BomSetup, production: number)
 }
 
 /**
- * What the priced lines cost, a sum for each currency (prices in different currencies are never
- * added together: there is no exchange rate here). perBoard/run/currency: the first currency's.
+ * What the priced lines cost, in the currency asked for; a price there is no rate for (or with no
+ * currency asked for, each) is added up in its own. perBoard/run/currency: the first sum's (the
+ * currency asked for goes first). `about`: some of it is converted at the day's rates.
  */
-export interface BomTotals { perBoard?: number; run?: number; priced: number; lines: number; currency: string; mixed: boolean; byCurrency: { currency: string; perBoard: number; run: number; lines: number }[] }
-export function bomTotals(lines: BomLine[], production: number): BomTotals {
+export interface BomTotals { perBoard?: number; run?: number; priced: number; lines: number; currency: string; mixed: boolean; byCurrency: { currency: string; perBoard: number; run: number; lines: number; about: boolean }[] }
+export function bomTotals(lines: BomLine[], production: number, m?: PricesIn): BomTotals {
   let priced = 0;
-  const sums = new Map<string, { run: number; lines: number }>();
+  const sums = new Map<string, { run: number; lines: number; about: boolean }>();
   for (const l of lines) {
-    const k = lineCost(l, production);
+    const k = lineCost(l, production, m);
     if (k.subtotal === undefined) continue;
     priced++;
-    const s = sums.get(k.currency) ?? { run: 0, lines: 0 };
-    s.run += k.subtotal; s.lines++;
+    const s = sums.get(k.currency) ?? { run: 0, lines: 0, about: false };
+    s.run += k.subtotal; s.lines++; s.about ||= !!k.given;
     sums.set(k.currency, s);
   }
-  const byCurrency = [...sums].map(([currency, s]) => ({ currency, run: s.run, perBoard: s.run / production, lines: s.lines })).sort((a, b) => b.lines - a.lines);
+  const byCurrency = [...sums].map(([currency, s]) => ({ currency, run: s.run, perBoard: s.run / production, lines: s.lines, about: s.about }))
+    .sort((a, b) => Number(b.currency === m?.currency) - Number(a.currency === m?.currency) || b.lines - a.lines);
   const first = byCurrency[0];
   return { run: first?.run, perBoard: first?.perBoard, priced, lines: lines.length, currency: first?.currency ?? 'USD', mixed: byCurrency.length > 1, byCurrency };
 }

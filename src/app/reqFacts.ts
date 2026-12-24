@@ -19,7 +19,10 @@ import { NO_NET, type PcbDocument } from '../model/pcb';
 import { UNITS_PER_MM } from '../core/units';
 import { bomItems, defaultBomSetup, inBom } from '../model/bom';
 import { variantComponents } from '../model/variants';
-import { bomLines, bomTotals } from '../model/activeBom';
+import { bomLines, bomTotals, lineCost } from '../model/activeBom';
+import { moneySign } from '../model/currency';
+import { ensureRates, ratesNow } from '../platform/rates';
+import { bomPrices, ownCurrency } from './prices';
 import { runDrc } from '../model/drc';
 import { parseTempRange, tempParam, type DesignFacts } from '../model/reqChecks';
 
@@ -67,7 +70,7 @@ const cache = new Map<string, { rev: string; facts: DesignFacts }>();
 /** What the project's design measures now (worked out again only when it has changed). */
 export function designFacts(p: Project | null): DesignFacts {
   if (!p) return {};
-  const rev = revision(p);
+  const rev = `${revision(p)}|${ownCurrency()}|${ratesNow()?.date ?? ''}`;
   const b = boardOf(p);
   const run = b ? drcRuns.get(b.doc) : undefined;
   const drc = run && b && run.rev === boardRev(b) ? run.violations : undefined;
@@ -107,12 +110,14 @@ export function designFacts(p: Project | null): DesignFacts {
       facts.design = { parts: comps.length, lines: lines.length, errors: res.messages.filter((m) => m.level === 'error').length };
       facts.temps = comps.map((c) => { const t = tempParam(c.params); const r = t ? parseTempRange(t) : null; return { designator: c.designator, min: r?.min, max: r?.max }; });
       if (bd) {
+        const m = bomPrices(bd);
+        // (a price in another currency than the BOM's: the day's rates asked for; the facts are worked out again with them)
+        if (lines.some((l) => { const k = lineCost(l, 1); return k.unit !== undefined && k.currency !== m.currency; })) void ensureRates();
         facts.costAt = (qty: number) => {
-          const t = bomTotals(lines, qty);
+          const t = bomTotals(lines, qty, m);
           const first = t.byCurrency[0];
           if (!first) return null;
-          const sym = first.currency === 'GBP' ? '£' : first.currency === 'EUR' ? '€' : first.currency === 'USD' ? '$' : `${first.currency} `;
-          return { perBoard: first.perBoard, currency: sym, priced: first.lines, lines: lines.length };
+          return { perBoard: first.perBoard, currency: moneySign(first.currency), priced: first.lines, lines: lines.length };
         };
       }
     } catch { facts.design = null; }

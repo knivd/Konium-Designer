@@ -235,6 +235,30 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.267 (public: part prices in your currency, and more suppliers with your own key)
+
+- **A BOM document searches Farnell (with Newark and element14), TME, Arrow and LCSC** with a key of the user's own, which each of them gives free. Preferences › Data Management › Suppliers: Keep and Test, Forget, Get a key.
+- **Digi-Key and Mouser are searched without a key as before**, or with the user's own: for their own daily searches, and at Digi-Key with an account number for the prices agreed with them.
+- Farnell, Newark and element14 price in the currency of the store chosen, one of 38; the store of the computer's place is offered first. TME and LCSC are asked in the document's currency where they have it. TME's prices are shown without tax, as the others are.
+- With a key for LCSC, Update Supplier Data asks LCSC itself for its parts, not the public copy of JLCPCB's list.
+- A key is kept in this browser only, apart from the settings, and goes through konium.app to its supplier. The service keeps neither the key nor the answer (cloudflare/parts/src/own.ts; up to 2,000 such searches a day each).
+- cloudflare/parts changed: to be deployed with this build.
+- tests/suppliers267.test.ts.
+- Windows laid out evenly, over the whole program (the author's word of 24 Dec): `tests/tools/uiAudit.py` measures frames too (tops, bottoms, sides), over all commands, panels, objects, kinds of document and preference pages. Put right: Polygon Pour, Pad, Component (PCB and schematic), Pin Properties and the other schematic objects, Document Options, Model Manager, Bill of Materials, BOM document, Output Job, Positional Re-Annotate, Add Stitching to Net and the like, Page Setup (its lists are wide enough for their words), Place Part's buttons in one row, Design Rule Check's number boxes, the Signal Integrity panel, Preferences' boxes. Also: Preferences' ticks and fields stand on the line of their own name, not beside the middle of its explanation; every frame, text field, tick and link takes the theme's look wherever it is (fields without a type, password fields, a BOM document's frames and ticks and some links were the browser's own, plain to see in the dark theme); links standing alone begin at the text's edge; the analysis panels' rows are of one height; Calculators' results stand under their fields; Scripts' list has a row of its own.
+- The demo board's title and "Bottom side" are smaller: in the stroke font's right width (26.262) they ran over the copper beside them. The guide's pictures taken again.
+
+## 26.266 (part prices in your currency; not public on its own, carried by 26.267)
+
+- **A BOM document has a Currency**: one of 31, kept in the file (CURRENCY; KONIUMCURRENCY=True when dollars were chosen). A new one starts in the currency of Preferences › System › General › Currency of part prices: Automatic is the currency of the place the computer's clock is set for. A document in which none was ever chosen (it says USD, as every one did until now) shows its prices in that currency too.
+- **Digi-Key gives its own prices in it**, in the 26 currencies its interface has. Until now it was asked for its UK site in pounds, whoever searched.
+- **Mouser and JLCPCB prices are converted** at the European Central Bank's euro reference rates of the day (konium.app/api/parts/rates, read from the bank's file at most every six hours) and marked ≈; pointed at, a price says what the supplier gives. Mouser's search has no currency: it is the account's.
+- **One total** for a BOM with parts from several suppliers. Until now each currency was added up on its own; it still is where there is no rate.
+- Requirements, Parts cost per board: in the BOM document's currency.
+- Put right: Digi-Key's answer says once, for the whole of it, which currency it used, and that is now read; it was looked for on each part, where it never is.
+- The connections' lists have the exchange rates, and that a Digi-Key search sends the currency.
+- cloudflare/parts changed: to be deployed with this build.
+- tests/currency266.test.ts.
+
 ## 26.265 (R31, public: text and return paths)
 
 - The release of 26.262 to 26.264: What's New, the website, llms.txt, STAGE 31.

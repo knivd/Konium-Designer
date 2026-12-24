@@ -1,6 +1,46 @@
 {
  "releases": [
   {
+   "version": "26.267",
+   "title": "Part prices in your currency, and more suppliers",
+   "sha256": "7ab276e7dbbf538d2124e3c87f4849af879a7a4710c2c94382cc2d4d47b5633a",
+   "items": [
+    {
+     "text": "A BOM document has a Currency, one of 31, and shows its prices and costs in it. A new document starts in the currency of the place your computer's clock is set for; Preferences, System, General, Currency of part prices chooses another. The choice is kept in the document.",
+     "image": "whats-new/26.267-currency.webp",
+     "alt": "A BOM document of the demo project for 100 boards with Currency set to EUR, Euro: parts from Mouser, LCSC and Digi-Key with their unit prices and subtotals in euros, the converted ones marked ≈, and one cost per board and for the run at the top with the day of the exchange rates. The parts and prices are made up for the picture."
+    },
+    {
+     "text": "Digi-Key gives its own prices in the document's currency, in the 26 currencies it sells in. Until now every search there was answered in pounds. After choosing another currency, Update Supplier Data asks for the prices again."
+    },
+    {
+     "text": "Mouser gives Konium Designer prices in one currency only, and JLCPCB's parts list is in US dollars. What comes in another currency than yours is converted at the European Central Bank's reference rates of the day and marked ≈. Point at a price to see it as the supplier gives it; the top of the document says which day the rates are of."
+    },
+    {
+     "text": "A BOM with parts from several suppliers now has one total. Until now pounds and dollars were added up each on its own. The requirement check Parts cost per board is in the document's currency too."
+    },
+    {
+     "text": "A BOM document can look parts up at Farnell, Newark, element14, TME, Arrow and LCSC, with stock and price breaks as at the others. Each needs a key of your own, which the supplier gives free: Preferences, Data Management, Suppliers says where to get it, keeps it and tests it.",
+     "image": "whats-new/26.267-suppliers.webp",
+     "alt": "Preferences, Data Management, Suppliers: a box each for Digi-Key and Mouser, searched without a key, and for Farnell with Newark and element14, TME, Arrow and LCSC with example keys given, Farnell's at its German store and just tested, each with Keep and Test, Forget and Get a key."
+    },
+    {
+     "text": "Digi-Key, Mouser and JLCPCB's parts list need no key, as before. With a key of your own Digi-Key and Mouser give you your own daily searches, Mouser prices in your account's currency, and Digi-Key, with your account number, the prices agreed with you."
+    },
+    {
+     "text": "Farnell, Newark and element14 price in the currency of the store you choose, one of 38. TME and LCSC are asked for your document's currency.",
+     "image": "whats-new/26.267-choices.webp",
+     "alt": "A BOM document in euros with one line's part choices from LCSC, Farnell, TME, Arrow and Digi-Key, each with its number, stock and price for 100, those converted from dollars marked ≈, and the box to search Farnell, Newark and element14 below. The part and its prices are made up for the picture."
+    },
+    {
+     "text": "Your keys are kept in this browser only: in no document, and not in saved preferences. A search sends a key through konium.app to its own supplier; konium.app keeps neither the key nor the answer."
+    },
+    {
+     "text": "Windows, panels and Preferences are laid out more evenly: frames side by side begin and end level, a tick stands beside its own name, and every field, tick, frame and link has one look in both themes. Polygon Pour, Pad, Pin Properties, Document Options, Model Manager, the BOM document and Preferences show it most."
+    }
+   ]
+  },
+  {
    "version": "26.265",
    "title": "Text on a board made as it is seen; routing that looks after its return paths",
    "sha256": "407f91b9fed1f10c1446bc16ce8cf637bcb330d720207c94bd86a08b836ecc97",

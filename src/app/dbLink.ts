@@ -17,6 +17,7 @@ import { newBomDoc, writeBomDoc } from '../formats/altium/bomdoc';
 import { showDialog } from './dialogs';
 import { SelectParamChangesDialog } from './dialogs/DbDialogs';
 import { activeProject, projectSheets } from './project';
+import { ownCurrency } from './prices';
 import { active, docs, notify, projects, tick, type OpenDoc, type Project } from './state';
 import { SchEditor } from '../editors/sch/SchEditor';
 import { SchLibEditor } from '../editors/sch/SchLibEditor';
@@ -161,7 +162,7 @@ export function dbLinkCommands(): Command[] {
       const stem = p ? p.name.replace(/\.[^.]+$/, '') : 'BOM';
       const taken = new Set([...docs.value.map((d) => d.name.toLowerCase()), ...(p ? p.prj.documents.map((d) => docBaseName(d).toLowerCase()) : [])]);
       const name = !taken.has(`${stem}.bomdoc`) ? `${stem}.BomDoc` : freshName(stem, 'BomDoc');
-      newDocument(name, writeBomDoc(newBomDoc(name)));
+      newDocument(name, writeBomDoc(newBomDoc(name, new Date(), ownCurrency())));
     } },
     { id: 'ad:WorkspaceManager:NewDatabaseLink', label: 'Database Link File', run: () => { const name = freshName('Database_Link', 'DbLink'); newDocument(name, writeDbLink(newDbLink(name))); } },
     { id: 'ad:WorkspaceManager:ConfigureDatabaseUpdate', label: 'Update Parameters From Database...', scopes: ['sch', 'schlib'], run: updateFromDatabase,
