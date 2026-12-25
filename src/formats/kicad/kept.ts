@@ -163,7 +163,11 @@ export function localSig(doc: PcbDocument, p: PcbPrim): string | null {
     case 'arc': return `a ${p.layer} ${rel(p.c)} ${g(p.r)} ${turn(p.start)} ${turn(p.end)} ${g(p.width)}`;
     case 'text': return `x ${p.layer} ${rel(p.at)} ${turn(p.rotation)} ${g(p.height)} ${p.mirrored ? 1 : 0} ${p.text}`;
     case 'region': return `r ${p.layer} ${p.outline.length} ${p.outline[0] ? rel(p.outline[0]) : ''} ${p.holes.length}`;
-    case 'fill': return `f ${p.layer} ${[rel(p.a), rel(p.b)].sort().join(' ')}`;
+    case 'fill': {
+      // (its middle, sizes and turn: a part turned by 90 degrees may hold its fill's sides swapped)
+      const swap = turn(p.rotation) % 180 >= 90, w = g(Math.abs(p.b.x - p.a.x)), h = g(Math.abs(p.b.y - p.a.y));
+      return `f ${p.layer} ${rel({ x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 })} ${swap ? `${h} ${w}` : `${w} ${h}`} ${turn(p.rotation) % 90}`;
+    }
     default: return null;
   }
 }

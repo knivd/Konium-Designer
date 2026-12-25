@@ -17,12 +17,13 @@ import { encodeArc, encodeTrack } from '../formats/altium/pcbdoc';
 import { NO_NET, type PcbDocument, type PcbTrack } from './pcb';
 import { settings } from '../core/settings';
 import { RouteWorld, noPending } from './router';
-import { accordion, arcAngles, matchedGroups, matchedRules, netLength, ruleTarget, type Piece, type TunePattern, type TuneTarget } from './lengthTune';
+import { accordion, arcAngles, matchedGroups, matchedRules, netLength, offsetPieces, partnerTrack, piecesPoints, ruleTarget, type Piece, type TunePattern, type TuneTarget } from './lengthTune';
 import { isPath } from './netPath';
 import { xsignalInfo } from './xsignals';
 import { delayPerUnit, netTiming, netTimings } from '../analysis/delay';
 import { ruleFor } from './drc';
 import { ruleEnabled, ruleKind, type PcbRule } from '../formats/altium/rules';
+import type { Vec2 } from '../core/geom';
 import type { LayerId } from './layers';
 import { ruleLength } from '../formats/altium/rules';
 import type { Change } from '../core/undo';
@@ -61,6 +62,37 @@ export function tuneTarget(doc: PcbDocument, net: number): TuneTarget | null {
 export interface Lane { track: PcbTrack; pieces: Piece[] }
 
 /**
+ * A pair tuned as one: an accordion on the line between its two tracks, between `u0` and `u1` along
+ * the first, each track beside it at its own offset, so the two keep their gap through the bumps.
+ */
+export function pairAccordion(doc: PcbDocument, t: PcbTrack, o: PcbTrack, u0: number, u1: number, side: 1 | -1, need: number, pat: TunePattern): { lanes: Lane[]; added: number; bumps: number } {
+  const removed = new Set([t, o].map((x) => doc.prims.indexOf(x)).filter((i) => i >= 0)), world = new RouteWorld(doc, t.layer as LayerId, { ...noPending(), removed });
+  const l = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) || 1, nx = -(t.b.y - t.a.y) / l, ny = (t.b.x - t.a.x) / l;
+  const along = (q: Vec2) => ((q.x - t.a.x) * (t.b.x - t.a.x) + (q.y - t.a.y) * (t.b.y - t.a.y)) / l;
+  const mid = { x: (o.a.x + o.b.x) / 2, y: (o.a.y + o.b.y) / 2 };
+  const lat = (mid.x - t.a.x) * nx + (mid.y - t.a.y) * ny;
+  const A = { x: Math.round(t.a.x + nx * lat / 2), y: Math.round(t.a.y + ny * lat / 2) }, B = { x: Math.round(t.b.x + nx * lat / 2), y: Math.round(t.b.y + ny * lat / 2) };
+  // Along the stretch both tracks share
+  const ua = along(o.a), ub = along(o.b), lo = Math.max(0, Math.min(ua, ub)), hi = Math.min(l, Math.max(ua, ub));
+  const margin = Math.abs(lat) + t.width;
+  const clamp = (u: number) => Math.max(lo + margin, Math.min(hi - margin, u));
+  const half = Math.abs(lat) / 2, pitch = pat.space + Math.abs(lat) + t.width;
+  const pat2: TunePattern = pat.style === 'mitered' ? pat : { ...pat, miter: Math.max(pat.miter, Math.ceil(((half + t.width / 2 + mil(1)) * 2 * 100) / pitch)) };
+  const r = accordion(A, B, clamp(u0), clamp(u1), side, need, pat2, pitch, Math.max(margin, mil(4)), (_pts, pieces) =>
+    [[t, -lat / 2] as const, [o, lat / 2] as const].every(([tr, d]) => world.clear(tr.net, tr.width, piecesPoints(offsetPieces(pieces, d)))));
+  const lanes: Lane[] = [[t, -lat / 2] as const, [o, lat / 2] as const].map(([tr, d]) => {
+    const ps = offsetPieces(r.pieces, d);
+    // Each track keeps its own ends
+    const first = ps[0], last = ps.at(-1);
+    const near = (q: Vec2) => (Math.hypot(q.x - tr.a.x, q.y - tr.a.y) < Math.hypot(q.x - tr.b.x, q.y - tr.b.y) ? tr.a : tr.b);
+    if (first?.t === 'line') ps[0] = { ...first, a: near(first.a) };
+    if (last?.t === 'line') ps[ps.length - 1] = { ...last, b: near(last.b) };
+    return { track: tr, pieces: ps };
+  });
+  return { lanes, added: r.added, bumps: r.bumps };
+}
+
+/**
  * Put tuned pieces on the board in place of their tracks, as one union named "Interactive Length
  * Tunings" as AD17 names them (a plain union: AD's own tunings also carry a SmartUnions record
  * that rebuilds them, which Konium doesn't write [est]). Each change is made once the one
@@ -86,7 +118,7 @@ export function tuneChanges(doc: PcbDocument, lanes: Lane[], add: (c: Change) =>
   add(setUnionMeta(doc, [...(doc.unionNames ?? []), { index: u, name }], [...(doc.smartUnions ?? [])]));
 }
 
-export interface EqualiseReport { nets: { name: string; before: number; after: number; target: number; /** Measured in picoseconds (a rule in delay units). */ ps?: boolean }[]; short: number }
+export interface EqualiseReport { nets: { name: string; before: number; after: number; target: number; /** Measured in picoseconds (a rule in delay units). */ ps?: boolean }[]; short: number; /** The ones still short, in words. */ said: string[] }
 
 const probeOf = (net: number): PcbTrack => ({ kind: 'track', src: { storage: 'Tracks6', index: -1 }, layer: 1, a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, width: 0, net, component: NO_NET, polygon: NO_NET, locked: false, keepout: false });
 
@@ -94,13 +126,15 @@ const probeOf = (net: number): PcbTrack => ({ kind: 'track', src: { storage: 'Tr
  * Tools › Equalise Net Lengths: in each Matched Lengths rule, nets shorter than the longest by
  * more than the tolerance get accordions on their longest tracks (either side, the pattern of
  * the tuning dialog, each layer's own where it has one) until they reach it or run out of room;
- * then every net that a Length rule gives a minimum, and that is under it, is tuned up to that
+ * differential pairs matched against one another are tuned as pairs, both tracks together at their
+ * gap; then every net that a Length rule gives a minimum, and that is under it, is tuned up to that
  * minimum. A rule in delay units is worked in picoseconds. `apply` puts each change on the board
  * at once, so the next track sees the bumps already placed. `only`: just these nets (the longest
  * of each rule's nets is still the target). `pat`: one pattern for every layer.
  */
 export function equaliseNetLengths(doc: PcbDocument, apply: (c: Change) => void, pat?: TunePattern, only?: Set<number>): EqualiseReport {
-  const report: EqualiseReport = { nets: [], short: 0 };
+  const report: EqualiseReport = { nets: [], short: 0, said: [] };
+  const wants = (net: number, by: number, ps: boolean) => { report.short++; report.said.push(`${doc.nets[net]?.name ?? ''} by ${ps ? `${Math.round(by * 10) / 10} ps` : `${Math.round(by / 3937.00787) / 100} mm`}`); };
   /** One net tuned up to a target in the rule's units; what is left short of it. */
   const tune = (net: number, target: number, ps: boolean, tol: number, said = target): void => {
     const per = ps ? delayPerUnit(doc) : null;
@@ -133,10 +167,40 @@ export function equaliseNetLengths(doc: PcbDocument, apply: (c: Change) => void,
     }
     const after = netMeasure(doc, net, ps);
     report.nets.push({ name: doc.nets[net]?.name ?? '', before, after, target: said, ...(ps ? { ps: true } : {}) });
-    if (target - after > tol) report.short++;
+    if (target - after > tol) wants(net, target - after, ps);
   };
+  const freeTracks = (net: number) => doc.prims.filter((p): p is PcbTrack => p.kind === 'track' && p.net === net && p.polygon === NO_NET && !p.keepout && p.component === NO_NET);
+  const reach = (t: PcbTrack) => Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y);
+  /** Two nets of a pair, side by side: both tuned up together until the longer of them is at the target, their gap kept; what has no room for that stays. */
+  const tuneBoth = (a: number, b: number, target: number, ps: boolean, tol: number): void => {
+    const per = ps ? delayPerUnit(doc) : null, measure = () => Math.max(netMeasure(doc, a, ps), netMeasure(doc, b, ps));
+    const was = [a, b].map((n) => netMeasure(doc, n, ps));
+    let now = measure(); if (target - now <= tol) return;
+    for (const t0 of freeTracks(a).sort((x, y) => reach(y) - reach(x))) {
+      if (target - now <= (ps ? 0.01 : 1)) break;
+      const t = freeTracks(a).find((p) => p.layer === t0.layer && p.a.x === t0.a.x && p.a.y === t0.a.y && p.b.x === t0.b.x && p.b.y === t0.b.y), o = t && partnerTrack(doc, t, b, t.width * 6 + mil(40));
+      if (!t || !o) continue;
+      const p = pat ?? tunePattern(t.layer), each = per ? per(t.layer, t.width) : 1;
+      let best: ReturnType<typeof pairAccordion> | null = null;
+      for (const side of [1, -1] as const) { const r = pairAccordion(doc, t, o, 0, reach(t), side, (target - now) / each, p); if (!best || r.added > best.added) best = r; }
+      if (!best?.bumps) continue;
+      tuneChanges(doc, best.lanes, apply); now = measure();
+    }
+    [a, b].forEach((n, k) => report.nets.push({ name: doc.nets[n]?.name ?? '', before: was[k]!, after: netMeasure(doc, n, ps), target, ...(ps ? { ps: true } : {}) }));
+    if (target - now > tol) wants(a, target - now, ps);
+  };
+  // Pair against pair first (both tracks of a pair together), then within the pairs and among the other nets
+  const pairs = (doc.diffPairs ?? []).map((d) => [d.get('POSITIVENETNAME'), d.get('NEGATIVENETNAME')].map((n) => doc.nets.findIndex((x) => x.name === n)) as [number, number]);
+  for (const rule of matchedRules(doc)) if (rule.bag.bool('CHECKDIFFPAIRVSDIFFPAIR')) {
+    const ps = rule.bag.bool('USEDELAYUNITS'), tol = ps ? Number(rule.bag.get('DELAYTOLERANCE') ?? '0') || 0 : ruleLength(rule, 'TOLERANCE', '1000mil');
+    const all = matchedGroups(doc, rule).find((g) => g.length > 2 && g.every((n) => pairs.some((x) => x.includes(n)))) ?? [], mine = pairs.filter((x) => all.includes(x[0]) && all.includes(x[1]));
+    const target = Math.max(0, ...mine.flat().map((n) => netMeasure(doc, n, ps)));
+    for (const [a, b] of mine) if (!only || (only.has(a) && only.has(b))) tuneBoth(a, b, target, ps, tol);
+  }
   for (const rule of matchedRules(doc)) for (const nets of matchedGroups(doc, rule)) {
     if (nets.length < 2) continue;
+    // (pairs against pairs: done above, their gaps kept)
+    if (nets.length > 2 && nets.every((n) => pairs.some((x) => x.includes(n)))) continue;
     const ps = rule.bag.bool('USEDELAYUNITS');
     const tol = ps ? Number(rule.bag.get('DELAYTOLERANCE') ?? '0') || 0 : ruleLength(rule, 'TOLERANCE', '1000mil');
     const timings = ps ? netTimings(doc, new Set(nets)) : null;

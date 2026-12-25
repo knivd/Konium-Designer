@@ -32,7 +32,7 @@ import { specialResolver } from '../../model/schSpecial';
 import { bezierPts } from '../../editors/sch/powerPort';
 import { L as LY, isCopper, isMech, mechNumber, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PolyVertex } from '../../model/pcb';
-import { footprintDoc, footprintsFromBoard } from '../../model/pcbLib';
+import { footprintDoc, footprintPrims, footprintsFromBoard } from '../../model/pcbLib';
 import { readStack } from '../../model/pcbStack';
 import { boardSettings } from '../kicad/exportPcb';
 import { keptBrd, keptSch } from './kept';
@@ -287,7 +287,7 @@ function exportEagleFiles(p: ExportProject, target: EagleTarget): ExportResult {
     pkgName.set(key, nm);
   };
   if (p.board) for (const fp of footprintsFromBoard(p.board)) addPackage(fp.name, footprintDoc(fp.name, fp.records).prims);
-  for (const pl of p.pcbLibs) for (const f of pl.footprints) if (f.loaded !== false) addPackage(f.name, f.doc.prims);
+  for (const pl of p.pcbLibs) for (const f of pl.footprints) addPackage(f.name, footprintPrims(f));
 
   const sch = p.sheets.length ? writeSchematic(p, lib, pkgName, warn) : null;
   const brd = p.board ? writeBoard(p.board, pkgName, lm, warn, sch?.parts, sch?.values, sch?.autoNames) : null;

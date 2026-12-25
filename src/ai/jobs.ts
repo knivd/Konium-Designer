@@ -1536,12 +1536,12 @@ export type ViaUse = 'free' | 'few' | 'none';
 export const VIA_USES: ViaUse[] = ['free', 'few', 'none'];
 /** How a class's tracks are shaped: with corners, or free-flowing (the direct way at any angle, each bend an arc round what it passes). */
 export type RouteStyle = 'corners' | 'flowing';
-/** Nets routed alike. width and clearance in mm (0: as the board's rules have it); layers: those to keep to (none: any); order: 1 is routed first; style '': as the designer's Routing Style preference says. */
-export interface RouteClass { name: string; why: string; nets: string[]; width: number; clearance: number; layers: string[]; vias: ViaUse; order: number; style: RouteStyle | '' }
+/** Nets routed alike. width and clearance in mm (0: as the board's rules have it); layers: those to keep to (none: any); order: 1 is routed first; style '': as the designer's Routing Style preference says; ohms: the impedance a single track of it must have (0 or none given: the width as it stands); match: its nets are to be of one length to within this, mm (0 or none given: no matter). */
+export interface RouteClass { name: string; why: string; nets: string[]; ohms?: number; match?: number; width: number; clearance: number; layers: string[]; vias: ViaUse; order: number; style: RouteStyle | '' }
 /** A pour over the whole of a layer, for a net. */
 export interface RoutePour { net: string; layer: string; why: string }
-/** A differential pair: its two nets, and the space between their tracks in mm (0: as the board's rule has it). */
-export interface RoutePair { name: string; p: string; n: string; gap: number; why: string }
+/** A differential pair: its two nets, and the space between their tracks in mm (0: as the board's rule has it); ohms: the differential impedance it must have (0 or none given: the width and gap as they stand); match: its two tracks are to be of one length to within this, mm. */
+export interface RoutePair { name: string; p: string; n: string; ohms?: number; match?: number; gap: number; why: string }
 /** The via the board is routed with: across and its hole, mm. */
 export interface RouteVia { diameter: number; hole: number; why: string }
 export interface RoutingPlan {
@@ -1563,6 +1563,8 @@ const ROUTING_SYSTEM = `You are an experienced PCB layout engineer planning how 
 You do not draw tracks and you give no coordinates: the tool's autorouter finds the ways, at the widths and clearances you set, and its design rule check measures what came of it. You decide what a layout engineer decides before routing:
 - classes: the nets that are routed alike, as net classes: each supply rail by the current it carries; ground; crystals and clocks; differential pairs (USB, Ethernet, CAN, LVDS); sensitive analogue; radio; reset and programming; the rest as ordinary signals. Every net goes in exactly one class. For each class:
   - width in mm. For a supply, wide enough for its current: on an outer layer of 1 oz copper, for a rise of 10 °C (IPC-2221), about 0.3 mm carries 1 A, 0.8 mm 2 A and 1.4 mm 3 A; wider where there is room. For signals, the board's rule as it stands unless there is a reason. A track wider than the pads it must reach between cannot be routed: keep to what the finest pitch on the net lets through.
+  - ohms: only for nets that must have an impedance (a radio feed, a fast clock or bus whose maker asks for one): a single track's, in ohms. The tool then works out the width that gives it on each layer, from the board's layer stack with a field solver, and uses your width only on a layer where no sensible width gives it. Leave it out for everything else.
+  - match: only where the nets must arrive together (a parallel memory or camera bus, RGMII, a group of serial lanes): how near to one length they must be, in mm. Once everything is routed the tool makes the shorter ones longer with a meander where there is room, so give a tolerance no finer than the bus needs: 1 to 5 mm suits most, and a finer one asks for room the board may not have. Leave it out for everything else.
   - clearance in mm, where the class needs more than the board's rule (mains and other high voltage, a sensitive analogue input, radio); otherwise 0, which leaves the rule as it is.
   - layers: the layers the class should keep to, by the names given, or none for any. On two layers, signals mainly on one side keeps the ground on the other whole.
   - vias: "free"; "few" where each via costs (clocks, fast pairs, radio); "none" where the net must stay on the layer of its pads (a crystal, an antenna feed).
@@ -1570,11 +1572,12 @@ You do not draw tracks and you give no coordinates: the tool's autorouter finds 
   - order: which class is routed first (1 first). What needs the shortest and most direct way goes first (crystals, differential pairs, clocks, radio), then the supplies, then the rest.
 - via: the via the board is routed with: how far across and its hole, in mm. 0.6 mm with a 0.3 mm hole is within most fabricators' standard service and suits most boards; smaller only where the designer says the fabricator makes it. Leave it out to keep the board's rule as it stands.
 - pours: a net poured as copper over the whole of a layer: ground on the bottom of a two-layer board; ground on both sides where that helps. The tool pours it inside the outline, drops a via into it at each surface-mount pad of that net on another layer, and pours again round what is routed. A net with a plane layer in the stack needs no pour.
-- pairs: the differential pairs: the two nets (p and n), a name, and gap: the space between the pair's two tracks in mm, for the impedance it needs on this board's stack (say what you assumed), or 0 to keep the board's rule. The tool records them as pairs with a Differential Pairs Routing rule of the class's width and that gap, and lays the two tracks side by side at that gap on one layer where it can; a pair it cannot lay so is routed one net at a time, and its check says so.
+- pairs: the differential pairs: the two nets (p and n), a name, and gap: the space between the pair's two tracks in mm, or 0 to keep the board's rule; and ohms: the differential impedance it must have (90 for USB, 100 for Ethernet, LVDS, HDMI and most others, 85 for PCI Express, 120 for CAN and RS-485), left out only where none matters; and match: how near to one length its two tracks must be, in mm (0.15 for the fastest, 1 for USB full speed or CAN), left out where it does not matter. From ohms the tool works out the tracks' width on each layer at your gap, from the board's layer stack with a field solver, and moves the gap where the width would be out of bounds. The tool records them as pairs with a Differential Pairs Routing rule of that width and gap (the class's width where no ohms are given), and lays the two tracks side by side at that gap on one layer where it can; a pair it cannot lay so is routed one net at a time, and its check says so.
 - notes: what the designer should know that the plan itself can't say (a current you assumed, a net to route by hand, a stack that would serve better): a few short sentences at most.
 
 How to plan:
 - Read what each net is from its name, its pins' names and the parts on it: a net on a regulator's output and many supply pins is a rail; one between a crystal and two oscillator pins is a crystal net; D+ and D- at a USB connector are a pair.
+- Where the board's text says what widths give common impedances on this stack, use it to judge what is practical: on a thick two-layer board an impedance can need tracks wider than the pads they reach, and a note to the designer may serve better than an ohms that cannot be met.
 - Estimate each rail's current from what hangs on it, and say what you assumed.
 - Do not go below the board's minimum width or its clearance as they stand unless the designer says the fabricator allows it.
 - Few classes, each with a reason: a class per kind of net, not per net.
@@ -1585,7 +1588,7 @@ Reply with JSON only, in this shape:
  "classes": [{"name": "Power", "why": "5 V in and the 3.3 V rail, about 0.5 A at most.", "nets": ["VBUS", "+3V3"], "width": 0.5, "clearance": 0, "layers": ["Top Layer"], "vias": "free", "order": 3}],
  "via": {"diameter": 0.6, "hole": 0.3, "why": "The board's 1.27 mm via is too large beside 0402 parts."},
  "pours": [{"net": "GND", "layer": "Bottom Layer", "why": "One unbroken return path under everything."}],
- "pairs": [{"name": "USB", "p": "USB_DP", "n": "USB_DM", "gap": 0.2, "why": "USB full speed data."}],
+ "pairs": [{"name": "USB", "p": "USB_DP", "n": "USB_DM", "ohms": 90, "gap": 0.2, "why": "USB full speed data."}],
  "notes": ["The 3.3 V rail was taken as 0.3 A."]}`;
 
 export const ROUTING: JobSpec<RoutingInput, RoutingPlan> = {
@@ -1642,6 +1645,8 @@ export const ROUTING: JobSpec<RoutingInput, RoutingPlan> = {
       return '';
     };
     const mm = (v: unknown, most: number) => { const n = num(typeof v === 'string' ? v.replace(/\s*mm\s*$/i, '') : v); return n === null || !(n > 0) ? 0 : Math.round(Math.min(most, Math.max(0.05, n)) * 1000) / 1000; };
+    /** An impedance a track can have: 10 to 300 Ω; anything else is none. */
+    const ohms = (v: unknown) => { const n = num(typeof v === 'string' ? v.replace(/\s*(Ω|ohms?)\s*$/i, '') : v); return n !== null && n >= 10 && n <= 300 ? Math.round(n * 10) / 10 : 0; };
     const list = (v: unknown, most: number) => (Array.isArray(v) ? v.slice(0, most) : []);
     const taken = new Set<string>();
     const classes: RouteClass[] = [];
@@ -1655,7 +1660,7 @@ export const ROUTING: JobSpec<RoutingInput, RoutingPlan> = {
       let name = str(c.name, 40).replace(/[^\p{L}\p{N} _+.-]/gu, ' ').replace(/\s+/g, ' ').trim() || `Class ${classes.length + 1}`;
       for (let k = 2; used.has(name.toLowerCase()); k++) name = `${name.replace(/ \d+$/, '')} ${k}`;
       const vias = str(c.vias, 10).toLowerCase() as ViaUse, order = num(c.order), style = str(c.style, 20).toLowerCase();
-      classes.push({ name, why: str(c.why, 400), nets: members, width: mm(c.width, 10), clearance: mm(c.clearance, 10),
+      classes.push({ name, why: str(c.why, 400), nets: members, ...(ohms(c.ohms) ? { ohms: ohms(c.ohms) } : {}), ...(mm(c.match, 50) ? { match: mm(c.match, 50) } : {}), width: mm(c.width, 10), clearance: mm(c.clearance, 10),
         layers: [...new Set(list(c.layers, 40).map(layer).filter(Boolean))], vias: VIA_USES.includes(vias) ? vias : 'free', order: order !== null && Number.isFinite(order) ? order : 1000 + classes.length,
         style: /^(flow|free|curv|round)/.test(style) ? 'flowing' : /^(corner|mit|45|90|ortho)/.test(style) ? 'corners' : '' });
     }
@@ -1677,7 +1682,7 @@ export const ROUTING: JobSpec<RoutingInput, RoutingPlan> = {
       const used = new Set(pairs.map((q) => q.name.toLowerCase()));
       let name = str(x.name, 40).replace(/[^\p{L}\p{N} _+.-]/gu, ' ').replace(/\s+/g, ' ').trim() || `Pair ${pairs.length + 1}`;
       for (let k = 2; used.has(name.toLowerCase()); k++) name = `${name.replace(/ \d+$/, '')} ${k}`;
-      pairs.push({ name, p, n, gap: mm(x.gap, 5), why: str(x.why, 300) });
+      pairs.push({ name, p, n, ...(ohms(x.ohms) ? { ohms: ohms(x.ohms) } : {}), ...(mm(x.match, 50) ? { match: mm(x.match, 50) } : {}), gap: mm(x.gap, 5), why: str(x.why, 300) });
     }
     const notes = list(a.notes, 12).map((n) => str(n, 400)).filter(Boolean);
     return { summary: str(a.summary, 1500), classes, via, pours, pairs, notes, unknown: [...unknown].slice(0, 60), unclassed: [...nets.values()].filter((n) => !taken.has(n)) };

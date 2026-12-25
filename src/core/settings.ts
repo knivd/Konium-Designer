@@ -281,7 +281,7 @@ export interface Settings {
   pcbDefault3d: string;
   pcbLibDefault2d: string;
   pcbLibDefault3d: string;
-  /** Draft thresholds: tracks narrower than this (mil) drawn as single lines; strings smaller than this on screen (pixels) as boxes. */
+  /** Draft thresholds: tracks narrower than this (mil) drawn as single lines; strings whose capitals are smaller than this on screen (its own pixels) as boxes. */
   pcbDraftTracks: number;
   pcbDraftStrings: number;
   /** A texture over locked objects: never, always, or only while live highlighting lights them. */
@@ -436,6 +436,10 @@ export interface Settings {
   pcbRouteStyle: 'corners' | 'flowing';
   /** Auto Route and the Smart Router keep signals over unbroken copper of one net where there is a way (model/returnCost.ts). */
   pcbRouteReturns: boolean;
+  /** Auto Route and the Smart Router feed a supply pin by way of the capacitor beside it (26.268). */
+  pcbRouteSupplies: boolean;
+  /** …and make lengths equal by the Matched Lengths rules once everything is routed (26.268). */
+  pcbRouteLengths: boolean;
   pcbRemoveNetAntennas: boolean;
   /** Pin Swapping › Preferred Subnet Jumper Length. */
   pcbSubnetJumperLength: string;
@@ -604,7 +608,7 @@ export const DEFAULTS: Settings = {
   wheel: 'scroll',
   wheelMap: { Wheel: 'vscroll', Ctrl: 'zoom', Shift: 'hscroll', Alt: 'none' },
   zoomStep: 1.12,
-  settingsRev: 5,
+  settingsRev: 7,
   cursor: 'small',
   cursorColourSch: '#b8860b',
   cursorColourPcb: '#e6eae3',
@@ -702,7 +706,7 @@ export const DEFAULTS: Settings = {
   pcbHudViolations: false, pcbHudNet: false, pcbHudComponent: false, pcbHudPrimitive: false,
   pcbAntialiasText: true, pcbAlphaBlending: true, pcbHighlightInFull: false,
   pcbDefault2d: 'Standard 2D', pcbDefault3d: '3D Dk Green', pcbLibDefault2d: 'Standard 2D', pcbLibDefault3d: '3D Dk Green',
-  pcbDraftTracks: 2, pcbDraftStrings: 11, pcbLockedTexture: 'live',
+  pcbDraftTracks: 2, pcbDraftStrings: 0, pcbLockedTexture: 'live',
   pcbOverridePattern: 'Checkerboard', pcbOverrideZoomOut: 'base', pcbViolationStyle: 'Style B', pcbViolationStyleOut: 'Solid',
   pcbRemoveDuplicates: true, pcbConfirmGlobalEdit: true, pcbShiftClickSelect: false, pcbShiftClickKinds: ['Polygon'], pcbSmartTrackEnds: true, pcbSelectPopup: true,
   pcbAutoPan: 'Adaptive', pcbAutoPanSpeed: 1200, pcbNoReportOlder: false, pcbNoReportNewer: false, pcbPasteFormat: 'Metafile', pcbCompPushing: 'Ignore', pcbEmbedFonts: false,
@@ -756,6 +760,8 @@ export const DEFAULTS: Settings = {
   pcbHugStyle: 'lines',
   pcbRouteStyle: 'corners',
   pcbRouteReturns: true,
+  pcbRouteSupplies: true,
+  pcbRouteLengths: true,
   pcbRemoveNetAntennas: true,
   pcbSubnetJumperLength: '20mil',
   pcbWireLinkPad: 1,
@@ -903,6 +909,8 @@ export function fromStored(parsed: Record<string, unknown>): Settings {
   if (!(Number(parsed.settingsRev) >= 4) && parsed.pcbTrackWidthMode === 'pref') out.pcbTrackWidthMode = DEFAULTS.pcbTrackWidthMode;
   // 26.087: Restrict To 90/45 off unless chosen since (earlier builds had it on, leaving any angle out of Interactive Routing)
   if (!(Number(parsed.settingsRev) >= 5) && parsed.pcbRestrict9045 === true) out.pcbRestrict9045 = DEFAULTS.pcbRestrict9045;
+  // 26.271: texts are drawn as texts however far out the view is (below 11 pixels, in 26.270 below 4, they were boxes); a size chosen since is kept
+  if (!(Number(parsed.settingsRev) >= 7) && (parsed.pcbDraftStrings === 11 || parsed.pcbDraftStrings === 4)) out.pcbDraftStrings = DEFAULTS.pcbDraftStrings;
   // 26.209: teardrops are copper regions; the style chosen for the earlier ones (made of tracks or arcs) is carried over
   if (parsed.pcbTeardrops === undefined && parsed.pcbTeardropStyle === 'track') out.pcbTeardrops = { ...out.pcbTeardrops, style: 'line' };
   out.settingsRev = DEFAULTS.settingsRev;

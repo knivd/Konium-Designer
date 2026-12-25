@@ -23,6 +23,13 @@ function hardTextFilter(doc: Document): void {
   doc.body.append(svg);
 }
 
+/** Whether a text is a box at this scale (the screen's own pixels a world unit): its capitals lower than Draft Thresholds has it. */
+export const isDraft = (t: TextItem, scale: number): boolean => !!t.draftPx && (t.draftSize ?? t.size) * scale < t.draftPx;
+/** A text is drawn as itself however far out the view is, until it is less than a trace of a pixel; one that has a least size of its own (a net's name on its copper) down to that. */
+const least = (t: TextItem): number => t.minPx ?? 0.4;
+/** The thinnest a string's strokes are drawn, in pixels: they stay seen, and a small string's letters stay open (a string of 4 pixels in lines of 0.75 is a bar). */
+const thinnest = (px: number): number => Math.min(0.75, Math.max(0.25, px * 0.09));
+
 export class TextLayer {
   private ctx: CanvasRenderingContext2D;
   /** Text drawn hard-edged, not smoothed. */
@@ -125,8 +132,8 @@ export class TextLayer {
     let px = t.size * cam.scale;
     if (t.maxPx && px > t.maxPx) px = t.maxPx;
     // Draft: too small to read, a box where it would be
-    const draft = !!t.draftPx && (t.draftSize ?? t.size) * cam.scale < t.draftPx;
-    if (draft ? px < 0.8 : px < (t.minPx ?? 3.5) || px > 4000) return;
+    const draft = isDraft(t, cam.scale * dpr);
+    if (px < least(t) || (!draft && px > 4000)) return;
     const s = cam.toScreen(at);
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -168,8 +175,8 @@ export class TextLayer {
 
   /** A text by its own shape: as it is plotted, whatever fonts this computer has. */
   private drawInk(t: TextItem, ink: TextOutline, at: Vec2, cam: Camera, dpr: number, alpha: number): void {
-    const px = t.size * cam.scale, draft = !!t.draftPx && (t.draftSize ?? t.size) * cam.scale < t.draftPx;
-    if (px < (draft ? 0.8 : t.minPx ?? 3.5)) return;
+    const px = t.size * cam.scale, draft = isDraft(t, cam.scale * dpr);
+    if (px < least(t)) return;
     const ctx = this.ctx, s = cam.toScreen(at), k = cam.scale, flip = cam.flipX ? -1 : 1, o = ink.at ?? at;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = alpha;
@@ -191,7 +198,7 @@ export class TextLayer {
     ctx.translate(s.x, s.y);
     ctx.scale(k * flip, -k);
     if (ink.pieces) ctx.fill(ink.path, 'evenodd');
-    else { ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(ink.width, 0.75 / k); ctx.stroke(ink.path); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; }
+    else { ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(ink.width, thinnest(px) / k); ctx.stroke(ink.path); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; }
     ctx.globalAlpha = 1;
     if (this.hardText) ctx.filter = 'none';
   }
@@ -206,7 +213,7 @@ export class TextLayer {
     const a = cam.toScreen({ x: f.minX + dx, y: f.maxY + dy }), b = cam.toScreen({ x: f.maxX + dx, y: f.minY + dy });
     const left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), width = Math.abs(a.x - b.x), height = Math.abs(a.y - b.y);
     const px = t.size * cam.scale;
-    if (px < 3.5 || px > 4000 || width < 2 || height < 2) return;
+    if (px < least(t) || px > 4000 || width < 2 || height < 2) return;
     const m = Math.min(f.margin * cam.scale, width / 3, height / 3);
     const ctx = this.ctx;
     ctx.save();

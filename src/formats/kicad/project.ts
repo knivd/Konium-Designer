@@ -8,22 +8,23 @@
  * (.pretty folders, .kicad_mod files) outside a project become SchLibs and PcbLibs.
  */
 import { addDocument, iniSet, newPrjPcb, setProjectParameters, writePrjPcb } from '../altium/prjpcb';
-import { convertBoard, parseBoard, convertFootprintLibrary, footprintLibrary, netNamesFrom, type KicadRules } from './board';
+import { convertBoard, parseBoard, convertFootprintLibrary, footprintLibrary, netNamesFrom } from './board';
 import { compileProject } from '../../model/compile';
 import { readSchDoc } from '../altium/schdoc';
 import { convertSchematics, convertSymbolLibrary, convertSymbols, normPath, schematicLibraries } from './schematic';
 import { parseSexpr } from './sexpr';
+import { keepLine, projectSettings } from './settings';
+import { WAY_BACK, backFromKicad } from './back';
 
 import type { ImportFile, ImportedDoc, ImportedProject, ImportMessage, ImportOptions, ImportResult } from '../importers';
 import { breathe } from '../../core/breathe';
+export { projectSettings } from './settings';
 export type { ImportFile, ImportedDoc, ImportedProject, ImportMessage, ImportResult };
 
 const td = new TextDecoder();
 const bytesToText = (b: Uint8Array): string => td.decode(b);
 
 export const KICAD_FILE = /\.(kicad_pro|kicad_sch|kicad_pcb|kicad_sym|kicad_mod|kicad_dru|kicad_prl)$/i;
-/** A text kept in the PrjPcb on one line (a JSON string, its characters past ASCII escaped): KiCad's project files for the way back. */
-export const keepLine = (t: string): string => JSON.stringify(t).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 /** KiCad's project files kept in a PrjPcb ([KiCad]: Project, Rules, Local), as they were. */
 export function keptProjectFiles(get: (key: string) => string | undefined): { pro?: string; dru?: string; prl?: string } {
   const one = (k: string) => { const v = get(k); if (!v) return undefined; try { const t = JSON.parse(v) as unknown; return typeof t === 'string' ? t : undefined; } catch { return undefined; } };
@@ -51,31 +52,6 @@ export function kicadContents(files: { path: string; bytes?: Uint8Array }[]): { 
   };
 }
 
-/** KiCad's project settings (.kicad_pro, JSON): the board's rules and net classes, and the text variables. */
-export function projectSettings(json: string): { rules: KicadRules; variables: { name: string; value: string }[] } {
-  let j: Record<string, any>;
-  try { j = JSON.parse(json) as Record<string, any>; } catch { return { rules: {}, variables: [] }; }
-  const r = j.board?.design_settings?.rules ?? {};
-  const ns = j.net_settings ?? {};
-  const classes: NonNullable<KicadRules['classes']> = (ns.classes ?? []).map((c: Record<string, any>) => ({
-    name: String(c.name ?? ''), clearance: num(c.clearance), trackWidth: num(c.track_width), viaDiameter: num(c.via_diameter), viaDrill: num(c.via_drill),
-    nets: Array.isArray(c.nets) ? c.nets.map(String) : [], patterns: [] as string[],
-  }));
-  const byName = new Map(classes.map((c) => [c.name, c]));
-  for (const p of ns.netclass_patterns ?? []) byName.get(String(p.netclass))?.patterns!.push(String(p.pattern));
-  for (const [net, cls] of Object.entries(ns.netclass_assignments ?? {})) for (const c of Array.isArray(cls) ? cls : [cls]) byName.get(String(c))?.nets.push(net);
-  const def = byName.get('Default');
-  return {
-    rules: {
-      clearance: def?.clearance, trackWidth: def?.trackWidth, viaDiameter: def?.viaDiameter, viaDrill: def?.viaDrill,
-      minTrack: num(r.min_track_width), minClearance: num(r.min_clearance), minVia: num(r.min_via_diameter), minDrill: num(r.min_through_hole_diameter),
-      holeToHole: num(r.min_hole_to_hole), copperEdge: num(r.min_copper_edge_clearance), classes,
-    },
-    variables: Object.entries(j.text_variables ?? {}).map(([name, value]) => ({ name, value: String(value) })),
-  };
-}
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-
 /** Convert what was picked: each project (or loose schematic or board) and loose library. */
 const yieldNow = breathe;
 
@@ -93,6 +69,15 @@ export async function importKicad(files: ImportFile[], opts: ImportOptions = {})
   const want = (p: string) => !only || only.has(p);
 
   const one = async (name: string, dir: string, schPath: string | null, pcbPath: string | null, proPath: string | null) => {
+    // A project that went to KiCad from here: as it was, with what was changed there (back.ts)
+    const beside_ = [...byPath.keys()].filter((p) => WAY_BACK.test(p) && dirOf(p) === dir);
+    const pack = beside_.find((p) => stemOf(p).toLowerCase() === name.toLowerCase()) ?? (beside_.length === 1 ? beside_[0] : undefined);
+    if (pack) {
+      const files_ = new Map([...byPath].filter(([p]) => /\.kicad_(?:pro|sch|pcb|dru|prl)$/i.test(p) && (dir === '' || p.startsWith(`${dir}/`))).map(([p, f]) => [dir ? p.slice(dir.length + 1) : p, bytesToText(f.bytes)]));
+      const back = await backFromKicad({ pack: byPath.get(pack)!.bytes, name, files: files_, step });
+      if (back) { projects.push(back.project); messages.push(...back.messages); return; }
+      messages.push({ level: 'warn', source: name, message: `${pack.split('/').pop()} isn't this project's: imported from KiCad's files alone` });
+    }
     const docs: ImportedDoc[] = [];
     const settings = proPath ? projectSettings(text(proPath) ?? '{}') : { rules: {}, variables: [] };
     const trees = [];

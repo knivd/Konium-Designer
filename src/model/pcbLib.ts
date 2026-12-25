@@ -15,12 +15,13 @@ import { newLibraryRecord, isThinRecord } from '../formats/altium/board6';
 import { PropertyBag } from '../formats/altium/props';
 import { placeRecord, readPcbLib, storageFor, writePcbLib, type Footprint, type FootprintDef, type PcbLibrary } from '../formats/altium/pcblib';
 import { placement, transformRecord } from '../formats/altium/pcbTransform';
+import { placedTexts } from '../formats/altium/textPlace';
 import { PRIM_STORAGES, rebuildPrims } from '../formats/altium/pcbdoc';
 import { defaultRules } from '../formats/altium/rules';
 import { binToBytes } from '../formats/text';
 import { Diagnostics } from './common';
 import { L } from './layers';
-import type { PcbDocument, PrimStream } from './pcb';
+import type { PcbDocument, PcbPrim, PrimStream } from './pcb';
 import { modelsOf } from './modelCarry';
 
 export interface FootprintEntry {
@@ -55,6 +56,9 @@ export function footprintCounts(e: FootprintEntry): { pads: number; prims: numbe
   const prims = e.doc.prims;
   return { pads: prims.filter((p) => p.kind === 'pad').length, prims: prims.length };
 }
+
+/** A footprint's primitives, from its record while it hasn't been opened: an export takes every footprint of a library, opened or not. */
+export const footprintPrims = (e: FootprintEntry): PcbPrim[] => (e.loaded === false && e.original ? e.original.prims : e.doc.prims);
 
 export interface PcbLibDocument {
   kind: 'PcbLib';
@@ -148,7 +152,7 @@ export function writePcbLibDoc(d: PcbLibDocument): Uint8Array {
     const pb = bag.toBytes();
     cfbPut(root, `${st}/Parameters`, new BinWriter(pb.length + 4).u32(pb.length).bytes(pb).finish());
     cfbPut(root, `${st}/Header`, countHeader(records.length));
-    cfbPut(root, `${st}/Data`, new BinWriter(4096).bytes(pascalSub(f.name)).bytes(joinBinaryRecords(records)).finish());
+    cfbPut(root, `${st}/Data`, new BinWriter(4096).bytes(pascalSub(f.name)).bytes(joinBinaryRecords(placedTexts(records))).finish());
     if (!cfbFind(root, `${st}/WideStrings`)) cfbPut(root, `${st}/WideStrings`, new Uint8Array(0));
     f.storage = st;
   }

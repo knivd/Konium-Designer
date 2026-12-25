@@ -373,7 +373,7 @@ function rewrite(n: N, c: Ctx): void {
   if (board) pcbAfter(n, c); else schAfter(n, c);
 }
 
-const AFTER_8 = new RegExp(`\\((?:${[...new Set([...PCB_AFTER_8, ...SCH_AFTER_8, 'table', 'placement', 'filling', 'units', 'body_style', 'power global', 'power local', 'keep_text_aligned', 'suppress_zeroes'])].join('|')})[\\s)]|\\((?:pin_numbers|pin_names)[^()]*\\(hide |\\((?:show_name|do_not_autoplace) (?:yes|no)\\)|\\(fill (?:yes|no)\\)|"\\s*\\(at [^()]*\\)\\s*\\(hide `);
+const AFTER_8 = new RegExp(`\\((?:${[...new Set([...PCB_AFTER_8, ...SCH_AFTER_8, 'table', 'placement', 'filling', 'units(?=\\s*\\()', 'body_style', 'power global', 'power local', 'keep_text_aligned', 'suppress_zeroes'])].join('|')})[\\s)]|\\((?:pin_numbers|pin_names)[^()]*\\(hide |\\((?:show_name|do_not_autoplace) (?:yes|no)\\)|\\(fill (?:yes|no)\\)|"\\s*\\(at [^()]*\\)\\s*\\(hide `);
 /** Whether a file holds anything KiCad 9 or 10 added (its version, or one of their words). */
 function newerThan8(text: string, kind: KicadKind): boolean {
   const v = Number(/\(version (\d+)\)/.exec(text.slice(0, 400))?.[1] ?? 0);

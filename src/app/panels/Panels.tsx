@@ -557,7 +557,7 @@ const CLASS: Record<string, string> = { error: '[Error]', warn: '[Warning]', inf
 
 export function MessagesPanel() {
   const [showInfo, setShowInfo] = useState(settings.showInfoMessages);
-  const flat = messages.value.filter((m) => showInfo || m.level !== 'info');
+  const flat = messages.value.filter((m) => showInfo || m.shown || m.level !== 'info');
   const g = msgGroup.value, folded = msgFolded.value;
   type Head = { head: string; key: string; count: number };
   type Row = Message | Head;

@@ -6,8 +6,8 @@ import { NO_NET, netName, type PcbTrack } from '../../model/pcb';
 import { settings, updateSettings } from '../../core/settings';
 import { RouteWorld, noPending } from '../../model/router';
 import { pairOfNet } from '../../model/diffPairs';
-import { accordion, offsetPieces, partnerTrack, piecesPoints, type TunePattern } from '../../model/lengthTune';
-import { netMeasure, tuneChanges, tunePattern, tuneTarget, type Lane } from '../../model/tuneEdit';
+import { accordion, partnerTrack, piecesPoints } from '../../model/lengthTune';
+import { netMeasure, pairAccordion, tuneChanges, tunePattern, tuneTarget, type Lane } from '../../model/tuneEdit';
 import { delayPerUnit, delayText } from '../../analysis/delay';
 import type { PcbEditor } from './PcbEditor';
 
@@ -117,30 +117,7 @@ export class LengthTuneTool implements Tool {
       this.result = { lanes: [{ track: t, pieces: r.pieces }], added: r.added, bumps: r.bumps };
       return;
     }
-    // A pair: one accordion on the line between the tracks, each track beside it
-    const o = this.lanes[1]!;
-    const l = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) || 1, nx = -(t.b.y - t.a.y) / l, ny = (t.b.x - t.a.x) / l;
-    const mid = { x: (o.a.x + o.b.x) / 2, y: (o.a.y + o.b.y) / 2 };
-    const lat = (mid.x - t.a.x) * nx + (mid.y - t.a.y) * ny;
-    const A = { x: Math.round(t.a.x + nx * lat / 2), y: Math.round(t.a.y + ny * lat / 2) }, B = { x: Math.round(t.b.x + nx * lat / 2), y: Math.round(t.b.y + ny * lat / 2) };
-    // Along the stretch both tracks share
-    const ua = this.along(t, o.a), ub = this.along(t, o.b), lo = Math.min(ua, ub), hi = Math.max(ua, ub);
-    const margin = Math.abs(lat) + t.width;
-    const clamp = (u: number) => Math.max(lo + margin, Math.min(hi - margin, u));
-    const half = Math.abs(lat) / 2, pitch = pat.space + Math.abs(lat) + t.width;
-    const pat2: TunePattern = pat.style === 'mitered' ? pat : { ...pat, miter: Math.max(pat.miter, Math.ceil(((half + t.width / 2 + mil(1)) * 2 * 100) / pitch)) };
-    const r = accordion(A, B, clamp(this.u0), clamp(u1), side, need, pat2, pitch, Math.max(margin, mil(4)), (_pts, pieces) =>
-      [[t, -lat / 2], [o, lat / 2]].every(([tr, d]) => world.clear((tr as PcbTrack).net, (tr as PcbTrack).width, piecesPoints(offsetPieces(pieces, d as number)))));
-    const lanes: Lane[] = [[t, -lat / 2] as const, [o, lat / 2] as const].map(([tr, d]) => {
-      const ps = offsetPieces(r.pieces, d);
-      // Each track keeps its own ends
-      const first = ps[0], last = ps.at(-1);
-      const near = (q: Vec2) => (Math.hypot(q.x - tr.a.x, q.y - tr.a.y) < Math.hypot(q.x - tr.b.x, q.y - tr.b.y) ? tr.a : tr.b);
-      if (first?.t === 'line') ps[0] = { ...first, a: near(first.a) };
-      if (last?.t === 'line') ps[ps.length - 1] = { ...last, b: near(last.b) };
-      return { track: tr, pieces: ps };
-    });
-    this.result = { lanes, added: r.added, bumps: r.bumps };
+    this.result = pairAccordion(doc, t, this.lanes[1]!, this.u0, u1, side, need, pat);
   }
 
   pointerMove(p: ToolPointer): void {

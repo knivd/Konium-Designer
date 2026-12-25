@@ -18,6 +18,7 @@ import { newBoardRules } from './newBoard';
 import { BinReader, BinWriter } from '../bin';
 import { formatAltiumLength, parseLength } from '../../core/units';
 import { altiumFloat } from './pcbTransform';
+import { placedTexts, settleText } from './textPlace';
 import { arcPoints, type Vec2 } from '../../core/geom';
 import { Diagnostics } from '../../model/common';
 import { readRegionParts, writeRegionParts } from './regionRecord';
@@ -749,7 +750,7 @@ export function writePcbDoc(doc: PcbDocument): Uint8Array {
     const s = doc.streams.get(storage);
     if (!s) continue;
     // Texts Konium added get their WideStrings6 entry, as every AD17 text has one
-    const records = storage === 'Texts6' ? withWideStrings(root, s.records) : storage === 'ShapeBasedRegions6' && shapes ? shapes : s.records;
+    const records = storage === 'Texts6' ? withWideStrings(root, placedTexts(s.records)) : storage === 'ShapeBasedRegions6' && shapes ? shapes : s.records;
     cfbPut(root, `${storage}/Data`, joinBinaryRecords(records));
     cfbPut(root, `${storage}/Header`, countHeader(records.length));
   }
@@ -975,6 +976,7 @@ export function longText(s: Uint8Array): Uint8Array {
   const font = 'Arial';
   for (let i = 0; i < font.length; i++) o[TEXT.bcFont + 2 * i] = font.charCodeAt(i);
   put(o, TEXT.layerV7, toV7(layerOf(get(o, TEXT.layer))));
+  settleText(o);
   return o;
 }
 
@@ -991,6 +993,7 @@ export function encodeText(t: { layer: LayerId; at: Vec2; height: number; text: 
   if (!keepFont) put(s, TEXT.font, 1);
   put(s, TEXT.rotation, t.rotation ?? 0); put(s, TEXT.mirrored, t.mirrored ? 1 : 0);
   put(s, TEXT.strokeWidth, t.strokeWidth ?? Math.round(t.height / 10));
+  settleText(s);
   if (t.trueType && s.length >= TEXT.extendedLen) {
     put(s, TEXT.fontType, 1); put(s, TEXT.bold, t.trueType.bold ? 1 : 0); put(s, TEXT.italic, t.trueType.italic ? 1 : 0); put(s, TEXT.inverted, t.trueType.inverted ? 1 : 0);
     const name = t.trueType.name.slice(0, 31);

@@ -235,6 +235,49 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.271 (public: R32, R33 and what the trials found)
+
+- **A text's second place.** The newer text records of a board (252 bytes) say twice where a text stands: its anchor, and the point of its box it is set by (or the anchor again). The desktop software goes by the second. Konium moved, edited and added texts by the first alone, so on boards that have such records those texts stood elsewhere when opened there; and texts it wrote as such records itself (bar codes, frames, inverted rectangles) stood at the board's zero. Both are kept together now (`src/formats/altium/textPlace.ts`); a file saved by an earlier build is put right when it is saved again. Held against 45 boards of others (read here only): every text of theirs satisfies the rule.
+- **Seen in version 17 of the desktop software** (25 Dec, the texts example): every text where it is here, TrueType, inverted text, frames, turned and mirrored text alike. Two things were not: (1) a text of several lines whose frame was exactly as wide as its longest line had that line folded: frames made here have a sixtieth of the height to spare now (`frameLines`), and the stroke fonts' scale is 0.9996766 (was 0.999686), read from the widths of 45 sizes of frame; (2) its Default stroke font has no accents, no Cyrillic and none of ° ± µ Ω: it takes a character's code in its Windows code page and shows the sign the old PC character set has there (Ä a line, é a theta, ° a grid), and ? for what has no code. No file can change that: the String window says it when such a letter is in a stroke text, and so does the guide. (The dot of its i is on its screen only, not in its plots: 68 of them in the Gerber files of others. Here it is as plotted.)
+- **Texts are texts at any zoom**, on boards and on sheets (boards: boxes below 11 pixels, in 26.270 below 4; sheets: nothing below 3.5). Draft Thresholds › Strings is 0 unless set by hand. On a board of 50,000 objects the texts take 2 to 6 ms of a frame either way.
+- **A file selector opens in any case**: a remembered place that the browser refuses as a start is left out and forgotten (`askFrom`).
+- gEDA sample: its clock's capacitor joined both inputs of the gate, as the circuit needs.
+- tests/textPlace271.test.ts; smoke "26.271, from the trials".
+
+## 26.270 (intermediate: from the trials in part D)
+
+- **File selectors start where the last one was** (System › General › Document Path: The folder last used), whatever the browser keeps, in the next session too: opening, saving, importing and project folders share one place; libraries, models, device sheets, snippets, backups and split libraries have one each (`src/platform/fs.ts` `pickFolder`, `recallPlaces`). A page opened from a file started at the top each time.
+- **The tab that several documents share** opens a list: a cross on each, Ctrl and Shift select, a right-click closes or saves those selected, the others or all of them (`src/app/docGroups.ts`, `DocGroupList.tsx`).
+- **Texts on a board stay texts** down to 4 of the screen's own pixels (they were boxes below 11 as the browser counts them, 22 on a screen at 200%); a value set by hand is kept.
+- The Layout Planner's and Smart Router's example boards have no violations of their own: silk clear of the pads, designators beside their parts, mask and silk rules as board houses ask.
+- tests/trials270.test.ts; smoke "26.270, from the trials".
+
+## 26.269 (R33: to KiCad and back, and assembly)
+
+- **The way back from KiCad.** A project exported as a KiCad project takes itself along (`<name>.konium`; the Export Wizard's Way back, on by default; `konium-cli convert … kicad` too). Imported again with that file beside KiCad's, the project is what it was, with what was changed in KiCad done to it: every document KiCad did not change comes back byte for byte, with what KiCad has no place for (3D bodies drawn here, planes, rooms, harnesses, libraries, output jobs, options).
+- What is brought over, by the uuid of each KiCad object: on a board parts (moved, turned, turned over with all they have, added, deleted, renamed, their fields), pads' nets, tracks, arcs, vias, fills, texts, regions, zones and their copper, rule areas, dimensions, the board shape and its cut-outs, the stack's thicknesses and materials, rules and net classes; on a sheet symbols (moved, turned, mirrored; their fields, footprints, symbols changed), wires, labels, power ports, drawings, sheet symbols and their entries, the title block, the page's size; sheets added and gone; text variables.
+- Checked with KiCad 9 itself: the demo project and the showcase project (four sheets, six layers, 130 parts), opened and saved by its schematic and board editors, come back byte for byte. The demo project written for KiCad 7 and for KiCad 6 and saved by KiCad 9 does too, but for power ports whose names have a space in them (KiCad writes an underscore).
+- **Extruded 3D bodies go to KiCad**: a footprint's extruded bodies, cylinders and spheres as one STEP file of their shapes and colours, shared by parts alike; library footprints too, and those with embedded models.
+- **Dimensions both ways**: KiCad's aligned, orthogonal, radial, centre and leader dimensions are dimensions here, and go as such; kinds KiCad has none for as lines and texts in a group.
+- **A filled rectangle is a Fill** both ways (it came back as a region).
+- A pour with thousands of holes is written about twenty times faster (30,000 objects: 36 s, now 2 s).
+- **Part rotations for each assembly house** (File › Assembly Outputs › Part Rotations): the turn from a footprint's zero, read from its pads, to the house's: as drawn, pin 1 upper left (IPC-7351), pin 1 lower left (IEC 61188-7), or as the part lies in its tape (JLCPCB, from now on its usual). Packages whose way in the tape is not known are left as drawn and named in Messages; a turn set by hand is kept in the board. A part's zero there belongs to its part number, so the house's placement preview is the proof, and the window and Messages say so.
+- **Parts on the underside in JLCPCB's placement list** have their rotation as seen from below, as that house takes it (it was given as seen from above).
+- **The footprints of a library that was not opened** go out with a design in the EAGLE, DipTrace and EasyEDA Pro files too: parts that only a sheet has were left without a package (tests/libExport269.test.ts).
+- **Boards turned by 180 degrees in a panel**: every other row, column or board (Tools › Panelise Board; `panel --turn`).
+- The warning that a project was read from a newer KiCad no longer comes up for a board with a dimension on it.
+- tests/kicadBack269.test.ts, tests/kicadDims269.test.ts, tests/rotations269.test.ts; `npm run measure` has a third round trip, to KiCad's files and back into the project.
+
+## 26.268 (R32: high-speed routing)
+
+- **Routing to an impedance.** A class or a pair of the Smart Router's plan may name an impedance (`ohms`): the field solver finds the width that has it on every signal layer of the board's stack, and for a pair the gap where the width would be out of bounds; Width and Differential Pairs Routing rules keep them layer by layer (a pair's Width rule, `Width_Pair_…`, stands above its class's). Out of reach: the plan's width stays and it is said. The model gets a line on what the stack gives.
+- **The autorouter keeps a layer's own width** where a Width rule has one, and lays the board's differential pairs side by side (Auto Route and ActiveRoute too); a pair wider than its pads narrows at them.
+- **Supply pins by way of the capacitors beside them** (Auto Route, Smart Router), on by default; where it would leave more unrouted, the shortest way. Over a plane or a pour the capacitor has the via.
+- **Lengths made equal after routing** by the Matched Lengths rules, on by default; a plan's `match` makes such a rule. Equalise Net Lengths tunes pairs matched against one another as pairs.
+- ActiveRoute looks after return paths where there is no route guide, and says what is left.
+- `cloudflare/ai` changed (the routing job asks for impedances and tolerances): to be deployed with this build. An older service still answers, without them.
+- tests/impedance268.test.ts, tests/supply268.test.ts, tests/release268.test.ts.
+
 ## 26.267 (public: part prices in your currency, and more suppliers with your own key)
 
 - **A BOM document searches Farnell (with Newark and element14), TME, Arrow and LCSC** with a key of the user's own, which each of them gives free. Preferences › Data Management › Suppliers: Keep and Test, Forget, Get a key.

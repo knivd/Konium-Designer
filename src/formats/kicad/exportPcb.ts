@@ -19,16 +19,18 @@ import { mechKinds } from '../../model/pcbBoard';
 import { bodyBag, placementOf } from '../../model/body3d';
 import { resizePolygon } from '../../model/polygonOps';
 import { planeCopper } from '../../model/planes';
-import type { PcbLibDocument } from '../../model/pcbLib';
+import { footprintPrims, type PcbLibDocument } from '../../model/pcbLib';
 import { BINARY_KINDS, connectLength, connectValue, ruleEnabled, ruleKind, ruleLength, rulePriority, ruleScope1, ruleScope2, type PcbRule } from '../altium/rules';
 import { boardThickness } from '../../render/gl3d/boardModel';
 import { embeddedModels, type ModelFiles } from '../../render/gl3d/stepBodies';
 import { signedArea } from '../features';
 import { padOutline, pasteMask, solderMask } from '../gerber/gerber';
+import { prismsStep } from '../step/write';
 import { L, bare, isList, kid, kids, writeSexpr, written as writtenAt, type SList, type WNode, type Written } from './sexpr';
 import { kicadLibId, kicadNetName } from './netName';
 import { padToBoard, primNode, primShapes, readJson, sameShape, type ApertureKept, type Prim } from './padPrims';
 import { footprintSig, footprintStore, keptId, keptOf, libFootprintSig, localSig, ownItems, toWNode, vertexSig, withExtras, zoneSig } from './kept';
+import { dimensionNodes, dimensionSig } from './dimension';
 import { GENERATOR, PCB_VERSION, Tally, UMM, generatorVersion, kicadName, kuuid, r6 } from './write';
 
 /** mm, to 10 nm (AD's imperial units make 101.5 mm 101.499999…). */
@@ -75,28 +77,44 @@ const libDocFrame: Frame = { pt: (p) => [mm(p.x), mm(-p.y)], ang: (a) => norm(a)
 
 /* ── polygons with holes as KiCad's one outline (holes joined to it by hairline bridges) ── */
 
-/** An outline and its holes as one ring: each hole joined by a slit to the edge to its right. */
+/**
+ * An outline and its holes as one ring: each hole joined by a slit to the edge to its right. The
+ * edges are looked up by strips across the shape: a ground pour has thousands of holes.
+ */
 export function fracture(outline: Vec2[], holes: Vec2[][]): Vec2[] {
-  let ring = signedArea(outline) >= 0 ? [...outline] : [...outline].reverse();
   const hs = holes.filter((h) => h.length >= 3).map((h) => (signedArea(h) < 0 ? h : [...h].reverse()));
-  const maxX = (h: Vec2[]) => h.reduce((m, p) => Math.max(m, p.x), -Infinity);
-  hs.sort((a, b) => maxX(b) - maxX(a));
+  const maxX = new Map(hs.map((h) => [h, h.reduce((m, p) => Math.max(m, p.x), -Infinity)]));
+  hs.sort((a, b) => maxX.get(b)! - maxX.get(a)!);
+  // The ring as a list of points, each naming the next: point i and the one after it are an edge
+  const at: Vec2[] = signedArea(outline) >= 0 ? [...outline] : [...outline].reverse(), next = at.map((_, i) => (i + 1) % at.length);
+  let y0 = Infinity, y1 = -Infinity;
+  for (const p of at) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const count = Math.max(1, Math.min(4096, Math.ceil(hs.length / 2))), size = (y1 - y0) / count || 1;
+  const strips: number[][] = Array.from({ length: count }, () => []);
+  const strip = (y: number) => Math.max(0, Math.min(count - 1, Math.floor((y - y0) / size)));
+  const enter = (i: number) => { const a = at[i]!.y, b = at[next[i]!]!.y; if (a === b) return; for (let k = strip(Math.min(a, b)), n = strip(Math.max(a, b)); k <= n; k++) strips[k]!.push(i); };
+  for (let i = 0; i < next.length; i++) enter(i);
   for (const h of hs) {
     let j = 0;
     for (let i = 1; i < h.length; i++) if (h[i]!.x > h[j]!.x) j = i;
     const hv = h[j]!;
     let best = -1, bx = Infinity;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    for (const i of strips[strip(hv.y)]!) {
+      const a = at[i]!, b = at[next[i]!]!;
       if ((a.y > hv.y) === (b.y > hv.y)) continue;
       const x = a.x + ((hv.y - a.y) * (b.x - a.x)) / (b.y - a.y);
       if (x >= hv.x && x < bx) { bx = x; best = i; }
     }
     if (best < 0) continue;
-    const I = { x: bx, y: hv.y };
-    const loop = [...h.slice(j), ...h.slice(0, j), hv];
-    ring = [...ring.slice(0, best + 1), I, ...loop, I, ...ring.slice(best + 1)];
+    // Out along the slit, round the hole and back: the edge cut there runs on from its first half
+    const I = { x: bx, y: hv.y }, after = next[best]!, first = at.length;
+    at.push(I, ...h.slice(j), ...h.slice(0, j), hv, I);
+    for (let i = first; i < at.length; i++) next.push(i + 1 < at.length ? i + 1 : after);
+    next[best] = first;
+    for (let i = first; i < at.length; i++) enter(i);
   }
+  const ring: Vec2[] = [];
+  for (let i = 0, n = 0; at.length && n < at.length; i = next[i]!, n++) ring.push(at[i]!);
   return ring;
 }
 
@@ -160,13 +178,25 @@ export interface PcbExport {
   models: { path: string; bytes: Uint8Array }[];
   settings: KicadBoardSettings;
   warnings: string[];
+  /** Which of KiCad's objects (by uuid; a 3D model by its footprint's and its path) are which of the board's (back.ts). */
+  links: Link[];
+  /** Konium's layer for each KiCad layer written, and where the board's zero is in KiCad's millimetres. */
+  layers: Record<string, LayerId>; frame: { x: number; y: number };
 }
+/** KiCad objects and what of the document they were written from: several of one for several of the other (a wire in pieces, a zone's areas). */
+export interface Link { ids: string[]; keys: string[] }
 
 const MODEL_DIR = '3dmodels';
+/** (no moment of writing in them: the same shape is the same file, whenever it is written) */
+const MODEL_DATE = new Date(Date.UTC(2026, 0, 1));
 
 export function exportBoard(o: PcbExportOptions): PcbExport {
   const doc = o.board;
   const tally = new Tally();
+  const links: Link[] = [];
+  const primKey = (p: PcbPrim) => `${p.src.storage}:${p.src.index}`;
+  const uuidIn = (n: WNode): string[] => n.items.flatMap((x) => (typeof x === 'object' && 'k' in x && x.k === 'uuid' ? [String(x.items[0])] : []));
+  const link = (nodes: WNode[], keys: string[]) => { const ids = nodes.flatMap(uuidIn); if (ids.length && keys.length) links.push({ ids, keys }); };
   const copper = doc.board.copperStack;
   const cuName = (l: LayerId): string | null => { const i = copper.indexOf(l); return i < 0 ? null : i === 0 ? 'F.Cu' : i === copper.length - 1 ? 'B.Cu' : `In${i}.Cu`; };
   const userLayers = new Map<number, string>();
@@ -264,7 +294,15 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
         if (e.full) return [L(`${prefix}_circle`, L('center', ...f.pt(p.c)), L('end', ...f.pt(e.s)), strokeW(p.width), L('fill', bare('none')), ...tail())];
         return [L(`${prefix}_arc`, L('start', ...f.pt(e.s)), L('mid', ...f.pt(e.m)), L('end', ...f.pt(e.e)), strokeW(p.width), ...tail())];
       }
-      case 'fill': return [L(`${prefix}_poly`, pts(fillCorners(p).map(f.pt)), L('stroke', L('width', 0), L('type', bare('solid'))), L('fill', bare('solid')), ...tail())];
+      case 'fill': {
+        // A rectangle, square in the frame it is written in (a part's own, however the part is turned); one turned otherwise as its corners
+        const c = fillCorners(p).map(f.pt), same = (a: number, b: number) => Math.abs(a - b) < 2e-5;
+        const [p0, p1, p2, p3] = c as [[number, number], [number, number], [number, number], [number, number]];
+        if ((same(p0[1], p1[1]) && same(p1[0], p2[0]) && same(p2[1], p3[1]) && same(p3[0], p0[0])) || (same(p0[0], p1[0]) && same(p1[1], p2[1]) && same(p2[0], p3[0]) && same(p3[1], p0[1]))) {
+          return [L(`${prefix}_rect`, L('start', ...p0), L('end', ...p2), L('stroke', L('width', 0), L('type', bare('solid'))), L('fill', bare('solid')), ...tail())];
+        }
+        return [L(`${prefix}_poly`, pts(c), L('stroke', L('width', 0), L('type', bare('solid'))), L('fill', bare('solid')), ...tail())];
+      }
       case 'region': {
         const ring = p.holes.length ? fracture(p.outline, p.holes) : p.outline;
         if (ring.length < 3) return [];
@@ -422,9 +460,9 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   const modelFiles: ModelFiles = new Map([...embeddedModels(doc.cfb.root), ...(o.models ?? [])]);
   const written = new Map<string, string>();   // model ID → its path
   const exported: { path: string; bytes: Uint8Array }[] = [];
-  function model(b: PcbBody, compAt: Vec2, compRot: number, bottom: boolean, f: Frame, libForm: boolean): WNode | null {
-    if (b.modelType !== 1) { if (!libForm) tally.add('Extruded 3D bodies left out (KiCad links model files)'); return null; }
-    const bag = bodyBag(doc, b);
+  function model(b: PcbBody, compRot: number, bottom: boolean, f: Frame, libForm: boolean, from: PcbDocument = doc): WNode | null {
+    if (b.modelType !== 1) return null;   // (one drawn: drawnBodies)
+    const bag = bodyBag(from, b);
     if (!bag) return null;
     const pl = placementOf(bag);
     const id = bag.get('MODELID') ?? b.identifier;
@@ -443,7 +481,33 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     const off: [number, number, number] = [lk[0], r6(top ? -lk[1] : lk[1]), r6(pl.dz)];
     const m = bottom ? pl.rot[2] + compRot : pl.rot[2] - compRot;   // the model's own turn (AD's ROTZ holds the part's too)
     return L('model', `\${KIPRJMOD}/${path}`, L('offset', L('xyz', ...off)), L('scale', L('xyz', 1, 1, 1)), L('rotate', L('xyz', r6(-pl.rot[0]), r6(-pl.rot[1]), norm(-m))));
-    void compAt;
+  }
+
+  /**
+   * A footprint's extruded bodies (cylinders and spheres too) as one STEP file of their shapes, which
+   * KiCad links as it does any model: about the part's place, its turn undone, so parts alike share it.
+   */
+  const drawn = new Map<string, string>();   // the shapes → their file's path
+  const drawnOf = new Map<string, number>();
+  const isDrawn = (p: PcbPrim): p is PcbBody => p.kind === 'body' && p.modelType !== 1 && p.outline.length >= 3 && p.overall > p.standoff;
+  function drawnBodies(bodies: PcbBody[], bottom: boolean, f: Frame, libForm: boolean, pattern: string): WNode {
+    // (a model's Y runs up the page, away from the board's far side when the part is underneath)
+    const up = libForm || !bottom ? -1 : 1, t = boardThickness(doc);
+    const solids = bodies.map((b) => {
+      const far = b.bottom !== bottom, c = b.colour;
+      return { outline: b.outline.map((p) => { const q = f.pt(p); return { x: r5(q[0]), y: r5(up * q[1]) }; }), z0: r5(far ? -t - b.overall * UMM : b.standoff * UMM), z1: r5(far ? -t - b.standoff * UMM : b.overall * UMM),
+        colour: [(c & 255) / 255, ((c >> 8) & 255) / 255, ((c >> 16) & 255) / 255, 1] as [number, number, number, number] };
+    });
+    const key = JSON.stringify(solids);
+    let path = drawn.get(key);
+    if (!path) {
+      const n = (drawnOf.get(pattern.toLowerCase()) ?? 0) + 1, name = n > 1 ? `${pattern}_body${n}` : `${pattern}_body`;
+      drawnOf.set(pattern.toLowerCase(), n);
+      path = `${MODEL_DIR}/${name}.step`;
+      drawn.set(key, path);
+      exported.push({ path, bytes: new TextEncoder().encode(prismsStep(name, solids, MODEL_DATE)) });
+    }
+    return L('model', `\${KIPRJMOD}/${path}`, L('offset', L('xyz', 0, 0, 0)), L('scale', L('xyz', 1, 1, 1)), L('rotate', L('xyz', 0, 0, 0)));
   }
 
   /**
@@ -470,6 +534,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
         L('hatch', bare('edge'), 0.5), L('connect_pads', L('clearance', 0)), L('min_thickness', 0.25), L('filled_areas_thickness', bare('no')),
         L('keepout', ...rules.map(([k, v]) => L(k!, bare(v!)))), L('fill', L('thermal_gap', 0.5), L('thermal_bridge_width', 0.5)),
         ...first.map((x) => L('polygon', pts(x.outline.map(K))))));
+      link(out.slice(-1), parts.map(primKey));
     }
     return out;
   }
@@ -483,7 +548,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   const onCopper = (p: PcbPad) => p.layer === LY.MULTI || isCopper(p.layer);
 
   /** A footprint's own items (texts but its designator and comment, graphics, pads, model). */
-  function footprintItems(prims: PcbPrim[], f: Frame, seed: string, withNet: boolean, comp?: { at: Vec2; rot: number; bottom: boolean; libForm: boolean }): WNode[] {
+  function footprintItems(prims: PcbPrim[], f: Frame, seed: string, withNet: boolean, comp?: { at: Vec2; rot: number; bottom: boolean; libForm: boolean; pattern: string; id?: string; from?: PcbDocument }): WNode[] {
     const out: WNode[] = [];
     const apertures = new Set<string>();
     // The part's own KiCad graphics and texts kept whole (kept.ts), while they are where they were in it
@@ -493,8 +558,16 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     // (each with its uuid, kept apart from the items alike footprints share)
     const fpIds = whole && ci ? (doc.components[ci.component]!.bag.get('KICADFPIDS') ?? '').split(',') : [];
     whole?.nodes.forEach((n, k) => { const id = idFor(fpIds[k] || n.id || undefined, `${seed}:kept:${k}`); ownIds.add(id); out.push(toWNode(n, id)); });
+    if (whole && withNet) link(out, [...whole.prims].map(primKey));
     const fpAreas: PcbRegion[] = [];
-    prims.forEach((p, i) => {
+    const modelsOf = new Map<string, number>();
+    const linkModel = (made: WNode[], of: PcbPrim[]) => {
+      if (!made.length || !comp?.id) return;
+      const path = String(made[0]!.items[0]), k = modelsOf.get(path) ?? 0;
+      modelsOf.set(path, k + 1);
+      links.push({ ids: [modelId(comp.id, path, k)], keys: of.map(primKey) });
+    };
+    const one = (p: PcbPrim, i: number) => {
       const uid = `${seed}:${i}`;
       if (whole?.prims.has(p)) return;
       // A polygon pad's shape goes with its pad (a custom pad's primitives)
@@ -508,12 +581,21 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       if (p.kind === 'pad') out.push(...(onCopper(p) ? [pad(p, f, uid, withNet)] : padShape(p, f, 'fp', uid)));
       else if (p.kind === 'via') out.push(pad({ kind: 'pad', src: p.src, name: '', layer: LY.MULTI, at: p.at, rotation: 0, top: { w: p.diameter, h: p.diameter, shape: 'round', cornerPct: 0 },
         mid: { w: p.diameter, h: p.diameter, shape: 'round', cornerPct: 0 }, bot: { w: p.diameter, h: p.diameter, shape: 'round', cornerPct: 0 }, hole: p.hole, plated: true, net: p.net, component: NO_NET, locked: false }, f, uid, withNet));
-      else if (p.kind === 'body') { if (comp) { const m = model(p, comp.at, comp.rot, comp.bottom, f, comp.libForm); if (m) out.push(m); } }
+      else if (p.kind === 'body') { if (comp) { const m = model(p, comp.rot, comp.bottom, f, comp.libForm, comp.from); if (m) out.push(m); } }
       else if (p.kind === 'text' && (p.isDesignator || p.isComment)) { /* the footprint's fields */ }
       else if ('keepout' in p && p.keepout) { if (p.kind === 'region' && p.kicadZone && comp && !comp.libForm) fpAreas.push(p); /* the rest: board-level rule areas */ }
       else if (p.kind === 'region' && (p.regionKind !== 0 || p.boardCutout)) { /* cut-outs and outlines: board level */ }
       else out.push(...graphic(p, f, 'fp', uid));
+    };
+    prims.forEach((p, i) => {
+      const n = out.length;
+      one(p, i);
+      if (!withNet) return;
+      const made = out.slice(n);
+      if (p.kind !== 'body') link(made, [primKey(p)]); else linkModel(made, [p]);
     });
+    const bodies = prims.filter(isDrawn);
+    if (comp && bodies.length) { out.push(drawnBodies(bodies, comp.bottom, f, comp.libForm, comp.pattern)); if (withNet) linkModel(out.slice(-1), bodies); }
     // KiCad's rule areas of the footprint, in it again; its dimensions, groups and other zones as they were, moved with the part
     out.push(...areaNodes(fpAreas));
     if (ci && comp && !comp.libForm) out.push(...placedWithPart(ci.component, ownIds, seed));
@@ -622,20 +704,23 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     const path = uid ? o.paths?.get(uid.toUpperCase()) ?? `/${uid.split('\\').map((s, i, a) => kuuid(`${i < a.length - 1 ? 'S' : 'C'}:${s}`)).join('/')}` : null;
     const seed = `fp:${ci}:${c.designator}`;
     const side = bottom ? 'B' : 'F';
+    const fpUuid = idFor(c.bag.get('KICADUUID'), seed);
+    links.push({ ids: [fpUuid], keys: [`C:${ci}`] });
+    const field = (n: WNode, t?: PcbText) => { if (t) link([n], [primKey(t)]); return n; };
     // A footprint read from KiCad keeps its library's name while it is the footprint it was
     const fpId = kicadLibId(c.bag.get('KICADFOOTPRINT'), name) ?? `${o.footprintLib}:${name}`;
-    fpNodes.push(writtenAt(fpSettings(c, prims, kind, seed, L('footprint', fpId, c.bag.get('LOCKED') === 'TRUE' ? bare('locked') : null, L('layer', bottom ? 'B.Cu' : 'F.Cu'), L('uuid', idFor(c.bag.get('KICADUUID'), seed)), L('at', ...K(c.at), norm(c.rotation)),
+    fpNodes.push(writtenAt(fpSettings(c, prims, kind, seed, L('footprint', fpId, c.bag.get('LOCKED') === 'TRUE' ? bare('locked') : null, L('layer', bottom ? 'B.Cu' : 'F.Cu'), L('uuid', fpUuid), L('at', ...K(c.at), norm(c.rotation)),
       c.bag.get('FOOTPRINTDESCRIPTION') ? L('descr', c.bag.get('FOOTPRINTDESCRIPTION')!) : null,
-      fieldNode('Reference', c.designator, desig, f, !c.nameOn, `${seed}:ref`, { layer: `${side}.SilkS`, y: -2 }, ci),
-      fieldNode('Value', comment, comm, f, !c.commentOn, `${seed}:val`, { layer: `${side}.Fab`, y: 2 }, ci),
+      field(fieldNode('Reference', c.designator, desig, f, !c.nameOn, `${seed}:ref`, { layer: `${side}.SilkS`, y: -2 }, ci), desig),
+      field(fieldNode('Value', comment, comm, f, !c.commentOn, `${seed}:val`, { layer: `${side}.Fab`, y: 2 }, ci), comm),
       hiddenField('Footprint', fpId, `${seed}:fp`, `${side}.Fab`, c.bag.get('KICADFPFU')), hiddenField('Datasheet', '', `${seed}:ds`, `${side}.Fab`),
       hiddenField('Description', c.bag.get('SOURCEDESCRIPTION') ?? '', `${seed}:de`, `${side}.Fab`),
       path ? L('path', path) : null, attrOf(prims, kind),
-      ...footprintItems(prims, f, seed, true, { at: c.at, rot: c.rotation, bottom, libForm: false }))), 1));
+      ...footprintItems(prims, f, seed, true, { at: c.at, rot: c.rotation, bottom, libForm: false, pattern: name, id: fpUuid }))), 1));
     // Its library footprint (the first component of each)
     if (!libFootprints.has(name.toLowerCase())) {
       const lf = libraryFrame(c.at, c.rotation, bottom);
-      libFootprints.set(name.toLowerCase(), { name, text: footprintFile(name, c.bag.get('FOOTPRINTDESCRIPTION') ?? '', attrOf(prims, kind), footprintItems(prims, lf, `lib:${name}`, false, { at: c.at, rot: c.rotation, bottom, libForm: true })) });
+      libFootprints.set(name.toLowerCase(), { name, text: footprintFile(name, c.bag.get('FOOTPRINTDESCRIPTION') ?? '', attrOf(prims, kind), footprintItems(prims, lf, `lib:${name}`, false, { at: c.at, rot: c.rotation, bottom, libForm: true, pattern: name })) });
     }
   });
   /**
@@ -687,21 +772,24 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       L('property', 'Reference', name, L('at', 0, -1.5, 0), L('layer', 'F.Fab'), bare('hide'), L('uuid', kuuid(`${seed}:r`)), L('effects', L('font', L('size', 1, 1), L('thickness', 0.15)))),
       L('property', 'Value', 'FreePad', L('at', 0, 1.5, 0), L('layer', 'F.Fab'), bare('hide'), L('uuid', kuuid(`${seed}:v`)), L('effects', L('font', L('size', 1, 1), L('thickness', 0.15)))),
       L('attr', bare('board_only'), bare('exclude_from_pos_files'), bare('exclude_from_bom')), pad(p, f, `${seed}:p`, true)), 1));
+    // (one object here, a footprint and its pad there)
+    links.push({ ids: [kuuid(seed), kuuid(`${seed}:p`)], keys: [primKey(p)] });
   }
   if (freePads) tally.add(`Free pads as footprints of their own (FreePad, PAD1 …)`, freePads);
   // The project libraries' footprints the board doesn't use
   for (const lib of o.libraries ?? []) {
+    if (lib.lib) for (const [id, m] of embeddedModels(lib.lib.cfb.root, 'Library/Models')) if (!modelFiles.has(id)) modelFiles.set(id, m);
     for (const e of lib.footprints) {
       const name = kicadName(e.name);
       if (libFootprints.has(name.toLowerCase())) continue;
       try {
         // A footprint read from KiCad and left as it was: KiCad's (under the name it goes by now)
         const params = e.original?.params;
-        const prims = e.loaded === false && e.original ? e.original.prims : e.doc.prims;
+        const prims = footprintPrims(e);
         const src = params?.has('KICADSRC') && params.get('KICADSIG') === libFootprintSig(prims) ? readJson<SList>(params.getRaw('KICADSRC')) : null;
         if (src) { libFootprints.set(name.toLowerCase(), { name, text: `${writeSexpr(toWNode({ ...src, items: [name, ...src.items.slice(1)] }))}\n` }); continue; }
         const fd = e.doc;
-        libFootprints.set(name.toLowerCase(), { name, text: footprintFile(name, e.description ?? '', attrOf(fd.prims, 0), footprintItems(fd.prims, libDocFrame, `lib:${name}`, false)) });
+        libFootprints.set(name.toLowerCase(), { name, text: footprintFile(name, e.description ?? '', attrOf(fd.prims, 0), footprintItems(fd.prims, libDocFrame, `lib:${name}`, false, { at: { x: 0, y: 0 }, rot: 0, bottom: false, libForm: true, pattern: name, from: fd })) });
       } catch { tally.add(`${e.name}: footprint not read, left out`); }
     }
   }
@@ -709,7 +797,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   /* ── free copper and graphics ── */
 
   const items: WNode[] = [];
-  const keepouts: { layer: string; outline: Vec2[]; pourOnly: boolean }[] = [];
+  const keepouts: { layer: string; outline: Vec2[]; pourOnly: boolean; of?: string[] }[] = [];
   const keepoutLines: (PcbTrack | PcbArc)[] = [];
   const teardrops: PcbRegion[] = [], areas: PcbRegion[] = [];
   let nTracks = 0, nVias = 0;
@@ -739,9 +827,10 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       if (!g.same || !g.src || g.prims.length !== g.n) continue;
       g.prims.forEach((p) => asKept.add(p));
       items.push(toWNode(g.src, idFor(g.src.id, `kept:${id}`), move));
+      link(items.slice(-1), g.prims.map(primKey));
     }
   }
-  free.forEach((p, i) => {
+  const freeOne = (p: PcbPrim, i: number) => {
     let uid = `free:${p.src.storage}:${p.src.index}:${i}`;
     if (asKept.has(p)) return;
     // A track, arc or via a group or tuning pattern names: its uuid kept (kuuid of a uuid is that uuid)
@@ -756,14 +845,14 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (keep) {
       const layer = p.layer === LY.KEEPOUT ? '*.Cu' : layerName(p.layer);
       if (!layer) return;
-      if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: false });
-      else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false });
+      if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: false, of: [primKey(p)] });
+      else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, of: [primKey(p)] });
       else if (p.kind === 'track' || p.kind === 'arc') keepoutLines.push(p);
       return;
     }
     if (p.kind === 'region' && p.kicadTeardrop && p.regionKind === 0 && cuName(p.layer)) { teardrops.push(p); return; }   // back as KiCad's teardrop zone
     if (p.kind === 'region' && p.boardCutout) return;   // Edge.Cuts
-    if (p.kind === 'region' && p.regionKind === 1) { const l = layerName(p.layer); if (l) keepouts.push({ layer: l, outline: p.outline, pourOnly: true }); return; }
+    if (p.kind === 'region' && p.regionKind === 1) { const l = layerName(p.layer); if (l) keepouts.push({ layer: l, outline: p.outline, pourOnly: true, of: [primKey(p)] }); return; }
     if (p.kind === 'region' && p.regionKind !== 0) return;
     if ((p.kind === 'track' || p.kind === 'arc') && isCopper(p.layer)) {
       const l = cuName(p.layer);
@@ -783,7 +872,8 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       return;
     }
     items.push(...graphic(p, boardFrame, 'gr', uid));
-  });
+  };
+  free.forEach((p, i) => { const n = items.length; freeOne(p, i); link(items.slice(n), [primKey(p)]); });
   // Components' keep-outs and cut-outs: board-level rule areas too
   for (const [, prims] of byComp) for (const p of prims) {
     if (p.kind === 'region' && p.kicadZone && p.keepout) continue;   // a footprint's KiCad rule area: in it (footprintItems)
@@ -791,8 +881,8 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (!keep && !(p.kind === 'region' && p.regionKind === 1)) continue;
     const layer = 'layer' in p ? (p.layer === LY.KEEPOUT ? '*.Cu' : layerName(p.layer)) : null;
     if (!layer) continue;
-    if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: !keep });
-    else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false });
+    if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: !keep, of: [primKey(p)] });
+    else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, of: [primKey(p)] });
     else if (p.kind === 'track' || p.kind === 'arc') keepoutLines.push(p);
   }
   function viaNode(v: PcbVia, uid: string): WNode {
@@ -802,7 +892,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   }
 
   // Keep-out lines: closed loops as rule areas
-  for (const loop of chain(keepoutLines)) keepouts.push({ layer: keepoutLines.find((x) => x === loop.first)!.layer === LY.KEEPOUT ? '*.Cu' : layerName(loop.first.layer) ?? '*.Cu', outline: loop.pts, pourOnly: false });
+  for (const loop of chain(keepoutLines)) keepouts.push({ layer: keepoutLines.find((x) => x === loop.first)!.layer === LY.KEEPOUT ? '*.Cu' : layerName(loop.first.layer) ?? '*.Cu', outline: loop.pts, pourOnly: false, of: loop.lines.map(primKey) });
   const open = keepoutLines.length - chainCount(keepoutLines);
   if (open > 0) tally.add('Keep-out lines that don\'t close a loop left out (KiCad\'s keep-outs are areas)', open);
 
@@ -865,7 +955,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   order.forEach((pg) => {
     const layer = cuName(pg.layer);
     if (!layer || pg.outline.length < 3) { if (!layer && isCopper(pg.layer) === false) tally.add('Polygon pours off copper left out'); return; }
-    if (/cut/i.test(pg.type)) { keepouts.push({ layer, outline: pg.outline, pourOnly: true }); return; }
+    if (/cut/i.test(pg.type)) { keepouts.push({ layer, outline: pg.outline, pourOnly: true, of: [`P:${pg.index}`] }); return; }
     if (/split/i.test(pg.type)) return;   // with its plane
     // KiCad's zone on several layers (a pour per layer here): back as that one zone
     const kz = pg.bag.get('KICADZONE');
@@ -886,6 +976,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       hatch, minWidth: hatch ? tw : 0.1524, islands: pg.bag.get('REMOVEDEAD') !== 'FALSE', filled, seed: `zone:${pg.index}`, kept: pg.bag.get('KICADUUID'), ...multi,
       ...(move && pg.bag.has('KICADZONEPOLY') && pg.bag.get('KICADZONEPSIG') === vertexSig(pg.bag) ? { polygons: (readJson<SList[]>(pg.bag.get('KICADZONEPOLY')) ?? []).map((n) => toWNode(n, undefined, move)) } : {}),
       ...(pg.bag.has('KICADZONEX') && pg.bag.get('KICADZONESIG') === zoneSig(pg.bag) ? { settings: readJson<SList[]>(pg.bag.get('KICADZONEX')) ?? undefined } : {}) }));
+    link(zones.slice(-1), group.map((q) => `P:${q.index}`));
     if (hatchStyle === 'none') tally.add('Outline-only polygon pours as solid zones');
   });
   // Planes: the layer's net over the board (pulled back from its edge), split planes over it
@@ -907,6 +998,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (pulled.length >= 3 && (fillOf(0).length || !splits.length)) zones.push(zone({ net: net >= 0 ? net : NO_NET, layer, name: `${layer} plane`, priority: 0, outline: pulled, clearance: cl, th, minWidth: 0.1524, islands: true, filled: fillOf(0), seed: `plane:${pl}` }));
     splits.forEach((sp, k) => {
       zones.push(zone({ net: sp.net, layer, name: sp.name, priority: 1, outline: sp.outline, clearance: cl, th, minWidth: 0.1524, islands: true, filled: fillOf(k + 1), seed: `split:${sp.index}` }));
+      link(zones.slice(-1), [`P:${sp.index}`]);
     });
   }
   // Teardrops read from KiCad: its zones again (outline, type, priority; the regions their fill), one per zone and layer
@@ -922,6 +1014,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       // (its outline as KiCad had it: none where it had none, KiCad's own oddity)
       L('polygon', pts((kept.length >= 3 ? kept : td.outline === '' ? [] : t.outline).map(K))),
       ...parts.map((r) => L('filled_polygon', L('layer', layer), pts(r.outline.map(K))))));
+    link(zones.slice(-1), parts.map(primKey));
   }
   // KiCad's rule areas read from it: one each again, its layers and what it kept out
   zones.push(...areaNodes(areas));
@@ -933,8 +1026,16 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       L('hatch', bare('edge'), 0.5), L('connect_pads', L('clearance', 0)), L('min_thickness', 0.25), L('filled_areas_thickness', bare('no')),
       L('keepout', L('tracks', na(k.pourOnly)), L('vias', na(k.pourOnly)), L('pads', na(k.pourOnly)), L('copperpour', na(false)), L('footprints', na(true))),
       L('fill', L('thermal_gap', 0.5), L('thermal_bridge_width', 0.5)), L('polygon', pts(k.outline.map(K)))));
+    link(zones.slice(-1), k.of ?? []);
   });
-  if (doc.dimensions.length) tally.add('Dimensions left out', doc.dimensions.length);
+  // Dimensions: one read from KiCad and left alone as it was, the others as KiCad's own where it has the kind, else as drawings
+  for (const d of doc.dimensions) {
+    const layer = layerName(d.layer); if (!layer) { tally.add('Dimensions on a layer KiCad has none for left out'); continue; }
+    const src = readJson<SList>(d.bag.get('KICADDIM')), at = `dimension:${d.index}`;
+    if (src && move && d.bag.get('KICADDIMSIG') === dimensionSig(d)) { items.push(toWNode(src, idFor(src.id, at), move)); link(items.slice(-1), [`D:${d.index}`]); continue; }
+    const r = dimensionNodes(d, K, layer, (n) => idFor(undefined, `${at}:${n}`));
+    items.push(...r.nodes); link(r.nodes, [`D:${d.index}`]); if (r.as === 'drawn') tally.add('Dimensions of kinds KiCad has none for written as lines and texts, one group each');
+  }
 
   // KiCad's tuning patterns: again while every track they made is written unchanged (else the tracks alone);
   // its groups: again with the members written (a group of none left out), groups of groups too
@@ -1007,8 +1108,14 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     L('net', 0, ''), ...doc.nets.map((_, i) => L('net', i + 1, netName[i]!)),
     ...fpNodes, ...edge, ...items, ...zones, ...grouped);
   void nTracks; void nVias;
-  return { text: `${writeSexpr(tree)}\n`, footprints: [...libFootprints.values()], models: exported, settings, warnings: tally.lines() };
+  // (a KiCad layer two of the board's went to: the first's)
+  const layers: Record<string, LayerId> = {};
+  for (const l of [...copper, ...Object.keys(SIDE).map(Number), ...new Set(doc.prims.flatMap((p) => ('layer' in p && isMech(p.layer) ? [p.layer] : [])))]) { const n = layerName(l); if (n) layers[n] ??= l; }
+  return { text: `${writeSexpr(tree)}\n`, footprints: [...libFootprints.values()], models: exported, settings, warnings: tally.lines(), links, layers, frame: { x: org.x - ox / UMM, y: org.y + oy / UMM } };
 }
+
+/** A footprint's 3D model as links name it: by the footprint's uuid, its path and which of that path it is. */
+export const modelId = (footprint: string, path: string, k: number): string => `${footprint}|${path}|${k}`;
 
 /** A .kicad_mod's text: the footprint with its fields and items. */
 function footprintFile(name: string, descr: string, attr: WNode | null, items: WNode[]): string {
@@ -1022,7 +1129,7 @@ function footprintFile(name: string, descr: string, attr: WNode | null, items: W
 
 /* ── keep-out lines into loops ── */
 
-interface Loop { first: PcbTrack | PcbArc; pts: Vec2[] }
+interface Loop { first: PcbTrack | PcbArc; lines: (PcbTrack | PcbArc)[]; pts: Vec2[] }
 function ends(p: PcbTrack | PcbArc): [Vec2, Vec2] {
   if (p.kind === 'track') return [p.a, p.b];
   const q = (d: number) => ({ x: p.c.x + p.r * Math.cos((d * Math.PI) / 180), y: p.c.y + p.r * Math.sin((d * Math.PI) / 180) });
@@ -1060,7 +1167,7 @@ function chain(lines: (PcbTrack | PcbArc)[]): Loop[] {
       if (next < 0) break;
       mine.add(next); cur = next; from = to;
     }
-    if (closed && ptsOut.length >= 3) { for (const k of mine) used.add(k); out.push({ first: lines[i]!, pts: ptsOut }); }
+    if (closed && ptsOut.length >= 3) { for (const k of mine) used.add(k); out.push({ first: lines[i]!, lines: [...mine].map((k) => lines[k]!), pts: ptsOut }); }
   }
   loopCache.set(lines, out);
   return out;

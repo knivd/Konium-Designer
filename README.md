@@ -190,7 +190,9 @@ Konium edits one model, the desktop software's documents; the other formats are 
 way in and out. A KiCad project read and written back comes back as KiCad had it: what Konium makes
 nothing of is kept in the converted files (KICAD… keys, a kept store, the PrjPcb's [KiCad] section)
 and written again while the object it belongs to is unchanged; an object changed in Konium is
-written from Konium's. `tests/tools/kicadRoundTrip.ts` and `kicadLibRoundTrip.ts` measure it. A PADS
+written from Konium's. A project exported to KiCad's files takes itself along (`<name>.konium`,
+`src/formats/kicad/back.ts`): imported again, what was changed in KiCad is done to it and the rest is
+as it was. `tests/tools/kicadRoundTrip.ts` and `kicadLibRoundTrip.ts` measure it. A PADS
 design read and written back unchanged is the files PADS wrote, byte for byte; a board changed in
 Konium is the file PADS wrote but for what changed (parts moved, nets rerouted, free texts, drawings,
 copper, keep-outs and pours changed, added or taken away), in the file's own units and as its

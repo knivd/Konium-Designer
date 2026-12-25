@@ -89,5 +89,5 @@ export function gridGlyph(ch: string): GridGlyph | null {
 /** Whether the font has every character of the text. */
 export const gridCovers = (text: string): boolean => [...text].every((ch) => ch === '\n' || ch === '\r' || gridGlyph(ch) !== null);
 
-/** The glyphs' scale: a unit is a hair under a sixth of the text's height [est: fitted, the same at every height measured]. */
-export const GRID_SCALE = 0.999686;
+/** The glyphs' scale: a unit is a hair under a sixth of the text's height [measured: from the widths of text frames as large as their text, 45 sizes of them, the same to a millionth]. */
+export const GRID_SCALE = 0.9996766;

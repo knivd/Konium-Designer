@@ -186,6 +186,7 @@ export const GETTING_STARTED: Chapter = {
         { p: "**Window › Tile**, **Tile Horizontally** and **Tile Vertically** show the documents in panes from the menu, as the tab commands do; you need two or more documents open. **Window › Arrange All Windows Horizontally** and **Arrange All Windows Vertically** place the Konium Designer windows one above another or side by side. A browser keeps a tab where it is; the installed app's windows can be moved." },
         { note: "If the browser blocks the new window, a notice says so: allow pop-ups for Konium Designer. Reloading the main window closes the document windows (unsaved changes are asked about first, as always)." },
         { p: "**Preferences › System › View › Documents Bar** sets how the tabs behave: **Group documents if need** (documents of a kind share one tab when they don't all fit), **Use equal-width buttons**, **Auto-hide the documents bar** (while there is only one tab), **Multiline documents bar** and **Middle click closes document tab**." },
+        { p: "Click a tab that several documents share (it shows how many) to list them. Click one to go to it, or its cross to close it. **Ctrl+click** and **Shift+click** select several; right-click them for **Close Selected**, **Close Other**, **Close All** and **Save**. A right-click on the tab itself has the same menu." },
         { p: "**File › Exit** closes Konium Designer. If documents have unsaved changes, **Confirm Save for Modified Documents** lists them: tick the ones to save (or use **Save All** or **Save None**) and click OK. The installed app then closes; a browser may keep its tab open, so close it from the browser. If you close a browser tab while documents have unsaved changes, the browser asks first." },
       ],
     },
@@ -461,6 +462,7 @@ export const GETTING_STARTED: Chapter = {
         {
           list: [
             "Opening or dropping such files does the same as the wizard. A KiCad project file on its own opens the wizard, so you can add its folder.",
+            "A KiCad project that was exported from here with **Way back** ticked comes back as the project it was, with what was changed in KiCad done to it (see [Exporting to other design tools](#out-export)).",
             "3D models are linked by name: add their folder in **Preferences › PCB Editor › Models**.",
             "**File › Export Wizard** (Home: **Export to another tool...**) goes the other way, writing the open project for another tool (see [Exporting to other design tools](#out-export)).",
           ],

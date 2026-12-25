@@ -14,14 +14,15 @@
 import { pointInPoly, type Vec2 } from '../core/geom';
 import { L, isSignal, type LayerId } from './layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PcbTrack, type PcbVia } from './pcb';
-import { checkCopper, clearanceGap, connections, ruleFor, type Connection } from './drc';
+import { checkCopper, clearanceGap, connections, ruleFor, widthOnLayer, type Connection } from './drc';
+import { diffPairsOf, pairRule } from './diffPairs';
 import { ruleEnabled, ruleKind, ruleLength } from '../formats/altium/rules';
 import { RouteWorld, multiLayerRoute, noPending, type Dirs, type RouteGuide, type VTrack, type VVia } from './router';
 import type { TrackFields } from '../formats/altium/pcbdoc';
 import type { ViaFields } from './pcbEdit';
 import { breathe } from '../core/breathe';
 import { mil } from '../core/units';
-import { routePair } from './pairRoute';
+import { narrowed, routePair } from './pairRoute';
 import { ReturnCost } from './returnCost';
 
 export const probeTrack = (net: number, layer: LayerId = L.TOP): PcbTrack => ({ kind: 'track', src: { storage: 'Tracks6', index: -1 }, layer, a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, width: 0, net, component: NO_NET, polygon: NO_NET, locked: false, keepout: false });
@@ -31,6 +32,24 @@ const probeVia = (net: number, at: Vec2 = { x: 0, y: 0 }, diameter = 0, hole = 0
 export function netRouting(doc: PcbDocument, net: number): { width: number; via: { diameter: number; hole: number } } {
   const w = ruleFor(doc, 'Width', probeTrack(net)), v = ruleFor(doc, 'RoutingVias', probeVia(net));
   return { width: w ? ruleLength(w, 'PREFEREDWIDTH', '10mil') : 100_000, via: { diameter: v ? ruleLength(v, 'WIDTH', '50mil') : 500_000, hole: v ? ruleLength(v, 'HOLEWIDTH', '28mil') : 280_000 } };
+}
+
+/** A net's preferred width on each of these layers: a Width rule may keep one of its own for a layer (an impedance's), or be for one layer alone. */
+export function netWidths(doc: PcbDocument, net: number, layers: LayerId[]): number[] {
+  return layers.map((l) => { const w = ruleFor(doc, 'Width', probeTrack(net, l)); return w ? widthOnLayer(w, l).pref : 100_000; });
+}
+/** The narrowest a net's Width rule lets it be on a layer. */
+const leastWidth = (doc: PcbDocument, net: number, layer: LayerId, width: number) => { const w = ruleFor(doc, 'Width', probeTrack(net, layer)); return w ? Math.min(width, widthOnLayer(w, layer).min) : width; };
+
+/** A pair for the autorouter: its nets, and the width of its tracks and the space between them on a layer. */
+export interface PairJob { p: number; n: number; at: (layer: LayerId) => { width: number; gap: number } }
+/** The board's differential pairs as their rules have them routed: the pair rule's widths and gaps layer by layer, the widths within what the nets' Width rule allows there. */
+export function boardPairs(doc: PcbDocument): PairJob[] {
+  const index = (name: string) => doc.nets.findIndex((n) => n.name.toLowerCase() === name.toLowerCase());
+  return diffPairsOf(doc).map((d): PairJob => {
+    const p = index(d.pos), n = index(d.neg);
+    return { p, n, at: (l) => { const r = pairRule(doc, l, d), w = ruleFor(doc, 'Width', probeTrack(p, l)), lim = w ? widthOnLayer(w, l) : null; return { width: lim ? Math.min(lim.max, Math.max(lim.min, r.width)) : r.width, gap: r.gap }; } };
+  }).filter((x) => x.p >= 0 && x.n >= 0);
 }
 
 export interface RouteJob { cancelled: boolean; paused: boolean }
@@ -51,20 +70,10 @@ const padAt = (doc: PcbDocument, at: Vec2, net: number): PcbPad | undefined =>
 
 interface Routed { tracks: VTrack[]; vias: VVia[]; via: { diameter: number; hole: number }; layerSpan: [LayerId, LayerId]; /** Where it changes layer, from which to which. */ hops?: { at: Vec2; from: LayerId; to: LayerId }[]; necked?: boolean; /** Routed with its pair's other net: the two go and are ripped up together. */ mate?: number }
 
-/** The first (or, from the end, the last) stretch of a run made narrower: so far along it, split where that falls within a segment. */
-function narrowed(segs: { a: Vec2; b: Vec2; w: number }[], neck: { w: number; len: number }, fromEnd: boolean): { a: Vec2; b: Vec2; w: number }[] {
-  const list = fromEnd ? [...segs].reverse().map((s) => ({ a: s.b, b: s.a, w: s.w })) : segs.map((s) => ({ ...s }));
-  const out: { a: Vec2; b: Vec2; w: number }[] = [];
-  let left = neck.len;
-  for (const s of list) {
-    const d = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
-    if (left <= 0) { out.push(s); continue; }
-    if (d <= left + 1) { out.push({ ...s, w: Math.min(s.w, neck.w) }); left -= d; continue; }
-    const m = { x: Math.round(s.a.x + ((s.b.x - s.a.x) * left) / d), y: Math.round(s.a.y + ((s.b.y - s.a.y) * left) / d) };
-    out.push({ a: s.a, b: m, w: Math.min(s.w, neck.w) }, { a: m, b: s.b, w: s.w });
-    left = 0;
-  }
-  return fromEnd ? out.reverse().map((s) => ({ a: s.b, b: s.a, w: s.w })) : out;
+/** A pad as copper of no net, for a connection that is to keep off it. */
+function shadowOf(p: PcbPad, layers: LayerId[]): VTrack[] {
+  const w = Math.min(p.top.w, p.top.h), run = (Math.max(p.top.w, p.top.h) - w) / 2, turn = ((p.rotation ?? 0) * Math.PI) / 180 + (p.top.h > p.top.w ? Math.PI / 2 : 0), d = { x: run * Math.cos(turn), y: run * Math.sin(turn) };
+  return layers.filter((l) => p.layer === L.MULTI || p.layer === l).map((layer) => ({ layer, a: { x: Math.round(p.at.x - d.x), y: Math.round(p.at.y - d.y) }, b: { x: Math.round(p.at.x + d.x), y: Math.round(p.at.y + d.y) }, width: w, net: NO_NET }));
 }
 
 /** Each connection is ripped up at most this often (so the router can't go round in circles). */
@@ -119,13 +128,15 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
    */
   verify?: boolean;
   /**
-   * Differential pairs to route as one (pairRoute.ts): the two nets and the space between their tracks. A pair whose
-   * nets each have one connection to make is laid side by side on one layer; where that cannot be done its nets
-   * are routed like any other.
+   * Differential pairs to route as one (pairRoute.ts): the two nets, and their width and gap on a layer (`boardPairs`).
+   * A pair whose nets each have one connection to make is laid side by side on one layer; where that cannot be done
+   * its nets are routed like any other.
    */
-  pairs?: { p: number; n: number; gap: number }[];
+  pairs?: PairJob[];
   /** Look after the signals' return paths: tracks kept over unbroken copper of one net where there is a way (returnCost.ts). */
   returns?: boolean;
+  /** Pads of a connection's own net that it keeps off where it can (supplyPins.ts: a supply pin is fed by its capacitor, not passed over on the way there). */
+  keepOff?: (c: Connection) => PcbPad[];
 } = {}): Promise<AutorouteResult> {
   const t0 = Date.now();
   // Only the layers asked for (ActiveRoute's), in stack order
@@ -138,11 +149,16 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
   const returns = o.returns ? ReturnCost.of(doc) : null;
   const fixedNow = () => ({ tracks: [...routed.values()].flatMap((r) => r.tracks), vias: [...routed.values()].flatMap((r) => r.vias) });
   /** The way for connection k, round the board's copper and (unless ignored) what this run has routed. */
-  const routeOne = (k: number, ignoreOwn: boolean, ask = 1) => {
+  const routeOne = (k: number, ignoreOwn: boolean, ask = 1): Routed | null => {
+    const off = o.keepOff?.(order[k]!).filter((p) => ![order[k]!.a, order[k]!.b].some((q) => Math.abs(q.x - p.at.x) < 2 && Math.abs(q.y - p.at.y) < 2)) ?? [];
+    return (off.length ? routeWith(k, ignoreOwn, ask, off) : null) ?? routeWith(k, ignoreOwn, ask, []);
+  };
+  const routeWith = (k: number, ignoreOwn: boolean, ask: number, off: PcbPad[]): Routed | null => {
     const c = order[k]!, ret = returns && ask > 0 ? returns.for(c.net, ask) : undefined;
     const how = o.how?.(c);
-    const nr = netRouting(doc, c.net), via = nr.via, width = how?.width ?? nr.width;
-    const worlds = layers.map((l) => new RouteWorld(doc, l, noPending(), ignoreOwn ? {} : fixedNow()));
+    const nr = netRouting(doc, c.net), via = nr.via, widths = how?.width ? layers.map(() => how.width!) : netWidths(doc, c.net, layers), widthOn = (l: LayerId) => widths[layers.indexOf(l)] ?? nr.width;
+    const own = ignoreOwn ? { tracks: [], vias: [] } : fixedNow(), shut = off.flatMap((p) => shadowOf(p, layers));
+    const worlds = layers.map((l) => new RouteWorld(doc, l, noPending(), { tracks: [...own.tracks, ...shut], vias: own.vias }));
     const pa = padAt(doc, c.a, c.net), pb = padAt(doc, c.b, c.net);
     const guide = o.guideFor?.(c) ?? o.guide;
     let m: ReturnType<typeof multiLayerRoute> = null;
@@ -154,7 +170,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       const tries = [...(o.layersFor?.(c) ?? how?.layers ?? []), ...layers].filter((l, i, a) => layers.includes(l) && a.indexOf(l) === i && on(pa, l) && on(pb, l));
       for (const l of tries) {
         const li = layers.indexOf(l);
-        m = multiLayerRoute(worlds, li, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers: [li], guide, noVias: true, returns: ret });
+        m = multiLayerRoute(worlds, li, c.net, widths, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers: [li], guide, noVias: true, returns: ret });
         if (m?.reached && m.complete) break;
         m = null;
       }
@@ -162,7 +178,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       const startLayer = pa && pa.layer !== L.MULTI ? pa.layer : layers[0]!;
       const start = Math.max(0, layers.indexOf(startLayer));
       const endLayers = pb && pb.layer !== L.MULTI ? [layers.indexOf(pb.layer)].filter((x) => x >= 0) : undefined;
-      m = multiLayerRoute(worlds, start, c.net, width, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers, guide, layerCost, viaFactor: how?.vias === 'few' ? 4 : 1, returns: ret });
+      m = multiLayerRoute(worlds, start, c.net, widths, via, c.a, c.b, { dirs: o.dirs ?? 8, endLayers, guide, layerCost, viaFactor: how?.vias === 'few' ? 4 : 1, returns: ret });
     }
     if (!m || !m.reached || !m.complete) return null;
     // Through vias (the whole stack), whatever layers it routes on
@@ -172,6 +188,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
     const build = (neckA: { w: number; len: number } | null, neckB: { w: number; len: number } | null): VTrack[] => {
       const ts: VTrack[] = [];
       runs.forEach((run, ri) => {
+        const width = widthOn(run.layer);
         let segs: { a: Vec2; b: Vec2; w: number }[] = [];
         for (let i = 1; i < run.pts.length; i++) { const a = run.pts[i - 1]!, b = run.pts[i]!; if (a.x !== b.x || a.y !== b.y) segs.push({ a, b, w: width }); }
         if (ri === 0 && neckA) segs = narrowed(segs, neckA, false);
@@ -185,14 +202,14 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       const bad = (ts: VTrack[]) => ts.some((t) => !!worlds[layers.indexOf(t.layer)]?.segHit(c.net, t.width, t.a, t.b));
       if (bad(r.tracks)) {
         // Necked down at the pads it is wider than
-        const min = Math.min(width, ((w) => (w ? ruleLength(w, 'MINLIMIT', '10mil') : width))(ruleFor(doc, 'Width', probeTrack(c.net))));
         const gap = clearanceGap(doc, probeTrack(c.net), probeTrack(NO_NET)) || 100_000;
-        const neck = (p: PcbPad | undefined) => {
+        const neck = (p: PcbPad | undefined, l: LayerId) => {
           if (!p) return null;
+          const width = widthOn(l), min = leastWidth(doc, c.net, l, width);
           const narrow = Math.min(p.top.w, p.top.h);
           return narrow < width - 1 ? { w: Math.max(min, Math.min(narrow, width)), len: Math.max(p.top.w, p.top.h) / 2 + width / 2 + gap } : null;
         };
-        const na = neck(pa), nb = neck(pb);
+        const na = neck(pa, runs[0]!.layer), nb = neck(pb, runs.at(-1)!.layer);
         if (!na && !nb) return null;
         const ts = build(na, nb);
         if (bad(ts)) return null;
@@ -223,15 +240,14 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
   };
 
   // Pairs: each net's one connection, by net; a pair is tried as one when its first connection comes up
-  const pairOf = new Map<number, { other: number; gap: number }>();
-  for (const p of o.pairs ?? []) { pairOf.set(p.p, { other: p.n, gap: p.gap }); pairOf.set(p.n, { other: p.p, gap: p.gap }); }
+  const pairOf = new Map<number, { other: number; at: PairJob['at'] }>();
+  for (const p of o.pairs ?? []) { pairOf.set(p.p, { other: p.n, at: p.at }); pairOf.set(p.n, { other: p.p, at: p.at }); }
   const only = (net: number) => { const ks = order.map((c, k) => (c.net === net ? k : -1)).filter((k) => k >= 0); return ks.length === 1 ? ks[0]! : -1; };
   const tried = new Set<number>();
   /** Connection k and its pair's other one, side by side on one layer both their ends are on (the layers their class keeps to first). */
-  const routeBoth = (k: number, kn: number, gap: number): [Routed, Routed] | null => {
+  const routeBoth = (k: number, kn: number, at: PairJob['at']): [Routed, Routed] | null => {
     const cp = order[k]!, cn = order[kn]!;
-    const { width, via } = netRouting(doc, cp.net);
-    if (Math.abs(netRouting(doc, cn.net).width - width) > 1) return null;
+    const { via } = netRouting(doc, cp.net);
     const far = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y);
     const swap = far(cp.a, cn.b) + far(cp.b, cn.a) < far(cp.a, cn.a) + far(cp.b, cn.b);
     const na = swap ? cn.b : cn.a, nb = swap ? cn.a : cn.b;
@@ -241,10 +257,14 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
     const tries = [...(o.how?.(cp)?.layers ?? []), ...layers].filter((l, i, a) => layers.includes(l) && a.indexOf(l) === i && on(l));
     for (const l of tries) {
       const w = new RouteWorld(doc, l, noPending(), fixedNow());
-      const f = routePair(w, cp.net, cn.net, width, gap, { pa: cp.a, na, pb: cp.b, nb }, { a: reachOf(ends.slice(0, 2)), b: reachOf(ends.slice(2)) }, returns?.for(cp.net));
+      const { width, gap } = at(l), a = reachOf(ends.slice(0, 2)), b = reachOf(ends.slice(2));
+      // Where the pads of an end are narrower than the tracks, or stand too close for them, the tracks may narrow there
+      const least = Math.max(leastWidth(doc, cp.net, l, width), leastWidth(doc, cn.net, l, width));
+      const narrow = (ps: (PcbPad | undefined)[]) => { const w1 = Math.max(least, Math.min(width, ...ps.map((p) => (p ? Math.min(p.top.w, p.top.h) : width)))); return w1 < width - 1 ? w1 : 0; };
+      const f = routePair(w, cp.net, cn.net, width, gap, { pa: cp.a, na, pb: cp.b, nb }, { a, b }, returns?.for(cp.net), { a: narrow(ends.slice(0, 2)), b: narrow(ends.slice(2)) });
       if (!f) continue;
-      const made = (pts: Vec2[], net: number, mate: number): Routed => ({ tracks: pts.slice(1).map((b, i) => ({ layer: l, a: pts[i]!, b, width, net })).filter((t) => t.a.x !== t.b.x || t.a.y !== t.b.y), vias: [], via, layerSpan: [allLayers[0]!, allLayers.at(-1)!], mate });
-      return [made(f.p, cp.net, kn), made(f.n, cn.net, k)];
+      const made = (segs: { a: Vec2; b: Vec2; w: number }[], net: number, mate: number): Routed => ({ tracks: segs.map((t) => ({ layer: l, a: t.a, b: t.b, width: t.w, net })), vias: [], via, layerSpan: [allLayers[0]!, allLayers.at(-1)!], mate, ...(f.necked ? { necked: true } : {}) });
+      return [made(f.pSegs, cp.net, kn), made(f.nSegs, cn.net, k)];
     }
     return null;
   };
@@ -271,7 +291,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
           const kn = only(pr.other);
           if (kn >= 0 && only(order[k]!.net) === k && !routed.has(kn)) {
             tried.add(k); tried.add(kn);
-            const both = routeBoth(k, kn, pr.gap);
+            const both = routeBoth(k, kn, pr.at);
             if (both) { returns?.lay([...both[0].tracks, ...both[1].tracks], []); routed.set(k, both[0]); routed.set(kn, both[1]); failed.delete(k); failed.delete(kn); continue; }
           }
         }

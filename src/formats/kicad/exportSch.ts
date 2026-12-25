@@ -350,7 +350,10 @@ export interface SchExport {
   sheetList: [string, string][];
   rootUuid: string;
   warnings: string[];
+  /** For the way back (back.ts): each sheet's file, which object each of KiCad's (by uuid) is, and where the page's top left is on the sheet; the root sheet when it was made for the export. */
+  maps: SheetNotes[]; madeRoot: string | null;
 }
+export interface SheetNotes { sheet: string; file: string; ids: Record<string, number>; frame: Vec2 }
 
 interface Inst { inst: SheetInstance; path: string; page: number }
 
@@ -522,6 +525,7 @@ export function exportSchematics(o: SchExportOptions): SchExport {
   const paths = new Map<string, string>();
   const files: { path: string; text: string }[] = [];
   const sheetList: [string, string][] = [];
+  const maps: SheetNotes[] = [];
 
   for (const s of o.sheets) {
     if (alias.has(s.name)) continue;   // (written with the sheet it is a use of)
@@ -562,7 +566,9 @@ export function exportSchematics(o: SchExportOptions): SchExport {
         L('instances', L('project', o.project, ...mine.map((m, i) => L('path', m.path, L('reference', own[i] ?? refs[i]!), L('unit', 1))))));
     };
     const keptPinU = (x: SchObject) => { const v = uuidLike(bagOf(doc, x)?.get('KICADPINUUID')); if (v && !usedU.has(v)) { usedU.add(v); return v; } return undefined; };
-    const ku = (x: SchObject, seed: string) => { const v = uuidLike(bagOf(doc, x)?.get('KICADUUID')); if (v && !usedU.has(v)) { usedU.add(v); return v; } return u(seed); };
+    const ids: Record<string, number> = {};
+    const ku = (x: SchObject, seed: string) => { const v = uuidLike(bagOf(doc, x)?.get('KICADUUID')); let id = v; if (v && !usedU.has(v)) usedU.add(v); else id = u(seed); ids[id!] = x.index; return id!; };
+    const of = (id: string, x: SchObject) => { ids[id] = x.index; return id; };
     const fonts = doc.sheet.fonts;
     const owned = ownedBy(doc);
     const kids = (i: number) => owned.get(i) ?? [];
@@ -975,7 +981,7 @@ export function exportSchematics(o: SchExportOptions): SchExport {
       const symX = readJson<SList[]>(cb?.get('KICADSYMX')) ?? [];
       const keptFlag = (n: string, dflt: string) => { const x = symX.find((y) => y.k === n); return x ? toWNode(x) : L(n, bare(dflt)); };
       items.push(withExtras(L('symbol', libName ? L('lib_name', libName) : null, L('lib_id', id), at(here, angle), mirror ? L('mirror', bare(mirror)) : null, L('unit', Math.max(1, c.partId)),
-        keptFlag('exclude_from_sim', 'no'), L('in_bom', yes(inBom)), L('on_board', yes(onBoard)), keptFlag('dnp', 'no'), L('uuid', symU), ...fields, ...keptPins,
+        keptFlag('exclude_from_sim', 'no'), L('in_bom', yes(inBom)), L('on_board', yes(onBoard)), keptFlag('dnp', 'no'), L('uuid', of(symU, c)), ...fields, ...keptPins,
         L('instances', L('project', o.project, ...mine.map((m) => L('path', m.path, L('reference', des(m)), L('unit', Math.max(1, c.partId))))))), symX));
     }
 
@@ -1017,7 +1023,7 @@ export function exportSchematics(o: SchExportOptions): SchExport {
       const keptSize = ks.length === 4 && sb?.int('XSIZE') === ks[2] && sb?.int('YSIZE') === ks[3] ? kx.find((x) => x.k === 'size') : undefined;
       const shift = (x: number, y: number): [number, number] => (ks.length === 4 ? [r4(x + tl[0] - ks[0]!), r4(y + tl[1] - ks[1]!)] : [x, y]);
       const keptProp = (n: string, v: string) => { const kp = kx.find((x) => x.k === 'property' && x.items[0] === n); return kp && String(kp.items[1] ?? '') === v ? toWNode(kp, undefined, shift) : null; };
-      items.push(withExtras(preferKept(L('sheet', at(tl), keptSize ? toWNode(keptSize) : L('size', r4(br[0] - tl[0]), r4(br[1] - tl[1])), L('fields_autoplaced', bare('yes')), stroke(0.1524, 'solid'), L('fill', L('color', 0, 0, 0, 0)), L('uuid', symU),
+      items.push(withExtras(preferKept(L('sheet', at(tl), keptSize ? toWNode(keptSize) : L('size', r4(br[0] - tl[0]), r4(br[1] - tl[1])), L('fields_autoplaced', bare('yes')), stroke(0.1524, 'solid'), L('fill', L('color', 0, 0, 0, 0)), L('uuid', of(symU, sym)),
         keptProp('Sheetname', names.designator || 'Sheet') ?? fprop('Sheetname', names.designator || 'Sheet', nameT, -0.7112), keptProp('Sheetfile', childFile) ?? fprop('Sheetfile', childFile, fileT, 0.5842), ...pins,
         L('instances', L('project', o.project, ...childPages.map((cp) => L('path', cp.path, L('page', String(cp.page ?? 0))))))), kx, SHEET_LOOK),
         kx.filter((x) => x.k !== 'size' && !(x.k === 'property' && (x.items[0] === 'Sheetname' || x.items[0] === 'Sheetfile' || x.items[0] === 'Sheet name' || x.items[0] === 'Sheet file'))), shift));
@@ -1036,6 +1042,9 @@ export function exportSchematics(o: SchExportOptions): SchExport {
       L('uuid', isRoot ? rootUuid : uuidLike(sheetBag?.get('KICADUUID')) ?? kuuid(`file:${file}`)), pg.paper, tb.items.length ? tb : null, L('lib_symbols', ...libs), ...items,
       isRoot && L('sheet_instances', L('path', '/', L('page', '1'))));
     files.push({ path: file, text: `${writeSexpr(tree)}\n` });
+    const zero = k({ x: 0, y: 0 }), frame = { x: Math.round(-zero[0] / UMM), y: Math.round(zero[1] / UMM) };
+    // (the uses written as this sheet are alike: the same objects in the same places in them)
+    for (const name of [s.name, ...[...alias].filter(([, w]) => w === s.name).map(([use]) => use)]) maps.push({ sheet: name, file, ids, frame });
   }
 
   // Several top sheets: a root holding them
@@ -1058,7 +1067,7 @@ export function exportSchematics(o: SchExportOptions): SchExport {
     files.unshift({ path: rootFile, text: `${writeSexpr(tree)}\n` });
   }
   sheetList.unshift([rootUuid, 'Root']);
-  return { files, library: libSymbols, paths, sheetList, rootUuid, warnings: tally.lines() };
+  return { files, library: libSymbols, paths, sheetList, rootUuid, warnings: tally.lines(), maps, madeRoot: synthetic && o.sheets.length ? rootFile : null };
 }
 
 /** A drawing's look KiCad's own takes the place of; a text box's. */

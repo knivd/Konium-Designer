@@ -32,7 +32,7 @@ import type { Vec2 } from '../core/geom';
 import { formatAltiumLength, mm, toMm, type Coord } from '../core/units';
 import type { PcbRawRecord } from '../formats/altium/framing';
 import { detachedText, encodeRegion, encodeText, readVertices, writeVertices, type PadFields, type TrackFields } from '../formats/altium/pcbdoc';
-import { placement, transformRecord } from '../formats/altium/pcbTransform';
+import { altiumFloat, placement, transformRecord } from '../formats/altium/pcbTransform';
 import { L } from './layers';
 import { clipPieces } from './outlineOps';
 import { PANEL_NET } from './panelNet';
@@ -47,6 +47,8 @@ export interface PanelSetup {
   /** The board house whose figures were taken (PANEL_HOUSES): said in the notes, and its limits are checked. */
   house: string;
   columns: number; rows: number;
+  /** Boards turned by half: none, every other row or column, or every other board both ways. */
+  turn: 'none' | 'rows' | 'columns' | 'boards';
   /** How the boards are held: routed apart and joined by tabs, or scored by V-cuts. */
   join: 'tabs' | 'vcut';
   /** The space routed away between boards, and between a board and a rail (tabs only). */
@@ -73,7 +75,7 @@ interface Limits {
 export interface PanelHouse { id: string; label: string; setup: Partial<PanelSetup>; limits: Limits; source: string }
 
 const BASE: PanelSetup = {
-  house: 'generic', columns: 2, rows: 2, join: 'tabs', gapX: mm(2), gapY: mm(2), railsX: 0, railsY: mm(5),
+  house: 'generic', columns: 2, rows: 2, turn: 'none', join: 'tabs', gapX: mm(2), gapY: mm(2), railsX: 0, railsY: mm(5),
   tabWidth: mm(5), tabEvery: mm(50), bites: true, biteHole: mm(0.6), bitePitch: mm(1),
   fiducials: true, fiducialCopper: mm(1), fiducialOpening: mm(2), fiducialFromEdge: 0, tooling: true, toolingHole: mm(2),
 };
@@ -93,11 +95,14 @@ export function panelSetup(house = 'generic', over: Partial<PanelSetup> = {}): P
 }
 
 export interface Box { minX: number; minY: number; maxX: number; maxY: number }
+export interface Cell extends Vec2 { turned: boolean }
+/** A place on the board, on the copy in this cell: moved there, turned about the middle of the board's box. */
+export const onCell = (b: Box, o: Cell, p: Vec2): Vec2 => (o.turned ? { x: b.minX + b.maxX - p.x + o.x, y: b.minY + b.maxY - p.y + o.y } : { x: p.x + o.x, y: p.y + o.y });
 export interface PanelPlan {
   /** The board's own box, and its outline. */
   board: Box; shape: Vec2[];
-  /** Where each copy goes, from the first (0, 0). */
-  cells: Vec2[];
+  /** Where each copy goes, from the first (0, 0), and whether it is turned by half in its place. */
+  cells: Cell[];
   /** The panel's box. */
   box: Box;
   rails: Vec2[][]; tabs: Vec2[][];
@@ -151,8 +156,9 @@ export function panelPlan(doc: PcbDocument, setup: PanelSetup): PanelPlan {
   const empty: PanelPlan = { board: b, shape, cells: [], box: b, rails: [], tabs: [], bites: [], fiducials: [], tooling: [], vcuts: [], outline: [], cutouts: [], notes };
   if (shape.length < 3 || W <= 0 || H <= 0) { notes.push('The board has no shape to make a panel of (Design › Board Shape)'); return empty; }
   const px = W + s.gapX, py = H + s.gapY;
-  const cells: Vec2[] = [];
-  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.columns; c++) cells.push({ x: c * px, y: r * py });
+  const cells: Cell[] = [], half = (c: number, r: number) => (s.turn === 'rows' ? r % 2 : s.turn === 'columns' ? c % 2 : s.turn === 'boards' ? (r + c) % 2 : 0) === 1;
+  const cell = (c: number, r: number): Cell => ({ x: c * px, y: r * py, turned: half(c, r) });
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.columns; c++) cells.push(cell(c, r));
   // The boards' area, then the rails round it
   const bx1 = b.minX + s.columns * W + (s.columns - 1) * s.gapX, by1 = b.minY + s.rows * H + (s.rows - 1) * s.gapY;
   const box: Box = {
@@ -166,7 +172,7 @@ export function panelPlan(doc: PcbDocument, setup: PanelSetup): PanelPlan {
   // Tabs: across each space between two boards, and between a board and a rail; mouse bites along the boards' edges
   const tabRects: Vec2[][] = [], bites: Vec2[] = [];
   /** Each tab's box with where the boards it joins lie (to look for parts beside it). */
-  const joins: { box: Box; boards: Vec2[] }[] = [];
+  const joins: { box: Box; boards: Cell[] }[] = [];
   const over = mm(0.05), probe = mm(0.1);
   let unheld = 0;
   const along = (len: number) => {
@@ -174,23 +180,24 @@ export function panelPlan(doc: PcbDocument, setup: PanelSetup): PanelPlan {
     return { w, at: Array.from({ length: n }, (_, k) => (len * (k + 0.5)) / n) };
   };
   const row = (w: number): number[] => { const n = Math.max(1, Math.floor((w - s.biteHole) / s.bitePitch) + 1); return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * s.bitePitch); };
-  const shapeAt = (o: Vec2) => (p: Vec2) => inside({ x: p.x - o.x, y: p.y - o.y }, shape);
+  // (turned by half and back again is the same turn: a place on the panel as one on the board)
+  const shapeAt = (o: Cell) => (p: Vec2) => inside(o.turned ? { x: b.minX + b.maxX - p.x + o.x, y: b.minY + b.maxY - p.y + o.y } : { x: p.x - o.x, y: p.y - o.y }, shape);
   /** A tab across a space: `a` and `b` are the two sides it joins (a board's test, or null for a rail). */
-  const tab = (horizontal: boolean, from: number, to: number, mid: number, w: number, a: ((p: Vec2) => boolean) | null, bb: ((p: Vec2) => boolean) | null, oa?: Vec2, ob?: Vec2) => {
+  const tab = (horizontal: boolean, from: number, to: number, mid: number, w: number, a: ((p: Vec2) => boolean) | null, bb: ((p: Vec2) => boolean) | null, oa?: Cell, ob?: Cell) => {
     const at = (u: number, v: number): Vec2 => (horizontal ? { x: u, y: v } : { x: v, y: u });
     if ((a && !a(at(from - probe, mid))) || (bb && !bb(at(to + probe, mid)))) { unheld++; return; }
     const p0 = at(from - over, mid - w / 2), p1 = at(to + over, mid + w / 2);
     tabRects.push(rect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.max(p0.x, p1.x), Math.max(p0.y, p1.y)));
-    joins.push({ box: boxOf([p0, p1]), boards: [oa, ob].filter((o): o is Vec2 => !!o) });
+    joins.push({ box: boxOf([p0, p1]), boards: [oa, ob].filter((o): o is Cell => !!o) });
     if (s.bites) for (const d of row(w)) { if (a) bites.push(at(from, mid + d)); if (bb) bites.push(at(to, mid + d)); }
   };
   if (tabs) {
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.columns; c++) {
-      const o = { x: c * px, y: r * py }, me = shapeAt(o);
+      const o = cell(c, r), me = shapeAt(o);
       const x0 = b.minX + o.x, x1 = b.maxX + o.x, y0 = b.minY + o.y, y1 = b.maxY + o.y;
       const v = along(H), h = along(W);
       // To the right: the next board, or the right rail; to the left only the left rail (the board there made the tab)
-      const right = { x: o.x + px, y: o.y }, up = { x: o.x, y: o.y + py };
+      const right = cell(c + 1, r), up = cell(c, r + 1);
       if (c + 1 < s.columns) for (const t of v.at) tab(true, x1, x1 + s.gapX, y0 + t, v.w, me, shapeAt(right), o, right);
       else if (s.railsX) for (const t of v.at) tab(true, x1, x1 + s.gapX, y0 + t, v.w, me, null, o);
       if (c === 0 && s.railsX) for (const t of v.at) tab(true, x0 - s.gapX, x0, y0 + t, v.w, null, me, undefined, o);
@@ -203,7 +210,7 @@ export function panelPlan(doc: PcbDocument, setup: PanelSetup): PanelPlan {
     const beside = new Set<string>(), near = mm(1);
     const pads = doc.prims.filter((p) => p.kind === 'pad' && p.component !== NO_NET && !!doc.components[p.component]) as { at: Vec2; component: number }[];
     for (const j of joins) for (const o of j.boards) for (const p of pads) {
-      const x = p.at.x + o.x, y = p.at.y + o.y;
+      const { x, y } = onCell(b, o, p.at);
       if (x > j.box.minX - near && x < j.box.maxX + near && y > j.box.minY - near && y < j.box.maxY + near) beside.add(doc.components[p.component]!.designator);
     }
     if (beside.size) {
@@ -252,7 +259,7 @@ export function panelPlan(doc: PcbDocument, setup: PanelSetup): PanelPlan {
   }
 
   // The panel's shape: the boards, the rails and the tabs as one piece; what is routed away inside it is its cut-outs
-  const boards = cells.map((o) => shape.map((p) => ({ x: p.x + o.x, y: p.y + o.y })));
+  const boards = cells.map((o) => shape.map((p) => onCell(b, o, p)));
   const pieces = clipPieces('union', [...boards, ...rails, ...tabRects]).sort((p, q) => area(q.outline) - area(p.outline));
   const main = pieces[0];
   if (!main) { notes.push('The panel has no shape'); return { ...empty, cells, box }; }
@@ -280,7 +287,8 @@ export function panelSummary(setup: PanelSetup, plan: PanelPlan): string {
   const s = usedSetup(setup), n = plan.cells.length;
   const held = s.join === 'tabs' ? `${plan.tabs.length} tab${plan.tabs.length === 1 ? '' : 's'}${plan.bites.length ? ` with ${plan.bites.length} mouse bite holes` : ''}` : `${plan.vcuts.length} V-cut line${plan.vcuts.length === 1 ? '' : 's'}`;
   const more = [plan.fiducials.length ? `${plan.fiducials.length} fiducials` : '', plan.tooling.length ? `${plan.tooling.length} tooling holes` : ''].filter(Boolean).join(', ');
-  return `${n} board${n === 1 ? '' : 's'} (${s.columns} x ${s.rows}) of ${f1(plan.board.maxX - plan.board.minX)} x ${f1(plan.board.maxY - plan.board.minY)} mm in a panel of ${f1(plan.box.maxX - plan.box.minX)} x ${f1(plan.box.maxY - plan.box.minY)} mm: ${held}${more ? `, ${more}` : ''}`;
+  const half = plan.cells.filter((c) => c.turned).length;
+  return `${n} board${n === 1 ? '' : 's'} (${s.columns} x ${s.rows}${half ? `, ${half} of them turned by 180 degrees` : ''}) of ${f1(plan.board.maxX - plan.board.minX)} x ${f1(plan.board.maxY - plan.board.minY)} mm in a panel of ${f1(plan.box.maxX - plan.box.minX)} x ${f1(plan.box.maxY - plan.box.minY)} mm: ${held}${more ? `, ${more}` : ''}`;
 }
 
 type Rec = { storage: string; rec: PcbRawRecord };
@@ -334,14 +342,14 @@ export function buildPanel(doc: PcbDocument, setup: PanelSetup): { plan: PanelPl
   // Each further copy: its nets, then everything moved to its place
   const add: Parameters<typeof addObjects>[1] = { records: [], components: [], polygons: [] };
   for (let k = 1; k <= copies; k++) {
-    const d = plan.cells[k]!, map = placement({ x: 0, y: 0 }, 0, d);
+    const d = plan.cells[k]!, turn = d.turned ? 180 : 0, mid = { x: (plan.board.minX + plan.board.maxX) / 2, y: (plan.board.minY + plan.board.maxY) / 2 }, map = placement(d.turned ? mid : { x: 0, y: 0 }, turn, d);
     if (ownNets) for (const n of netBags) {
       const bag = n.bag.clone(), name = `B${k + 1}-${n.name}`;
       bag.set('NAME', name); bag.set(PANEL_NET, n.name);
       doc.nets.push({ index: doc.nets.length, name, bag });
     }
     const net = (n: number): number => (n === NO_NET || !ownNets ? n : nets0 * k + n);
-    const moved = (r: Rec): Rec => ({ storage: r.storage, rec: retarget(transformRecord(r.rec, map, 0, { storage: r.storage }), { net }) });
+    const moved = (r: Rec): Rec => ({ storage: r.storage, rec: retarget(transformRecord(r.rec, map, turn, { storage: r.storage }), { net }) });
     for (const f of free) {
       const m = moved(f.r);
       add.records.push(f.polygon < 0 ? m : { storage: m.storage, rec: retarget(m.rec, { polygon: polys0 * k + f.polygon }) });
@@ -349,14 +357,17 @@ export function buildPanel(doc: PcbDocument, setup: PanelSetup): { plan: PanelPl
     for (let c = 0; c < comps0; c++) {
       const bag = compBags[c]!.clone(), x = bag.get('X'), y = bag.get('Y');
       const at = doc.components[c]!.at;
-      if (x !== undefined && y !== undefined) { bag.set('X', formatAltiumLength(at.x + d.x)); bag.set('Y', formatAltiumLength(at.y + d.y)); }
+      const to = map(at);
+      if (x !== undefined && y !== undefined) { bag.set('X', formatAltiumLength(to.x)); bag.set('Y', formatAltiumLength(to.y)); }
+      if (turn) bag.set('ROTATION', altiumFloat((doc.components[c]!.rotation + turn) % 360));
       bag.delete('SOURCEUNIQUEID'); bag.delete('UNIQUEID');
       add.components.push({ bag, records: (owned.get(c) ?? []).map(moved) });
     }
     for (const b0 of polyBags) {
       const bag = b0.clone();
       bag.set('NET', String(net(Number(bag.get('NET') ?? NO_NET))));
-      writeVertices(bag, readVertices(b0).map((v) => ({ p: { x: Math.round(v.p.x + d.x), y: Math.round(v.p.y + d.y) }, arc: v.arc ? { c: { x: v.arc.c.x + d.x, y: v.arc.c.y + d.y }, r: v.arc.r, sa: v.arc.sa, ea: v.arc.ea } : undefined })));
+      const on = (q: Vec2) => { const m = map(q); return { x: Math.round(m.x), y: Math.round(m.y) }; };
+      writeVertices(bag, readVertices(b0).map((v) => ({ p: on(v.p), arc: v.arc ? { c: map(v.arc.c), r: v.arc.r, sa: (v.arc.sa + turn) % 360, ea: (v.arc.ea + turn) % 360 || (v.arc.ea + turn ? 360 : 0) } : undefined })));
       add.polygons.push(bag);
     }
   }

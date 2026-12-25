@@ -25,6 +25,7 @@ import { footprintBounds, placeRecord, storageFor, type Footprint } from '../for
 import { carryModels, goesOnBoard, modelsOf, type ListedModel } from './modelCarry';
 import { binToBytes } from '../formats/text';
 import { placement, transformRecord } from '../formats/altium/pcbTransform';
+import { followText } from '../formats/altium/textPlace';
 import { addObjects, bodyComponent, newNetBag, removeComponents, repourMany, replaceRules } from './pcbEdit';
 import { clipBounds, landedClip } from './pcbClip';
 import { blockInstances, blockLayout, type BlockLayout } from './reuseBlock';
@@ -513,6 +514,7 @@ export function componentTextChange(doc: PcbDocument, index: number, which: (t: 
         subs[1] = pascal(text);
         if (subs[0]!.length >= TEXT.wideIndex.off + 4) { subs[0] = subs[0]!.slice(); put(subs[0], TEXT.wideIndex, 0xffffffff); }
         recs[i] = { tag: r.tag, subs, wide: text };
+        subs[0] = subs[0]!.slice(); followText(r, recs[i]!);
         return r;
       });
       if (at.length) doc.dirty.add('Texts6');

@@ -20,7 +20,7 @@ export function ExportWizardDialog({ type: given0 }: { type?: string }) {
   const exporter = EXPORTERS.find((e) => e.id === type) ?? EXPORTERS[0]!;
   const p: Project | null = activeProject();
   const what = p ? p.name : active.value?.name ?? '';
-  const [parts, setParts] = useState({ sheets: true, board: true, libraries: true });
+  const [parts, setParts] = useState({ sheets: true, board: true, libraries: true, back: true });
   const [out, setOut] = useState<FileSystemDirectoryHandle | null>(lastOut ?? p?.dir ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const counts = p ? {
@@ -35,7 +35,7 @@ export function ExportWizardDialog({ type: given0 }: { type?: string }) {
     if (busy) return;
     setBusy('Exporting…');
     try {
-      const project = await projectForExport(p, parts);
+      const project = await projectForExport(p, { ...parts, back: parts.back && !!exporter.back });
       if (!project) { notify('Nothing to export: open a project or a document', 'error'); setBusy(null); return; }
       const r = await exportAndSave(exporter, project, out, (s) => setBusy(s));
       if (r) closeDialog(); else setBusy(null);
@@ -59,6 +59,9 @@ export function ExportWizardDialog({ type: given0 }: { type?: string }) {
         <div class="vc-list iw-list ew-list" role="list" aria-label="What to export">
           {p ? <>{box('sheets', 'Schematics', counts!.sheets)}{box('board', 'PCB', counts!.board)}{box('libraries', 'Libraries', counts!.libraries)}</>
             : <p class="muted small iw-empty">{what ? `${what} (a free document: exported alone)` : 'Open a project or a document.'}</p>}
+          {exporter.back && what && <label class="iw-item" title="A file of Konium Designer's beside KiCad's files, with the project as it is now. Import the KiCad project with that file in its folder, and what was changed in KiCad is done to the project; all else comes back as it was. Leave it off to give KiCad's files alone.">
+            <input type="checkbox" checked={parts.back} disabled={!!busy} onChange={() => setParts({ ...parts, back: !parts.back })} />
+            <span class="iw-kind">Way back</span><span class="iw-path">{p ? 'the project itself' : 'the document itself'} too (.konium), so that what is changed in KiCad comes back into it</span></label>}
         </div>
       </fieldset>
       <fieldset><legend>Output Folder</legend>

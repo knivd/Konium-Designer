@@ -71,7 +71,7 @@ export function ImportWizardDialog({ files: given = [], type: given0 }: { files?
         <div class="vc-list iw-list" role="list" aria-label="Files to import">
           {items.length ? items.map((i) => (
             <label key={i.path} class="iw-item"><input type="checkbox" checked={!off.has(i.path)} disabled={!!busy} onChange={() => toggle(i.path)} />
-              <span class="iw-kind">{i.kind}</span><span class="iw-path" title={i.path}>{i.path}</span>{i.note && <span class="error-text small">{i.note}</span>}</label>
+              <span class="iw-kind">{i.kind}</span><span class="iw-path" title={i.path}>{i.path}</span>{i.note && <span class="error-text small">{i.note}</span>}{i.says && <span class="iw-says small muted">{i.says}</span>}</label>
           )) : <p class="muted small iw-empty">Add a folder (a project's, with everything it uses) or files.</p>}
         </div>
       </fieldset>

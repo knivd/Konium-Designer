@@ -11,6 +11,7 @@ import { ARC, FILL, PAD, REGION, TEXT, TRACK, VIA, get, put, type Field } from '
 import { PropertyBag } from '../formats/altium/props';
 import { computePour, pourList, pouredBefore } from './pour';
 import { altiumFloat, placement, transformRecord } from '../formats/altium/pcbTransform';
+import { followText } from '../formats/altium/textPlace';
 import { mechPairs } from './pcbBoard';
 import { formatAltiumLength } from '../core/units';
 import { hexToRgb, settings } from '../core/settings';
@@ -380,7 +381,7 @@ export function replaceRecords(doc: PcbDocument, edits: { storage: string; index
   const befores = edits.map((e) => doc.streams.get(e.storage)!.records[e.index]!);
   const wasDirty = new Set(doc.dirty);
   return {
-    apply() { edits.forEach((e, k) => { carryPrimInfo(befores[k]!, e.after); doc.streams.get(e.storage)!.records[e.index] = e.after; doc.dirty.add(e.storage); }); extra?.apply(); rebuildPrims(doc); },
+    apply() { edits.forEach((e, k) => { carryPrimInfo(befores[k]!, e.after); if (e.storage === 'Texts6') followText(befores[k]!, e.after); doc.streams.get(e.storage)!.records[e.index] = e.after; doc.dirty.add(e.storage); }); extra?.apply(); rebuildPrims(doc); },
     revert() { extra?.revert(); edits.forEach((e, k) => { doc.streams.get(e.storage)!.records[e.index] = befores[k]!; }); for (const d of [...doc.dirty]) if (!wasDirty.has(d)) doc.dirty.delete(d); rebuildPrims(doc); },
   };
 }

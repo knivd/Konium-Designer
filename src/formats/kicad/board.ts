@@ -14,13 +14,15 @@ import { newBoardRecord, defaultStack } from '../altium/board6';
 import type { PcbRawRecord } from '../altium/framing';
 import { applyStackLayers, assemblePcbDoc } from '../altium/assemble';
 import { PropertyBag } from '../altium/props';
-import { encodeArc, encodeBody, encodePad, encodeRegion, encodeText, encodeTrack, encodeVia, flattenVertices, layerToName, writePcbDoc, writeVertices } from '../altium/pcbdoc';
+import { encodeArc, encodeBody, encodeFill, encodePad, encodeRegion, encodeText, encodeTrack, encodeVia, flattenVertices, layerToName, writePcbDoc, writeVertices } from '../altium/pcbdoc';
 import { newPolygonProps } from '../altium/polygonProps';
 import { newRule, type PcbRule } from '../altium/rules';
 import { newBoardClasses, newBoardRules } from '../altium/newBoard';
 import { readPcbLib, writePcbLib, type FootprintDef } from '../altium/pcblib';
 import { altiumFloat } from '../altium/pcbTransform';
 import { strokeTextWidth } from '../gerber/stroke';
+import { addDimension, type PcbDimension } from '../../model/dimensions';
+import { dimensionOf } from './dimension';
 import { L, mechLayer, type LayerId } from '../../model/layers';
 import { formatAltiumLength, mil, mm } from '../../core/units';
 import { pointInPoly, type Vec2 } from '../../core/geom';
@@ -108,7 +110,7 @@ export interface KicadRules {
   /** Net classes: their nets by name, or by KiCad's patterns (wildcards * and ?). */
   classes?: { name: string; clearance?: number; trackWidth?: number; viaDiameter?: number; viaDrill?: number; nets: string[]; patterns?: string[] }[];
 }
-export interface BoardResult { bytes: Uint8Array; warnings: string[]; /** The footprints it uses, by their library's name (as "Library:Footprint" gives it). */ footprints: Map<string, FootprintDef[]>; stats: { components: number; tracks: number; vias: number; pours: number } }
+export interface BoardResult { bytes: Uint8Array; warnings: string[]; /** The footprints it uses, by their library's name (as "Library:Footprint" gives it). */ footprints: Map<string, FootprintDef[]>; stats: { components: number; tracks: number; vias: number; pours: number }; /** (with `tell`) */ from?: BoardFrom }
 
 const guidOf = (seed: string): string => {
   let h1 = 0x811c9dc5, h2 = 0x01000193;
@@ -171,7 +173,13 @@ export interface BoardOptions {
   netNames?: Map<string, string>;
   /** The board already read. */
   tree?: SList;
+  /** Where the zero of KiCad's millimetres goes (else by its page): a board written here back in its own places (back.ts). */
+  frame?: { x: number; y: number };
+  /** Say which KiCad object each of the board's came from (BoardResult.from). */
+  tell?: boolean;
 }
+/** Which KiCad object (by uuid; a footprint's 3D model as exportPcb's modelId) each of a converted board's came from: its primitives by storage and place in it, its polygons and dimensions by index. */
+export interface BoardFrom { doc: PcbDocument; prims: Map<string, string>; dims: (string | undefined)[]; layerOf: (name: string) => LayerId | null }
 
 export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const root = opts.tree ?? parseBoard(text);
@@ -185,7 +193,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const layerOf = layerMap(copper);
   // Coordinates: KiCad's mm (Y down) → AD's units (Y up), the page's bottom-left 1000 mil from AD's origin
   const [, pageH] = ((): [number, number] => { const p = kid(root, 'paper'); const n = str(p) ?? 'A4'; const sz: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841], A: [279.4, 215.9], B: [431.8, 279.4], C: [558.8, 431.8], D: [863.6, 558.8], E: [1117.6, 863.6], USLetter: [279.4, 215.9], USLegal: [355.6, 215.9], USLedger: [431.8, 279.4] }; let s = n === 'User' ? [num(p, 1, 297), num(p, 2, 210)] as [number, number] : sz[n] ?? [297, 210]; if (flag(p, 'portrait')) s = [s[1], s[0]]; return s; })();
-  const OX = mil(1000), OY = mil(1000) + mm(Math.max(pageH, 100));
+  const OX = opts.frame?.x ?? mil(1000), OY = opts.frame?.y ?? mil(1000) + mm(Math.max(pageH, 100));
   const ext = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const P = (p: Xy): Vec2 => {
     const v = { x: Math.round(OX + mm(p.x)), y: Math.round(OY - mm(p.y)) };
@@ -213,7 +221,17 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   for (const name of netByNumber.values()) if (name && !/^unconnected-\(/.test(name) && !netIndex.has(name)) named(name);
 
   const comps: PropertyBag[] = [];
-  const pads: PcbRawRecord[] = [], tracks: PcbRawRecord[] = [], arcs: PcbRawRecord[] = [], vias: PcbRawRecord[] = [], texts: PcbRawRecord[] = [], regions: PcbRawRecord[] = [], bodies: PcbRawRecord[] = [];
+  const pads: PcbRawRecord[] = [], tracks: PcbRawRecord[] = [], arcs: PcbRawRecord[] = [], vias: PcbRawRecord[] = [], texts: PcbRawRecord[] = [], regions: PcbRawRecord[] = [], fills: PcbRawRecord[] = [], bodies: PcbRawRecord[] = [];
+  // Which KiCad object each record came from (asked for by the way back: back.ts)
+  const origin_ = opts.tell ? new Map<PcbRawRecord, string>() : null;
+  const kinds: [string, PcbRawRecord[]][] = [['Pads6', pads], ['Tracks6', tracks], ['Arcs6', arcs], ['Vias6', vias], ['Texts6', texts], ['Regions6', regions], ['Fills6', fills], ['ComponentBodies6', bodies]];
+  /** What `make` makes comes from the KiCad object of this uuid (what something inside it told already stays told). */
+  const from = <T,>(id: string | undefined, make: () => T): T => {
+    if (!origin_ || !id) return make();
+    const n = kinds.map(([, l]) => l.length), r = make();
+    kinds.forEach(([, l], i) => { for (let k = n[i]!; k < l.length; k++) if (!origin_.has(l[k]!)) origin_.set(l[k]!, id); });
+    return r;
+  };
   const polygons: PropertyBag[] = [];
   const models = new Map<string, string>();   // model file name → its ID in ModelsNoEmbed
   const footprints = new Map<string, FootprintDef[]>();
@@ -221,7 +239,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const outlineEdges: { a: Vec2; b: Vec2; arc?: { c: Vec2; r: number; sa: number; ea: number } }[] = [];
 
   /** A graphic item (gr_* / fp_*) on a layer: tracks, arcs, fills or regions; `place` maps its coordinates. */
-  const graphic = (g: SList, place: (p: Xy) => Xy, component?: number, sink = { tracks, arcs, regions }) => {
+  const graphic = (g: SList, place: (p: Xy) => Xy, component?: number, sink = { tracks, arcs, regions, fills }) => {
     const layer = layerOf(val(g, 'layer') ?? '');
     if (layer === null) return;
     const w = Math.max(1, len(valNum(kid(g, 'stroke'), 'width', valNum(g, 'width', 0.1))));
@@ -263,7 +281,8 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
         const s = kid(g, 'start'), e = kid(g, 'end');
         const x0 = num(s, 0), y0 = num(s, 1), x1 = num(e, 0), y1 = num(e, 1);
         const corners = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }].map((p) => P(place(p)));
-        if (filled) sink.regions.push(encodeRegion({ layer, outline: corners, component, net }));
+        // (a filled rectangle is a Fill)
+        if (filled) { if (edge) sink.regions.push(encodeRegion({ layer, outline: corners, component, net })); else sink.fills.push(encodeFill({ layer, ...fillOf(corners), component, net })); }
         for (let i = 0; i < 4; i++) { const a = corners[i]!, b = corners[(i + 1) % 4]!; if (!filled || w > 1) sink.tracks.push(encodeTrack({ layer, a, b, width: w, component, net })); if (edge) outlineEdges.push({ a, b }); }
         break;
       }
@@ -319,8 +338,8 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   // Each board graphic and text kept whole on what it makes, for the way back (kept.ts)
   let keptN = 0;
   const whole = (g: SList, make: () => void) => {
-    const lists = [tracks, arcs, regions, texts], before = lists.map((l) => l.length);
-    make();
+    const lists = [tracks, arcs, regions, fills, texts], before = lists.map((l) => l.length);
+    from(g.id, make);
     const made = lists.flatMap((l, i) => l.slice(before[i]));
     if (made.length) keepWhole(made, g, String(++keptN));
   };
@@ -360,31 +379,31 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
       SOURCEDESCRIPTION: str(prop(fp, 'Description'), 1) ?? '', SOURCELIBREFERENCE: value,
     }));
     // Designator and comment texts, then the footprint's own texts
-    if (refP) textOf(refP, ref, place, 0, ci, { isDesignator: true }, true);
-    if (valP) textOf(valP, value, place, 0, ci, { isComment: true }, true);
+    if (refP) from(refP.id, () => textOf(refP, ref, place, 0, ci, { isDesignator: true }, true));
+    if (valP) from(valP.id, () => textOf(valP, value, place, 0, ci, { isComment: true }, true));
     // The footprint's own graphics and texts kept whole, once for all its alike (kept.ts: keepFootprint)
     const own: SList[] = [];
     // (hidden ones too, which Konium shows nothing of; the fields the export writes itself aside)
     for (const t of kids(fp, 'fp_text')) {
       const kind = str(t) ?? '';
       if (kind === 'reference' || kind === 'value') continue;
-      if (!hidden(t)) textOf(t, textContent(str(t, 1) ?? ''), place, 0, ci, {}, true);
+      if (!hidden(t)) from(t.id, () => textOf(t, textContent(str(t, 1) ?? ''), place, 0, ci, {}, true));
       own.push(t);
     }
     for (const t of kids(fp, 'property')) {
       const k = str(t) ?? '';
       if (k === 'Reference' || k === 'Value' || k === 'Footprint' || k === 'Datasheet' || k === 'Description') continue;
-      if (!hidden(t) && kid(t, 'layer')) textOf(t, textContent(str(t, 1) ?? ''), place, 0, ci, {}, true);
+      if (!hidden(t) && kid(t, 'layer')) from(t.id, () => textOf(t, textContent(str(t, 1) ?? ''), place, 0, ci, {}, true));
       own.push(t);
     }
-    for (const g of fp.items) if (isList(g) && /^fp_(line|arc|circle|rect|poly|curve)$/.test(g.k)) { graphic(g, place, ci); own.push(g); }
+    for (const g of fp.items) if (isList(g) && /^fp_(line|arc|circle|rect|poly|curve)$/.test(g.k)) { from(g.id, () => graphic(g, place, ci)); own.push(g); }
     // (a text box, which Konium shows nothing of yet: with them, in the footprint's places as they are)
     own.push(...kids(fp, 'fp_text_box'));
     // (their uuids apart, in order: alike footprints' items one copy in the store)
     keepFootprint(comps[ci]!, own.map((x) => (x.id ? { k: x.k, items: x.items } : x)), { Reference: refP, Value: valP }, fpStore);
     if (own.some((x) => x.id)) comps[ci]!.set('KICADFPIDS', own.map((x) => x.id ?? '').join(','));
     // Its rule areas: the part's keep-outs; its dimensions, groups and other zones (in the board's places) kept with the part and where it was, for the way back
-    kids(fp, 'zone').forEach((z, k) => { if (kid(z, 'keepout')) ruleArea(z, z.id ?? `fp${ci}zone${k + 1}`, ci); });
+    kids(fp, 'zone').forEach((z, k) => { if (kid(z, 'keepout')) from(z.id, () => ruleArea(z, z.id ?? `fp${ci}zone${k + 1}`, ci)); });
     const abs = fp.items.filter((x): x is SList => isList(x) && (x.k === 'dimension' || x.k === 'group' || (x.k === 'zone' && !kid(x, 'keepout'))));
     if (abs.length) { comps[ci]!.set('KICADFPABS', keepJson(abs)); comps[ci]!.set('KICADFPAT', `${a.x} ${a.y} ${a.a} ${bottom ? 'B' : 'F'}`); }
     // Its settings Konium makes nothing of (tags, its sheet, 3D models as KiCad names them, the datasheet, margins …), for the way back
@@ -401,7 +420,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
     const padU: [string, string][] = [];
     const marked = kids(fp, 'pad').map((pad) => {
       const name = str(pad) ?? '', k = seen.get(name) ?? 0;
-      const m = emitPad(pad, place, ci, a.a, pads, regions, () => ++apertures);
+      const m = from(pad.id, () => emitPad(pad, place, ci, a.a, pads, regions, () => ++apertures));
       // A pad on no copper isn't a pad in Konium: it doesn't count
       if (m !== undefined) {
         seen.set(name, k + 1);
@@ -422,7 +441,10 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
       if (list.length) comps[ci]!.set(k, keepJson(list.map((m) => m.key)));
     }
     // The 3D model: linked by its STEP file's name
+    const nth = new Map<string, number>();
     for (const m of kids(fp, 'model')) {
+      const path = str(m) ?? '', which = nth.get(path) ?? 0;
+      nth.set(path, which + 1);
       if (flag(m, 'hide')) continue;
       const file = (str(m) ?? '').split(/[\\/]/).pop()?.replace(/\.(wrl|wings|stp|step|igs|iges)$/i, '.step') ?? '';
       if (!file) continue;
@@ -432,10 +454,10 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
       const o = place({ x: num(off, 0), y: bottom ? num(off, 1) : -num(off, 1) });
       const at2 = P(o);
       const box = courtyardBox(fp, place);
-      bodies.push(encodeBody({ component: ci, outline: box.map(P), standoff: 0, overall: mm(1), colour: 0x808080, layer: bottom ? MECH(14) : MECH(13), bottom, at: at2, modelType: 1, id: guidOf(`${ref}|${file}`),
+      from(fp.id && `${fp.id}|${path}|${which}`, () => bodies.push(encodeBody({ component: ci, outline: box.map(P), standoff: 0, overall: mm(1), colour: 0x808080, layer: bottom ? MECH(14) : MECH(13), bottom, at: at2, modelType: 1, id: guidOf(`${ref}|${file}`),
         extra: { MODELID: mid, 'MODEL.NAME': file, 'MODEL.EMBED': 'FALSE', 'MODEL.2D.ROTATION': '0.000', 'MODEL.3D.ROTX': (-num(rot, 0)).toFixed(3), 'MODEL.3D.ROTY': (-num(rot, 1)).toFixed(3),
           // KiCad turns the model (−X, −Y, −Z) then the footprint; AD's ROTZ holds both, underneath the board's turn the other way (as AD files have it)
-          'MODEL.3D.ROTZ': ((((bottom ? -a.a : a.a) - num(rot, 2)) % 360 + 360) % 360).toFixed(3), 'MODEL.3D.DZ': formatAltiumLength(Math.round(mm(num(off, 2)))), 'MODEL.CHECKSUM': 0, 'MODEL.SNAPCOUNT': 0 } }));
+          'MODEL.3D.ROTZ': ((((bottom ? -a.a : a.a) - num(rot, 2)) % 360 + 360) % 360).toFixed(3), 'MODEL.3D.DZ': formatAltiumLength(Math.round(mm(num(off, 2)))), 'MODEL.CHECKSUM': 0, 'MODEL.SNAPCOUNT': 0 } })));
     }
     // The footprint for the library: its items about its own origin, unturned
     const lib = libName || 'Footprints';
@@ -544,18 +566,19 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const idPlace = (p: Xy) => p;
   for (const g of root.items) if (isList(g) && /^gr_(line|arc|circle|rect|poly|curve)$/.test(g.k)) whole(g, () => graphic(g, idPlace));
   // What Konium makes nothing of goes back as it was (Board6 KICADPASS): the title block, dimensions, hidden and empty texts
-  const passed: SList[] = [];
+  const passed: SList[] = [], dims: PcbDimension[] = [], dimIds: (string | undefined)[] = [];
+  const readDimension = (n: SList): boolean => { const l = layerOf(val(n, 'layer') ?? ''), d = l === null ? null : dimensionOf(n, P, l, dims.length); if (d) { dims.push(d); dimIds.push(n.id); } return !!d; };
   for (const t of kids(root, 'gr_text')) {
     if (!flag(t, 'hide') && !flag(kid(t, 'effects'), 'hide') && (str(t) ?? '').trim()) whole(t, () => textOf(t, textContent(str(t) ?? ''), idPlace, 0));
     else passed.push(t);
   }
-  for (const n of root.items) if (isList(n) && (n.k === 'title_block' || n.k === 'dimension')) passed.push(n);
+  for (const n of root.items) if (isList(n) && (n.k === 'title_block' || (n.k === 'dimension' && !readDimension(n)))) passed.push(n);
   let nTracks = 0, nVias = 0;
   for (const s of kids(root, 'segment')) {
     const layer = layerOf(val(s, 'layer') ?? '');
     if (layer === null) continue;
     const st = kid(s, 'start'), en = kid(s, 'end');
-    tracks.push(encodeTrack({ layer, a: P({ x: num(st, 0), y: num(st, 1) }), b: P({ x: num(en, 0), y: num(en, 1) }), width: Math.max(1, len(valNum(s, 'width', 0.25))), net: netOf(s) }));
+    from(s.id, () => tracks.push(encodeTrack({ layer, a: P({ x: num(st, 0), y: num(st, 1) }), b: P({ x: num(en, 0), y: num(en, 1) }), width: Math.max(1, len(valNum(s, 'width', 0.25))), net: netOf(s) })));
     // (its uuid; its settings Konium makes nothing of: locked …)
     const tx = extrasOf(s, TRACK_USED);
     if (s.id || tx.length) keepId(tracks[tracks.length - 1]!, s.id ?? '', tx.length ? keepJson(tx) : undefined);
@@ -567,8 +590,10 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
     const g = (k: string) => { const l = kid(s, k); return P({ x: num(l, 0), y: num(l, 1) }); };
     const arc = arc3(g('start'), g('mid'), g('end'));
     const width = Math.max(1, len(valNum(s, 'width', 0.25)));
-    if (arc) arcs.push(encodeArc({ layer, c: arc.c, r: arc.r, start: arc.start, end: arc.end, width, net: netOf(s) }));
-    else tracks.push(encodeTrack({ layer, a: g('start'), b: g('end'), width, net: netOf(s) }));
+    from(s.id, () => {
+      if (arc) arcs.push(encodeArc({ layer, c: arc.c, r: arc.r, start: arc.start, end: arc.end, width, net: netOf(s) }));
+      else tracks.push(encodeTrack({ layer, a: g('start'), b: g('end'), width, net: netOf(s) }));
+    });
     const ax = extrasOf(s, TRACK_USED);
     if (s.id || ax.length) keepId(arc ? arcs[arcs.length - 1]! : tracks[tracks.length - 1]!, s.id ?? '', ax.length ? keepJson(ax) : undefined);
     nTracks++;
@@ -579,8 +604,8 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
     const stack = copper.map((c) => layerOf(c)!);
     const idx = span.map((l) => stack.indexOf(l)).filter((i) => i >= 0);
     const a = at(v);
-    vias.push(encodeVia({ at: P(a), diameter: len(valNum(v, 'size', 0.6)), hole: len(valNum(v, 'drill', 0.3)), net: netOf(v),
-      layerStart: idx.length ? stack[Math.min(...idx)] : L.TOP, layerEnd: idx.length ? stack[Math.max(...idx)] : L.BOTTOM }));
+    from(v.id, () => vias.push(encodeVia({ at: P(a), diameter: len(valNum(v, 'size', 0.6)), hole: len(valNum(v, 'drill', 0.3)), net: netOf(v),
+      layerStart: idx.length ? stack[Math.min(...idx)] : L.TOP, layerEnd: idx.length ? stack[Math.max(...idx)] : L.BOTTOM })));
     // (its uuid; its settings Konium makes nothing of: free, which layers keep their ring, teardrops, blind)
     const vx = extrasOf(v, VIA_USED);
     if (v.id || vx.length) keepId(vias[vias.length - 1]!, v.id ?? '', vx.length ? keepJson(vx) : undefined);
@@ -618,12 +643,12 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
     const keepout = kid(z, 'keepout');
     const teardrop = !!kid(kid(z, 'attr'), 'teardrop') || /^\$teardrop/.test(val(z, 'name') ?? '');
     const filled = kids(z, 'filled_polygon');
-    if (keepout) { ruleArea(z, zid); continue; }
+    if (keepout) { from(z.id, () => ruleArea(z, zid)); continue; }
     if (teardrop) {
       // Copper regions, each keeping the teardrop's KiCad zone (type, outline in mm, priority) for the way back
       const keep: Record<string, string> = { KICADTEARDROP: val(kid(kid(z, 'attr'), 'teardrop'), 'type') ?? 'padvia', KICADZONE: zid, KICADPRIORITY: String(valNum(z, 'priority', 0)),
         KICADOUTLINE: (outline[0] ?? []).map((q) => `${Math.round(q.x)} ${Math.round(q.y)}`).join(';') };
-      for (const f of filled) { const layer = layerOf(val(f, 'layer') ?? zLayers[0] ?? ''); const list = flat(f, P); if (layer !== null && list.length >= 3) regions.push(encodeRegion({ layer, outline: list, net, extra: keep })); }
+      for (const f of filled) { const layer = layerOf(val(f, 'layer') ?? zLayers[0] ?? ''); const list = flat(f, P); if (layer !== null && list.length >= 3) from(z.id, () => regions.push(encodeRegion({ layer, outline: list, net, extra: keep }))); }
       continue;
     }
     // The first outline is the zone's; others inside it are cut-outs, the rest more outlines of the zone
@@ -634,7 +659,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
       if (layer === null || (layer !== L.TOP && layer !== L.BOTTOM && !(layer > L.TOP && layer < L.BOTTOM))) continue;
       rings.forEach((r, k) => {
         if (r.length < 3) return;
-        if (k > 0 && inside(outline[k]!)) { regions.push(encodeRegion({ layer, outline: outline[k]!, kind: 1 })); return; }
+        if (k > 0 && inside(outline[k]!)) { from(z.id, () => regions.push(encodeRegion({ layer, outline: outline[k]!, kind: 1 }))); return; }
         const index = polygons.length;
         const base = val(z, 'name') || `${netNames[net ?? -1] ?? 'NoNet'}_${ln.replace('.', '_')}`;
         const bag = newPolygonProps(layerToName(layer), net ?? 0xffff, `${base}_P${String(index).padStart(3, '0')}`, index);
@@ -659,7 +684,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
         if (k === 0) for (const f of filled) {
           if ((val(f, 'layer') ?? ln) !== ln) continue;
           const list = flat(f, P);
-          if (list.length >= 3) regions.push(encodeRegion({ layer, outline: list, net, polygon: index }));
+          if (list.length >= 3) from(z.id, () => regions.push(encodeRegion({ layer, outline: list, net, polygon: index })));
         }
         nPours++;
       });
@@ -711,13 +736,15 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const { rules, classes } = boardRules(opts.rules, kicadNames, netNames);
   // Every net keeps KiCad's name, and the one it was given for the schematics' compile, for the way back (kicadNetKeys)
   const netKeys = kicadNames.map((k, i) => kicadNetKeys(k, netNames[i]!));
-  const doc = assemblePcbDoc({ board, nets: netNames, netKeys, comps, polygons, pads, tracks, vias, arcs, texts, regions, bodies, models, rules, classes }, opts.name);
+  const doc = assemblePcbDoc({ board, nets: netNames, netKeys, comps, polygons, pads, tracks, vias, arcs, texts, regions, fills, bodies, models, rules, classes }, opts.name);
+  for (const d of dims) addDimension(doc, d).apply();
   // Each footprint's kept items, once for its alike, and told by where its own things are in the part (now the parts are placed)
   writeFootprintStore(doc, fpStore);
   sealFootprints(doc);
   // The layer stack: KiCad's copper and stack-up
   applyStack(doc, root, copper, userName);
-  return { bytes: writePcbDoc(doc), warnings, footprints, stats: { components: comps.length, tracks: nTracks, vias: nVias, pours: nPours } };
+  const told: BoardFrom | undefined = origin_ ? { doc, dims: dimIds, layerOf, prims: new Map(kinds.flatMap(([st, l]) => l.flatMap((r, i) => { const id = origin_.get(r); return id ? [[`${st}:${i}`, id] as [string, string]] : []; }))) } : undefined;
+  return { bytes: told ? new Uint8Array() : writePcbDoc(doc), warnings, footprints, from: told, stats: { components: comps.length, tracks: nTracks, vias: nVias, pours: nPours } };
 }
 
 /**
@@ -854,6 +881,21 @@ function applyStack(doc: PcbDocument, root: SList, copper: string[], userName: M
 
 /* ── footprints as a library ── */
 
+/** A rectangle's corners, in order, as a Fill has them: two corners before its turn about the middle, and the turn (0 to 90 degrees). */
+function fillOf(c: readonly Vec2[]): { a: Vec2; b: Vec2; rotation: number } {
+  const [p, q, r, s] = c as [Vec2, Vec2, Vec2, Vec2];
+  const turn = (((Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI) % 180 + 180) % 180;
+  const near = Math.round(turn / 90) * 90;
+  if (Math.abs(turn - near) < 0.005) {
+    const xs = c.map((v) => v.x), ys = c.map((v) => v.y);
+    return { a: { x: Math.min(...xs), y: Math.min(...ys) }, b: { x: Math.max(...xs), y: Math.max(...ys) }, rotation: 0 };
+  }
+  let w = Math.hypot(q.x - p.x, q.y - p.y), h = Math.hypot(s.x - p.x, s.y - p.y), rotation = turn;
+  if (rotation >= 90) { rotation -= 90; [w, h] = [h, w]; }
+  const m = { x: (p.x + r.x) / 2, y: (p.y + r.y) / 2 };
+  return { a: { x: Math.round(m.x - w / 2), y: Math.round(m.y - h / 2) }, b: { x: Math.round(m.x + w / 2), y: Math.round(m.y + h / 2) }, rotation: Math.round(rotation * 1000) / 1000 };
+}
+
 /**
  * A footprint (as placed on a board, or from a .kicad_mod) about its own origin: the records of a
  * PcbLib footprint. One placed on the bottom is stored flipped (its Y and its layers' sides):
@@ -879,7 +921,7 @@ function libraryFootprint(fp: SList, name: string, layerOf: (n: string) => Layer
     else if (layer !== null && g.k === 'fp_rect') {
       const s = kid(g, 'start'), e = kid(g, 'end');
       const c = [[num(s, 0), num(s, 1)], [num(e, 0), num(s, 1)], [num(e, 0), num(e, 1)], [num(s, 0), num(e, 1)]].map(([x, y]) => P({ x: x!, y: y! }));
-      if (filled) recs.push(encodeRegion({ layer, outline: c }));
+      if (filled) recs.push(encodeFill({ layer, ...fillOf(c) }));
       else for (let i = 0; i < 4; i++) recs.push(encodeTrack({ layer, a: c[i]!, b: c[(i + 1) % 4]!, width: w }));
     } else if (layer !== null && g.k === 'fp_poly') {
       const list = flat(g, P);

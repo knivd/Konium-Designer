@@ -47,7 +47,7 @@ export function clockBoard(o: { netlist?: boolean; /** With no buried via, for p
     smd('R1', '10k', { x: 900, y: 600, turn: 0 }), smd('R2', '1k', { x: 1200, y: 700, turn: 3 }), smd('C1', '100n', { x: 150, y: 1150, turn: 3, low: true }),
     'Rat[1000 1000 1 2000 2000 0 ""]',
     'Layer(1 "component" "copper")', '(',
-    L(300, 300, 300, 200), L(300, 200, 750, 200), L(750, 200, 750, 600), L(750, 600, 863, 600),
+    L(300, 400, 300, 300), L(300, 300, 300, 200), L(300, 200, 750, 200), L(750, 200, 750, 600), L(750, 600, 863, 600),
     L(300, 500, 450, 500), L(450, 500, 450, 700), L(450, 700, 600, 700), L(600, 700, 600, 800), L(600, 800, 1000, 800), L(1000, 800, 1000, 600), L(1000, 600, 937, 600),
     L(600, 900, 1050, 900), `\tArc[${mil(1050)} ${mil(850)} 5000 5000 1000 2000 90 90 "clearline"]`, L(1100, 850, 1100, 300), L(1100, 300, 1200, 300),
     L(1200, 400, 1200, 663), L(1200, 737, 1200, 1000), L(1400, 500, 1500, 400, 25), ')',
@@ -61,7 +61,7 @@ export function clockBoard(o: { netlist?: boolean; /** With no buried via, for p
     '\tArc[180000 20000 5000 5000 1000 2000 0 360 "clearline"]', ')',
     'Layer(6 "bottom side" "silk")', '(', ')',
     'Layer(7 "top side" "silk")', '(', '\tText[100000 5000 0 150 "Clock \\"A\\"" "clearline"]', L(1000, 200, 1300, 200, 8), ')',
-    ...(o.netlist === false ? [] : ['NetList()', '(', net('GND', 'Power', 'U1-7', 'U2-4', 'C1-1', 'R2-2'), net('Vcc', 'Power', 'U1-14', 'U2-3'), net('CLK', 'Signal', 'U1-8', 'U2-1'), net('unnamed_net1', '(unknown)', 'U1-1', 'R1-1'), net('unnamed_net2', '(unknown)', 'C1-2', 'U1-2'), net('unnamed_net3', '(unknown)', 'U1-3', 'U1-9', 'U1-10', 'R1-2'), net('unnamed_net4', '(unknown)', 'R2-1', 'U2-2'), ')']), ''].join('\n');
+    ...(o.netlist === false ? [] : ['NetList()', '(', net('GND', 'Power', 'U1-7', 'U2-4', 'C1-1', 'R2-2'), net('Vcc', 'Power', 'U1-14', 'U2-3'), net('CLK', 'Signal', 'U1-8', 'U2-1'), net('unnamed_net1', '(unknown)', 'U1-1', 'U1-2', 'C1-2', 'R1-1'), net('unnamed_net2', '(unknown)', 'U1-3', 'U1-9', 'U1-10', 'R1-2'), net('unnamed_net3', '(unknown)', 'R2-1', 'U2-2'), ')']), ''].join('\n');
 }
 
 /** As PCB of 2003 wrote it: thousandths of an inch, flags as numbers, pins from the board's corner. */

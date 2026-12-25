@@ -46,7 +46,7 @@ describe('gEDA PCB boards (26.254)', () => {
 
   it('nets: from the netlist and by what the copper joins; with no netlist the same ones', () => {
     const d = open(clockBoard()), bare = open(clockBoard({ netlist: false }));
-    expect(netsOf(d)).toEqual(['CLK: U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'Vcc: U1-14 U2-3', 'unnamed_net1: R1-1 U1-1', 'unnamed_net2: C1-2 U1-2', 'unnamed_net3: R1-2 U1-10 U1-3 U1-9', 'unnamed_net4: R2-1 U2-2']);
+    expect(netsOf(d)).toEqual(['CLK: U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'Vcc: U1-14 U2-3', 'unnamed_net1: C1-2 R1-1 U1-1 U1-2', 'unnamed_net2: R1-2 U1-10 U1-3 U1-9', 'unnamed_net3: R2-1 U2-2']);
     expect(netsOf(bare).map((n) => n.replace(/^[^:]*/, '')).sort()).toEqual(netsOf(d).map((n) => n.replace(/^[^:]*/, '')).sort());
     expect(d.prims.filter((p) => (p.kind === 'track' || p.kind === 'arc') && p.layer !== L.TOP_OVERLAY && p.layer !== L.BOTTOM_OVERLAY && !('component' in p && p.component !== NO_NET) && p.net === NO_NET)).toHaveLength(0);
     expect([faults(d), faults(bare)]).toEqual([[], []]);
@@ -84,8 +84,8 @@ describe('gEDA PCB boards (26.254)', () => {
     expect(listGeda(files).map((x) => [x.path, x.kind])).toEqual([['clock.sch', 'Schematic and board']]);
     const r = await importGeda(files), d = boardOf(r);
     expect(r.projects.map((p) => p.documents.map((x) => x.name))).toEqual([['clock.SchDoc', 'driver.SchDoc', 'clock.PcbDoc', 'clock.SchLib', 'clock.PcbLib']]);
-    expect(r.messages.map((m) => `${m.level} ${m.message}`)).toEqual(['info From gEDA: 2 sheets, 7 parts, 6 symbols', 'info Its board: 3 copper layers, 5 parts, 25 pads, 2 vias, 24 tracks, 1 polygon, 7 nets', 'info 1 part on the sheets only: D1']);
-    expect(netsOf(d)).toEqual(['CLK: U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'NetC1_2: C1-2 U1-2', 'NetR1_1: R1-1 U1-1', 'NetR1_2: R1-2 U1-10 U1-3 U1-9', 'NetR2_1: R2-1 U2-2', 'Vcc: U1-14 U2-3']);
+    expect(r.messages.map((m) => `${m.level} ${m.message}`)).toEqual(['info From gEDA: 2 sheets, 7 parts, 6 symbols', 'info Its board: 3 copper layers, 5 parts, 25 pads, 2 vias, 25 tracks, 1 polygon, 6 nets', 'info 1 part on the sheets only: D1']);
+    expect(netsOf(d)).toEqual(['CLK: U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'NetC1_2: C1-2 R1-1 U1-1 U1-2', 'NetR1_2: R1-2 U1-10 U1-3 U1-9', 'NetR2_1: R2-1 U2-2', 'Vcc: U1-14 U2-3']);
   });
 
   it('footprints alone are a library; a pin with no copper is a hole', async () => {

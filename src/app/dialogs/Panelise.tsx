@@ -14,7 +14,7 @@ import { showPanel } from '../dock/store';
 import { settings, updateSettings } from '../../core/settings';
 import { toMm } from '../../core/units';
 import { readPcbDoc, writePcbDoc } from '../../formats/altium/pcbdoc';
-import { PANEL_HOUSES, buildPanel, panelName, panelPlan, panelSetup, panelSummary, type PanelPlan, type PanelSetup } from '../../model/panel';
+import { PANEL_HOUSES, buildPanel, onCell, panelName, panelPlan, panelSetup, panelSummary, type PanelPlan, type PanelSetup } from '../../model/panel';
 import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 
 /**
@@ -25,11 +25,15 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 function PanelPicture({ plan, bite, fiducial, tool }: { plan: PanelPlan; bite: number; fiducial: number; tool: number }) {
   const b = plan.box, w = toMm(b.maxX - b.minX), h = toMm(b.maxY - b.minY), m = Math.max(w, h) * 0.04, thin = Math.max(w, h) / 400;
   const X = (x: number) => +toMm(x - b.minX).toFixed(3), Y = (y: number) => +toMm(b.maxY - y).toFixed(3);
+  // (an arrow on each board, where some lie the other way round)
+  const B = plan.board, cx = (B.minX + B.maxX) / 2, cy = (B.minY + B.maxY) / 2, q = Math.min(B.maxX - B.minX, B.maxY - B.minY) * 0.16;
+  const up = [[0, 1.3], [-0.9, -0.1], [-0.3, -0.1], [-0.3, -1.3], [0.3, -1.3], [0.3, -0.1], [0.9, -0.1]].map(([x, y]) => ({ x: cx + x! * q, y: cy + y! * q }));
   const path = (pts: { x: number; y: number }[]): string => `M${pts.map((p) => `${X(p.x)},${Y(p.y)}`).join('L')}Z`;
   return (
     <svg class="pn-picture" role="img" aria-label="The panel as it will be made" viewBox={`${-m} ${-m} ${w + 2 * m} ${h + 2 * m}`} preserveAspectRatio="xMidYMid meet">
       <path class="pn-panel" d={[plan.outline, ...plan.cutouts].map(path).join('')} fill-rule="evenodd" stroke-width={thin} />
-      {plan.cells.map((o, i) => <path key={i} class="pn-board" d={path(plan.shape.map((p) => ({ x: p.x + o.x, y: p.y + o.y })))} stroke-width={thin} />)}
+      {plan.cells.map((o, i) => <path key={i} class="pn-board" d={path(plan.shape.map((p) => onCell(plan.board, o, p)))} stroke-width={thin} />)}
+      {plan.cells.some((o) => o.turned) && plan.cells.map((o, i) => <path key={`u${i}`} class="pn-up" d={path(up.map((p) => onCell(plan.board, o, p)))} />)}
       {plan.bites.map((p, i) => <circle key={`b${i}`} class="pn-hole" cx={X(p.x)} cy={Y(p.y)} r={toMm(bite) / 2} />)}
       {plan.tooling.map((p, i) => <circle key={`t${i}`} class="pn-hole" cx={X(p.x)} cy={Y(p.y)} r={toMm(tool) / 2} />)}
       {plan.fiducials.map((p, i) => <circle key={`f${i}`} class="pn-fiducial" cx={X(p.x)} cy={Y(p.y)} r={toMm(fiducial) / 2} stroke-width={thin} />)}
@@ -83,10 +87,12 @@ export function PaneliseDialog({ ed }: { ed: PcbEditor }) {
         <div class="pn-fields">
           <fieldset class="pd-group"><legend>Panel</legend>
             <Row label="Board House"><select class="pd-val" aria-label="Board House" value={s.house}
-              onChange={(e) => setS(panelSetup((e.target as HTMLSelectElement).value, { columns: s.columns, rows: s.rows, join: s.join, railsX: s.railsX ? panelSetup((e.target as HTMLSelectElement).value).railsY : 0 }))}>
+              onChange={(e) => setS(panelSetup((e.target as HTMLSelectElement).value, { columns: s.columns, rows: s.rows, turn: s.turn, join: s.join, railsX: s.railsX ? panelSetup((e.target as HTMLSelectElement).value).railsY : 0 }))}>
               {PANEL_HOUSES.map((h) => <option key={h.id} value={h.id}>{h.label}</option>)}</select></Row>
             {count('Columns', s.columns, (columns) => set({ columns }))}
             {count('Rows', s.rows, (rows) => set({ rows }))}
+            <Row label="Turned By 180°"><select class="pd-val" aria-label="Turned By 180°" title="Boards the other way round: their edges meet alike (a connector over an edge beside another), or a board of an odd shape packs closer" value={s.turn} onChange={(e) => set({ turn: (e.target as HTMLSelectElement).value as PanelSetup['turn'] })}>
+              <option value="none">None</option><option value="rows">Every other row</option><option value="columns">Every other column</option><option value="boards">Every other board</option></select></Row>
             <Row label="Boards Held By"><select class="pd-val" aria-label="Boards Held By" value={s.join} onChange={(e) => set({ join: (e.target as HTMLSelectElement).value as PanelSetup['join'] })}>
               <option value="tabs">Tabs with mouse bites</option><option value="vcut">V-cuts</option></select></Row>
             <Row label="Space Between Boards, Across"><LenInput ed={ed} label="Space Between Boards, Across" value={tabs ? s.gapX : 0} min={0} disabled={!tabs} onChange={(gapX) => set({ gapX })} /></Row>

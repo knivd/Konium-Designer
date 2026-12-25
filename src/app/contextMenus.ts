@@ -12,6 +12,8 @@ import { chromeMenu, nodes, parseCaption } from './menus';
 import { setCtxFocus } from './workspace';
 import { active, docs, projects, type Project } from './state';
 import { panelContextMenu } from './dock/Dock';
+import { groupMenu } from './docGroups';
+import { docsIn, idOfWin } from './docWindows';
 
 const LIB = /\.(schlib|pcblib|intlib|pcb3dlib|dblink|dblib|svndblib)$/i;
 
@@ -64,6 +66,9 @@ function footprints(): AccelNode | null {
   ]);
 }
 
+/** The window a shared tab is in ('' the main one). */
+const docGroupWin = (el: HTMLElement): string => idOfWin(el.ownerDocument.defaultView ?? window);
+
 /** The menu for a right-click on el, or null when that spot has none. */
 export function menuForElement(el: HTMLElement, scope: Scope): AccelNode | null {
   const host = el.closest<HTMLElement>('[data-ctx]');
@@ -72,6 +77,7 @@ export function menuForElement(el: HTMLElement, scope: Scope): AccelNode | null 
   const project = () => projects.value.find((p) => p.id === d.project) ?? null;
   switch (d.ctx) {
     case 'doctab': return docTab(d.doc ?? '');
+    case 'docgroup': return groupMenu(d.kind ?? '', docsIn(docGroupWin(host)).filter((x) => !x.hidden && !x.forCompare && x.doc.kind === d.kind), d.doc);
     case 'panel': return d.panelId ? panelContextMenu(d.panelId, scope) : null;
     case 'toolbars': return toolbars(scope);
     case 'project': { const p = project(); if (!p) return null; setCtxFocus({ project: p }, `p:${p.id}`); return chromeMenu('wm_project', scope); }

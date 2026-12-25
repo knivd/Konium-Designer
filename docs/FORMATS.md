@@ -306,6 +306,20 @@ The parts library (.lib) is lines of text; `&` at a line's end goes on with the 
 | `/NET id.place …` | Pins in no symbol, on a net |
 | `#`, `+` | The file's format; the folders parts are listed in |
 
+## The way back from KiCad (.konium)
+
+Written beside a KiCad project by `src/formats/kicad/back.ts`; Konium Designer's own. A ZIP:
+
+| Entry | What it is |
+|---|---|
+| `notes.json` | `konium` (1, the format's version), `name` (the KiCad project's), `global` (net labels go everywhere in the design), `madeRoot` (the root sheet made to hold several top sheets), `project` (the project file's name), `documents` (name and entry of each) |
+| … `sheets` | a sheet each: its document, its KiCad file, `ids` (KiCad's uuid: the object's number in the document), `frame` (the page's top left in the sheet's units) |
+| … `board` | its document, `links` (KiCad's uuids, a 3D model as footprint, path and number: the board's primitives by storage and place, `C:` a component, `P:` a polygon, `D:` a dimension; several for several), `layers` (KiCad's layer names: the board's layers), `frame` |
+| `konium/project`, `konium/1` … | the project file and the documents, as saved |
+| `kicad/…` | KiCad's project, schematics and board as they were written |
+
+Read as any file from outside: names without a path, numbers within the document, or it is passed over and KiCad's files are imported alone.
+
 ## First corpus pass checklist
 
 1. Run `tests/tools/corpus.ts` on a spread of projects (old Summer 09 → current, small → large).

@@ -114,7 +114,7 @@ export function exportEasyedaPro(p: ExportProject): ExportResult {
   const libFootprint = (nm: string) => {
     const k = nm.toLowerCase();
     if (!nm || fps.has(k)) return fps.get(k);
-    for (const pl of p.pcbLibs) for (const f of pl.footprints) if (f.loaded !== false && f.name.toLowerCase() === k) { fps.set(k, { uuid: uuidOf(`fp:${f.name}`), prims: f.doc.prims, doc: f.doc }); return fps.get(k); }
+    for (const pl of p.pcbLibs) for (const f of pl.footprints) if (f.name.toLowerCase() === k) { fps.set(k, { uuid: uuidOf(`fp:${f.name}`), prims: f.doc.prims, doc: f.doc }); return fps.get(k); }
     return undefined;
   };
 

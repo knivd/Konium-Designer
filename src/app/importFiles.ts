@@ -14,7 +14,7 @@ export interface ImportRun { only?: Set<string>; outDir?: FileSystemDirectoryHan
 
 export async function importAndOpen(importer: Importer, files: PickedFile[], run: ImportRun = {}): Promise<ImportResult> {
   const r = await importer.run(files.map((f) => ({ path: f.path ?? f.name, bytes: f.bytes })), { only: run.only, progress: run.progress, orcadFootprintField: settings.orcadFootprintField });
-  for (const m of r.messages) log(m.source, [{ level: m.level, message: m.message }], 'Import Wizard');
+  for (const m of r.messages) log(m.source, [{ level: m.level, message: m.message, shown: m.shown }], 'Import Wizard');
   for (const p of r.projects) {
     const docs = [p.prj, ...p.documents];
     if (run.outDir) {
@@ -40,7 +40,10 @@ export async function importAndOpen(importer: Importer, files: PickedFile[], run
   const made = r.projects.length + r.libraries.length;
   const errors = r.messages.filter((m) => m.level === 'error').length;
   const dgm = r.libraries.filter((d) => /\.dgmdoc$/i.test(d.name)).length, libs = r.libraries.length - dgm;
-  notify(made ? `Imported ${[r.projects.length && `${r.projects.length} project${r.projects.length > 1 ? 's' : ''}`, libs && `${libs} librar${libs > 1 ? 'ies' : 'y'}`, dgm && `${dgm} diagram${dgm > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}${errors ? ` (${errors} error${errors > 1 ? 's' : ''}: see Messages)` : ''}`
+  // (a project that went to KiCad and came back: what was changed there)
+  const back = r.projects.length === 1 ? r.projects[0]!.back : undefined;
+  const news = back === 'changed' ? ', with what was changed in KiCad: see Messages' : back ? ': nothing was changed in KiCad' : '';
+  notify(made ? `Imported ${[r.projects.length && `${r.projects.length} project${r.projects.length > 1 ? 's' : ''}`, libs && `${libs} librar${libs > 1 ? 'ies' : 'y'}`, dgm && `${dgm} diagram${dgm > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}${errors ? ` (${errors} error${errors > 1 ? 's' : ''}: see Messages)` : news}`
     : 'Nothing was imported: see Messages', made && !errors ? 'ok' : 'error');
   return r;
 }

@@ -19,7 +19,7 @@ describe('PCB display Preferences once greyed (26.103)', () => {
     const fields = PAGES.flatMap((p) => p.sections.flatMap((s) => s.fields)).filter((f) => f.key).map((f) => f.key as string);
     for (const k of ['pcbAntialiasText', 'pcbAlphaBlending', 'pcbHighlightInFull', 'pcbDefault2d', 'pcbDefault3d', 'pcbLibDefault2d', 'pcbLibDefault3d', 'pcbDraftTracks', 'pcbDraftStrings',
       'pcbLockedTexture', 'pcbOverridePattern', 'pcbOverrideZoomOut', 'pcbViolationStyle', 'pcbViolationStyleOut']) expect(fields, k).toContain(k);
-    expect(DEFAULTS).toMatchObject({ pcbAntialiasText: true, pcbAlphaBlending: true, pcbHighlightInFull: false, pcbDraftTracks: 2, pcbDraftStrings: 11, pcbLockedTexture: 'live',
+    expect(DEFAULTS).toMatchObject({ pcbAntialiasText: true, pcbAlphaBlending: true, pcbHighlightInFull: false, pcbDraftTracks: 2, pcbDraftStrings: 0, pcbLockedTexture: 'live',
       pcbOverridePattern: 'Checkerboard', pcbOverrideZoomOut: 'base', pcbViolationStyle: 'Style B', pcbViolationStyleOut: 'Solid' });
     expect(PAGES.find((p) => p.id === 'pcb-display')!.sections.flatMap((s) => s.fields).some((f) => f.todo !== undefined)).toBe(false);
     for (const id of ['pcb-insight', 'pcb-insightcolours', 'pcb-drcdisplay']) expect(PAGES.find((p) => p.id === id)!.sections.flatMap((s) => s.fields).some((f) => f.todo !== undefined), id).toBe(false);
@@ -72,7 +72,9 @@ describe('PCB display Preferences once greyed (26.103)', () => {
     const s = fresh(ed);
     const texts = [...s.groups.values()].flatMap((g) => g.texts).filter((x) => x.draftPx !== undefined);
     expect(texts.length).toBeGreaterThan(0);
-    expect(texts[0]!.draftPx).toBe(11);
+    expect(texts[0]!.draftPx).toBe(0);
+    settings.pcbDraftStrings = 6;
+    expect([...fresh(ed).groups.values()].flatMap((g) => g.texts).find((x) => x.draftPx !== undefined)!.draftPx).toBe(6);
     expect(ed.hardText()).toBe(false);
     expect(ed.areaShade()).toMatch(/^rgba\(/);
     settings.pcbAntialiasText = false; settings.pcbAlphaBlending = false;

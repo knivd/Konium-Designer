@@ -43,7 +43,7 @@ function board(): PcbDocument {
 }
 
 describe("AD's Default stroke font as its DRC measures it", () => {
-  const SCALE = 0.999686;
+  const SCALE = 0.9996766;
   const extent = (lines: { x: number; y: number }[][]) => {
     const pts = lines.flat();
     return { minX: Math.min(...pts.map((p) => p.x)), maxX: Math.max(...pts.map((p) => p.x)), minY: Math.min(...pts.map((p) => p.y)), maxY: Math.max(...pts.map((p) => p.y)) };

@@ -303,6 +303,15 @@ body.dock-dragging, body.dock-dragging * { cursor: move !important; user-select:
 .sheet-tab { height: 20px; padding: 0 10px; border: 1px solid var(--line-strong); border-top: 0; background: var(--tab); color: var(--text-dim); font-size: 11px; }
 .sheet-tab.on { background: var(--tab-on); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .doctab-count { font-size: 10px; color: var(--text-faint); padding: 0 3px; }
+/* The list under a tab that several documents share */
+.docgroup { position: fixed; z-index: 990; min-width: 230px; max-width: 460px; max-height: 60vh; overflow-y: auto; padding: 2px; background: var(--field); border: 1px solid var(--line-strong); box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.25); }
+.docgroup-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: 6px; height: 23px; padding: 0 3px 0 6px; border: 1px solid transparent; cursor: default; user-select: none; }
+.docgroup-item:hover, .docgroup-item:focus-visible { background: var(--hover); border-color: var(--hover-line); outline: none; }
+.docgroup-item.on .docgroup-name { font-weight: 600; }
+.docgroup-item.selected { background: var(--sel-strong); border-color: var(--sel-line); color: var(--sel-strong-text); }
+.docgroup-item.selected .doctab-close { color: inherit; }
+.docgroup-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docgroup-hint { margin: 2px 0 0; padding: 4px 6px 3px 32px; border-top: 1px solid var(--line); color: var(--text-faint); font-size: 11px; }
 .doctabs.equal .doctab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root[data-theme='dark'] .doctabs { background: var(--bar-a); }
 .doctab { display: flex; align-items: center; gap: 5px; height: 23px; padding: 0 3px 0 8px; margin-right: 1px; border: 1px solid var(--line-strong); border-bottom: 0; background: var(--tab); color: var(--text-dim); cursor: pointer; white-space: nowrap; font-size: 11px; }
@@ -1279,7 +1288,7 @@ label.np-row > input { grid-column: 2 / span 2; }
 .importwizard .iw-files .iw-list { flex: 1 1 auto; height: auto; min-height: 80px; overflow: auto; }
 .iw-list.ew-list { height: auto; padding: 2px 0; }
 .iw-item { display: grid; grid-template-columns: auto 120px minmax(0, 1fr); gap: 6px; align-items: center; padding: 2px 6px; }
-.iw-item .error-text { grid-column: 3; }
+.iw-item .error-text, .iw-says { grid-column: 3; }
 .iw-kind { color: var(--text-dim); }
 .iw-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iw-empty { padding: 6px; }
@@ -2105,10 +2114,37 @@ input.ir-val { width: 110px; }
 .pn-picture { display: block; width: 100%; height: 330px; background: var(--field); border: 1px solid var(--line); }
 .pn-panel { fill: #2f6b46; stroke: var(--text); }
 .pn-board { fill: none; stroke: #d9c27a; }
+.pn-up { fill: #d9c27a; fill-opacity: 0.75; stroke: none; }
 .pn-hole { fill: var(--field); stroke: none; }
 .pn-fiducial { fill: #d9a441; stroke: #f4ead0; }
 .pn-vcut { stroke: var(--err); fill: none; }
 .pn-said { margin: 8px 0 4px; min-height: 34px; }
+/* Part Rotations: the footprints beside the picture of the one picked */
+.pr-cols { display: flex; gap: 16px; align-items: stretch; }
+.pr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pr-prints { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.pr-main .pd-label { width: 150px; }
+.pr-main .pd-field, .pr-main select.pd-val { flex: 1; min-width: 0; width: 100%; }
+.pr-note { margin: 6px 0 0; min-height: 2.8em; }
+.pr-list { flex: 1 1 250px; min-height: 160px; max-height: 420px; overflow: auto; border: 1px solid var(--line); background: var(--field); }
+.pr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pr-table th { position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 600; color: var(--text-dim); background: var(--field); border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.pr-table td { padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-table th:nth-child(1) { width: 21%; }
+.pr-table th:nth-child(2) { width: 21%; }
+.pr-table th:nth-child(3) { width: 158px; }
+.pr-table select { width: 100%; }
+.pr-table tr.on td { background: var(--sel); }
+.pr-table tr.ask td:last-child { color: var(--warn); }
+.pr-side { width: 200px; flex: none; box-sizing: border-box; }
+.pr-side legend { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-pads { margin: 0 0 8px; }
+.pr-pads svg { display: block; width: 100%; height: auto; background: var(--field); border: 1px solid var(--line); }
+.pr-pads figcaption { font-size: var(--fs-small, 11px); color: var(--text-dim); margin-top: 2px; }
+.pr-axis { stroke: var(--line); stroke-width: 0.6; fill: none; }
+.pr-pad { fill: none; stroke: var(--text); stroke-width: 1; }
+.pr-pad.first { fill: var(--accent); stroke: var(--accent); }
+.pr-foot { margin: 8px 0 0; min-height: 1.4em; }
 .pn-notes { margin: 0 0 8px; padding-left: 18px; color: var(--warn); }
 .ai-ask { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 0 0 6px; }
 .ai-ask input { min-width: 0; width: 100%; }

@@ -89,6 +89,9 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.265 | 946 | 7 MB | 2.1 ms | 77.2 ms | 7.1 ms | 42.2 ms | 51.2 ms | 7.1 ms | 84.1 ms |
 | 26.266 | 946 | 7 MB | 3.6 ms | 68.1 ms | 9.9 ms | 30.5 ms | 46.5 ms | 5.1 ms | 62.5 ms |
 | 26.267 | 946 | 7 MB | 1.7 ms | 59.5 ms | 7.5 ms | 28.6 ms | 39.1 ms | 5.0 ms | 60.5 ms |
+| 26.268 | 946 | 7 MB | 3.7 ms | 74.9 ms | 10.0 ms | 36.8 ms | 48.3 ms | 6.1 ms | 72.2 ms |
+| 26.269 | 946 | 7 MB | 3.2 ms | 78.7 ms | 11.5 ms | 36.3 ms | 64.2 ms | 8.7 ms | 79.5 ms |
+| 26.271 | 946 | 7 MB | 2.1 ms | 65.3 ms | 7.9 ms | 27.4 ms | 40.1 ms | 5.5 ms | 66.5 ms |
 
 #### A board of about 10,000 objects
 
@@ -145,6 +148,9 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.265 | 10,032 | 62 MB | 17.9 ms | 858 ms | 106 ms | 782 ms | 1.02 s | 56.9 ms | 1.36 s |
 | 26.266 | 10,032 | 62 MB | 10.5 ms | 540 ms | 62.8 ms | 435 ms | 764 ms | 41.7 ms | 979 ms |
 | 26.267 | 10,032 | 62 MB | 12.8 ms | 496 ms | 59.9 ms | 451 ms | 693 ms | 38.6 ms | 913 ms |
+| 26.268 | 10,032 | 62 MB | 12.5 ms | 680 ms | 70.6 ms | 486 ms | 778 ms | 45.0 ms | 1.10 s |
+| 26.269 | 10,032 | 62 MB | 14.1 ms | 790 ms | 104 ms | 641 ms | 1.08 s | 73.4 ms | 1.35 s |
+| 26.271 | 10,032 | 62 MB | 13.3 ms | 533 ms | 51.9 ms | 403 ms | 581 ms | 56.4 ms | 996 ms |
 
 #### A board of about 50,000 objects
 
@@ -201,6 +207,9 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.265 | 50,978 | 308 MB | 101 ms | 3.98 s | 378 ms | 6.07 s | 5.44 s | 408 ms | 9.63 s |
 | 26.266 | 50,978 | 308 MB | 123 ms | 2.88 s | 332 ms | 4.61 s | 4.04 s | 220 ms | 7.69 s |
 | 26.267 | 50,978 | 308 MB | 65.7 ms | 2.91 s | 288 ms | 4.18 s | 3.71 s | 207 ms | 6.77 s |
+| 26.268 | 50,978 | 308 MB | 84.2 ms | 3.39 s | 316 ms | 5.04 s | 4.32 s | 266 ms | 8.21 s |
+| 26.269 | 50,978 | 308 MB | 107 ms | 3.76 s | 385 ms | 5.88 s | 5.64 s | 385 ms | 9.20 s |
+| 26.271 | 50,978 | 308 MB | 62.4 ms | 2.76 s | 293 ms | 3.87 s | 3.97 s | 176 ms | 6.03 s |
 
 #### A board of about 200,000 objects
 
@@ -257,6 +266,9 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.265 | 201,074 | 1,219 MB | 1.02 s | 22.1 s | 1.54 s | 46.1 s | 27.2 s | 1.23 s | 58.4 s |
 | 26.266 | 201,074 | 1,219 MB | 756 ms | 17.2 s | 1.35 s | 46.0 s | 26.4 s | 1.24 s | 56.0 s |
 | 26.267 | 201,074 | 1,220 MB | 732 ms | 15.1 s | 1.15 s | 32.0 s | 20.5 s | 1.26 s | 43.6 s |
+| 26.268 | 201,074 | 1,219 MB | 681 ms | 16.9 s | 1.34 s | 37.1 s | 23.2 s | 1.36 s | 50.0 s |
+| 26.269 | 201,074 | 1,219 MB | 916 ms | 22.8 s | 1.87 s | 51.7 s | 30.6 s | 1.79 s | 66.7 s |
+| 26.271 | 201,074 | 1,219 MB | 697 ms | 14.7 s | 1.14 s | 29.4 s | 22.2 s | 1.38 s | 45.5 s |
 
 ### The machines
 
@@ -313,12 +325,15 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.265 | 2026-12-23 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 63.8 ms |
 | 26.266 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 48.4 ms |
 | 26.267 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 47.4 ms |
+| 26.268 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 52.1 ms |
+| 26.269 | 2026-12-24 | Intel(R) Xeon(R) Processor @ 2.60GHz | 2 | v22.24.0 | 55.6 ms |
+| 26.271 | 2026-12-25 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.24.0 | 49.4 ms |
 
 Pace is the time the machine takes for a fixed piece of arithmetic (sorting 400,000 numbers and four million square roots): it tells machines apart, and a machine that is busy.
 
 ## Round trips
 
-A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.267 on 2026-12-24.
+A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.271 on 2026-12-25.
 
 ### How the numbers are made
 
@@ -328,13 +343,14 @@ A design taken through a file format and back, and what comes back set beside wh
   - Measuring board: the measuring board of about 1,000 objects.
 - **Its own files, read and written anew.** Each document (.SchDoc, .PcbDoc) is read, every part of it is written anew from what was read, and the result is read again. What was read the first time is set beside what was read the second: on a board its components, pads, tracks, arcs, vias, fills, texts, regions, 3D bodies, pours, nets, rules and shape; on a sheet every record with its place, its geometry, its text and its electrical settings. Lengths are compared to a micrometre. The file written is also written a second time and the two are compared byte by byte.
 - **KiCad's files, read and written back.** The design as a KiCad project is read by the program and written back as a KiCad project, and the two projects are set side by side (tests/tools/kicadRoundTrip.ts): on the board its footprints, pads, footprint graphics and fields, tracks, arcs, vias, zones and graphics; in the schematics their symbols, wires, junctions, labels, texts and sheets; the symbols kept in the schematics; every value of the project's settings; and KiCad's own identifiers of its objects. The KiCad projects are ones this program wrote from the designs above.
+- **To KiCad's files and back into the project.** The design is written as a KiCad project with itself beside it (Way back in the Export Wizard). KiCad's files are then written anew as another program might, their lists laid out otherwise and a symbol's pins and drawing in another order, with nothing changed; imported, the project is set beside what it was, object by object and file by file.
 - **A row** counts the objects that went in, and of those the ones that came back the same, came back changed, or did not come back; and the ones that came back without having gone in.
 
 ### What is not measured
 
 - Files written by KiCad itself or by the desktop software. Those are other people's designs, and none is this project's to publish. A file from another program holds kinds of things this program's own writing does not, so these numbers say nothing of such files.
 - Whether KiCad opens what is written. There is no KiCad on the measuring machine: what is compared is file with file.
-- A design of the program's own taken into KiCad's files and back into the program's own. That trip cannot come back whole and is known not to: a 3D body drawn in the program has no place in KiCad's files (which link model files), the board's outline comes back as lines on a mechanical layer beside the board's shape, sheets take KiCad's paper and their objects move with it, and the net labels of a design of flat sheets come back as power ports. The nets and what they join are held by the program's own tests.
+- A design of the program's own taken into KiCad's files and back without the project going along. That trip cannot come back whole and is known not to: a 3D body drawn in the program comes back as a linked model file, the board's outline comes back as lines on a mechanical layer beside the board's shape, sheets take KiCad's paper and their objects move with it, and the net labels of a design of flat sheets come back as power ports. The nets and what they join are held by the program's own tests.
 - The other formats the program reads and writes.
 
 ### The numbers
@@ -351,13 +367,21 @@ A design taken through a file format and back, and what comes back set beside wh
 
 | Design | Objects | The same | Changed | Lost | Added | |
 |---|---|---|---|---|---|---|
-| Demo | 296 | 296 | 0 | 0 | 0 | net names kept: 3 of 3; KiCad's own identifiers (uuids) kept: 299 of 299; the board comes back where it was on its page |
-| Showcase | 4,042 | 4,042 | 0 | 0 | 0 | net names kept: 139 of 139; KiCad's own identifiers (uuids) kept: 4,620 of 4,620; the board comes back where it was on its page |
-| Measuring board | 784 | 784 | 0 | 0 | 0 | net names kept: 66 of 66; KiCad's own identifiers (uuids) kept: 978 of 978; the board comes back where it was on its page |
+| Demo | 298 | 298 | 0 | 0 | 0 | net names kept: 3 of 3; KiCad's own identifiers (uuids) kept: 301 of 301; the board comes back where it was on its page; 1 warnings on the way |
+| Showcase | 4,042 | 4,042 | 0 | 0 | 0 | net names kept: 139 of 139; KiCad's own identifiers (uuids) kept: 4,620 of 4,620; the board comes back where it was on its page; 1 warnings on the way |
+| Measuring board | 784 | 784 | 0 | 0 | 0 | net names kept: 66 of 66; KiCad's own identifiers (uuids) kept: 978 of 978; the board comes back where it was on its page; 1 warnings on the way |
+
+#### To KiCad's files and back into the project
+
+| Design | Objects | The same | Changed | Lost | Added | |
+|---|---|---|---|---|---|---|
+| Demo | 353 | 353 | 0 | 0 | 0 | files that come back byte for byte: 4 of 4 |
+| Showcase | 5,899 | 5,899 | 0 | 0 | 0 | files that come back byte for byte: 5 of 5 |
+| Measuring board | 1,102 | 1,102 | 0 | 0 | 0 | files that come back byte for byte: 1 of 1 |
 
 ## The simulator, against ngspice
 
-The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.267 on 2026-12-24.
+The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.271 on 2026-12-25.
 
 ### How the numbers are made
 

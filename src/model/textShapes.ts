@@ -236,7 +236,9 @@ export function barcodeWords(t: PcbText, doc: PcbDocument | undefined, words: { 
  * A record's text of several lines is a frame, as the desktop software has every such text (in its records
  * longer than 230 bytes): the frame's flag set, its box as large as the text, and standing at its foot on
  * the left where it was a string. A frame that was as large as its text (`was`) goes on being so; one of a
- * size of its own keeps its width, and is made high enough. `any`: a text of one line too.
+ * size of its own keeps its width, and is made high enough. `any`: a text of one line too. A frame made here is a
+ * sixtieth of the text's height wider than the text: version 17 of the desktop software folds the longest line of
+ * one that is exactly as wide (seen there, 25 Dec 2026; frames with 0.004 of the height to spare are not folded).
  */
 export function frameLines(rec: { subs: Uint8Array[] }, text: string, doc?: PcbDocument, any = false, was?: string): void {
   const s = rec.subs[0]; if (!s || s.length <= TEXT.frame.off || s[TEXT.kind.off] === 2) return;
@@ -245,10 +247,10 @@ export function frameLines(rec: { subs: Uint8Array[] }, text: string, doc?: PcbD
   let fontName = ''; for (let i = 0; i < 32; i++) { const c = s[TEXT.fontName + 2 * i]! | (s[TEXT.fontName + 2 * i + 1]! << 8); if (!c) break; fontName += String.fromCharCode(c); }
   const size = (of: string, w?: number): Vec2 | undefined => textInk({ kind: 'text', src: { storage: '', index: -1 }, layer: 1, at: { x: 0, y: 0 }, height: n(TEXT.height), rotation: 0, mirrored: false, strokeWidth: n(TEXT.strokeWidth), text: of, component: 0xffff,
     isComment: false, isDesignator: false, fontType: s[TEXT.kind.off] === 1 ? 1 : 0, fontName, bold: n(TEXT.bold) !== 0, italic: n(TEXT.italic) !== 0, strokeFont: n(TEXT.font), frame: { w, place: 3 } } as PcbText, doc)?.box[2];
-  const old = had && was !== undefined ? size(was) : undefined, fits = !had || (!!old && Math.abs(old.x - n(TEXT.invWidth)) < 100 && Math.abs(old.y - n(TEXT.invHeight)) < 100);
+  const old = had && was !== undefined ? size(was) : undefined, spare = n(TEXT.height) / 60, fits = !had || (!!old && Math.abs(old.x - n(TEXT.invWidth)) < 1.5 * spare && Math.abs(old.y - n(TEXT.invHeight)) < 100);
   if (!had) { put(s, TEXT.frame, 1); put(s, TEXT.invPlace, 3); }
   const box = size(text, fits ? undefined : n(TEXT.invWidth)); if (!box) return;
-  if (fits) put(s, TEXT.invWidth, Math.ceil(box.x));
+  if (fits) put(s, TEXT.invWidth, Math.ceil(box.x + spare));
   put(s, TEXT.invHeight, fits ? Math.ceil(box.y) : Math.max(n(TEXT.invHeight), Math.ceil(box.y)));
 }
 

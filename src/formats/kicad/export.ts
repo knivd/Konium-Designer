@@ -16,7 +16,8 @@ import type { ImportMessage } from '../importers';
 import { exportSchematics, libSymbol, symbolLibraryText } from './exportSch';
 import { boardSettings, exportBoard, type KicadBoardSettings } from './exportPcb';
 import { boardRules } from './board';
-import { projectSettings } from './project';
+import { projectSettings } from './settings';
+import { wayBack, type OwnFiles } from './back';
 import { kicadName } from './write';
 import { downLevel, holdsNewerKicad, type KicadTarget } from './downLevel';
 import { writeSexpr, L } from './sexpr';
@@ -43,8 +44,10 @@ export interface KicadExportInput {
   models?: ModelFiles;
   /** KiCad's project files kept from an import: its settings (merged with Konium's), custom rules and local settings (as they were). */
   kicad?: { pro?: string; dru?: string; prl?: string };
+  /** The project's own files, for the file that brings the project back whole (back.ts); none: without it. */
+  own?: OwnFiles;
 }
-export interface KicadExportResult { files: { path: string; bytes: Uint8Array }[]; messages: ImportMessage[] }
+export interface KicadExportResult { files: { path: string; bytes: Uint8Array }[]; messages: ImportMessage[]; packs?: { path: string; entries: { name: string; bytes: Uint8Array }[] }[] }
 
 const enc = new TextEncoder();
 
@@ -69,10 +72,12 @@ export function exportKicad(i: KicadExportInput): KicadExportResult {
   const warn = (lines: string[], source = name) => { for (const message of lines) messages.push({ level: 'warn', source, message }); };
   const symbolLibs: string[] = [];
   let paths: Map<string, string> | undefined;
+  let sch: ReturnType<typeof exportSchematics> | null = null, pcb: ReturnType<typeof exportBoard> | null = null;
   let sheetList: [string, string][] = [];
 
   if (i.sheets.length) {
     const s = exportSchematics({ project: name, sheets: i.sheets, scope: scopeOf(i.sheets, i.hierarchyMode), footprintLib: name, channelFormat: i.channelFormat, channelSeparator: i.channelSeparator });
+    sch = s;
     for (const f of s.files) put(f.path, f.text);
     if (s.library.length) { put(`${name}.kicad_sym`, symbolLibraryText(s.library)); symbolLibs.push(name); }
     paths = s.paths;
@@ -95,6 +100,7 @@ export function exportKicad(i: KicadExportInput): KicadExportResult {
       // Nets by the names KiCad will give them from the schematics written with them
       const netNames = i.sheets.length ? kicadNetNames(i.sheets, { mode: i.hierarchyMode ?? 0, scope: scopeOf(i.sheets, i.hierarchyMode), channelFormat: i.channelFormat, channelSeparator: i.channelSeparator }) : undefined;
       const b = exportBoard({ name, board: i.board, footprintLib: name, paths, models: i.models, libraries: i.pcbLibs, netNames });
+      pcb = b;
       put(`${name}.kicad_pcb`, b.text);
       for (const f of b.footprints) put(`${name}.pretty/${f.name}.kicad_mod`, f.text);
       for (const m of b.models) put(m.path, m.bytes);
@@ -135,7 +141,12 @@ export function exportKicad(i: KicadExportInput): KicadExportResult {
     warn(older.left, `KiCad ${target}`);
   }
   for (const w of written) files.push({ path: w.path, bytes: w.bytes ?? enc.encode(w.text!) });
-  return { files, messages };
+  if (!i.own || (!i.sheets.length && !i.board)) return { files, messages };
+  // The project as it is, beside KiCad's files, so what is changed there can come back into it
+  const kept_ = written.filter((w): w is { path: string; text: string } => w.text !== undefined && /\.kicad_(?:pro|sch|pcb|dru|prl)$/i.test(w.path)).map((w) => ({ path: w.path.slice(dir.length), text: w.text }));
+  const entries = wayBack({ name, global: scopeOf(i.sheets, i.hierarchyMode) === 'global', sheets: i.sheets, board: i.board, sch, pcb, own: i.own, written: kept_ });
+  info(`${name}.konium: the project as it is here. Open the KiCad project with it beside it, and what was changed in KiCad comes back into the project, all else as it was`);
+  return { files, messages, packs: [{ path: `${dir}${name}.konium`, entries }] };
 }
 
 /** The .kicad_pro: what KiCad takes from it (it fills in the rest with its defaults). */

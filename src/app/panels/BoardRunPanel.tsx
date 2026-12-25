@@ -11,6 +11,7 @@ import { LAYOUT, ROUTING } from '../../ai/jobs';
 import { designDigest, type DesignDigest } from '../../ai/advise';
 import { layoutBrief } from '../../ai/layoutBrief';
 import { routeBrief } from '../../ai/routeBrief';
+import { stackImpedanceText } from '../../model/planLines';
 import { TEXT_BUDGET } from '../../ai/datasheet';
 import { shownId } from '../../ai/models';
 import { AiError, NOT_YET, allowanceNote, destination, listModels, modelFor, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
@@ -159,8 +160,9 @@ export function BoardRunPanel() {
       if (!sent.toRoute) return set(set(r, 'routing', 'skipped', 'Nothing is left to route.'), 'route', 'skipped', 'Nothing to route.');
       if (sent.text.length > TEXT_BUDGET[mode]) throw new Error('This board is too large to send in one piece');
       stop.current = new AbortController();
-      const res = await runJob(ROUTING, { board: sent.text, brief: r.brief, nets: sent.nets, layers: sent.layers, previous: '', result: '', remarks: '' }, { signal: stop.current.signal });
-      keepRouting(board, { plan: res.value, brief: r.brief, model: info.model && res.model === info.model.id ? info.model.name : shownId(res.model), usage: res.usage, ms: Date.now() - since, round: 1, board: sent.text });
+      const text = [sent.text, await stackImpedanceText(doc)].filter(Boolean).join('\n\n');
+      const res = await runJob(ROUTING, { board: text, brief: r.brief, nets: sent.nets, layers: sent.layers, previous: '', result: '', remarks: '' }, { signal: stop.current.signal });
+      keepRouting(board, { plan: res.value, brief: r.brief, model: info.model && res.model === info.model.id ? info.model.name : shownId(res.model), usage: res.usage, ms: Date.now() - since, round: 1, board: text });
       const p = res.value;
       return set(r, 'routing', 'done', `${plural(p.classes.length, 'class', 'classes')}${p.pours.length ? `, ${plural(p.pours.length, 'pour')}` : ''}${p.pairs.length ? `, ${plural(p.pairs.length, 'differential pair')}` : ''}${p.unknown.length ? `; ${p.unknown.length} names the board lacks left out` : ''}. ${p.summary}`);
     }

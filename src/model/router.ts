@@ -621,15 +621,16 @@ export interface MultiFound { runs: LayerRun[]; vias: Vec2[]; reached: boolean; 
  * at its gap. A via costs about three of its diameters of track, so the route keeps to one layer
  * where it can. Each layer's stretch is then pulled tight and slid against what it passes, as
  * Walkaround does; the vias stay where the search put them. `endLayers` limits where it may
- * finish (an SMD pad's layer).
+ * finish (an SMD pad's layer). `width`: one for all, or each layer's own (in the worlds' order).
  */
-export function multiLayerRoute(worlds: RouteWorld[], start: number, net: number, width: number, via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
+export function multiLayerRoute(worlds: RouteWorld[], start: number, net: number, width: number | number[], via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
   o: { dirs: Dirs; window?: BBox; cells?: number; endLayers?: number[]; guide?: RouteGuide; noVias?: boolean;
     /** What a step costs on each layer (1 where none is given: a layer the net should keep off costs more), and what a via costs beside the usual. */
     layerCost?: number[]; viaFactor?: number;
     /** The copper under the tracks, where the net's return path is looked after. */
     returns?: NetCost }): MultiFound | null {
-  const attempt = (window: BBox | undefined, cells: number) => layeredSearch(worlds, start, net, width, via, from, to, o, window, cells);
+  const widths = typeof width === 'number' ? worlds.map(() => width) : width;
+  const attempt = (window: BBox | undefined, cells: number) => layeredSearch(worlds, start, net, widths, via, from, to, o, window, cells);
   let f = attempt(o.window, o.cells ?? 300_000);
   if (!f?.complete && !o.window) {
     const span = Math.hypot(to.x - from.x, to.y - from.y);
@@ -658,7 +659,7 @@ export function multiLayerRoute(worlds: RouteWorld[], start: number, net: number
   runs[0]!.pts[0] = from;
   if (f.reached) { const lr = runs.at(-1)!; if (!same(lr.pts.at(-1)!, to)) lr.pts.push(to); }
   for (const r of runs) {
-    const w = worlds.find((x) => x.layer === r.layer)!;
+    const wi = worlds.findIndex((x) => x.layer === r.layer), w = worlds[wi]!, width = widths[wi]!;
     let pts = simplify(r.pts);
     // Along a route guide: kept as found (pulling it tight would take it off the guide)
     if (pts.length > 2 && !o.guide) {
@@ -685,12 +686,12 @@ const LANE = 1.5;
 /** What a step outside the guide costs, against one inside it. */
 const OFF_GUIDE = 6;
 
-function layeredSearch(worlds: RouteWorld[], start: number, net: number, width: number, via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
+function layeredSearch(worlds: RouteWorld[], start: number, net: number, widths: number[], via: { diameter: number; hole?: number }, from: Vec2, to: Vec2,
   o: { dirs: Dirs; endLayers?: number[]; guide?: RouteGuide; noVias?: boolean; layerCost?: number[]; viaFactor?: number; returns?: NetCost }, window: BBox | undefined, cells: number): Raw | null {
   const L = worlds.length;
   const w0 = worlds[start]!;
   const span = Math.hypot(to.x - from.x, to.y - from.y);
-  let win = window ?? grow(boxPts([from, to]), Math.max(span * 0.3, 20 * (width + w0.maxGap), mil(120)));
+  let win = window ?? grow(boxPts([from, to]), Math.max(span * 0.3, 20 * (Math.max(...widths) + w0.maxGap), mil(120)));
   // A guide: the search takes it all in
   if (o.guide && o.guide.pts.length > 1) {
     const gb = grow(boxPts(o.guide.pts), o.guide.width);
@@ -704,7 +705,7 @@ function layeredSearch(worlds: RouteWorld[], start: number, net: number, width: 
   if (nx < 2 || ny < 2 || nx * ny > cap * 1.3) return null;
   const N = nx * ny, grid: Grid = { x0, y0, nx, ny, s, win };
   const blocked = new Uint8Array(L * N);
-  worlds.forEach((w, l) => rasterize(w, net, width, grid, {}, blocked, l * N));
+  worlds.forEach((w, l) => rasterize(w, net, widths[l]!, grid, {}, blocked, l * N));
   // Where a via fits: clear on every layer at its own size
   const viaOk = new Uint8Array(N).fill(1);
   const scratch = new Uint8Array(N);

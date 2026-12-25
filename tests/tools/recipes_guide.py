@@ -826,6 +826,15 @@ def _(pg):
     return ".dlg.panelise"
 
 
+@recipe("out-rotations")
+def _(pg):
+    # File › Assembly Outputs › Part Rotations on the demo board: JLCPCB's zero, the SOT-223 picked
+    demo(pg, "Demo.PcbDoc")
+    run(pg, "output.partRotations", 700)
+    pg.locator(".pr-table tr", has_text="SOT-223").first.click(); pg.wait_for_timeout(300)
+    return ".dlg.partrotations"
+
+
 @recipe("out-interactive-bom")
 def _(pg):
     # File › Assembly Outputs › Interactive BOM of the demo board: the page itself, a line pointed at and its part lit

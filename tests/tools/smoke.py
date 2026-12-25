@@ -34,7 +34,18 @@ def inspector(page):
 def show_panel(page, pid):
     page.evaluate(f"window.konium.dock.showPanel('{pid}')"); page.wait_for_timeout(150)
 
+def cut_off(launch):
+    """Browsers that never reach the live service: every page's calls to konium.app fail unless a check stands in for them (its own routes, set later, come first)."""
+    def shut(ctx): ctx.route(re.compile(r"^https?://([a-z0-9-]+\.)*konium\.app(/|$)"), lambda r: r.abort()); return ctx
+    def launched(*a, **k):
+        br = launch(*a, **k); page, context = br.new_page, br.new_context
+        def new_page(*x, **y): pg = page(*x, **y); shut(pg.context); return pg
+        br.new_page = new_page; br.new_context = lambda *x, **y: shut(context(*x, **y))
+        return br
+    return launched
+
 with sync_playwright() as p:
+    p.chromium.launch = cut_off(p.chromium.launch)
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     page = b.new_page(viewport={"width": 1440, "height": 880}, device_scale_factor=float(os.environ.get("SMOKE_DPR", "1")))
     # The website's visit counting: an empty stand-in (the page sends nothing off konium.app anyway)
@@ -2635,8 +2646,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.267 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.267" in first and more == "Earlier releases (45)" and rels_all == 48 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 122
+    check(f"Help › What's New: the Home page's feature log — 26.271 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.271" in first and more == "Earlier releases (46)" and rels_all == 49 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 128
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -6754,8 +6765,11 @@ with sync_playwright() as p:
           "Smart Router..." in tm and "AI is off" in off and on_board == 21 and "Routing Example.PcbDoc" in before and re.search(r"56 connections to route \(\d+ mm as the crow flies\), 16 nets, 2 copper layers", before) is not None
           and "Sends the board's layers and rules" in before and "to the Konium service (konium.app, then OpenRouter)" in before and "No drawing goes" in before and sr.locator(".btn", has_text="Plan the Routing").is_enabled())
     sr.get_by_label("What the routing must do").fill("The 3.3 V rail carries 0.3 A")
-    sr.locator(".btn", has_text="Plan the Routing").click(); pg.wait_for_timeout(1500)
-    txt = sr.inner_text()
+    sr.locator(".btn", has_text="Plan the Routing").click()
+    for _ in range(60):   # (the field solver says first what the board's stack gives)
+        pg.wait_for_timeout(500)
+        if sr.locator(".lp-plan").count(): break
+    pg.wait_for_timeout(500); txt = sr.inner_text()
     sent = route_jobs[-1] if route_jobs else {"job": "", "input": {"board": "", "brief": "", "nets": [], "layers": []}}
     shot(pg, "193-plan.png")
     check(f"…Plan the Routing sends the board as text with the brief ({sent['job']}, {len(sent['input']['nets'])} nets and {sent['input']['layers']} named) and shows the plan: its classes in order with width, layers and vias, the via, the pour, the pair, a note; a net the board lacks is said",
@@ -8730,11 +8744,11 @@ RD vcc d 10k
     secs = lambda v: f"{v / 1000:.1f} s" if v >= 10000 else f"{v / 1000:.2f} s" if v >= 1000 else f"{v:.1f} ms" if v < 100 else f"{round(v)} ms"
     nsig, ncirc = len(kept["sim"]["scores"]), len(kept["sim"]["circuits"])
     this = json.load(open("package.json", encoding="utf-8"))["version"].split(".")
-    check(f"Website (26.217): Measured, from the kept measurements: build {newest['build']}'s speed (a board of {big['objects']:,} objects opens in {secs(big['ms']['open'])}), {len(kept['trips']['trips'])} round trips, {nsig} signals of {ncirc} circuits beside {kept['sim']['reference']}, five tables and one more behind a click, how to make the numbers again",
+    check(f"Website (26.217): Measured, from the kept measurements: build {newest['build']}'s speed (a board of {big['objects']:,} objects opens in {secs(big['ms']['open'])}), {len(kept['trips']['trips'])} round trips, {nsig} signals of {ncirc} circuits beside {kept['sim']['reference']}, six tables and one more behind a click, how to make the numbers again",
           pg.locator("h1").inner_text() == "Measured" and newest["build"] == f"{this[0]}.{int(this[1]):03d}" and f"Build {newest['build']}, measured on" in mtext
           and f"{big['objects']:,} {big['heap']:,} MB {secs(big['ms']['open'])}" in mtext and all(t["design"] in mtext for t in kept["trips"]["trips"])
           and f"{nsig} signals" in mtext and "every one within its limit" in mtext and "npm run measure" in mtext
-          and pg.locator("main table").count() == 6 and pg.locator("details.more").count() == 1 and pg.locator("details.more table").is_visible() is False)
+          and pg.locator("main table").count() == 7 and pg.locator("details.more").count() == 1 and pg.locator("details.more table").is_visible() is False)
     pg.locator("details.more > summary").click(); pg.wait_for_timeout(300)
     rows217 = pg.locator("details.more tbody tr").count()
     over217 = pg.evaluate("[...document.querySelectorAll('.table-wrap')].filter(t => t.scrollWidth > t.clientWidth + 1).length")
@@ -8893,7 +8907,7 @@ RD vcc d 10k
     pg.evaluate("window.konium.run('pcb.layerStackManager')"); pg.wait_for_timeout(400)
     pg.locator(".lsm .btn", has_text="Impedance Calculation").click(); pg.wait_for_timeout(400)
     imp = pg.locator(".dlg.impedance")
-    imp.locator(".btn", has_text="Solve").click()
+    imp.locator(".btn", has_text="Solve").click(timeout=120000)   # the solver answers in the click itself: slow on a loaded machine
     pg.wait_for_function("(() => { const t = document.querySelector('.dlg.impedance .imp-solved tbody'); const s = document.querySelector('.dlg.impedance [role=status]'); return t && t.querySelectorAll('tr').length >= 2 && s && !s.textContent; })()", timeout=120000)
     cells = imp.locator(".imp-solved tbody tr").first.locator("td").all_inner_texts()
     check(f"Impedance Calculation, By The Field Solver: each signal layer's impedance, the width for an impedance, a pair's differential impedance and its width, and the delay ({cells})",
@@ -9357,12 +9371,12 @@ E1 out 0 in 0 1
     billed225 = sorted(d.strip() for r in list(csv225.reader(bom225))[1:] for d in r[1].split(","))
     ger225 = zipfile.ZipFile(io.BytesIO(in225.get("Demo-Gerber.zip", b""))).namelist() if "Demo-Gerber.zip" in in225 else []
     msgs225 = pg.locator(".messages .grid-row").all_inner_texts()
-    check(f"…Files For JLCPCB (File › Fabrication Outputs ends with {fab225[-3:]}): {sorted(in225)}; the placement list's columns {cpl225[:1]} and parts {[l.split(',')[0] for l in cpl225[1:]]}, in millimetres from the board's origin; the BOM's columns {bom225[:1]} and the same parts; {len(ger225)} Gerber and drill files in the zip; said in Messages: {[m.replace(chr(10), ' ')[:90] for m in msgs225 if 'JLCPCB' in m][:1]}",
+    check(f"…Files For JLCPCB (File › Fabrication Outputs ends with {fab225[-4:]}): {sorted(in225)}; the placement list's columns {cpl225[:1]} and parts {[l.split(',')[0] for l in cpl225[1:]]}, in millimetres from the board's origin; the BOM's columns {bom225[:1]} and the same parts; {len(ger225)} Gerber and drill files in the zip; said in Messages: {[m.replace(chr(10), ' ')[:90] for m in msgs225 if 'JLCPCB' in m][:1]}",
           sorted(in225) == ["Demo-BOM-JLCPCB.csv", "Demo-CPL-JLCPCB.csv", "Demo-Gerber.zip"] and cpl225[0] == "Designator,Mid X,Mid Y,Layer,Rotation"
           and sorted(l.split(",")[0] for l in cpl225[1:]) == refs225 and all(re.fullmatch(r"[^,]+,-?\d+\.\d{4}mm,-?\d+\.\d{4}mm,(Top|Bottom),-?[\d.]+", l) for l in cpl225[1:])
           and bom225[0] == "Comment,Designator,Footprint,LCSC Part #" and billed225 == refs225
           and "Demo.GTL" in ger225 and "Demo.GBL" in ger225 and "Demo.TXT" in ger225 and all(re.search(r"\.(G[A-Z0-9]{1,3}|TXT)$", n, re.I) for n in ger225)
-          and fab225[-3:] == ["Files For JLCPCB", "Files For PCBWay", "Files For Another House"] and any("not on the board and left out of the bill" in m for m in msgs225))
+          and fab225[-4:] == ["Files For JLCPCB", "Files For PCBWay", "Files For Another House", "Part Rotations..."] and any("not on the board and left out of the bill" in m for m in msgs225))
     # The command-line tool: the same page and the houses' sets with no browser
     for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
         with open(os.path.join(work225, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
@@ -11150,7 +11164,7 @@ E1 out 0 in 0 1
     msgs254 = pg.evaluate("window.konium.state.messages.value.map((m) => m.level + ' ' + m.message)")
     brd254 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.map(n => n.name).sort(), d.components.map(q => q.designator + ' ' + q.pattern + ' ' + q.rotation), d.polygons.length, d.prims.filter(p => p.kind === 'region' && p.polygon === 0).length, d.prims.filter(p => (p.kind === 'track' || p.kind === 'via') && p.component === 65535 && p.net === 65535 && p.layer !== 33).length]; }})()")
     check(f"File › Open a gEDA PCB board with its schematic (26.254): one project of both ({both254}), the nets named as on the sheets, on every track and via, the ground polygon poured, a part's turn worked out ({brd254}); Messages says what is not on the board ({[m for m in msgs254 if 'only' in m]})",
-          both254 == ["clock.SchDoc", "driver.SchDoc", "clock.PcbDoc", "clock.SchLib", "clock.PcbLib"] and brd254[0] == ["CLK", "GND", "NetC1_2", "NetR1_1", "NetR1_2", "NetR2_1", "Vcc"] and "R2 0805 270" in brd254[1] and brd254[2:] == [1, 1, 0]
+          both254 == ["clock.SchDoc", "driver.SchDoc", "clock.PcbDoc", "clock.SchLib", "clock.PcbLib"] and brd254[0] == ["CLK", "GND", "NetC1_2", "NetR1_2", "NetR2_1", "Vcc"] and "R2 0805 270" in brd254[1] and brd254[2:] == [1, 1, 0]
           and "info 1 part on the sheets only: D1" in msgs254 and not any(m.startswith(("warn", "error")) for m in msgs254))
     pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(3000)
     shot(pg, "254-geda-3d.png")
@@ -11159,7 +11173,7 @@ E1 out 0 in 0 1
     pg.locator(".projects .tree-row, .tree-row", has_text="alone.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
     drc254 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.nets.length, d.nets.every(n => n.name.startsWith('Net'))]; }})()")
     check(f"…a board on its own with no netlist: its nets are what its copper joins, named after a pin ({alone254}, {drc254})",
-          alone254 == ["alone.PcbDoc", "alone.PcbLib"] and drc254 == [7, True] and any("The board has no netlist" in m for m in pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")))
+          alone254 == ["alone.PcbDoc", "alone.PcbLib"] and drc254 == [6, True] and any("The board has no netlist" in m for m in pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")))
     c.close()
 
     # 26.255 (R29): P-CAD's schematics (tests/tools/pcad): the same design as it is saved (binary) and as ASCII; .sch is
@@ -11667,15 +11681,263 @@ E1 out 0 in 0 1
           and any("Arrow" in x and "≈ €0.4000" in x for x in choices267) and again267 == [("farnell", "Farnell-1", True, None), ("tme", "TME-1", True, None), ("arrow", "LD1117S33TR", True, "V36:1"), ("lcsc", "C6186", True, None), ("digikey", "Digi-Key-1", True, None)])
     c.close()
 
-    # 26.267 on the website: What's New opens with it; Features names the suppliers, the list of connections one's own keys
+    # 26.267 on the website: What's New has it; Features names the suppliers, the list of connections one's own keys
     c, pg = site_page("26.267-website")
     pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
-    first267 = pg.locator("main h2").first.inner_text(); pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
-    size267 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "267-whats-new.png")
+    first267 = pg.locator("main h2", has_text="26.267").first.inner_text(); pg.evaluate("document.querySelector('main img[src*=\"26.267-currency\"]').scrollIntoView()"); pg.wait_for_timeout(800)
+    size267 = pg.evaluate("(() => { const i = document.querySelector('main img[src*=\"26.267-currency\"]'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "267-whats-new.png")
     pg.goto(SITE + "features/#bom"); pg.wait_for_timeout(500); feat267 = pg.locator("main").inner_text()
     pg.goto(SITE + "faq/"); pg.wait_for_timeout(500); faq267 = pg.locator("main").evaluate("(e) => e.textContent")
-    check(f"Website (26.267): What's New opens with {first267!r}, its picture loaded ({size267}); Features has the currencies and names Farnell, TME, Arrow and LCSC, the list of connections one's own keys and the exchange rates",
+    check(f"Website (26.267): What's New has {first267!r}, its picture loaded ({size267}); Features has the currencies and names Farnell, TME, Arrow and LCSC, the list of connections one's own keys and the exchange rates",
           first267.startswith("26.267") and size267 == [1180, 760, "26.267-currency.webp"] and all(t in feat267 for t in ["one of 31", "Farnell", "TME", "Arrow", "LCSC", "a key of your own"]) and "with your own key" in faq267 and "ips.lcsc.com" in faq267 and "Exchange rates" in faq267)
+    c.close()
+
+    # 26.268 (R32): routing to an impedance. A plan (a stand-in for the model's) with a USB pair of 90 ohms and a bus of one
+    # length: the widths that have the impedance on the board's stack stand in the panel and in the rules, the pair is laid at
+    # them, the supply pins are fed by way of the capacitors beside them, and the bus is made of one length; one undo step.
+    c, pg = site_page("26.268-impedance")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1200)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    jobs268 = []
+    def ai268(route):
+        f = lambda x: route.fulfill(status=200, content_type="application/json", body=json.dumps(x))
+        if route.request.url.endswith("/config"):
+            return f({"models": [{"id": "m/plan", "name": "example plan", "roles": ["text", "vision"], "weight": 13}], "defaults": {"model": "m/plan"}, "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": True, "jobs": ["layout", "routing", "ping"]})
+        jobs268.append(json.loads(route.request.post_data))
+        f({"answer": {"summary": "A USB sensor node: the USB pair at 90 ohms, the sensor's bus of one length, ground poured over the bottom.",
+            "classes": [{"name": "Crystal", "why": "Short, on one layer.", "nets": ["XTAL1", "XTAL2"], "width": 0.25, "layers": ["Top Layer"], "vias": "none", "order": 1},
+                        {"name": "USB", "why": "USB data.", "nets": ["USB_DP", "USB_DM"], "width": 0.25, "layers": ["Top Layer"], "vias": "few", "order": 2},
+                        {"name": "Power", "why": "5 V in and the 3.3 V rail.", "nets": ["VBUS", "+3V3"], "width": 0.4, "order": 3},
+                        {"name": "Ground", "why": "Into the pour.", "nets": ["GND"], "width": 0.4, "order": 4},
+                        {"name": "Bus", "why": "Read together.", "nets": ["SCL", "SDA", "TX", "RX"], "width": 0.25, "match": 1, "order": 5},
+                        {"name": "Signals", "why": "The rest.", "nets": ["NRST", "LED", "LED_A", "SWDIO", "SWCLK"], "width": 0, "order": 6}],
+            "via": {"diameter": 0.6, "hole": 0.3, "why": "Small enough beside 0402 parts."}, "pours": [{"net": "GND", "layer": "Bottom Layer", "why": "One return path under everything."}],
+            "pairs": [{"name": "USB", "p": "USB_DP", "n": "USB_DM", "ohms": 90, "gap": 0.2, "match": 1, "why": "USB full speed data."}], "notes": []},
+           "usage": {"in": 2100, "out": 800, "cost": 0.004}, "model": "m/plan", "allowance": {"jobs": 25, "left": 24}})
+    pg.route("https://konium.app/api/ai/**", ai268)
+    pg.evaluate("window.konium.run('ai.routeExample')")
+    pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Routing Example.PcbDoc'", timeout=30000); pg.wait_for_timeout(1500)
+    pin268 = pg.locator("button[aria-label='Pin Smart Router']")
+    if pin268.count(): pin268.first.click(); pg.wait_for_timeout(500)
+    pg.evaluate("window.konium.prefs.set({ aiMode: 'konium' })"); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+    sr = pg.locator(".smart-router"); sr.locator(".btn", has_text="Plan the Routing").click()
+    sr.locator(".lp-plan").wait_for(timeout=90000); pg.wait_for_timeout(600)
+    plan268 = sr.inner_text(); sent268 = jobs268[-1]["input"]["board"]
+    line268 = re.search(r"USB: USB_DP and USB_DM, 90 Ω differential: (0\.\d+) mm wide, (0\.\d+) mm apart on Top Layer and Bottom Layer, one length to within 1 mm\.", plan268)
+    sr.locator(".lp-list li", has_text="90 Ω").first.scroll_into_view_if_needed(); shot(pg, "268-plan.png")
+    check(f"Routing to an impedance (26.268): the board is sent with what its stack gives ({sent268[sent268.index('What gives'):][:150] if 'What gives' in sent268 else None!r}); the plan's 90 ohm pair is {line268.groups() if line268 else None} mm (wide, apart), its bus of one length to within 1 mm",
+          line268 is not None and 0.3 < float(line268.group(1)) < 0.4 and line268.group(2) == "0.2" and "a pair of 90 Ω" in sent268 and "one length to within 1 mm" in plan268 and "4 nets; 0.25 mm wide; one length to within 1 mm" in plan268)
+    sr.locator(".btn", has_text="Route by the Plan").click()
+    pg.wait_for_function("(document.querySelector('.smart-router .lp-result') || {}).innerText && document.querySelector('.smart-router .lp-result').innerText.includes('Routed:')", timeout=120000); pg.wait_for_timeout(900)
+    res268 = sr.locator(".lp-result").inner_text(); sr.locator(".lp-result").scroll_into_view_if_needed(); shot(pg, "268-routed.png")
+    got268 = pg.evaluate(f"""(() => {{ const d = {ED}.doc, id = (n) => d.nets.findIndex((x) => x.name === n), mm = (u) => Math.round(u / 393.700787) / 1000;
+      const ts = (n) => d.prims.filter((p) => p.kind === 'track' && p.net === id(n) && p.polygon === 0xffff);
+      const len = (n) => d.prims.filter((p) => p.net === id(n) && p.polygon === 0xffff && (p.kind === 'track' || p.kind === 'arc')).reduce((a, p) => a + (p.kind === 'track' ? Math.hypot(p.a.x - p.b.x, p.a.y - p.b.y) : p.r * Math.PI / 180 * (((p.end - p.start) % 360 + 360) % 360 || 360)), 0);
+      return {{ usb: [...new Set([...ts('USB_DP'), ...ts('USB_DM')].map((t) => mm(t.width)))], bus: ['SCL', 'SDA', 'TX', 'RX'].map((n) => mm(len(n))), rule: (d.rules.find((r) => r.bag.get('NAME') === 'Width_Pair_USB') || {{ bag: {{ get: () => null }} }}).bag.get('TOPLAYER_PREFWIDTH') }}; }})()""")
+    spread268 = max(got268["bus"]) - min(got268["bus"])
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(700)
+    bare268 = pg.evaluate(f"{ED}.doc.prims.filter((p) => p.kind === 'track' && p.polygon === 0xffff && p.component === 0xffff).length")
+    check(f"…routed by it: the pair's tracks are {got268['usb']} mm wide (its rule for the top layer: {got268['rule']}); {re.search(r'[^.]*supply pins[^.]*[.]', res268).group(0).strip() if 'supply pins' in res268 else None!r}; the bus's four nets are {got268['bus']} mm long, {spread268:.2f} apart; none left, no rule broken; one undo takes it all back ({bare268} tracks)",
+          line268 is not None and got268["usb"] == [float(line268.group(1))] and got268["rule"] is not None and re.search(r"7 of 7 supply pins with a capacitor close by are fed by way of it", res268) is not None and spread268 <= 1.01
+          and re.search(r"\d nets? made longer to match", res268) is not None and "None of the 56 connections is left." in res268 and "1 of 1 differential pair laid side by side at its gap." in res268 and "found no violation of the copper, hole and pair rules" in res268 and bare268 == 0)
+    # Auto Route with the plan's rules on the board: its window has the two new ticks, Preferences the same; Messages says what came of them
+    sr.locator(".btn", has_text="Make the Rules").click(); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.run('ad:PCB:AutorouteAll')"); pg.wait_for_timeout(500)
+    dlg268 = pg.locator(".dlg", has_text="Routing Strategies"); ticks268 = [dlg268.get_by_label(t).is_checked() for t in ("Look After Return Paths", "Supply Pins by Way of Their Capacitors", "Make Lengths Equal")]; shot(pg, "268-window.png")
+    dlg268.get_by_role("button", name="Route All").click()
+    pg.wait_for_function("window.konium.state.messages.value.some((m) => m.source === 'Auto Route' && m.message.startsWith('Routing finished'))", timeout=120000); pg.wait_for_timeout(600)
+    rows268 = pg.evaluate("window.konium.state.messages.value.filter((m) => m.source === 'Auto Route').map((m) => m.message)")
+    said268 = [r for r in rows268 if re.match(r"1 differential pair|Supply pins|Lengths:", r)]
+    check(f"…Auto Route: its window has the ticks {ticks268}; Messages: {said268}",
+          ticks268 == [True, True, True] and any(r.startswith("1 differential pair laid side by side at its rule's width and gap") for r in said268) and any(r.startswith("Supply pins") for r in said268) and any(r.startswith("Lengths:") for r in said268))
+
+    c.close()
+
+    # 26.268 on the website: What's New opens with it, its first picture loaded; Features tells of the impedance, the capacitors and the lengths
+    c, pg = site_page("26.268-website")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
+    first268 = pg.locator("main h2").first.inner_text(); pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size268 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "268-whats-new.png")
+    pg.goto(SITE + "features/#layout"); pg.wait_for_timeout(500); feat268 = pg.locator("main").inner_text()
+    check(f"Website (26.268): What's New opens with {first268!r}, its picture loaded ({size268}); Features tells of routing to an impedance, supply pins by way of their capacitors and equal lengths",
+          first268.startswith("26.") and size268[:2] == [1180, 760] and all(t in feat268 for t in ["A plan can ask for an impedance", "by way of the capacitor beside it", "made of one length once everything is routed"]))
+    c.close()
+
+    # 26.269 (R33): to KiCad and back. The Export Wizard's Way back tick puts the project itself beside KiCad's
+    # files; a part moved, a value and a track changed in them (as text here, by KiCad itself on the author's desk),
+    # and the import does those three to the project as it was: its 3D bodies, its rules, its libraries with it.
+    import io, re, zipfile
+    c, pg = site_page("26.269-kicad-back")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("""window.__zip = null; window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({
+      write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); window.__zip = Array.from(u); },
+      close: async () => {} }) }); true""")
+    def zip269(back):
+        pg.evaluate("window.konium.run('file.exportKicad')"); pg.wait_for_timeout(500)
+        dlg = pg.locator(".dlg", has_text="Export Wizard"); tick = dlg.locator(".iw-item", has_text="Way back").locator("input")
+        on = tick.is_checked()
+        if on != back: tick.click(); pg.wait_for_timeout(150)
+        if back: shot(pg, "269-export-wizard.png")
+        if dlg.get_by_role("button", name="None", exact=True).count(): dlg.get_by_role("button", name="None", exact=True).click(); pg.wait_for_timeout(150)
+        pg.evaluate("window.__zip = null"); dlg.get_by_role("button", name="Export", exact=True).click()
+        for _ in range(80):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("window.__zip !== null"): break
+        z = zipfile.ZipFile(io.BytesIO(bytes(pg.evaluate("window.__zip") or [])))
+        return on, {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
+    on269, files269 = zip269(True)
+    _, alone269 = zip269(False)
+    kept269 = [n for n in files269 if n.endswith(".konium")]
+    inside269 = zipfile.ZipFile(io.BytesIO(files269[kept269[0]])).namelist() if kept269 else []
+    steps269 = sorted(n.split("/")[-1] for n in files269 if n.endswith(".step"))
+    check(f"26.269: File › Export › KiCad Project has a Way back tick, on ({on269}): the project goes along as {kept269} ({len(inside269)} entries), and without the tick no such file; each part's extruded bodies are a STEP file ({steps269})",
+          on269 is True and kept269 == ["Demo/Demo.konium"] and "notes.json" in inside269 and not any(n.endswith(".konium") for n in alone269) and len(alone269) == len(files269) - 1 and steps269 == ["0805_body.step", "HDR1X2_body.step", "SOT-223_body.step"])
+    pcb269 = files269["Demo/Demo.kicad_pcb"].decode("utf8")
+    at269 = re.search(r'(\(footprint "Demo:SOT-223" .*?\(at )([\d.]+) ([\d.]+)', pcb269, re.S)
+    pcb269 = pcb269[:at269.start()] + f"{at269.group(1)}{float(at269.group(2)) + 2:g} {float(at269.group(3)) + 1:g}" + pcb269[at269.end():]
+    pcb269 = re.sub(r"(\(segment [^\n]*?\(width )([\d.]+)", lambda m: f"{m.group(1)}0.85", pcb269, count=1)
+    sch269 = next(n for n in files269 if n.endswith(".kicad_sch") and b'"10' in files269[n] and b"Demo:Cap" in files269[n])
+    text269 = files269[sch269].decode("utf8"); text269 = re.sub(r'(.*"Value" ")10', r'\g<1>47', text269, count=1, flags=re.S)   # (the last: the placed part, not its symbol)
+    files269["Demo/Demo.kicad_pcb"] = pcb269.encode(); files269[sch269] = text269.encode()
+    was269 = pg.evaluate("""(() => { const d = window.konium.state.docs.value.map((x) => x.doc).find((x) => x.kind === 'PcbDoc'); return d ? d.prims.filter((p) => p.kind === 'body').length : -1; })()""")
+    c.close()
+    c, pg = site_page("26.269-kicad-back-in")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("(l) => window.konium.openBatch(l.map(([n, a]) => ({ name: n.split('/').pop(), path: n, bytes: new Uint8Array(a) })))", [[n, list(v)] for n, v in files269.items()])
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.konium.state.projects.value.some(p => p.name === 'Demo.PrjPcb')"): break
+    pg.wait_for_timeout(800)
+    docs269 = pg.evaluate("window.konium.state.projects.value.find(p => p.name === 'Demo.PrjPcb').prj.documents.map(d => d.split(/[\\\\/]/).pop())")
+    said269 = pg.evaluate("window.konium.state.messages.value.map((m) => `${m.doc}: ${m.message}`)")
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('view.mode3d')"); pg.wait_for_timeout(2500); shot(pg, "269-back.png")
+    got269 = pg.evaluate(f"""(() => {{ const d = {ED}.doc, u = d.components.find((q) => q.designator === 'U1'), mm = (v) => Math.round(v / 393.700787) / 1000;
+      return {{ bodies: d.prims.filter((p) => p.kind === 'body' && p.modelType === 0).length, wide: d.prims.filter((p) => p.kind === 'track' && Math.abs(p.width / 393700.787 - 0.85) < 0.001).length, rules: d.rules.length, u: [mm(u.at.x - d.board.origin.x), mm(u.at.y - d.board.origin.y)] }}; }})()""")
+    panel269 = pg.locator(".msg-filter").locator("xpath=ancestor::*[3]").inner_text()
+    board269 = [s for s in said269 if s.startswith("Demo.PcbDoc")]
+    check(f"…changed in KiCad's files and imported: the project with its own documents ({docs269}); the board has its 3D bodies ({got269['bodies']} drawn ones), one track 0.85 mm wide ({got269['wide']}), U1 moved with them; Messages: {board269}, listed without Show information",
+          {"Demo.OutJob", "Demo.DbLib", "Demo.SchLib", "Demo.PcbLib", "Demo.PcbDoc", "Demo.SchDoc"} <= set(docs269) and got269["bodies"] == 14 and got269["wide"] == 1
+          and "2 objects changed in KiCad; the rest as it was" in panel269 and "As it was" not in panel269 and any("2 objects changed in KiCad; the rest as it was" in s for s in board269) and any("1 part moved" in s for s in board269) and any(re.search(r"Symbols.SchDoc: As it was", s) for s in said269))
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.SchDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    vals269 = pg.evaluate(f"{ED}.doc.records.map((r) => r.bag).filter((b) => b && b.get('NAME') === 'Comment').map((b) => b.get('TEXT'))")
+    check(f"…the sheet has the new value ({[v for v in vals269 if v and v.startswith('47')]}) and all else it had", len([v for v in vals269 if v and v.startswith("47")]) == 1 and len(vals269) >= 6)
+    c.close()
+
+    # 26.269 (R33): Part Rotations. Each footprint's zero from its pads beside the house's; a turn by hand kept in the
+    # board, in the placement list Files For JLCPCB writes. And boards turned by half in a panel.
+    import zipfile, io
+    c, pg = site_page("26.269-rotations")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.locator(".projects .tree-row, .tree-row", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(1500)
+    pg.evaluate("window.konium.run('output.partRotations')"); pg.wait_for_timeout(500)
+    pr269 = pg.locator(".dlg", has_text="Part Rotations"); shot(pg, "269-rotations.png")
+    def rows269(): return pr269.locator(".pr-table tbody tr").evaluate_all("(l) => l.map((r) => [...r.cells].map((c) => (c.querySelector('select') || { selectedOptions: [{ text: c.textContent }] }).selectedOptions[0].text))")
+    first269 = rows269(); foot269 = pr269.locator(".pr-foot").inner_text()
+    lines269 = pg.evaluate("(() => { const t = document.querySelector('.pr-list').getBoundingClientRect(), s = document.querySelector('.pr-side').getBoundingClientRect(), d = document.querySelector('.dlg.partrotations .dlg-body, .dlg.partrotations').getBoundingClientRect(); return [s.right <= d.right, t.right <= s.left, document.querySelector('.pr-main').scrollWidth <= document.querySelector('.pr-main').clientWidth + 1]; })()")
+    check(f"26.269: File › Assembly Outputs › Part Rotations, for JLCPCB: the board's footprints with their turns and why ({first269}); what is not known is said ({foot269[:60]!r}); nothing over its edge {lines269}",
+          any(r[0] == "SOT-223" and r[2] == "As worked out: 270°" and "transistor outline" in r[3] for r in first269) and any("no way round" in r[3] for r in first269) and any(r[2] == "Not known: 0°" for r in first269)
+          and "JLCPCB's placement preview" in foot269 and lines269 == [True, True, True])
+    pr269.get_by_label("A Part Is At 0° When").select_option("upper"); pg.wait_for_timeout(200); upper269 = [r[2] for r in rows269() if r[0] == "SOT-223"]
+    pr269.get_by_label("A Part Is At 0° When").select_option("tape"); pg.wait_for_timeout(200)
+    odd269 = next(r[0] for r in first269 if r[2] == "Not known: 0°")
+    pr269.get_by_label(f"Turn of {odd269}").select_option("90"); pg.wait_for_timeout(200)
+    pr269.get_by_role("button", name="OK", exact=True).click(); pg.wait_for_timeout(300)
+    kept269b = pg.evaluate(f"[{ED}.doc.board.bag.get('KONIUMROTATIONS'), {ED}.undo.undoLabel ?? '']")
+    pg.evaluate("""window.__zip = []; window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({
+      write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); window.__zip = Array.from(u); },
+      close: async () => {} }) }); true""")
+    pg.evaluate("window.konium.run('output.boardHouse.jlcpcb')")
+    for _ in range(40):
+        pg.wait_for_timeout(500)
+        if pg.evaluate("window.__zip.length > 0"): break
+    z269 = zipfile.ZipFile(io.BytesIO(bytes(pg.evaluate("window.__zip")))); cpl269 = next((z269.read(n).decode() for n in z269.namelist() if "CPL" in n), "")
+    rot269 = {l.split(",")[0]: l.strip().split(",")[-1] for l in cpl269.splitlines()[1:]}
+    told269 = pg.evaluate("window.konium.state.messages.value.map((m) => m.message)")
+    check(f"…upper left gives another turn ({upper269}); a turn by hand is kept in the board ({kept269b[0]}); Files For JLCPCB has them ({rot269}) and says so ({[t[:70] for t in told269 if 'turned' in t]})",
+          upper269 == ["As worked out: 90°"] and f'"{odd269}":90' in (kept269b[0] or "") and rot269.get("U1") == "270" and rot269.get("J1") == "90" and rot269.get("C1") == "0" and any("2 parts turned in the placement list" in t for t in told269))
+    pg.evaluate("window.konium.run('pcb.panelise')"); pg.wait_for_timeout(500)
+    pn269 = pg.locator(".dlg", has_text="Panelise Board"); pn269.get_by_label("Columns", exact=True).fill("3"); pn269.get_by_label("Columns", exact=True).press("Tab"); pn269.get_by_label("Turned By 180°").select_option("boards"); pg.wait_for_timeout(400)
+    said269p = pn269.locator(".pn-said").inner_text(); arrows269 = pn269.locator(".pn-up").count(); shot(pg, "269-panel.png")
+    pn269.get_by_role("button", name="Make The Panel").click(); pg.wait_for_timeout(3000)
+    turned269 = pg.evaluate(f"{ED}.doc.components.filter((q) => q.designator === 'U1').map((q) => q.rotation)"); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(700); shot(pg, "269-panel-made.png")
+    check(f"Tools › Panelise Board, Turned By 180°, every other board: {said269p[:70]!r}, an arrow on each ({arrows269}); the panel made has U1 at {turned269}",
+          "6 boards (3 x 2, 3 of them turned by 180 degrees)" in said269p and arrows269 == 6 and turned269 == [0, 180, 0, 180, 0, 180])
+    c.close()
+
+    # 26.269 on the website: What's New, its first picture loaded; Features and Formats tell of it
+    c, pg = site_page("26.269-website")
+    pg.goto(SITE + "whats-new/"); pg.wait_for_timeout(700)
+    first269w = pg.locator("main h2").first.inner_text(); pg.evaluate("document.querySelector('main img').scrollIntoView()"); pg.wait_for_timeout(800)
+    size269 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "269-website.png")
+    pg.goto(SITE + "features/"); pg.wait_for_timeout(500); feat269 = pg.locator("main").inner_text(); pg.goto(SITE + "formats/"); pg.wait_for_timeout(500); form269 = pg.locator("main").inner_text(); pg.goto(SITE + "measured/"); pg.wait_for_timeout(500); meas269 = pg.locator("main").inner_text()
+    check(f"Website (26.269): What's New opens with {first269w!r}, its picture loaded ({size269}); Features tells of part rotations and turned boards, Formats of the way back from KiCad, Measured of that round trip",
+          first269w.startswith("26.") and size269[:2] == [1180, 760] and "Part Rotations turns each part" in feat269 and "can lie the other way round" in feat269 and "Way back in the Export Wizard" in form269 and "To KiCad's files and back into the project" in meas269)
+    c.close()
+
+    # 26.270, from the trials: the list under a tab that several documents share, with a menu that closes some or all of
+    # them; file selectors start where the last one was, in the next session too
+    c, pg = site_page("26.270-trials")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    show_panel(pg, "projects")
+    for n in ("Symbols.SchDoc", "Child.SchDoc", "Demo.PcbDoc"):
+        pg.locator(".tree-doc", has_text=n).first.dblclick(); pg.wait_for_timeout(500)
+    pg.set_viewport_size({"width": 640, "height": 800}); pg.wait_for_timeout(500)
+    tab270 = pg.locator(".doctab-group[data-kind=SchDoc]"); tab270.click(); pg.wait_for_timeout(250)
+    rows270 = pg.locator(".docgroup-item"); names270 = rows270.locator(".docgroup-name").all_inner_texts()
+    rows270.nth(0).click(modifiers=["Control"]); rows270.nth(1).click(modifiers=["Control"]); pg.wait_for_timeout(150)
+    chosen270 = pg.locator(".docgroup-item.selected").count(); rows270.nth(1).click(button="right"); pg.wait_for_timeout(250)
+    menu270 = pg.locator(".menu-popup .menu-item").evaluate_all("(l) => l.map((x) => x.dataset.label)"); shot(pg, "270-group.png")
+    pg.locator(".menu-popup .menu-item", has_text="Close 2 Selected Schematics").click(); pg.wait_for_timeout(600)
+    left270 = pg.evaluate("window.konium.state.docs.value.filter((d) => !d.hidden).map((d) => d.name)")
+    check(f"26.270: a click on a shared tab lists its documents ({names270}); Ctrl selects some ({chosen270}), a right-click offers {menu270}; those selected closed, the rest are open ({left270}), the list gone ({pg.locator('.docgroup').count()})",
+          len(names270) == 3 and chosen270 == 2 and menu270 == ["Close 2 Selected Schematics", "Close Other Schematics", "Close All 3 Schematics", "Save 2 Selected Schematics", "Select All", "Close All Documents"]
+          and len(left270) == 2 and "Demo.PcbDoc" in left270 and pg.locator(".docgroup").count() == 0)
+    pg.set_viewport_size({"width": 1440, "height": 880}); pg.wait_for_timeout(300)
+    pg.locator(".doctab", has_text="Demo.PcbDoc").first.dispatch_event("mousedown"); pg.wait_for_timeout(500)
+    # The place of the last selector: a folder of the browser's own store stands for one on disk
+    pg.evaluate("""(async () => { const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle('Trials', { create: true }), f = await dir.getFileHandle('Note.Txt', { create: true });
+      window.__asked = []; window.showOpenFilePicker = async (o) => { window.__asked.push(o.startIn ? o.startIn.name : ''); return [f]; }; })()""")
+    pg.evaluate("window.konium.run('file.open')"); pg.wait_for_timeout(600); pg.evaluate("window.konium.run('file.open')"); pg.wait_for_timeout(600)
+    here270 = pg.evaluate("window.__asked")
+    pg.reload(); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1200)
+    pg.evaluate("window.__asked = []; window.showOpenFilePicker = async (o) => { window.__asked.push(o.startIn ? o.startIn.name : ''); throw new DOMException('closed', 'AbortError'); }; true")
+    pg.evaluate("window.konium.run('file.open')"); pg.wait_for_timeout(600); again270 = pg.evaluate("window.__asked")
+    check(f"…File › Open starts where the last file was ({here270}), in the next session too ({again270})", here270 == ["", "Note.Txt"] and again270 == ["Note.Txt"])
+    c.close()
+
+    # 26.271, from the trials: texts are texts however far out the view is, on a board and on a sheet, until less than a trace of them is left
+    c, pg = site_page("26.271-texts")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500); show_panel(pg, "projects"); seen271 = {}
+    for n in ("Demo.PcbDoc", "Demo.SchDoc"):
+        pg.locator(".tree-doc", has_text=n).first.dblclick(); pg.wait_for_timeout(1200); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+        box271 = pg.locator("canvas").last.bounding_box(); pg.mouse.move(box271["x"] + box271["width"] / 2, box271["y"] + box271["height"] / 2)
+        for _ in range(9 if n == "Demo.PcbDoc" else 7):
+            pg.keyboard.press("PageDown"); pg.wait_for_timeout(120)
+        pg.wait_for_timeout(500)
+        # What the text layer draws in one frame: letters filled or stroked by their paths, and boxes
+        seen271[n] = pg.evaluate("""async () => { const P = CanvasRenderingContext2D.prototype, k = { fillText: 0, strokeRect: 0, stroke: 0, fill: 0 }, was = {}; let small = 99;
+          for (const m of Object.keys(k)) { was[m] = P[m]; P[m] = function (...a) { k[m]++; if (m === 'fillText') small = Math.min(small, parseFloat(/([\\d.]+)px/.exec(this.font)[1])); return was[m].apply(this, a); }; }
+          window.konium.state.active.value.editor.invalidate(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); for (const m of Object.keys(k)) P[m] = was[m]; return { ...k, small }; }""")
+        shot(pg, f"271-texts-{n.split('.')[-1]}.png")
+    check(f"26.271: zoomed far out, the texts of a board and of a sheet are drawn as they are ({seen271}), no boxes in their place",
+          seen271["Demo.PcbDoc"]["stroke"] + seen271["Demo.PcbDoc"]["fill"] >= 5 and seen271["Demo.PcbDoc"]["strokeRect"] == 0 and seen271["Demo.SchDoc"]["fillText"] >= 20 and seen271["Demo.SchDoc"]["small"] < 3)
+    # A letter that only this program has in its stroke fonts is said in the String window, as it is typed
+    pg.locator(".tree-doc", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(700); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+    at271 = pg.evaluate(f"(() => {{ const e = {ED}, t = e.doc.prims.find((x) => x.kind === 'text' && x.text.startsWith('Konium')), q = e.viewport.cam.toScreen(t.at), r = document.querySelector('canvas').getBoundingClientRect(); return [q.x + r.x + 6, q.y + r.y - 6]; }})()")
+    pg.mouse.dblclick(*at271); pg.wait_for_timeout(700); d271 = pg.locator(".dlg.pd"); none271 = d271.locator("[data-note=stroke-own]").count()
+    d271.locator(".pd-text").fill("25 °C ±1"); pg.wait_for_timeout(200); said271 = d271.locator("[data-note=stroke-own]").inner_text() if d271.locator("[data-note=stroke-own]").count() else ""
+    check(f"…the String window says which letters of a stroke text the desktop software has not ({said271!r}), and nothing of plain ones ({none271})", none271 == 0 and "no ° ±" in said271)
+    pg.keyboard.press("Escape")
     c.close()
     b.close()
 

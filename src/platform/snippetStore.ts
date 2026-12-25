@@ -9,7 +9,7 @@
  * Nothing here knows what is in a snippet: names, kinds and bytes.
  */
 import { signal } from '@preact/signals';
-import { ensurePermission, hasFolderAccess, listFolder, writeInto } from './fs';
+import { ensurePermission, hasFolderAccess, listFolder, pickFolder, writeInto } from './fs';
 import { snippetFileName, snippetOfFile, type SnippetKind } from '../model/snippets';
 
 export interface SnippetEntry {
@@ -146,7 +146,7 @@ export async function addSnippetFolder(): Promise<string | null> {
   if (!hasFolderAccess()) throw new Error('This browser gives a page no folders: snippets are kept in the browser, and come in and go out as files.');
   let dir: FileSystemDirectoryHandle;
   try {
-    dir = await (window as unknown as { showDirectoryPicker(o?: object): Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ id: 'konium-snippets', mode: 'readwrite' });
+    dir = await pickFolder('snippets', 'readwrite');
   } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
   // The same folder again: read anew, not listed twice
   for (const f of snippetFolders.value) {

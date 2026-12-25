@@ -10,7 +10,7 @@ import { readLocal, writeLocal } from '../core/storage';
 import { readSchDoc } from '../formats/altium/schdoc';
 import { applyTemplateChanges } from '../model/schTemplate';
 import type { SchDocument } from '../model/sch';
-import { hasFolderAccess, pickFile } from '../platform/fs';
+import { hasFolderAccess, pickFile, pickFolder } from '../platform/fs';
 import { dropHandle, getHandle, putHandle } from '../platform/handleStore';
 import { backupName } from '../model/historyNames';
 import { notify } from './state';
@@ -49,7 +49,7 @@ export function withTemplate(doc: SchDocument): SchDocument {
 export async function chooseBackupFolder(): Promise<void> {
   if (!hasFolderAccess()) { notify('This browser can\'t write to a folder of its own choosing: the copies stay in the browser', 'error'); return; }
   try {
-    const dir = await (globalThis as unknown as { showDirectoryPicker(o: unknown): Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ id: 'konium-backup', mode: 'readwrite' });
+    const dir = await pickFolder('backup', 'readwrite');
     await putHandle('backup', dir);
     updateSettings({ backupFolder: dir.name });
     notify(`Auto save copies also go to ${dir.name}`);

@@ -270,6 +270,8 @@ export function openDocument(f: PickedFile, projectId?: string, focus = true): O
  * A workspace file on its own asks for its folder, where its projects are.
  */
 const KICAD_SIDE = /^(sym-lib-table|fp-lib-table|fp-info-cache)$|\.(kicad_prl|kicad_dru|kicad_wks|lck)$/i;
+/** 3D models in a KiCad project's folder: the board links them, and a folder dropped with its project does not open each on a tab of its own. */
+const KICAD_MODEL = /\.(step|stp|stpz|wrl|iges|igs)$/i;
 const CADENCE_SIDE = /\.(dra|pad|psm|fsm|bsm|osm|ssm|mdd|jrl|log|opj|obk|dbk)$/i;
 const EAGLE_SIDE = /\.([sbl]#\d+|epf|dru|cam|ulp|scr|erc|drc|bak)$/i;
 /** What the desktop software writes beside a project for its own use (its structure, previews): not documents. Picked with their project they are left closed. */
@@ -343,7 +345,10 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
   if (byImporter.size) { const taken = new Set([...byImporter.values()].flat()); files = files.filter((f) => !taken.has(f)); }
   // The imported tools' own side files in a dropped folder (library tables, local settings, Allegro's symbols and journals, EAGLE's backups and rules): not documents
   const ids = new Set([...byImporter.keys()].map((i) => i.id));
-  if (ids.has('kicad')) files = files.filter((f) => !KICAD_SIDE.test(f.name));
+  if (ids.has('kicad')) {
+    const inside = [...byImporter.values()].flat().filter((f) => /\.kicad_pro$/i.test(f.name) && f.path).map((f) => f.path!.slice(0, -f.name.length).toLowerCase()).filter(Boolean);
+    files = files.filter((f) => !KICAD_SIDE.test(f.name) && !(KICAD_MODEL.test(f.name) && f.path && inside.some((d) => f.path!.toLowerCase().startsWith(d))));
+  }
   if (ids.has('orcad') || ids.has('allegro')) files = files.filter((f) => !CADENCE_SIDE.test(f.name));
   if (ids.has('eagle')) files = files.filter((f) => !EAGLE_SIDE.test(f.name));
   // Gerber and NC drill files: a CAM document of them (as AD opens fabrication files in CAMtastic), in front once the rest are open

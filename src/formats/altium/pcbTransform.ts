@@ -5,6 +5,7 @@
  */
 import { PCB_TAG, type PcbRawRecord } from './framing';
 import { ARC, FILL, PAD, REGION, TEXT, TRACK, VIA, get, put, type Field } from './pcbLayouts';
+import { hasPlace } from './textPlace';
 import { PropertyBag } from './props';
 import { formatAltiumLength, parseLength } from '../../core/units';
 import { L, mechLayer, mechNumber, type LayerId } from '../../model/layers';
@@ -155,7 +156,7 @@ export function transformRecord(rec: PcbRawRecord, map: PointMap, rot = 0, o: Xf
       break;
     }
     case PCB_TAG.TEXT:
-      movePt(s, TEXT.x, TEXT.y, map);
+      movePt(s, TEXT.x, TEXT.y, map); if (hasPlace(s)) movePt(s, TEXT.placeX, TEXT.placeY, map);
       // Reflected text reads backwards: the mirrored flag toggles and the angle reflects as −r
       if (m) { const mir = get(s, TEXT.mirrored); if (mir !== undefined) put(s, TEXT.mirrored, mir ? 0 : 1); }
       turnSym(s, TEXT.rotation, rot, m);

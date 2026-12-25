@@ -5,6 +5,7 @@
  */
 import { addDocument, docBaseName, iniSet, newPrjPcb, readPrjPcb, renameDocument, writePrjPcb } from './altium/prjpcb';
 import { SISTER_BOARD, madeNote, presentBoards, presentDocuments } from './altium/sisters';
+import { WAY_BACK } from './kicad/back';
 import { importKicad, kicadContents, KICAD_FILE } from './kicad/project';
 import { convertIpc2581, ipcFootprintLibrary } from './ipc2581read';
 import { convertPadsLayout, isPadsLayout } from './pads/layout';
@@ -30,12 +31,12 @@ import { breathe } from '../core/breathe';
 
 export interface ImportFile { path: string; bytes: Uint8Array }
 export interface ImportedDoc { name: string; bytes: Uint8Array }
-export interface ImportedProject { name: string; prj: ImportedDoc; documents: ImportedDoc[] }
-export interface ImportMessage { level: 'info' | 'warn' | 'error'; source: string; message: string }
+export interface ImportedProject { name: string; prj: ImportedDoc; documents: ImportedDoc[]; /** Exported from here and come back: whether anything was changed on the way. */ back?: 'changed' | 'as it was' }
+export interface ImportMessage { level: 'info' | 'warn' | 'error'; source: string; message: string; /** Information somebody asked for by importing (what was changed in KiCad): listed with the warnings. */ shown?: boolean }
 export interface ImportResult { projects: ImportedProject[]; libraries: ImportedDoc[]; messages: ImportMessage[] }
 export interface ImportOptions { only?: Set<string>; progress?: (step: string) => void; /** OrCAD: the part field a part's footprint comes from (Preferences › Schematic › Orcad), before PCB Footprint. */ orcadFootprintField?: string }
 /** One thing to import, as the wizard lists it. */
-export interface ImportItem { path: string; kind: string; note?: string }
+export interface ImportItem { path: string; kind: string; /** What it lacks (the wizard is shown for it, and says it in red). */ note?: string; /** What is good to know of it. */ says?: string }
 
 export interface Importer {
   id: string;
@@ -78,12 +79,13 @@ const kicad: Importer = {
     const have = new Set(files.map((f) => f.path.replace(/\\/g, '/').toLowerCase()));
     const lone = (p: string) => !['.kicad_sch', '.kicad_pcb'].some((e) => have.has(p.replace(/\.kicad_pro$/i, e).toLowerCase()));
     return [
-      ...c.projects.map((p) => ({ path: p, kind: 'Project', note: lone(p) ? 'its schematic and board are missing: Add Folder' : undefined })), ...c.schematics.map((p) => ({ path: p, kind: 'Schematic' })),
+      ...c.projects.map((p) => ({ path: p, kind: 'Project', ...(lone(p) ? { note: 'its schematic and board are missing: Add Folder' } : have.has(p.replace(/\.kicad_pro$/i, '.konium').toLowerCase()) ? { says: 'exported from here: what was changed in KiCad comes back into the project' } : {}) })), ...c.schematics.map((p) => ({ path: p, kind: 'Schematic' })),
       ...c.boards.filter((b) => !c.schematics.includes(b.replace(/\.kicad_pcb$/i, '.kicad_sch'))).map((p) => ({ path: p, kind: 'PCB' })),
       ...c.symbolLibs.map((p) => ({ path: p, kind: 'Symbol library' })), ...c.footprintLibs.map((p) => ({ path: p, kind: 'Footprint library' })),
     ];
   },
   run: (files, opts) => importKicad(files, opts),
+  along: { exts: ['.konium'], takes: (name) => WAY_BACK.test(name) },
 };
 
 const ipc: Importer = {

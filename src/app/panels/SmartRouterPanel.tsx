@@ -16,7 +16,8 @@ import { TEXT_BUDGET } from '../../ai/datasheet';
 import { shownId } from '../../ai/models';
 import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTokens, listModels, modelFor, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig, type Usage } from '../../ai/client';
 import type { PcbDocument } from '../../model/pcb';
-import { applyRoutingPlan, mmText, routeByPlan, routeOutcome, routeResultText, routingOnBoard, routingText, type Commit, type RouteOutcome, type RouteRun } from '../../model/planRoute';
+import { linesReady, linesText, stackImpedanceText, workOutLines } from '../../model/planLines';
+import { applyRoutingPlan, baseRules, mmText, routeByPlan, routeOutcome, routeResultText, routingOnBoard, routingText, type Commit, type RouteOutcome, type RouteRun } from '../../model/planRoute';
 import type { RouteJob } from '../../model/autoroute';
 import { kindLabel } from '../../formats/altium/rules';
 import { PcbEditor } from '../../editors/pcb/PcbEditor';
@@ -78,7 +79,7 @@ export async function routeOnEditor(e: PcbEditor, plan: RoutingPlan, job: RouteJ
   };
   e.undo.guard = block;
   try {
-    const r = await routeByPlan(doc, plan, { commit, job, flowing: routeFlowing(), returns: settings.pcbRouteReturns, progress: say });
+    const r = await routeByPlan(doc, plan, { commit, job, flowing: routeFlowing(), returns: settings.pcbRouteReturns, supplies: settings.pcbRouteSupplies, lengths: settings.pcbRouteLengths, progress: say });
     e.undo.guard = guard;
     if (!r) return null;
     e.undo.mergeSince(at, RUN_LABEL);
@@ -140,7 +141,15 @@ export function SmartRouterPanel() {
   // The board as it will be sent (written again when the board in front or the board itself changes)
   const design = useMemo(() => (doc && mode !== 'off' ? designOf() : null), [name, mode, kept?.round]);
   const sent = useMemo(() => (doc && mode !== 'off' ? routeBrief(doc, { design }) : null), [name, mode, design, tick.value]);
-  const on = useMemo(() => (doc && kept ? routingOnBoard(doc, kept.plan) : null), [name, kept, tick.value]);
+  // The widths of its impedances, from the layer stack: found once for a stack, with the panel alive meanwhile
+  const ready = !doc || !kept || linesReady(doc, kept.plan, baseRules(doc));
+  useEffect(() => {
+    if (ready || !doc || !kept) return;
+    let gone = false;
+    void workOutLines(doc, kept.plan, baseRules(doc), () => gone).then(() => { if (!gone) setBeat((n) => n + 1); });
+    return () => { gone = true; };
+  }, [ready, name, kept]);
+  const on = useMemo(() => (doc && kept && ready ? routingOnBoard(doc, kept.plan) : null), [name, kept, tick.value, ready]);
 
   if (mode === 'off') {
     return (
@@ -177,7 +186,7 @@ export function SmartRouterPanel() {
     try {
       // A plan whose routing is still the last thing done is taken back by the next run: the model plans for the board as it was sent then
       const back = kept?.routed && lastDone(kept.routed.step) ? kept.routed.step : kept?.prior && lastDone(kept.prior) ? kept.prior : undefined;
-      const text = back !== undefined && kept ? kept.board : sent.text;
+      const text = back !== undefined && kept ? kept.board : [sent.text, await stackImpedanceText(doc)].filter(Boolean).join('\n\n');
       const r = await runJob(ROUTING, input(text, previous, again ? remarks.trim() : '', again ? kept?.routed?.text ?? '' : ''), { signal: stop.current.signal });
       keep(board, { plan: r.value, brief: brief.trim(), model: info.model && r.model === info.model.id ? info.model.name : shownId(r.model), usage: r.usage, ms: Date.now() - since, round: (again && kept ? kept.round : 0) + 1, board: text, prior: back });
       setRemarks(''); setOpen(new Set());
@@ -253,6 +262,7 @@ export function SmartRouterPanel() {
       </div>
       {error && <p class="small ai-error" role="alert">{error}</p>}
 
+      {plan && !ready && <p class="small muted" role="status">Working out the plan's widths from the layer stack…</p>}
       {plan && kept && on && <div class="lp-plan">
         <div class="lp-card">
         <div class="lp-card-head"><h4>The plan</h4>
@@ -276,6 +286,9 @@ export function SmartRouterPanel() {
           {routed.run.fanFailed > 0 && <p class="small ai-error">{plural(routed.run.fanFailed, 'pad')} had no room for a via into {routed.run.fanFailed === 1 ? 'its' : 'their'} pour or plane.</p>}
           {routed.run.pairs > 0 && <p class={`small${routed.run.coupled < routed.run.pairs ? ' ai-error' : ''}`}>{routed.run.coupled} of {plural(routed.run.pairs, 'differential pair')} laid side by side at {routed.run.pairs === 1 ? 'its' : 'their'} gap.</p>}
           {(routed.run.wayBack > 0 || routed.run.stitched > 0) && <p class="small">For the return current: {[routed.run.wayBack ? `${plural(routed.run.wayBack, 'via')} beside layer changes` : '', routed.run.stitched ? `${plural(routed.run.stitched, 'via')} in ground copper far from any` : ''].filter(Boolean).join(', ')}.</p>}
+          {routed.run.caps > 0 && <p class="small">{routed.run.byCap} of {plural(routed.run.caps, 'supply pin')} with a capacitor close by {routed.run.byCap === 1 ? 'is' : 'are'} fed by way of it.</p>}
+          {routed.run.plain > 0 && <p class="small">Supply pins were joined the shortest way: by way of the capacitors beside them, {plural(routed.run.plain, 'more connection')} would have been left.</p>}
+          {(routed.run.tuned > 0 || routed.run.short.length > 0) && <p class={`small${routed.run.short.length ? ' ai-error' : ''}`}>{plural(routed.run.tuned, 'net')} made longer to match {routed.run.tuned === 1 ? 'its' : 'their'} group or pair{routed.run.short.length ? `; still short for want of room: ${routed.run.short.join(', ')}` : ''}.</p>}
           {routed.run.flowed > 0 && <p class="small">{plural(routed.run.flowed, 'route')} made free-flowing, with {plural(routed.run.arcs, 'arc')}.</p>}
           {routed.run.necked > 0 && <p class="small">{plural(routed.run.necked, 'connection')} {routed.run.necked === 1 ? 'is' : 'are'} necked down at a pad narrower than the track.</p>}
           {routed.run.narrowed.length > 0 && <p class="small ai-error">Routed narrower than their class's width, where that could not get through: {routed.run.narrowed.join(', ')}.</p>}
@@ -294,7 +307,7 @@ export function SmartRouterPanel() {
                 <button class="lp-name" title="Select the class's nets on the board" onClick={() => showNets(c.nets)}>{cl.name}</button>
                 <button type="button" class="lp-more" aria-expanded={shown} aria-label={`${cl.name}: its nets`} title={shown ? 'Hide its nets' : 'Show its nets'} onClick={() => { const n = new Set(open); if (shown) n.delete(k); else n.add(k); setOpen(n); }}><Icon name="kpMore" size={14} /></button>
               </div>
-              <p class="small muted">{plural(cl.nets.length, 'net')}; {cl.width ? `${cl.width} mm wide` : `the board's width (${mmText(on.base.width)})`}{cl.clearance ? `; ${cl.clearance} mm clear` : ''}; {cl.layers.length ? `on ${cl.layers.join(', ')}` : 'any layer'}; {VIA_WORDS[cl.vias]}{cl.style === 'flowing' ? '; free-flowing' : cl.style === 'corners' ? '; with corners' : ''}
+              <p class="small muted">{plural(cl.nets.length, 'net')}; {cl.ohms ? `${cl.ohms} Ω${linesText(doc, on.lines.classes.get(cl.name.toLowerCase()) ?? []) ? `: ${linesText(doc, on.lines.classes.get(cl.name.toLowerCase()) ?? [])}` : cl.width ? `, ${cl.width} mm wide` : ''}` : cl.width ? `${cl.width} mm wide` : `the board's width (${mmText(on.base.width)})`}{cl.match ? `; one length to within ${cl.match} mm` : ''}{cl.clearance ? `; ${cl.clearance} mm clear` : ''}; {cl.layers.length ? `on ${cl.layers.join(', ')}` : 'any layer'}; {VIA_WORDS[cl.vias]}{cl.style === 'flowing' ? '; free-flowing' : cl.style === 'corners' ? '; with corners' : ''}
                 {c.left ? <span class="lp-far">; {c.left} to route ({Math.round(c.length)} mm)</span> : <span class="lp-ok">; routed</span>}</p>
               {c.narrow && <p class="small ai-error">Narrower than the board's rule allowed ({mmText(on.base.min)}): see that your fabricator makes it.</p>}
               {c.tight && <p class="small ai-error">Closer than the board's rule allowed ({mmText(on.base.gap)}): see that your fabricator makes it.</p>}
@@ -315,9 +328,9 @@ export function SmartRouterPanel() {
         {plan.pairs.length > 0 && <><h4>Differential pairs</h4>
           <ul class="lp-list">{plan.pairs.map((p, i) => {
             const m = on.pairs.find((x) => x.pair === p);
-            return <li key={`${p.name}-${i}`} class="small">{p.name}: {netButton(p.p)} and {netButton(p.n)}{p.gap ? `, ${p.gap} mm apart` : ''}{m?.there ? <span class="lp-ok"> (there)</span> : ''}{p.why ? `. ${p.why}` : ''}</li>;
+            return <li key={`${p.name}-${i}`} class="small">{p.name}: {netButton(p.p)} and {netButton(p.n)}{p.ohms ? `, ${p.ohms} Ω differential${linesText(doc, on.lines.pairs.get(p.name.toLowerCase()) ?? []) ? `: ${linesText(doc, on.lines.pairs.get(p.name.toLowerCase()) ?? [])}` : p.gap ? `, ${p.gap} mm apart` : ''}` : p.gap ? `, ${p.gap} mm apart` : ''}{p.match ? `, one length to within ${p.match} mm` : ''}{m?.there ? <span class="lp-ok"> (there)</span> : ''}{p.why ? `. ${p.why}` : ''}</li>;
           })}</ul>
-          <p class="small muted">Each pair is recorded on the board with a Differential Pairs Routing rule of its class's width and its gap, and laid side by side at that gap on one layer where that can be done. A pair that cannot is routed one net at a time and the design rule check says so: route it with Route › Interactive Differential Pair Routing.</p></>}
+          <p class="small muted">Each pair is recorded on the board with a Differential Pairs Routing rule of its width and gap (from the layer stack where it has an impedance, its class's width otherwise), and laid side by side at that gap on one layer where that can be done. A pair that cannot is routed one net at a time and the design rule check says so: route it with Route › Interactive Differential Pair Routing.</p></>}
         {plan.notes.length > 0 && <><h4>Notes</h4>
           <ul class="lp-list">{plan.notes.map((n, i) => <li key={i} class="small">{n}</li>)}</ul></>}
 

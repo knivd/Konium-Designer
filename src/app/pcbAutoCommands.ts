@@ -28,7 +28,7 @@ import { PAD, VIA, get, put } from '../formats/altium/pcbLayouts';
 import { addArcs, addNet, addTracks, addVias, removePrims, repourMany, replaceRecords, retarget, renameNet } from '../model/pcbEdit';
 import { reflow, trackKey, tracksByKey } from '../model/reflow';
 import { setBoardProps } from '../model/pcbBoard';
-import { autoroute, fanout, outerRows, poursAround, smdPads, type RouteJob } from '../model/autoroute';
+import { autoroute, boardPairs, fanout, outerRows, poursAround, smdPads, type AutorouteResult, type RouteJob } from '../model/autoroute';
 import { optimisePins, setPadNets } from '../model/pinSwap';
 import { featureOn } from '../core/release';
 import type { RouteGuide } from '../model/router';
@@ -42,6 +42,8 @@ import { membersOf } from '../model/pcbClasses';
 import { clearanceGap, connectedCopper, connections, type Connection } from '../model/drc';
 import { L, isSignal, type LayerId } from '../model/layers';
 import { equaliseNetLengths } from '../model/tuneEdit';
+import { byCapacitor, type SupplyOrder } from '../model/supplyPins';
+import { ruleEnabled, ruleKind } from '../formats/altium/rules';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PcbTrack } from '../model/pcb';
 import { returnFaults, returnText } from '../model/returnCost';
 import { settings, updateSettings } from '../core/settings';
@@ -92,14 +94,33 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
   notify(`Auto Route ${what}: ${plural(conns.length, 'connection')}…`);
   try {
     const j = job, at = e.undo.checkpoint();
-    const r = await holding(e, 'Auto Route', () => autoroute(e.doc, conns, { dirs: setup.strategy === 'General Orthogonal' ? 4 : 8, job: j, returns: settings.pcbRouteReturns, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: ${i} of ${n}`); } }));
+    // Supply pins by way of the capacitors beside them; a pin that no track reaches from its capacitor is then joined the shortest way
+    let supply = settings.pcbRouteSupplies ? byCapacitor(e.doc, conns, connections(e.doc)) : null;
+    const run = (cs: Connection[], order: SupplyOrder | null) => holding(e, 'Auto Route', () => autoroute(e.doc, cs, { keepOff: order?.keepOff, dirs: setup.strategy === 'General Orthogonal' ? 4 : 8, job: j, pairs: setup.strategy === 'General Orthogonal' ? [] : boardPairs(e.doc), returns: settings.pcbRouteReturns, progress: (i, n) => { if (i % 5 === 0) e.status?.(`Auto Route: ${i} of ${n}`); } }));
+    let r = await run(supply?.conns ?? conns, supply);
+    let plain = 0;
+    if (r?.failed.length && supply?.pins.length && !j.cancelled) {
+      // Some left: tried the shortest way too, and what leaves less stands (that everything is joined comes first)
+      const q = await run(conns, null); if (!q) return;
+      if (q.failed.length < r.failed.length && !j.cancelled) { plain = r.failed.length - q.failed.length; r = q; supply = null; }
+    }
     if (!r) return;
-    if (r.tracks.length || r.vias.length) {
-      e.undo.transact(`Auto Route ${what}`, (tx) => {
-        if (r.tracks.length) tx.add(addTracks(e.doc, r.tracks));
-        if (r.vias.length) tx.add(addVias(e.doc, r.vias));
-        if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, r)));
+    const put = (x: AutorouteResult) => {
+      if (x.tracks.length || x.vias.length) e.undo.transact(`Auto Route ${what}`, (tx) => {
+        if (x.tracks.length) tx.add(addTracks(e.doc, x.tracks));
+        if (x.vias.length) tx.add(addVias(e.doc, x.vias));
+        if (settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, x)));
       });
+    };
+    put(r);
+    const isPin = (c: Connection) => !!supply?.pins.some((x) => x.pin.net === c.net && near(x.pin.at, c.b)), missed = r.failed.filter(isPin), byCap = (supply?.pins.length ?? 0) - missed.length;
+    if (missed.length && !j.cancelled) {
+      const first = r, nets = new Set(missed.map((c) => c.net)), left = connections(e.doc).filter((c) => nets.has(c.net));
+      const again = await run(left, null);
+      if (!again) return;
+      put(again);
+      r = { ...first, tracks: [...first.tracks, ...again.tracks], vias: [...first.vias, ...again.vias], routed: first.routed + again.routed, failed: [...first.failed.filter((c) => !nets.has(c.net)), ...again.failed], ms: first.ms + again.ms, wayBack: first.wayBack + again.wayBack, noWayBack: first.noWayBack + again.noWayBack };
+      e.undo.mergeSince(at, `Auto Route ${what}`);
     }
     // Preferences › PCB Editor › Interactive Routing › Routing Style, Free-Flowing: what was routed is reshaped now that it is all there
     // (the orthogonal strategy keeps its corners); the routing and the reshaping are one step to undo
@@ -118,12 +139,27 @@ async function runAutoroute(e: PcbEditor, conns: Connection[], what: string): Pr
         flowed = f.reshaped;
       }
     }
+    // The nets of each Matched Lengths rule made of one length, of those routed now
+    let made = null as ReturnType<typeof equaliseNetLengths> | null;
+    if (settings.pcbRouteLengths && r.tracks.length && !j.cancelled && e.doc.rules.some((x) => ruleKind(x) === 'MatchedLengths' && ruleEnabled(x))) {
+      const nets = new Set(r.tracks.map((t) => t.net ?? NO_NET));
+      e.undo.transact(`Auto Route ${what}`, (tx) => {
+        made = equaliseNetLengths(e.doc, (c) => tx.add(c), undefined, nets);
+        if (made.nets.length && settings.pcbRepourAfterModification) tx.add(repourMany(e.doc, poursAround(e.doc, r!)));
+      });
+      e.undo.mergeSince(at, `Auto Route ${what}`);
+    }
+    const tuned = made as ReturnType<typeof equaliseNetLengths> | null;
     const back = settings.pcbRouteReturns && r.tracks.length ? returnText(returnFaults(e.doc, new Set(r.tracks.map((t) => t.net ?? NO_NET)))) : '';
     const secs = Math.max(1, Math.round(r.ms / 1000));
     const rows: { doc: string; level: 'info' | 'warn'; message: string }[] = [
       ...(r.ripped ? [{ doc: name, level: 'info' as const, message: `Rip-up and retry: ${plural(r.ripped, 'route')} ripped up and routed again over ${r.passes} pass${r.passes === 1 ? '' : 'es'}` }] : []),
       ...(r.wayBack || r.noWayBack ? [{ doc: name, level: 'info' as const, message: `Return current: ${plural(r.wayBack, 'via')} set beside layer changes, joining the copper it runs in${r.noWayBack ? `; ${plural(r.noWayBack, 'layer change')} had no room for one` : ''}` }] : []),
       ...(back ? [{ doc: name, level: 'info' as const, message: `${back} (Tools › EMC Check shows them)` }] : []),
+      ...(r.coupled ? [{ doc: name, level: 'info' as const, message: `${plural(r.coupled, 'differential pair')} laid side by side at ${r.coupled === 1 ? 'its' : 'their'} rule's width and gap` }] : []),
+      ...(plain ? [{ doc: name, level: 'info' as const, message: `Supply pins: joined the shortest way, not by way of their capacitors, which would have left ${plural(plain, 'more connection')} unrouted` }] : []),
+      ...(supply?.pins.length ? [{ doc: name, level: 'info' as const, message: `Supply pins: ${byCap} of ${supply.pins.length} with a capacitor close by fed by way of it` }] : []),
+      ...(tuned?.nets.length ? [{ doc: name, level: (tuned.short ? 'warn' : 'info') as 'info' | 'warn', message: `Lengths: ${plural(tuned.nets.filter((n) => n.after > n.before).length, 'net')} made longer by the Matched Lengths rules${tuned.short ? `; still short for want of room: ${tuned.said.join(', ')}` : ''}` }] : []),
       ...(flowed ? [{ doc: name, level: 'info' as const, message: `${plural(flowed, 'route')} made free-flowing (Preferences › PCB Editor › Interactive Routing › Routing Style)` }] : []),
       { doc: name, level: 'info', message: `Routing finished with ${plural(r.routed, 'connection')} routed. ${job.cancelled ? 'Stopped. ' : ''}Failed to complete ${plural(r.failed.length, 'connection')} in ${plural(secs, 'second')}` }];
     for (const c of r.failed) rows.push({ doc: name, level: 'warn', message: `Not routed: ${e.doc.nets[c.net]?.name ?? 'No Net'} from (${Math.round((c.a.x - e.doc.board.origin.x) / 1e4)}mil, ${Math.round((c.a.y - e.doc.board.origin.y) / 1e4)}mil)` });
@@ -193,7 +229,9 @@ function activeRouteComponents(e: PcbEditor): Set<number> {
  * alternate ones on alternate layers. With Pin Swap Routing on, the selected components' pins are
  * first swapped within their swap groups where that shortens the connections (an undo step of its
  * own); with Meander on (and no guide: AD ignores it with one), the routed nets of each Matched
- * Lengths rule are then tuned up to its longest net, all in one undoable step [est: AD routes the
+ * Lengths rule are then tuned up to its longest net, all in one undoable step. Without a guide the
+ * routes look after their return paths as the autorouter's do (Preferences › PCB Editor › Interactive
+ * Routing), and a differential pair is laid side by side [est: AD routes the
  * selection as one bus; Konium routes connection by connection, lane by lane].
  */
 export async function activeRoute(e: PcbEditor, guide?: RouteGuide): Promise<void> {
@@ -216,7 +254,7 @@ export async function activeRoute(e: PcbEditor, guide?: RouteGuide): Promise<voi
   try {
     const j = job;
     const lanes = guide ? guideLanes(e.doc, conns, guide, layers) : null;
-    const r = await holding(e, 'ActiveRoute', () => autoroute(e.doc, conns, { job: j, layers, noVias: true, ...(lanes ?? {}), progress: (i, n) => e.status?.(`ActiveRoute: ${i} of ${n}`) }));
+    const r = await holding(e, 'ActiveRoute', () => autoroute(e.doc, conns, { job: j, layers, noVias: true, pairs: lanes ? [] : boardPairs(e.doc), returns: settings.pcbRouteReturns && !lanes, ...(lanes ?? {}), progress: (i, n) => e.status?.(`ActiveRoute: ${i} of ${n}`) }));
     if (!r) return;
     let tuned: ReturnType<typeof equaliseNetLengths> | null = null;
     if (r.tracks.length || r.vias.length) {
@@ -228,8 +266,10 @@ export async function activeRoute(e: PcbEditor, guide?: RouteGuide): Promise<voi
       });
     }
     const t = tuned as ReturnType<typeof equaliseNetLengths> | null;
+    const back = settings.pcbRouteReturns && r.tracks.length ? returnText(returnFaults(e.doc, new Set(r.tracks.map((x) => x.net ?? NO_NET)))) : '';
     const rows: { doc: string; level: 'info' | 'warn'; message: string }[] = [
       { doc: name, level: 'info', message: `ActiveRoute finished: ${plural(r.routed, 'connection')} routed, ${plural(r.failed.length, 'connection')} not completed` },
+      ...(back ? [{ doc: name, level: 'info' as const, message: `${back} (Tools › EMC Check shows them)` }] : []),
       ...(t ? t.nets.map((n) => ({ doc: name, level: (n.target - n.after > 1 ? 'warn' : 'info') as 'info' | 'warn', message: `Meander: ${n.name} ${formatAltiumLength(Math.round(n.before))} → ${formatAltiumLength(Math.round(n.after))} (target ${formatAltiumLength(Math.round(n.target))})` })) : []),
       ...r.failed.map((c) => ({ doc: name, level: 'warn' as const, message: `Not routed: ${e.doc.nets[c.net]?.name ?? 'No Net'} from (${Math.round((c.a.x - e.doc.board.origin.x) / 1e4)}mil, ${Math.round((c.a.y - e.doc.board.origin.y) / 1e4)}mil)` })),
     ];

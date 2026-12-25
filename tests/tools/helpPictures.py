@@ -83,6 +83,8 @@ def rest_mouse(pg):
 
 def fresh(browser):
     ctx = browser.new_context(viewport={"width": W, "height": H}, locale="en-GB", device_scale_factor=1)
+    # (never the live service: a recipe stands in for what it needs of it)
+    ctx.route("https://konium.app/**", lambda r: r.abort())
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: print("  page error:", e))
     pg.route("https://cloud.umami.is/**", lambda r: r.fulfill(status=200, content_type="text/javascript", body=""))

@@ -5,9 +5,9 @@
  * folder named after the project — or, with none, downloaded as a zip; the report goes to
  * Messages.
  */
-import type { Exporter, ExportProject, ExportResult } from '../formats/exporters';
-import { docBaseName, iniGet, projectParameters } from '../formats/altium/prjpcb';
-import { load } from '../formats/registry';
+import { packed, type Exporter, type ExportProject, type ExportResult } from '../formats/exporters';
+import { docBaseName, iniGet, projectParameters, writePrjPcb } from '../formats/altium/prjpcb';
+import { load, save } from '../formats/registry';
 import { readSchLib } from '../formats/altium/schlib';
 import { zip } from '../formats/zip';
 import { deriveSheet } from '../model/sch';
@@ -24,7 +24,7 @@ import { keptProjectFiles } from '../formats/kicad/project';
 const stem = (n: string) => n.replace(/\.[^.]+$/, '');
 
 /** The project's documents (or the active free document) as an exporter takes them. */
-export async function projectForExport(p: Project | null, what: { sheets: boolean; board: boolean; libraries: boolean } = { sheets: true, board: true, libraries: true }): Promise<ExportProject | null> {
+export async function projectForExport(p: Project | null, what: { sheets: boolean; board: boolean; libraries: boolean; /** The project itself, for the exporters that take it along. */ back?: boolean } = { sheets: true, board: true, libraries: true, back: true }): Promise<ExportProject | null> {
   const out: ExportProject = { name: '', sheets: [], schLibs: [], pcbLibs: [], hierarchyMode: 0, variables: [] };
   const schLib = (l: SchLibDocument) => { const s = deriveSheet(l.header); return { name: l.name, symbols: currentSymbols(l).map((x) => ({ libRef: x.libRef, bags: x.bags })), fonts: s.fonts, systemFont: s.systemFont }; };
   let boardDoc: { doc: PcbDocument; editor: PcbEditor | null } | null = null;
@@ -68,6 +68,14 @@ export async function projectForExport(p: Project | null, what: { sheets: boolea
     // Linked models: found where the board's editor looks (embedded ones the exporter reads itself)
     if (boardDoc.editor) out.models = await boardModels(boardDoc.editor).catch(() => undefined);
   }
+  if (what.back) {
+    // The project file and every document not written as the exporter's own (as they are now, open ones too)
+    const gone = new Set([...out.sheets.map((s) => s.name), out.board?.name ?? ''].map((n) => n.toLowerCase()));
+    out.own = { project: p ? { name: p.name, bytes: writePrjPcb(p.prj) } : null, others: !p ? [] : p.prj.documents.map(docBaseName).filter((n) => !gone.has(n.toLowerCase())).flatMap((name) => {
+      const open = docs.value.find((d) => d.projectId === p.id && d.name.toLowerCase() === name.toLowerCase()), file = p.files.get(name.toLowerCase());
+      try { const bytes = open ? save(open.doc) : file?.bytes; return bytes ? [{ name: file?.name ?? name, bytes }] : []; } catch { return file ? [{ name: file.name, bytes: file.bytes }] : []; }
+    }) };
+  }
   return out;
 }
 
@@ -75,7 +83,7 @@ export async function projectForExport(p: Project | null, what: { sheets: boolea
 export async function exportAndSave(exporter: Exporter, project: ExportProject, outDir: FileSystemDirectoryHandle | null, progress?: (s: string) => void): Promise<ExportResult | null> {
   progress?.(`${project.name}: ${exporter.label}`);
   await new Promise((r) => setTimeout(r, 0));
-  const r = exporter.run(project);
+  const r = await packed(exporter.run(project));
   for (const m of r.messages) log(m.source, [{ level: m.level, message: m.message }], 'Export Wizard');
   if (!r.files.length) { notify('Nothing to export', 'error'); return r; }
   if (outDir) {

@@ -15,8 +15,8 @@ export interface PnpSetup { format: 'csv' | 'txt'; units: 'mil' | 'mm'; columns:
 export const defaultPnpSetup = (): PnpSetup => ({ format: 'csv', units: 'mm', relative: true,
   columns: ['Designator', 'Comment', 'Layer', 'Footprint', 'Center-X', 'Center-Y', 'Rotation', 'Description'] });
 
-/** `variant`: its name for the header and the designators it leaves unfitted (left out). */
-export function pnpFile(doc: PcbDocument, s: PnpSetup, project = '', when = new Date(), variant?: { name: string; notFitted: Set<string> }): OutputFile {
+/** `variant`: its name for the header and the designators it leaves unfitted (left out). `rotation`: a part's rotation in the file, where a house counts from a zero of its own (model/partRotations). */
+export function pnpFile(doc: PcbDocument, s: PnpSetup, project = '', when = new Date(), variant?: { name: string; notFitted: Set<string> }, rotation?: (index: number) => number): OutputFile {
   const base = doc.name.replace(/\.pcbdoc$/i, '');
   const o = s.relative ? doc.board.origin : { x: 0, y: 0 };
   const fmt = (c: number) => (s.units === 'mm' ? ((c * 25.4) / 10_000_000).toFixed(4) : (c / 10_000).toFixed(2));
@@ -30,7 +30,7 @@ export function pnpFile(doc: PcbDocument, s: PnpSetup, project = '', when = new 
     const comment = (doc.prims.find((p) => p.kind === 'text' && p.component === c.index && p.isComment) as { text?: string } | undefined)?.text ?? '';
     const v: Record<PnpColumn, string> = {
       Designator: c.designator, Comment: comment, Layer: c.layer === L.BOTTOM ? 'BottomLayer' : 'TopLayer', Footprint: c.pattern,
-      'Center-X': fmt(centre.x - o.x), 'Center-Y': fmt(centre.y - o.y), Rotation: String(+c.rotation.toFixed(2)),
+      'Center-X': fmt(centre.x - o.x), 'Center-Y': fmt(centre.y - o.y), Rotation: String(rotation ? rotation(c.index) : +c.rotation.toFixed(2)),
       Description: c.bag.get('SOURCEDESCRIPTION') ?? '', 'Ref-X': fmt(c.at.x - o.x), 'Ref-Y': fmt(c.at.y - o.y),
       'Pad-X': fmt((pad1?.at.x ?? c.at.x) - o.x), 'Pad-Y': fmt((pad1?.at.y ?? c.at.y) - o.y),
     };

@@ -8,11 +8,12 @@
  */
 import { formatAltiumLength, mm } from '../../core/units';
 import type { Vec2 } from '../../core/geom';
-import { L } from '../../model/layers';
+import { L, mechLayer, type LayerId } from '../../model/layerNames';
 import type { PcbDocument } from '../../model/pcb';
 import { PropertyBag } from '../altium/props';
 import { assemblePcbDoc } from '../altium/assemble';
 import { newBoardRecord } from '../altium/board6';
+import { newBoardRules } from '../altium/newBoard';
 import type { PcbRawRecord } from '../altium/framing';
 import { encodePad, encodeText, encodeTrack, writePcbDoc, type PadFields } from '../altium/pcbdoc';
 import { altiumFloat } from '../altium/pcbTransform';
@@ -63,6 +64,18 @@ function parts(): Part[] {
   ];
 }
 
+/** The pieces of a side of a body that a line may be drawn on: clear of every pad's opening by what the board's rules ask, and long enough to be seen. */
+function clear(a: readonly [number, number], b: readonly [number, number], pins: Pin[]): [readonly [number, number], readonly [number, number]][] {
+  const gap = 0.05 + 0.15 + 0.075, across = a[1] === b[1], u = across ? 0 : 1, lo = Math.min(a[u], b[u]), hi = Math.max(a[u], b[u]), other = a[1 - u]!;
+  let left: [number, number][] = [[lo, hi]];
+  for (const q of pins) {
+    const c = [q.x, q.y], s = [q.w / 2 + gap, q.h / 2 + gap];
+    if (Math.abs(other - c[1 - u]!) >= s[1 - u]!) continue;
+    left = left.flatMap(([x, y]) => ([[x, Math.min(y, c[u]! - s[u]!)], [Math.max(x, c[u]! + s[u]!), y]] as [number, number][]).filter(([m, n]) => n - m >= 0.3));
+  }
+  return left.map(([x, y]) => (across ? [[x, other], [y, other]] : [[other, x], [other, y]]));
+}
+
 export function layoutSampleDoc(): PcbDocument {
   const O = 25, g = LAYOUT_SAMPLE;
   const P = (x: number, y: number): Vec2 => ({ x: mm(O + x), y: mm(O + y) });
@@ -94,9 +107,13 @@ export function layoutSampleDoc(): PcbDocument {
         ...(q.hole ? { hole: mm(q.hole) } : {}), ...(q.net ? { net: nets.indexOf(q.net) } : {}) };
       pads.push(encodePad(f));
     }
-    // Its body's outline on the overlay
+    // Its body's outline on the assembly layer, and what of it stands clear of the pads' openings on the overlay
     const b = [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [bw / 2, bh / 2], [-bw / 2, bh / 2]] as const;
-    b.forEach(([x, y], i) => { const [x2, y2] = b[(i + 1) % 4]!; tracks.push(encodeTrack({ layer: L.TOP_OVERLAY, a: P(at[0] + x, at[1] + y), b: P(at[0] + x2, at[1] + y2), width: mm(0.15), component: ci })); });
+    b.forEach(([x, y], i) => {
+      const [x2, y2] = b[(i + 1) % 4]!, line = (layer: LayerId, p0: readonly [number, number], p1: readonly [number, number]) => tracks.push(encodeTrack({ layer, a: P(at[0] + p0[0], at[1] + p0[1]), b: P(at[0] + p1[0], at[1] + p1[1]), width: mm(0.15), component: ci }));
+      line(mechLayer(1), [x, y], [x2, y2]);
+      for (const [p0, p1] of clear([x, y], [x2, y2], p.pins)) line(L.TOP_OVERLAY, p0, p1);
+    });
     const size = mm(Math.min(1, Math.max(0.6, bh * 0.4)));
     texts.push(encodeText({ layer: L.TOP_OVERLAY, at: P(at[0] - bw / 2, at[1] + h / 2 + 0.3), height: size, text: p.des, rotation: 0, component: ci, isDesignator: true }));
     texts.push(encodeText({ layer: L.TOP_OVERLAY, at: P(at[0] - bw / 2, at[1] - h / 2 - 1.2), height: size, text: p.value, rotation: 0, component: ci, isComment: true }));
@@ -106,7 +123,11 @@ export function layoutSampleDoc(): PcbDocument {
   const outline = [P(0, 0), P(g.width, 0), P(g.width, g.height), P(0, g.height)].map((p) => ({ p }));
   const board = newBoardRecord({ fileName: g.name, origin: P(0, 0), outline, date: new Date(Date.UTC(2026, 0, 1)),
     sheet: { x: mm(O - 10), y: mm(O - 10), width: mm(g.width + 60), height: mm(g.height + 30) }, mechanical: [1] });
-  return assemblePcbDoc({ board, nets, comps, pads, tracks, texts }, g.name);
+  // What a board house asks of a board like this: 0.05 mm of mask about a pad, 0.08 mm of it left between two, 0.1 mm from the overlay to an opening
+  const rules = newBoardRules();
+  for (const [kind, key, v] of [['SolderMaskExpansion', 'EXPANSION', 0.05], ['MinimumSolderMaskSliver', 'MINSOLDERMASKWIDTH', 0.08], ['SilkToSolderMaskClearance', 'MINSILKSCREENTOMASKGAP', 0.1], ['SilkToSilkClearance', 'SILKTOSILKCLEARANCE', 0.1]] as const)
+    rules.find((r) => r.bag.get('RULEKIND') === kind)?.bag.set(key, formatAltiumLength(mm(v)));
+  return assemblePcbDoc({ board, nets, comps, pads, tracks, texts, rules }, g.name);
 }
 
 export const layoutSampleBytes = (): Uint8Array => writePcbDoc(layoutSampleDoc());

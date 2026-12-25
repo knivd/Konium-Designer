@@ -2,6 +2,7 @@
  * File access. Chromium desktop gets the File System Access API (open, save in place, projects
  * with their documents); other browsers fall back to <input type=file> and downloads.
  */
+import { getHandle, putHandle } from './handleStore';
 
 export interface PickedFile {
   name: string;
@@ -12,7 +13,7 @@ export interface PickedFile {
 }
 
 /** Other tools' files File › Open imports (as the Import Wizard does; formats/importers' IMPORT_EXTS). */
-export const OTHER_TOOL_EXTS = ['.kicad_pro', '.kicad_sch', '.kicad_pcb', '.kicad_sym', '.kicad_mod', '.kicad_dru', '.kicad_prl', '.xml', '.cvg', '.asc', '.asy', '.txt', '.json', '.zip', '.epro', '.epro2', '.elibz', '.elibz2', '.efoo', '.esym', '.pdsprj', '.lia', '.csa', '.cpa', '.CSPcbDoc', '.CMPcbDoc', '.SWPcbDoc', '.fab', '.lyt', '.lib', '.dsn', '.ses', '.olb', '.brd', '.sch', '.sym', '.fp', '.lbr', '.dchxml', '.dipxml', '.elixml', '.libxml', '.dch', '.dip', '.eli', '.edf', '.edn', '.edif', '.eds', '.pcb', '.drawio', '.vsdx'] as `.${string}`[];
+export const OTHER_TOOL_EXTS = ['.kicad_pro', '.kicad_sch', '.kicad_pcb', '.kicad_sym', '.kicad_mod', '.kicad_dru', '.kicad_prl', '.konium', '.xml', '.cvg', '.asc', '.asy', '.txt', '.json', '.zip', '.epro', '.epro2', '.elibz', '.elibz2', '.efoo', '.esym', '.pdsprj', '.lia', '.csa', '.cpa', '.CSPcbDoc', '.CMPcbDoc', '.SWPcbDoc', '.fab', '.lyt', '.lib', '.dsn', '.ses', '.olb', '.brd', '.sch', '.sym', '.fp', '.lbr', '.dchxml', '.dipxml', '.elixml', '.libxml', '.dch', '.dip', '.eli', '.edf', '.edn', '.edif', '.eds', '.pcb', '.drawio', '.vsdx'] as `.${string}`[];
 const ALTIUM_EXTS = ['.PrjPcb', '.LibPkg', '.PrjMbd', '.PrjHar', '.DsnWrk', '.PCBDwf', '.HarDwf', '.MbsDoc', '.MbaDoc', '.WirDoc', '.LdrDoc', '.DgmDoc', '.drawio', '.Enclosure', '.ReqDoc', '.SchDoc', '.PcbDoc', '.SchLib', '.PcbLib', '.IntLib', '.OutJob', '.BomDoc', '.DbLink', '.DbLib', '.SVNDbLib', '.nsx', '.mdl', '.ckt', '.lib', '.inc', '.sub', '.mod', '.sdf', '.cir', '.sp', '.step', '.stp', '.stl', '.Cam'];
 /** Fabrication files File › Open opens in the CAM editor (their content decides). */
 const CAM_FILE_EXTS = ['.gbr', '.ger', '.pho', '.art', '.gtl', '.gbl', '.gto', '.gbo', '.gts', '.gbs', '.gtp', '.gbp', '.gko', '.gm1', '.gd1', '.gg1', '.drl', '.xln', '.nc', '.drd'];
@@ -40,16 +41,50 @@ export type WellKnownFolder = 'documents' | 'desktop' | 'downloads';
 /** Where file selectors start when nothing else says (Preferences › System › General › Document Path); undefined: where the last one left off. */
 let defaultStart: () => WellKnownFolder | undefined = () => undefined;
 export function setDefaultStartIn(f: () => WellKnownFolder | undefined): void { defaultStart = f; }
-const startOf = (h?: FileSystemHandle): { startIn?: FileSystemHandle | WellKnownFolder } => { const s = h ?? defaultStart(); return s ? { startIn: s } : {}; };
+/**
+ * Where each kind of selector was last ('documents': opening, saving, importing and project folders alike; the others by the
+ * name they ask with), kept here and between sessions. A browser keeps such a place itself, but not for every page: one opened
+ * from a file on the computer starts at the top each time.
+ */
+const places = new Map<string, FileSystemHandle>();
+const PLACE = 'place:', KINDS = ['documents', 'libraries', 'models', 'device-sheets', 'snippets', 'backup', 'split'] as const;
+export type PlaceKind = (typeof KINDS)[number];
+/** At the start: the places of the last session. */
+export async function recallPlaces(): Promise<void> {
+  for (const k of KINDS) { const h = await getHandle(PLACE + k); if (h && !places.has(k)) places.set(k, h); }
+}
+/** Something was chosen: the next selector of its kind starts there (in the folder itself, or in the file's). */
+function wentTo(h: FileSystemHandle | undefined, kind: PlaceKind = 'documents'): void {
+  if (!h || (typeof FileSystemHandle === 'function' && !(h instanceof FileSystemHandle))) return;
+  places.set(kind, h);
+  void putHandle(PLACE + kind, h);   // (a browser that can't keep it has it for this session)
+}
+const startOf = (h?: FileSystemHandle, kind: PlaceKind = 'documents'): { startIn?: FileSystemHandle | WellKnownFolder } => { const s = h ?? defaultStart() ?? places.get(kind) ?? places.get('documents'); return s ? { startIn: s } : {}; };
+/** Asks from there; should the browser refuse the place itself, from wherever it likes (a selector opens in any case). */
+async function askFrom<T>(start: { startIn?: FileSystemHandle | WellKnownFolder }, ask: (start: { startIn?: FileSystemHandle | WellKnownFolder }) => Promise<T>): Promise<T> {
+  try { return await ask(start); } catch (e) {
+    if (!(e instanceof TypeError) || !start.startIn) throw e;
+    for (const [k, h] of places) if (h === start.startIn) places.delete(k);
+    return ask({});
+  }
+}
+
+/** The browser's folder selector, starting where this kind was last; rejects with AbortError when closed. */
+export async function pickFolder(kind: PlaceKind, mode: 'read' | 'readwrite', startIn?: FileSystemHandle, id = `konium-${kind}`): Promise<FileSystemDirectoryHandle> {
+  const dir = await askFrom(startOf(startIn, kind), (s) => w.showDirectoryPicker!({ id, mode, ...s }));
+  wentTo(dir, kind);
+  return dir;
+}
 
 /** showOpenFilePicker, with the filters cleaned; should the browser still refuse them, without filters. */
-async function openPicker(o: { id?: string; startIn?: FileSystemHandle; multiple: boolean; types: { description: string; exts: string[] }[] }): Promise<FileSystemFileHandle[]> {
+async function openPicker(o: { id?: string; kind?: PlaceKind; startIn?: FileSystemHandle; multiple: boolean; types: { description: string; exts: string[] }[] }): Promise<FileSystemFileHandle[]> {
   const types = pickerTypes(o.types);
-  const base = { ...(o.id ? { id: o.id } : {}), ...startOf(o.startIn), multiple: o.multiple, excludeAcceptAllOption: false };
+  const base = { ...(o.id ? { id: o.id } : {}), multiple: o.multiple, excludeAcceptAllOption: false };
+  const picked = async (more: object): Promise<FileSystemFileHandle[]> => { const hs = await askFrom(startOf(o.startIn, o.kind), (s) => w.showOpenFilePicker!({ ...base, ...s, ...more })); wentTo(hs[0], o.kind); return hs; };
   try {
-    return await w.showOpenFilePicker!({ ...base, ...(types.length ? { types } : {}) });
+    return await picked(types.length ? { types } : {});
   } catch (e) {
-    if (e instanceof TypeError && types.length) return w.showOpenFilePicker!(base);
+    if (e instanceof TypeError && types.length) return picked({});
     throw e;
   }
 }
@@ -71,7 +106,7 @@ async function fromHandle(h: FileSystemFileHandle, path?: string): Promise<Picke
 }
 
 /** where: the folder the file selector starts in, or the id it remembers its last folder by. */
-export async function openFiles(where: { id?: string; startIn?: FileSystemHandle } = {}): Promise<PickedFile[]> {
+export async function openFiles(where: { id?: string; kind?: PlaceKind; startIn?: FileSystemHandle } = {}): Promise<PickedFile[]> {
   if (hasFsAccess()) {
     try {
       const hs = await openPicker({ ...where, multiple: true, types: [
@@ -186,7 +221,7 @@ export async function pickProjectFile(): Promise<{ handle?: FileSystemFileHandle
 export async function requestProjectFolder(startIn?: FileSystemHandle): Promise<FileSystemDirectoryHandle | null> {
   if (!hasFolderAccess()) return null;
   try {
-    return await w.showDirectoryPicker!({ id: 'konium-project-folder', mode: 'readwrite', ...startOf(startIn) });
+    return await pickFolder('documents', 'readwrite', startIn, 'konium-project-folder');
   } catch (e) {
     if ((e as DOMException).name === 'AbortError') return null;
     throw e;
@@ -219,7 +254,7 @@ export function pickFolderFallback(): Promise<PickedFile[]> {
 export async function pickImportFolder(want: RegExp, maxDepth = 6): Promise<PickedFile[] | null> {
   if (hasFolderAccess()) {
     let dir: FileSystemDirectoryHandle;
-    try { dir = await w.showDirectoryPicker!({ id: 'konium-import', mode: 'read' }); } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
+    try { dir = await pickFolder('documents', 'read', undefined, 'konium-import'); } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
     const out: PickedFile[] = [];
     const walk = async (d: FileSystemDirectoryHandle, prefix: string, depth: number) => {
       for (const e of await listFolder(d)) {
@@ -301,13 +336,14 @@ export async function saveFile(name: string, bytes: Uint8Array, handle?: FileSys
  */
 export async function pickSaveHandle(name: string, startIn?: FileSystemHandle): Promise<FileSystemFileHandle | undefined | null> {
   if (typeof w.showSaveFilePicker !== 'function') return undefined;
-  try { return await w.showSaveFilePicker({ suggestedName: name, ...startOf(startIn) }); } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
+  try { const h = await askFrom(startOf(startIn), (s) => w.showSaveFilePicker!({ suggestedName: name, ...s })); wentTo(h); return h; } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
 }
 
 export async function saveFileAs(name: string, bytes: Uint8Array, startIn?: FileSystemHandle): Promise<FileSystemFileHandle | undefined | null> {
   if (typeof w.showSaveFilePicker === 'function') {
     try {
-      const h = await w.showSaveFilePicker({ suggestedName: name, ...startOf(startIn) });
+      const h = await askFrom(startOf(startIn), (s) => w.showSaveFilePicker!({ suggestedName: name, ...s }));
+      wentTo(h);
       try { await writeHandle(h, bytes); } catch (e) {
         // The place chosen couldn't be written: the file is downloaded, as where there is no file selector
         downloadInstead(h.name || name, bytes, e, false);

@@ -45,7 +45,7 @@ describe('gEDA schematics (26.253)', () => {
     expect(r.projects.map((p) => p.documents.map((d) => d.name))).toEqual([['clock.SchDoc', 'driver.SchDoc', 'clock.SchLib']]);
     expect(r.messages.map((m) => m.message)).toEqual(['From gEDA: 2 sheets, 7 parts, 6 symbols']);
     // As the netlister of Lepton EDA has them (tests/tools/geda: it was run on these files)
-    expect(nets(r)).toEqual([': C1-2 U1-2', ': R1-1 U1-1', ': R1-2 U1-10 U1-3 U1-9', ': R2-1 U2-2', 'CLK: D1-2 U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'Vcc: D1-1 U1-14 U2-3']);
+    expect(nets(r)).toEqual([': C1-2 R1-1 U1-1 U1-2', ': R1-2 U1-10 U1-3 U1-9', ': R2-1 U2-2', 'CLK: D1-2 U1-8 U2-1', 'GND: C1-1 R2-2 U1-7 U2-4', 'Vcc: D1-1 U1-14 U2-3']);
     const gate = compiled(r).components.find((c) => c.designator === 'U1')!, lib = readSchLib(r.projects[0]!.documents.at(-1)!.bytes, 'clock.SchLib');
     expect([gate.parts, gate.footprint]).toEqual([4, 'DIP14']);
     expect(lib.symbols.map((s) => s.libRef).sort()).toEqual(['7400-1', 'capacitor-1', 'driver-1', 'led-2', 'resistor-1', 'resistor-2']);

@@ -7,7 +7,7 @@
  */
 import { signal } from '@preact/signals';
 import { Emitter } from '../core/events';
-import { hasFolderAccess, listFolder, openFiles } from './fs';
+import { hasFolderAccess, listFolder, openFiles, pickFolder } from './fs';
 import { adoptFormerDb } from './formerDb';
 
 export interface ModelFolder {
@@ -107,7 +107,7 @@ export async function addModelFolder(): Promise<string | null> {
   if (hasFolderAccess()) {
     let dir: FileSystemDirectoryHandle;
     try {
-      dir = await (window as unknown as { showDirectoryPicker(o?: object): Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ id: 'konium-models', mode: 'read' });
+      dir = await pickFolder('models', 'read');
     } catch (e) { if ((e as DOMException).name === 'AbortError') return null; throw e; }
     try { await store('readwrite', (s) => s.put({ name: dir.name, handle: dir })); } catch { /* kept for this session only */ }
     await read(dir.name, dir);

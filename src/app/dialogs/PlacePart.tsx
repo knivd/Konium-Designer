@@ -83,7 +83,7 @@ export function availableLibraries(): SchLibrary[] {
 export async function installLibraries(): Promise<string | null> {
   // System › General › Library Path: start in the project's folder, or where it was last
   const dir = settings.libraryPath === 'project' ? activeProject()?.dir : undefined;
-  const picked = await openFiles(dir ? { startIn: dir } : { id: 'libraries' });
+  const picked = await openFiles(dir ? { startIn: dir } : { id: 'libraries', kind: 'libraries' });
   // Database libraries: kept with their folder's database and libraries once it is chosen (Libraries panel › Choose Folder)
   const dbs = picked.filter((f) => /\.(svn)?dblib$/i.test(f.name));
   if (dbs.length) {

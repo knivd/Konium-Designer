@@ -10,9 +10,13 @@
  *    KiCad project, and the two projects set side by side (tests/tools/kicadRoundTrip.ts: the
  *    board, the schematics, the symbols in them, the project's settings, KiCad's uuids).
  *
- * A third trip is a finding tool and is not kept with the numbers (--through): a design of the
- * program's own written as a KiCad project and read back into the program's own files. KiCad's
- * files have no place for some of what a design holds, so that trip is not one that can come back whole.
+ *  - To KiCad's files and back into the project: the design written as a KiCad project with itself
+ *    beside it (Way back: src/formats/kicad/back.ts), KiCad's files written anew as another program
+ *    might (every list on lines of its own, a symbol's drawing in another order), and imported.
+ *
+ * A fourth trip is a finding tool and is not kept with the numbers (--through): the same without
+ * the project going along. KiCad's files have no place for some of what a design holds, so that
+ * trip is not one that can come back whole.
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +27,10 @@ import { writePcbDoc } from '../../../src/formats/altium/pcbdoc';
 import { readPrjPcb, iniGet, projectParameters } from '../../../src/formats/altium/prjpcb';
 import { exportKicad } from '../../../src/formats/kicad/export';
 import { importKicad } from '../../../src/formats/kicad/project';
+import { isList, parseSexpr, val, writeSexpr, type SList } from '../../../src/formats/kicad/sexpr';
+import { toWNode } from '../../../src/formats/kicad/kept';
+import type { OwnFiles } from '../../../src/formats/kicad/back';
+import { packed } from '../../../src/formats/exporters';
 import { demoFiles } from '../../../src/formats/synthetic/demo';
 import { bytesEqual } from '../../../src/formats/bin';
 import type { PcbDocument } from '../../../src/model/pcb';
@@ -51,7 +59,7 @@ export function designs(): Design[] {
   return out;
 }
 
-export const OWN = 'Its own files, read and written anew', KICAD = 'KiCad\'s files, read and written back';
+export const OWN = 'Its own files, read and written anew', KICAD = 'KiCad\'s files, read and written back', BACK = 'To KiCad\'s files and back into the project';
 
 /** The program's own files: each document read, written anew in every part, and read again. */
 function ownTrip(d: Design): Trip {
@@ -75,11 +83,11 @@ function ownTrip(d: Design): Trip {
 }
 
 /** The design as a KiCad project, as the program writes one. */
-function asKicad(d: Design) {
+function asKicad(d: Design, own?: OwnFiles) {
   const sheets = d.sheets.map((f) => ({ name: f.name, doc: load(f.bytes, f.name) as SchDocument }));
   const board = d.board ? (load(d.board.bytes, d.board.name) as PcbDocument) : undefined;
   const prj = d.prj ? readPrjPcb(d.prj.bytes, d.prj.name) : undefined;
-  return { sheets, board, out: exportKicad({ name: d.name.replace(/\s+/g, '_'), sheets, board, hierarchyMode: prj ? Number(iniGet(prj, 'Design', 'HierarchyMode') ?? 0) : 0, variables: prj ? projectParameters(prj) : [] }) };
+  return { sheets, board, out: exportKicad({ own, name: d.name.replace(/\s+/g, '_'), sheets, board, hierarchyMode: prj ? Number(iniGet(prj, 'Design', 'HierarchyMode') ?? 0) : 0, variables: prj ? projectParameters(prj) : [] }) };
 }
 
 interface Counts { total: number; same: number; changed: number; lost: number; added: number }
@@ -107,6 +115,38 @@ function kicadTrip(d: Design): Trip {
     if (t.messages) notes.push(`${t.messages} warnings on the way`);
     return { design: d.name, trip: KICAD, rows, notes };
   } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** The text of a KiCad file as another program might write it: its lists laid out otherwise, a library symbol's pins and drawing the other way round, a board's edge drawn from its other end. */
+export function anotherHand(text: string): string {
+  const root = parseSexpr(text);
+  const turn = (n: SList, inSymbols: boolean): void => {
+    const symbols = inSymbols || n.k === 'lib_symbols';
+    const at = n.items.flatMap((x, i) => (isList(x) && (symbols ? ['pin', 'polyline', 'rectangle', 'circle', 'arc', 'text'].includes(x.k) : (x.k === 'gr_line' || x.k === 'gr_arc') && val(x, 'layer') === 'Edge.Cuts') ? [i] : []));
+    const items = at.map((i) => n.items[i]!).reverse();
+    at.forEach((i, k) => { n.items[i] = items[k]!; });
+    for (const x of n.items) if (isList(x)) turn(x, symbols);
+  };
+  turn(root, false);
+  return `${writeSexpr(toWNode(root)).replace(/"(?:[^"\\]|\\.)*"| \(/g, (m) => (m === ' (' ? '\n(' : m))}\n`;
+}
+
+/** To KiCad's files and back into the project, which goes along. */
+export async function backTrip(d: Design): Promise<Trip> {
+  const { sheets, board, out } = asKicad(d, { project: d.prj ?? null, others: [] });
+  const files = (await packed(out)).files.map((f) => (/\.kicad_(sch|pcb)$/i.test(f.path) ? { path: f.path, bytes: new TextEncoder().encode(anotherHand(new TextDecoder().decode(f.bytes))) } : f));
+  const docs = (await importKicad(files)).projects[0]?.documents ?? [];
+  const a: ReturnType<typeof boardBags> = [], b: typeof a = [];
+  let same = 0;
+  const all = [...d.sheets, ...(d.board ? [d.board] : [])];
+  for (const f of all) {
+    const came = docs.find((x) => x.name === f.name);
+    const was = f.name === d.board?.name ? board! : sheets.find((s) => s.name === f.name)!.doc, now = came ? load(came.bytes, f.name) as SchDocument | PcbDocument : null;
+    // (the file as the program writes the document: what it was read from may be another program's)
+    if (came && bytesEqual(came.bytes, save(was))) same++;
+    if (was.kind === 'PcbDoc') { a.push(...boardBags(was)); if (now?.kind === 'PcbDoc') b.push(...boardBags(now)); } else { a.push(...sheetBags(was, f.name)); if (now?.kind === 'SchDoc') b.push(...sheetBags(now, f.name)); }
+  }
+  return { design: d.name, trip: BACK, rows: compare(a, b), notes: [`files that come back byte for byte: ${same} of ${all.length}`] };
 }
 
 /** A finding tool, not kept with the numbers: the design written as a KiCad project and read back into the program's own files. */
@@ -138,6 +178,8 @@ export async function trips(say: (s: string) => void = () => undefined, through 
     out.push(ownTrip(d));
     say(`  ${d.name}: KiCad's files`);
     out.push(kicadTrip(d));
+    say(`  ${d.name}: to KiCad and back`);
+    out.push(await backTrip(d));
     if (through) { const t = await throughKicad(d); say(`  ${d.name}, through KiCad and back (a finding, not kept):`); for (const r of t.rows) say(`    ${r.kind}: ${r.same} of ${r.before} the same, ${r.changed} changed, ${r.lost} lost, ${r.added} added${r.examples.length ? `\n      ${r.examples.slice(0, 3).join('\n      ')}` : ''}`); }
   }
   return { designs: ds.map((d) => ({ name: d.name, what: d.what })), trips: out };

@@ -66,6 +66,8 @@ export interface Message extends Diagnostic {
   cls?: string;
   /** Double-click in Messages jumps here. */
   locate?: () => void;
+  /** Information listed with the warnings, whatever Show information says. */
+  shown?: boolean;
 }
 
 export const docs = signal<OpenDoc[]>([]);
@@ -174,10 +176,10 @@ export function notify(text: string, kind: 'ok' | 'error' = 'ok', /** How long i
 }
 
 let msgNo = 0;
-export function log(doc: string, items: (Diagnostic & { locate?: () => void })[], source = 'Konium'): void {
+export function log(doc: string, items: (Diagnostic & { locate?: () => void; shown?: boolean })[], source = 'Konium'): void {
   if (!items.length) return;
   messages.value = [...messages.value, ...items.map((d) => ({ ...d, doc, source, at: Date.now(), no: ++msgNo }))];
-  if (settings.autoShowMessages && items.some((d) => d.level !== 'info')) showPanel('messages');
+  if (items.some((d) => d.shown) || (settings.autoShowMessages && items.some((d) => d.level !== 'info'))) showPanel('messages');
 }
 
 /** Replace every message from one source (a fresh compile replaces the last one's results). */

@@ -11,6 +11,7 @@ import type { PcbEditor } from '../../editors/pcb/PcbEditor';
 import type { PcbArc, PcbFill, PcbPrim, PcbText, PcbTrack, PcbVia } from '../../model/pcb';
 import { L, isSignal, type LayerId } from '../../model/layers';
 import { frameLines } from '../../model/textShapes';
+import { strokeOwn } from '../../formats/gerber/stroke';
 import { ARC, FILL, FLAG, NO_TOLERANCE, TEXT, TRACK, VIA, get, put, setViaDiameter } from '../../formats/altium/pcbLayouts';
 import { layerFromName } from '../../formats/altium/pcbdoc';
 import { binToBytes, toCp1252Lossy } from '../../formats/text';
@@ -262,6 +263,7 @@ export function StringDialog({ ed, prim, target }: { ed: PcbEditor; prim: PcbTex
           <Row label="Font Name"><select aria-label="Font Name" value={String(s.get(TEXT.font) || 1)} onChange={(e) => s.set(TEXT.font, Number((e.target as HTMLSelectElement).value))}>
             {STROKE_FONTS.map(([v, n]) => <option key={v} value={String(v)}>{n}</option>)}
           </select></Row>
+          {strokeOwn(text).length ? <p class="muted small" data-note="stroke-own">The desktop software's Default font has no {strokeOwn(text).slice(0, 8).join(' ')} and shows other signs there: use a TrueType font on a board that is to be opened in it.</p> : null}
         </fieldset>
       ) : type === 1 ? (
         <fieldset class="pd-group"><legend>Select TrueType Font</legend>

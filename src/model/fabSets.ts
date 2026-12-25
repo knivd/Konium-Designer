@@ -17,6 +17,8 @@
  *   side, and lists surface-mount parts only (pcbway.com/assembly-file-requirements.html).
  * - Any other house: the same zip, the BOM as the program writes it and its pick and place file.
  *
+ * A part's rotation is given from the zero the house counts from (partRotations.ts).
+ *
  * Gerber files go as RS-274X with the drill file, by the board's relative origin, which the
  * placement list uses too, so the three agree.
  */
@@ -28,6 +30,8 @@ import { zip } from '../formats/zip';
 import { bomLines, jlcBomCsv, lineChoices, type BomLine } from './activeBom';
 import { defaultBomSetup } from './bom';
 import { L } from './layers';
+import { boardRotations, footprintTurns, rotationsFor } from './partRotations';
+import { count } from '../core/words';
 import type { PcbDocument } from './pcb';
 
 export interface FabHouse { id: string; label: string; /** What the set holds, said to the user. */ note: string; /** Where its file rules are published. */ source: string }
@@ -43,13 +47,13 @@ const mm = (c: number): string => ((c * 25.4) / 10_000_000).toFixed(4);
 
 interface Placed { ref: string; x: number; y: number; rotation: number; bottom: boolean; smd: boolean; footprint: string }
 /** Where each part sits: the middle of its pads, from the board's relative origin; and whether all its pads are on one side. */
-function placements(doc: PcbDocument, notFitted?: Set<string>): Placed[] {
+function placements(doc: PcbDocument, rotation: (index: number) => number, notFitted?: Set<string>): Placed[] {
   const o = doc.board.origin;
   return doc.components.filter((c) => c.designator && !notFitted?.has(c.designator)).map((c) => {
     const pads = doc.prims.filter((p) => p.kind === 'pad' && p.component === c.index) as { at: { x: number; y: number }; layer: number }[];
     const xs = pads.map((p) => p.at.x), ys = pads.map((p) => p.at.y);
     const at = pads.length ? { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 } : c.at;
-    return { ref: c.designator, x: at.x - o.x, y: at.y - o.y, rotation: +c.rotation.toFixed(2), bottom: c.layer === L.BOTTOM, smd: pads.length > 0 && pads.every((p) => p.layer !== L.MULTI), footprint: c.pattern };
+    return { ref: c.designator, x: at.x - o.x, y: at.y - o.y, rotation: rotation(c.index), bottom: c.layer === L.BOTTOM, smd: pads.length > 0 && pads.every((p) => p.layer !== L.MULTI), footprint: c.pattern };
   }).sort((a, b) => a.ref.localeCompare(b.ref, 'en', { numeric: true }));
 }
 
@@ -83,7 +87,13 @@ export function fabSet(house: string, doc: PcbDocument, items: Record<string, st
   if (!h) throw new Error(`${house}: not a board house (${FAB_HOUSES.map((x) => x.id).join(', ')})`);
   const notes: string[] = [], name = o.name;
   const files: OutputFile[] = [gerberZip(doc, name, notes)];
-  const placed = placements(doc, o.notFitted), byRef = new Map(placed.map((p) => [p.ref, p]));
+  // Each part's rotation from the house's own zero (model/partRotations): what was turned, and what the house's preview is to be asked about
+  const h0 = boardRotations(doc, house), turns = footprintTurns(doc, h0, (d) => !o.notFitted?.has(d)), rotation = rotationsFor(doc, turns, house);
+  const some = (list: string[]) => `${list.slice(0, 8).join(', ')}${list.length > 8 ? ` and ${list.length - 8} more` : ''}`;
+  const turned = turns.filter((t) => t.turn).flatMap((t) => t.designators), asked = turns.flatMap((t) => t.ask);
+  if (turned.length) notes.push(`${h.label}: ${count(turned.length, 'part')} turned in the placement list, from the footprint's zero to ${h0.zero === 'tape' ? 'the way it lies in its tape' : h0.zero === 'board' ? 'the one set by hand' : 'the standard\'s'} (${some(turned)}); File › Assembly Outputs › Part Rotations shows and sets the turns, the house's placement preview is the proof`);
+  if (asked.length) notes.push(`${h.label}: ${count(asked.length, 'part')} left as drawn, the zero not being known (${some(asked)}): look at ${asked.length === 1 ? 'it' : 'them'} in the house's placement preview`);
+  const placed = placements(doc, rotation, o.notFitted), byRef = new Map(placed.map((p) => [p.ref, p]));
   // The bill's lines: parts of one value and footprint together. Only what the board has placed goes into it, so the
   // bill and the placement list name the same parts (a house checks one against the other)
   const wanted = items.filter((it) => !o.notFitted?.has(it.Designator ?? ''));
@@ -102,7 +112,7 @@ export function fabSet(house: string, doc: PcbDocument, items: Record<string, st
     if (smd.length < placed.length) notes.push(`${h.label}: ${placed.length - smd.length} through-hole part${placed.length - smd.length === 1 ? ' is' : 's are'} left out of the centroid file, which lists surface-mount parts only`);
   } else {
     if (lines.length) files.push({ name: `${name}-BOM.csv`, text: csv([['Comment', 'Description', 'Designator', 'Footprint', 'Quantity'], ...lines.map((l) => [l.parts[0]!.Comment ?? '', l.parts[0]!.Description ?? '', l.designators.join(', '), l.parts[0]!.Footprint ?? '', String(l.designators.length)])]) });
-    files.push(pnpFile(doc, defaultPnpSetup(), name, o.when ?? new Date(), o.notFitted ? { name: '', notFitted: o.notFitted } : undefined));
+    files.push(pnpFile(doc, defaultPnpSetup(), name, o.when ?? new Date(), o.notFitted ? { name: '', notFitted: o.notFitted } : undefined, rotation));
   }
   return { files, notes };
 }

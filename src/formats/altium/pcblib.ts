@@ -22,6 +22,7 @@ import { ARC, FILL, PAD, REGION, TEXT, TRACK, VIA, get, put } from './pcbLayouts
 import { decodePrim, parseWideStrings } from './pcbdoc';
 import { linkPadShapes } from '../../model/padShapes';
 import { transformRecord } from './pcbTransform';
+import { hasPlace, placedTexts } from './textPlace';
 import { ansiToStr, binToBytes, bytesToBin, codePageOfStreams, currentCodePage, toCp1252Lossy, withCodePage } from '../text';
 import { parseLength, UNITS_PER_MIL } from '../../core/units';
 import { Diagnostics } from '../../model/common';
@@ -182,7 +183,7 @@ export function placeRecord(rec: PcbRawRecord, dx: number, dy: number, component
     case PCB_TAG.VIA: add(s, VIA.x, dx); add(s, VIA.y, dy); put(s, VIA.component, component); put(s, VIA.net, net); break;
     case PCB_TAG.FILL: add(s, FILL.x1, dx); add(s, FILL.y1, dy); add(s, FILL.x2, dx); add(s, FILL.y2, dy); put(s, FILL.component, component); put(s, FILL.net, 0xffff); break;
     // The library's WideStrings6 index means nothing on the board: the 8-bit words make a new entry
-    case PCB_TAG.TEXT: add(s, TEXT.x, dx); add(s, TEXT.y, dy); put(s, TEXT.component, component); if (s.length >= TEXT.wideIndex.off + 4) put(s, TEXT.wideIndex, 0xffffffff); break;
+    case PCB_TAG.TEXT: add(s, TEXT.x, dx); add(s, TEXT.y, dy); if (hasPlace(s)) { add(s, TEXT.placeX, dx); add(s, TEXT.placeY, dy); } put(s, TEXT.component, component); if (s.length >= TEXT.wideIndex.off + 4) put(s, TEXT.wideIndex, 0xffffffff); break;
     case PCB_TAG.REGION: translateRegion(s, dx, dy); put(s, REGION.component, component); put(s, REGION.net, 0xffff); break;
     case PCB_TAG.PAD: { const p = subs[4]!; add(p, PAD.x, dx); add(p, PAD.y, dy); put(p, PAD.component, component); put(p, PAD.net, net); break; }
     // A 3D body: its outline and its 2D placement (MODEL.2D.X / Y) both move
@@ -285,7 +286,7 @@ export function writePcbLib(defs: FootprintDef[], fileName = 'PcbLib1.PcbLib'): 
     // No wide strings: one empty text record, as AD17 writes it
     cfbPut(root, `${st}/WideStrings`, new Uint8Array([1, 0, 0, 0, 0]));
     const data = new BinWriter(4096);
-    data.bytes(pascalSub(d.name)).bytes(joinBinaryRecords(d.records));
+    data.bytes(pascalSub(d.name)).bytes(joinBinaryRecords(placedTexts(d.records)));
     cfbPut(root, `${st}/Data`, data.finish());
   }
   // The STEP models the footprints' bodies name: each listed once as it was listed where it came from (the same

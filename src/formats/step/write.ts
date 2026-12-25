@@ -395,6 +395,30 @@ export function stepText(name: string, lines: string[], when?: Date): string {
   ].join('\n');
 }
 
+/** Outlines (mm, about the part's own zero) each raised from z0 to z1, as a STEP file of one part: a footprint's extruded 3D bodies for a tool that only links model files. */
+export function prismsStep(name: string, solids: { outline: Vec2[]; z0: number; z1: number; colour: RGBA }[], when?: Date): string {
+  const w = new Writer();
+  const app = w.add(`APPLICATION_CONTEXT('automotive design')`);
+  w.add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#${app})`);
+  const prodCtx = w.add(`PRODUCT_CONTEXT('',#${app},'mechanical')`);
+  const pdCtx = w.add(`PRODUCT_DEFINITION_CONTEXT('part definition',#${app},'design')`);
+  const len = w.add(`(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))`);
+  const ang = w.add(`(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))`);
+  const sol = w.add(`(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())`);
+  const unc = w.add(`UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#${len},'distance_accuracy_value','confusion accuracy')`);
+  const ctx = w.add(`(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#${unc}))GLOBAL_UNIT_ASSIGNED_CONTEXT((#${len},#${ang},#${sol}))REPRESENTATION_CONTEXT('Context3D','3D Context with UNIT and UNCERTAINTY'))`);
+  const prod = w.add(`PRODUCT(${stepStr(name)},${stepStr(name)},'',(#${prodCtx}))`);
+  w.add(`PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#${prod}))`);
+  const pd = w.add(`PRODUCT_DEFINITION('design','',#${w.add(`PRODUCT_DEFINITION_FORMATION('','',#${prod})`)},#${pdCtx})`);
+  const pds = w.add(`PRODUCT_DEFINITION_SHAPE('','',#${pd})`);
+  const s = new Solids(w);
+  const made = solids.map((x, i) => s.prism(`${name} ${i + 1}`, x.outline, [], Math.min(x.z0, x.z1), Math.max(x.z0, x.z1)));
+  const rep = w.add(`FACETED_BREP_SHAPE_REPRESENTATION(${stepStr(name)},(#${s.axis([0, 0, 0], [0, 0, 1], [1, 0, 0])},${made.map((x) => `#${x}`).join(',')}),#${ctx})`);
+  w.add(`SHAPE_DEFINITION_REPRESENTATION(#${pds},#${rep})`);
+  w.add(`MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(${made.map((x, i) => `#${styled(w, x, solids[i]!.colour)}`).join(',')}),#${ctx})`);
+  return stepText(name, w.lines, when);
+}
+
 /**
  * Shapes made in the 3D model editor, as exact B-rep in a file of their own (mm), standing on z = 0
  * centred on the Z axis: a box (w × d, h tall; its upright edges filleted or chamfered by `corner`),

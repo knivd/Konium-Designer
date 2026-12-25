@@ -72,7 +72,7 @@ export interface TextItem {
   maxPx?: number;
   objSize?: number;
   objMinPx?: number;
-  /** Smaller than draftPx on screen (draftSize world units high): a box where the text would be, not the text (PCB › Display › Draft Thresholds). */
+  /** Lower than draftPx of the screen's own pixels (draftSize world units high): a box where the text would be, not the text (PCB › Display › Draft Thresholds). */
   draftPx?: number;
   draftSize?: number;
   /** 'cell': v=bottom/top refer to the font's cell (Windows GDI, as Altium schematics). Default baseline. */

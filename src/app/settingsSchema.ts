@@ -399,7 +399,7 @@ export const PAGES: Page[] = [
       { key: 'pcbLibDefault2d', label: 'PCB Library 2D', type: E(...VIEW_2D) }, { key: 'pcbLibDefault3d', label: 'PCB Library 3D', type: E(...VIEW_3D) }] },
     { title: 'Draft Thresholds', fields: [
       { key: 'pcbDraftTracks', label: 'Tracks', help: 'Tracks and arcs narrower than this are drawn as single lines.', type: N('mil', 0, 100, 0.5) },
-      { key: 'pcbDraftStrings', label: 'Strings', help: 'Strings smaller than this on screen are drawn as boxes where they stand.', type: N('pixels', 0, 100) }] },
+      { key: 'pcbDraftStrings', label: 'Strings', help: 'Strings whose capitals are lower than this on screen are drawn as boxes where they stand. 0: every string is drawn as itself, however far out the view is.', type: N('pixels', 0, 100, 0.5) }] },
     { title: 'Other', fields: [{ label: 'Layer Drawing Order', help: 'Which kinds of layer draw over which: the first in the list on top (by default: multi-layer, the overlays, the connections, the current layer, the signal layers … the grid).', type: { kind: 'action', command: 'pcb.layerDrawingOrder', button: 'Layer Drawing Order...' } }] },
     { title: 'Grid', fields: [
       { key: 'pcbGridStyle', label: 'Grid', type: { kind: 'enum', options: [['dots', 'Dots'], ['lines', 'Lines']] } },
@@ -494,7 +494,9 @@ export const PAGES: Page[] = [
       sw('pcbAllowViaPushing', 'Allow Via Pushing', 'Push and Hug And Push move free vias out of the way, the tracks ending on them coming along.'),
       { key: 'pcbHugStyle', label: 'Hugging Style', help: 'The corners of a route as it is placed: as routed, each an arc, or arcs round the round objects it hugs (vias, round pads).', type: { kind: 'enum', options: [['lines', 'Mitered With Lines'], ['arcs', 'Mitered With Arcs'], ['rounded', 'Rounded']] } },
       { key: 'pcbRouteStyle', label: 'Routing Style', help: 'The shape of the routes the autorouter and the Smart Router make, and of a route as it is placed: with corners (45° or 90°, as each tool sets them), or free-flowing: the direct way at any angle, each bend an arc round what it passes. Route › Make Free-Flowing reshapes routes that are there.', type: { kind: 'enum', options: [['corners', 'Corners'], ['flowing', 'Free-Flowing']] }, off: () => !featureOn('aiLayout') },
-      sw('pcbRouteReturns', 'Look After Return Paths', 'Auto Route and the Smart Router keep signals over unbroken copper of one net where there is a way: round a gap in a plane or a pour, not across it, and changing layers where the return current can follow.'),
+      sw('pcbRouteReturns', 'Look After Return Paths', 'Auto Route, the Smart Router and ActiveRoute (without a route guide) keep signals over unbroken copper of one net where there is a way: round a gap in a plane or a pour, not across it, and changing layers where the return current can follow.'),
+      sw('pcbRouteSupplies', 'Supply Pins by Way of Their Capacitors', 'Auto Route and the Smart Router bring a supply to the capacitor beside a pin first, and go on from it to the pin. Off: each pin is joined the shortest way.'),
+      sw('pcbRouteLengths', 'Make Lengths Equal', 'Auto Route and the Smart Router, once everything is routed, make the shorter nets of each Matched Lengths rule longer with a meander where there is room (as Tools › Equalise Net Lengths does).'),
       sw('pcbClearanceBoundaries', 'Display Clearance Boundaries', 'Where the route may not go, shaded while routing (Ctrl+W).'),
       sw('pcbReduceClearanceArea', 'Reduce Clearance Display Area', 'Only round the cursor.'),
     ] },

@@ -26,7 +26,7 @@ import { DIR_VECTORS, deriveObject, isShown, ownedBy, bagOf, type SchDocument, t
 import { symbolOf } from '../../model/makeLib';
 import { L as LY, isCopper, isMech, isPlane, layerName, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PolyVertex } from '../../model/pcb';
-import { footprintDoc, footprintsFromBoard } from '../../model/pcbLib';
+import { footprintDoc, footprintPrims, footprintsFromBoard } from '../../model/pcbLib';
 import { readStack } from '../../model/pcbStack';
 import { boardSettings } from '../kicad/exportPcb';
 import type { ExportProject, ExportResult } from '../exporters';
@@ -65,7 +65,7 @@ export function exportDipTrace(p: ExportProject): ExportResult {
   /* The patterns: the board's footprints as placed, else the project's PCB libraries' */
   const pats = new Patterns(p.board, warn);
   if (p.board) for (const fp of footprintsFromBoard(p.board)) pats.add(fp.name, footprintDoc(fp.name, fp.records).prims);
-  for (const pl of p.pcbLibs) for (const f of pl.footprints) if (f.loaded !== false) pats.add(f.name, f.doc.prims);
+  for (const pl of p.pcbLibs) for (const f of pl.footprints) pats.add(f.name, footprintPrims(f));
 
   // The kept files, where the documents are still what the import made of them
   const keptBoard = p.board ? keptDip(p.board) : null;

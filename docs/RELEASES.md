@@ -577,6 +577,20 @@ As built in 26.259: two ways out. GenCAD, the file test and assembly systems rea
 
 Released as 26.260.
 
+## R33 (STAGE = 33): to KiCad and back, and assembly, public from 26.271
+
+Released as 26.271.
+
+A project exported to KiCad's files takes itself along, and what is changed in KiCad comes back into it, everything else as it was. Extruded 3D bodies, dimensions and filled rectangles go to KiCad as such.
+
+The placement file of an assembly house has each part turned from its footprint's zero to the house's own, and says which it could not tell. Boards can lie the other way round in a panel, every other row, column or board.
+
+## R32 (STAGE = 33): high-speed routing, public from 26.271
+
+Released as 26.271.
+
+Widths and gaps from an impedance, worked out by the field solver on the board's own layer stack for every signal layer and kept in the rules layer by layer; supplies brought to a pin by way of the capacitor beside it; lengths made equal once everything is routed, pairs as pairs; differential pairs and return paths in Auto Route and ActiveRoute. The Konium AI service (`cloudflare/ai`) asks the model for impedances and tolerances from this build on: it is deployed with it.
+
 ## R31 (STAGE = 31): text and return paths, public from 26.265 (built from 26.262)
 
 Released as 26.265.

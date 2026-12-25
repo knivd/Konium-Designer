@@ -7,6 +7,7 @@
  * entries [est: AD's KiCad importer's own choices]. KiCad's millimetres with Y down become AD's
  * 10 mil units with Y up on a custom sheet the size of KiCad's page.
  */
+import type { Vec2 } from '../../core/geom';
 import { PropertyBag } from '../altium/props';
 import { cfbPut, newEntry, writeCfb } from '../cfb/cfb';
 import { joinSchRecords, joinTextRecords } from '../altium/framing';
@@ -327,10 +328,15 @@ export function arcThrough(a: Xy, m: Xy, b: Xy): { c: Xy; r: number; start: numb
 /* ── one sheet ── */
 
 export interface KicadSheetFile { path: string; text: string }
-export interface ConvertedSheet { name: string; bytes: Uint8Array; title: string; instance: string; children: { sheetName: string; file: string; instance: string }[] }
+export interface ConvertedSheet {
+  name: string; bytes: Uint8Array; title: string; instance: string; children: { sheetName: string; file: string; instance: string }[];
+  /** Its KiCad file; (asked for by `frames`) the records each of KiCad's objects made, by its uuid: from this one, up to that. */
+  file: string; made?: Map<string, [number, number]>;
+}
 
 interface SheetContext { libs: Map<string, LibSym>; instance: string; project: string; /** The root sheet's UUID (left off the paths the board's footprints carry). */ root?: string; childName: (file: string, instance: string) => string; onSheet: (file: string, instance: string, name: string) => void;
-  /** The KiCad file (kept in the sheet record: the sheets of one file used more than once go back as that one file). */ file?: string }
+  /** The KiCad file (kept in the sheet record: the sheets of one file used more than once go back as that one file). */ file?: string;
+  /** Where the page's top left goes (else by the page): a sheet written here back in its own places (back.ts), told which records each object made. */ frame?: Vec2; made?: Map<string, [number, number]> }
 
 /** Designator and unit of a placed symbol in this instance of its sheet. */
 function instanceOf(sym: SList, ctx: SheetContext): { ref: string; unit: number } {
@@ -346,7 +352,8 @@ function instanceOf(sym: SList, ctx: SheetContext): { ref: string; unit: number 
 
 export function convertSheet(root: SList, ctx: SheetContext & { refs?: Map<string, { ref: string; unit: number }> }): { bytes: Uint8Array; title: string } {
   const [W, H] = paperSize(root);
-  const P = (p: Xy): Xy => ({ x: toU(p.x), y: toU(H - p.y) });
+  const fr = ctx.frame;
+  const P = (p: Xy): Xy => (fr ? { x: toU(p.x) + fr.x / SCH_UNIT, y: fr.y / SCH_UNIT - toU(p.y) } : { x: toU(p.x), y: toU(H - p.y) });
   const r = new Records();
   const fonts = new Fonts();
   r.bags.push(PropertyBag.from({ HEADER: 'Protel for Windows - Schematic Capture Binary File Version 5.0', WEIGHT: 0 }));
@@ -382,6 +389,7 @@ export function convertSheet(root: SList, ctx: SheetContext & { refs?: Map<strin
     const made = r.bags.length, uuid = val(n, 'uuid');
     switchItem(n);
     if (uuid && r.bags.length > made && !r.bags[made]!.has('KICADUUID')) r.bags[made]!.set('KICADUUID', uuid);
+    if (uuid && r.bags.length > made) ctx.made?.set(uuid, [made, r.bags.length]);
   }
 
   function switchItem(n: SList): void {
@@ -716,7 +724,7 @@ export function normPath(p: string): string {
  * The project's schematics from its root sheet: each sheet instance a SchDoc. `files` holds the
  * .kicad_sch texts by path (relative paths as the sheets name them).
  */
-export function convertSchematics(files: Map<string, string>, rootPath: string, project = ''): ConvertedSheet[] {
+export function convertSchematics(files: Map<string, string>, rootPath: string, project = '', frames?: Map<string, Vec2>): ConvertedSheet[] {
   const parsed = new Map<string, SList>();
   const get = (p: string) => { const k = normPath(p); if (!parsed.has(k)) { const t = files.get(k) ?? [...files.entries()].find(([q]) => normPath(q).toLowerCase() === k.toLowerCase())?.[1]; if (t === undefined) return null; parsed.set(k, parseSexpr(t)); } return parsed.get(k)!; };
   const rootTree = get(rootPath);
@@ -745,12 +753,13 @@ export function convertSchematics(files: Map<string, string>, rootPath: string, 
     const refs = new Map<string, { ref: string; unit: number }>();
     if (legacyRefs.size) for (const s of kids(tree, 'symbol')) { const u = val(s, 'uuid') ?? ''; const hit = legacyRefs.get(`${instance}/${u}`) ?? legacyRefs.get(`${instance.replace(`/${rootUuid}`, '')}/${u}`); if (hit) refs.set(u, hit); }
     const name = docName(path, instance);
+    const made = frames ? new Map<string, [number, number]>() : undefined;
     const { bytes, title } = convertSheet(tree, {
-      libs: new Map(), instance, project, refs, root: rootUuid, file: normPath(path),
+      libs: new Map(), instance, project, refs, root: rootUuid, file: normPath(path), frame: frames?.get(normPath(path)), made,
       childName: (file, inst) => docName(here + file, inst),
       onSheet: (file, inst, sheetName) => children.push({ sheetName, file: here + file, instance: inst }),
     });
-    out.push({ name, bytes, title, instance, children });
+    out.push({ name, bytes, title, instance, children, file: normPath(path), ...(made ? { made } : {}) });
     for (const c of children) {
       const t = get(c.file);
       if (t) visit(c.file, t, c.instance, depth + 1);

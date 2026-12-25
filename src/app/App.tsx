@@ -1,6 +1,6 @@
 import { HelpPage } from './HelpPage';
 import { useEffect } from 'preact/hooks';
-import { fallbackLines, setDefaultStartIn, setWriteFallbackNotice } from '../platform/fs';
+import { fallbackLines, recallPlaces, setDefaultStartIn, setWriteFallbackNotice } from '../platform/fs';
 import { reopenLastWorkspace } from './sessionMemory';
 import { SelectionPopup } from './SelectionPopup';
 import { OutJobView } from './OutJobView';
@@ -130,6 +130,7 @@ export function App() {
     if (featureOn('partsLibrary') && askedAddon(location.search) !== null) { addonAsked.value = askedAddon(location.search)!; showPanel('addons'); }
     // System › General › Document Path: where file selectors start
     setDefaultStartIn(() => (settings.documentPath === 'last' ? undefined : settings.documentPath));
+    void recallPlaces();
     // A file downloaded because its place couldn't be written: said in a window
     setWriteFallbackNotice((f) => { noteError(`${f.name} could not be written (${f.why}): downloaded instead`); showDialog(InfoDialog, { title: f.unsaved ? 'Not Saved to Its File' : 'Downloaded Instead', lines: fallbackLines(f) }); });
     // System › General › Reopen Last Workspace: once the recent lists are read

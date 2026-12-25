@@ -106,7 +106,7 @@ describe('a text of several lines', () => {
     frameLines(rec, 'ONE\nTWO', doc);
     expect([get(rec.subs[0]!, TEXT.frame), get(rec.subs[0]!, TEXT.invPlace)]).toEqual([1, 3]);
     const b = strokeBox('ONE\nTWO', at, mil(60), 0, false, { strokeWidth: mil(10), frame: { place: 3 } });
-    expect(get(rec.subs[0]!, TEXT.invWidth)).toBe(Math.ceil(b[2]!.x)); expect(get(rec.subs[0]!, TEXT.invHeight)).toBe(Math.ceil(b[2]!.y));
+    expect(get(rec.subs[0]!, TEXT.invWidth)).toBe(Math.ceil(b[2]!.x + mil(1))); expect(get(rec.subs[0]!, TEXT.invHeight)).toBe(Math.ceil(b[2]!.y));
     // Another text: a frame that was as large as its text goes on being so, one of its own width folds at it
     frameLines(rec, 'ONE\nTWO AND MORE', doc, false, 'ONE\nTWO'); const wide = get(rec.subs[0]!, TEXT.invWidth)!; expect(wide).toBeGreaterThan(2 * Math.ceil(b[2]!.x));
     put(rec.subs[0]!, TEXT.invWidth, wide + mil(50)); const high = get(rec.subs[0]!, TEXT.invHeight)!;

@@ -16,7 +16,7 @@
 import { signal } from '@preact/signals';
 import { settings, updateSettings } from '../core/settings';
 import { count } from '../core/words';
-import { collectFromDirectory, ensurePermission, hasFolderAccess, openFiles, type PickedFile } from '../platform/fs';
+import { collectFromDirectory, ensurePermission, hasFolderAccess, openFiles, pickFolder, type PickedFile } from '../platform/fs';
 import { folderReadable, forgetDeviceFolder, rememberDeviceFolder, rememberedDeviceFolders } from '../platform/deviceFolderStore';
 import { notify, projects } from './state';
 
@@ -79,7 +79,7 @@ export async function addDeviceFolder(): Promise<void> {
   let folder: DeviceFolder | null = null;
   if (hasFolderAccess()) {
     try {
-      const dir = await (window as unknown as { showDirectoryPicker(o?: object): Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ id: 'konium-device-sheets', mode: 'read' });
+      const dir = await pickFolder('device-sheets', 'read');
       folder = { name: dir.name, handle: dir, files: await sheetsIn(dir), state: 'ready' };
       await rememberDeviceFolder({ name: dir.name, handle: dir });
     } catch (e) { if ((e as DOMException).name === 'AbortError') return; throw e; }

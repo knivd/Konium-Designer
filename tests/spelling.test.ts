@@ -28,6 +28,7 @@ const ALLOWED: [file: RegExp, text: RegExp][] = [
   [/help\/guide\/tools\.ts$/, /spells its parts' names the American way/],   // Live Simulation's American set, quoted as it spells them
   [/model\/dimensions\.ts$/, /^'Millimeters'$/],                  // TEXTDIMENSIONUNIT
   [/model\/bagDefaults\.ts$|app\/pcbGridCommands\.ts$/, /^'Millimeters'$/], // a coordinate's UNITSTYLE
+  [/formats\/kicad\/dimension\.ts$/, /^'Millimeters'$/],            // the same value, from KiCad's units
   [/dialogs\/Dimension\.tsx$/, /^'Center'$/],                     // TEXTPOSITION
   [/formats\/altium\/schdoc\.ts$/, /^'Organization'$/],           // the sheet's parameter
   [/formats\/gerber\/pnp\.ts$/, /Center-[XY]/],                    // Pick and Place columns, as machines read them

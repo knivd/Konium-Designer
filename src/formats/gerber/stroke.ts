@@ -111,4 +111,6 @@ export const strokesOf = (t: StrokePrim, text = t.text): Vec2[][] => strokeText(
 export const strokeBoxOf = (t: StrokePrim, text = t.text): Vec2[] => strokeBox(text, t.at, t.height, t.rotation, t.mirrored, strokeStyle(t));
 
 /** The characters of a text that the stroke fonts have no letter for (drawn as ?). */
+/** The letters of a text that this project drew for its stroke fonts: in the desktop software's there are none (version 17 shows the signs of the old PC character set in their place, and ? for what its Windows has no code for). */
+export const strokeOwn = (text: string): string[] => [...new Set([...text])].filter((ch) => ch > '~');
 export const strokeLacks = (text: string): string[] => [...new Set([...text])].filter((ch) => ch !== '\n' && ch !== '\r' && !gridGlyph(ch));

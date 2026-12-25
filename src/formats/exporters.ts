@@ -20,6 +20,8 @@ import { exportEdif } from './edif/write';
 import { exportDipTrace } from './diptrace/write';
 import { exportSpecctra } from './specctra/dsn';
 import { exportGencad } from './gencad';
+import { zipDeflated } from './zip';
+import type { OwnFiles } from './kicad/back';
 
 export interface ExportProject {
   name: string;
@@ -37,21 +39,32 @@ export interface ExportProject {
   models?: ModelFiles;
   /** KiCad's project files kept from an import (its settings, custom rules, local settings). */
   kicad?: { pro?: string; dru?: string; prl?: string };
+  /** Its project file and the documents KiCad has no files for, to go along with KiCad's files (kicad/back.ts); none: not to. */
+  own?: OwnFiles;
 }
-export interface ExportResult { files: { path: string; bytes: Uint8Array }[]; messages: ImportMessage[] }
+export interface ExportResult { files: { path: string; bytes: Uint8Array }[]; messages: ImportMessage[]; /** Files to be packed (deflated ZIPs) before they are written: packed(). */ packs?: { path: string; entries: { name: string; bytes: Uint8Array }[] }[] }
+/** An exporter's files, those to be packed packed with the rest. */
+export async function packed(r: ExportResult): Promise<ExportResult> {
+  if (!r.packs?.length) return r;
+  const files = [...r.files];
+  for (const p of r.packs) files.push({ path: p.path, bytes: await zipDeflated(p.entries) });
+  return { files, messages: r.messages };
+}
 
 export interface Exporter {
   id: string;
   /** As the wizard's type list names it. */
   label: string;
   note: string;
+  /** The project itself can go along, to have what is changed there come back into it. */
+  back?: true;
   run(p: ExportProject): ExportResult;
 }
 
 const kicad: Exporter = {
   id: 'kicad', label: 'KiCad Project (KiCad 8 and later)',
-  note: 'KiCad 8 files, which KiCad 8 and later open and an older KiCad refuses (for KiCad 7 or KiCad 6 choose that version\'s type; a project read from KiCad 9 or 10 keeps what those versions added and needs that KiCad or later): the project (.kicad_pro with the net classes and design rules), the schematics, the board, a symbol library of the symbols placed and one per schematic library, a footprint library (.pretty) of the board\'s footprints and the PCB libraries\', the library tables and the 3D models the board uses. Harnesses, directives, images, extruded 3D bodies and dimensions have no KiCad counterpart and are left out (the report lists what was).',
-  run: (p) => exportKicad(p),
+  note: 'KiCad 8 files, which KiCad 8 and later open and an older KiCad refuses (for KiCad 7 or KiCad 6 choose that version\'s type; a project read from KiCad 9 or 10 keeps what those versions added and needs that KiCad or later): the project (.kicad_pro with the net classes and design rules), the schematics, the board, a symbol library of the symbols placed and one per schematic library, a footprint library (.pretty) of the board\'s footprints and the PCB libraries\', the library tables and the 3D models the board uses. Extruded 3D bodies go as a STEP file for each footprint. Harnesses, directives and images have no KiCad counterpart and are left out (the report lists what was).',
+  back: true, run: (p) => exportKicad(p),
 };
 /** The same project in an older KiCad's file version (KiCad refuses a file newer than itself). */
 const kicadOlder = (v: 7 | 6): Exporter => ({
@@ -59,7 +72,7 @@ const kicadOlder = (v: 7 | 6): Exporter => ({
   note: `The KiCad project in KiCad ${v}'s file version, which KiCad ${v} and later open: the files the KiCad 8 type writes, in the older version's words. ${v === 7
     ? 'KiCad 7 keeps no nets on copper drawings, so they are written without.'
     : 'KiCad 6 has no text boxes, no net class directives, no pictures on a board and only lines on a sheet: text boxes are written as texts, a sheet\'s rectangles, circles and arcs as polylines, copper drawings without their nets, and the rest is left out.'} The report lists what was left out.`,
-  run: (p) => exportKicad({ ...p, target: v }),
+  back: true, run: (p) => exportKicad({ ...p, target: v }),
 });
 
 const pads: Exporter = {

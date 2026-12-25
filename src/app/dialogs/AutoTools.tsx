@@ -23,11 +23,11 @@ export interface RouteSetup { strategy: (typeof STRATEGIES)[number]; lockPreRout
 
 /** Routing Strategies: the rules report, the strategy, Route All. */
 export function RouteSetupDialog({ ed, setup, onOk, routeAll }: { ed: PcbEditor; setup: RouteSetup; onOk: (s: RouteSetup) => void; routeAll?: boolean }) {
-  const [s, setS] = useState<RouteSetup>({ ...setup }), [returns, setReturns] = useState(settings.pcbRouteReturns);
+  const [s, setS] = useState<RouteSetup>({ ...setup }), [returns, setReturns] = useState(settings.pcbRouteReturns), [supplies, setSupplies] = useState(settings.pcbRouteSupplies), [lengths, setLengths] = useState(settings.pcbRouteLengths);
   const rules = ed.doc.rules.filter((r) => /^(Width|RoutingVias|Clearance|RoutingLayers|RoutingCorners|RoutingTopology|DiffPairsRouting)$/.test(ruleKind(r)));
-  const ok = () => { closeDialog(); if (returns !== settings.pcbRouteReturns) updateSettings({ pcbRouteReturns: returns }); onOk(s); };
+  const ok = () => { closeDialog(); updateSettings({ pcbRouteReturns: returns, pcbRouteSupplies: supplies, pcbRouteLengths: lengths }); onOk(s); };
   return (
-    <Dialog title="Routing Strategies" width={600} height={480} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok, routeAll ? 'Route All' : 'OK')}>
+    <Dialog title="Routing Strategies" width={600} height={530} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok, routeAll ? 'Route All' : 'OK')}>
       <fieldset class="pd-group"><legend>Routing Setup Report</legend>
         <div class="grid" style={{ '--cols': '1fr 1fr 1fr' } as Record<string, string>}>
           <div class="grid-row grid-head"><span>Rule</span><span>Kind</span><span>Scope</span></div>
@@ -42,6 +42,8 @@ export function RouteSetupDialog({ ed, setup, onOk, routeAll }: { ed: PcbEditor;
         <Check label="Lock All Pre-routes" checked={s.lockPreRoutes} onChange={(v) => setS({ ...s, lockPreRoutes: v })} />
         <Check label="Rip-up Violations After Routing" checked={s.ripUpViolations} onChange={(v) => setS({ ...s, ripUpViolations: v })} />
         <Check label="Look After Return Paths" checked={returns} onChange={setReturns} title="Signals kept over unbroken copper of one net where there is a way, and layers changed where the return current can follow (also in Preferences › PCB Editor › Interactive Routing)" />
+        <Check label="Supply Pins by Way of Their Capacitors" checked={supplies} onChange={setSupplies} title="A supply reaches the capacitor beside a pin first, and goes on from it to the pin (also in Preferences › PCB Editor › Interactive Routing)" />
+        <Check label="Make Lengths Equal" checked={lengths} onChange={setLengths} title="The shorter nets of each Matched Lengths rule made longer with a meander once everything is routed, where there is room (also in Preferences › PCB Editor › Interactive Routing)" />
         <p class="muted small">Existing copper is always kept; connections that can't be completed are listed in Messages.</p>
       </fieldset>
     </Dialog>

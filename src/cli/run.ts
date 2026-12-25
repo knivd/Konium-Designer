@@ -33,7 +33,7 @@ import { projectForExport } from '../app/exportFiles';
 import { newOutput, outJobMedia, OUTPUT_KINDS as JOB_KINDS, type OutJobDocument, type OutJobOutput } from '../formats/altium/outjob';
 import { docBaseName } from '../formats/altium/prjpcb';
 import { load, save } from '../formats/registry';
-import { EXPORTERS } from '../formats/exporters';
+import { EXPORTERS, packed } from '../formats/exporters';
 import { statusReport, type StatusEntry } from '../formats/reports';
 import { zip } from '../formats/zip';
 import type { OutputFile } from '../formats/gerber/gerber';
@@ -125,6 +125,7 @@ Options
   --colours <set>         PDFs: ${COLOURS.join(', ')} (colour without it).
   --report <file>         drc: write the report (.html) as well.
   --columns <n>           panel: boards across (2 without it); --rows <n>: boards up (2 without it).
+  --turn rows|columns|boards  panel: every other row, column or board turned by 180 degrees.
   --vcut                  panel: V-cuts in place of tabs with mouse bites.
   --gap <mm>              panel: the space between boards.
   --rails <mm>            panel: the top and bottom rails' width (0 for none); --side-rails <mm>: left and right.
@@ -178,6 +179,7 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--warnings-as-errors': opts.warningsAsErrors = true; break;
       case '--columns': opts.panel.columns = Math.floor(number(flag, take(), 1)); break;
       case '--rows': opts.panel.rows = Math.floor(number(flag, take(), 1)); break;
+      case '--turn': { const t = take().toLowerCase(); if (!['none', 'rows', 'columns', 'boards'].includes(t)) throw new UsageError(`--turn: ${t} is not one of none, rows, columns, boards`); opts.panel.turn = t as PanelSetup['turn']; break; }
       case '--vcut': opts.panel.join = 'vcut'; break;
       case '--gap': { const g = mm(number(flag, take(), 0)); opts.panel.gapX = g; opts.panel.gapY = g; break; }
       case '--rails': opts.panel.railsY = mm(number(flag, take(), 0)); break;
@@ -449,7 +451,7 @@ async function cmdConvert(io: Io, t: Target, format: string | undefined, o: Opti
   if (!ex) throw new UsageError(`${format ?? 'convert'}: name the format to write (${EXPORTERS.map((e) => e.id).join(', ')}, prjpcb)`);
   const ep = await projectForExport(p);
   if (!ep || (!ep.sheets.length && !ep.board && !ep.schLibs.length && !ep.pcbLibs.length)) throw new UsageError(`${p.name}: nothing in it to write`);
-  const r = ex.run(ep);
+  const r = await packed(ex.run(ep));
   for (const m of r.messages) if (m.level !== 'info') io.err(`${m.level === 'error' ? 'Error' : 'Warning'}: ${m.source}: ${m.message}`);
   for (const f of r.files) io.write(joinPath(dir, f.path), f.bytes);
   if (r.files.length) say(`${ex.label}: ${plural(r.files.length, 'file')} written to ${dir}`);

@@ -1,6 +1,82 @@
 {
  "releases": [
   {
+   "version": "26.271",
+   "title": "High-speed routing, to KiCad and back, part rotations for the assembly house",
+   "sha256": "e9df3bf334b88b52f257686f6ad8117baf28d24e002f0925f8c8b345664e9aab",
+   "items": [
+    {
+     "text": "The Smart Router can route to an impedance. Where its plan asks for one, such as 90 ohms for a USB pair, the field solver works out the track width on each layer from your board's own layer stack, and a pair's gap where the width would be out of bounds. The widths go into the rules layer by layer, and the router keeps to them.",
+     "image": "whats-new/26.271-impedance.webp",
+     "alt": "The Smart Router beside the example board it has routed: the USB pair is planned at 90 ohms differential, 0.355 mm wide and 0.2 mm apart on both layers, and runs side by side from the connector to the microcontroller."
+    },
+    {
+     "text": "Where the stack cannot give the impedance at a sensible width, the panel says so, with the width it would take and the impedance the track has instead."
+    },
+    {
+     "text": "Auto Route and the Smart Router bring a supply to the capacitor beside a pin first, and go on from it to the pin. Over a plane or a pour the capacitor has the via and the pin its track from the capacitor. If that would leave connections unrouted, the shortest way is taken and Messages says so.",
+     "image": "whats-new/26.271-supply.webp",
+     "alt": "Close up of the routed example board: the 3.3 V supply comes to the pad of capacitor C4, and one track goes on from there to pin 17 of the microcontroller beside it. The capacitor's other pad has its via into the ground."
+    },
+    {
+     "text": "Lengths are made equal when the routing is done: the shorter nets of each Matched Lengths rule get a meander where there is room, and those still short are listed. A plan can ask for it, for a bus or for the two tracks of a pair. Tools, Equalise Net Lengths tunes matched differential pairs both tracks together.",
+     "image": "whats-new/26.271-lengths.webp",
+     "alt": "Four nets of a bus on the routed example board, selected: the one that came out shortest has a meander, so that all four are of one length to within a millimetre."
+    },
+    {
+     "text": "Auto Route lays differential pairs side by side at their rule's width and gap, as only the Smart Router did, and a pair wider than the pads it reaches narrows at them and stays a pair. A Width rule with a preferred width of its own for a layer is followed on that layer by every router."
+    },
+    {
+     "text": "ActiveRoute looks after return paths too: without a route guide it goes round gaps in the planes and pours as Auto Route does."
+    },
+    {
+     "text": "Supply Pins by Way of Their Capacitors and Make Lengths Equal are ticks in the Auto Route window and in Preferences, PCB Editor, Interactive Routing."
+    },
+    {
+     "text": "A project can go to KiCad and come back. Export it as a KiCad project with Way back ticked, let somebody work on it in KiCad, and import the folder again: the project is what it was, with what was changed in KiCad done to it. Everything KiCad did not touch, and everything it has no place for, comes back exactly as it left.",
+     "image": "whats-new/26.271-kicad.webp",
+     "alt": "The demo board after a trip to KiCad, in three dimensions with its 3D bodies; the Messages panel below lists the two documents that were changed there: one object on the sheet, two on the board, one of them a part moved."
+    },
+    {
+     "text": "What comes over: on a board, parts moved, turned, added and deleted, tracks, vias, zones, texts and dimensions, the board shape, rules and net classes; on the sheets, symbols with their fields and footprints, wires, labels and the title block; and whole sheets."
+    },
+    {
+     "text": "Extruded 3D bodies go to KiCad as a STEP file for each footprint, so KiCad's 3D view shows them. Dimensions go both ways, and a filled rectangle comes back as a fill."
+    },
+    {
+     "text": "File, Assembly Outputs, Part Rotations turns each part in a board house's placement list from the zero its footprint was drawn at to the zero the house counts from: pin 1 at the upper left, at the lower left, or as the part lies in its tape. Where that cannot be told from the footprint it says so, and you can set a turn by hand.",
+     "image": "whats-new/26.271-rotations.webp",
+     "alt": "The Part Rotations window for JLCPCB: a table of the board's footprints with their parts, the turn each takes in the placement list and why; beside it the footprint of an IC as it is drawn and as it lies at 0 degrees in the file, pin 1 filled."
+    },
+    {
+     "text": "Files For JLCPCB uses it from now on: ICs with leads on two or four sides, transistor outlines, polarised capacitors and diodes with a named cathode are turned to the way most of them lie in their tape, and parts on the underside are given as seen from below. The rest are named in Messages. JLCPCB's placement preview is the proof: look there before you pay."
+    },
+    {
+     "text": "Tools, Panelise Board can turn every other row, column or board by 180 degrees, so that boards with a connector over the edge, or of an odd shape, lie closer.",
+     "image": "whats-new/26.271-panel.webp",
+     "alt": "The Panelise Board window with every other board turned by 180 degrees: six boards in the panel with their rails, tabs and mouse bites, an arrow on each board showing which way up it lies."
+    },
+    {
+     "text": "A KiCad export of a board with a large ground pour takes a small part of the time it took: 2 seconds in place of 36 for a board of 30,000 objects."
+    },
+    {
+     "text": "EAGLE, DipTrace and EasyEDA Pro files take the footprints of libraries that were not opened first: parts that are on a sheet but not on the board were left without one."
+    },
+    {
+     "text": "Click a tab that several documents share to list them: close any with its cross, or select some with Ctrl or Shift and right-click to close or save those, the others or all."
+    },
+    {
+     "text": "Open, Save and Import start in the folder you last used, in the next session too, also where the browser forgets it."
+    },
+    {
+     "text": "Texts stay texts however far you zoom out, on boards and on sheets; small ones on a board used to become boxes. If you prefer the boxes, set a size under Preferences, PCB Editor, Display, Draft Thresholds."
+    },
+    {
+     "text": "Newer board files of the desktop software say twice where a text stands. When a text is moved, edited or added here, both are kept up to date now; until this release only the first was. A text of several lines has a little room to spare in its frame, so that its longest line is not folded there."
+    }
+   ]
+  },
+  {
    "version": "26.267",
    "title": "Part prices in your currency, and more suppliers",
    "sha256": "7ab276e7dbbf538d2124e3c87f4849af879a7a4710c2c94382cc2d4d47b5633a",

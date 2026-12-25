@@ -92,6 +92,8 @@ export const TEXT = {
   bcShowText: f(225, 'u8'), layerV7: f(226, 'u32'),
   /** In records longer than 230: whether the text is a frame (its box is invWidth × invHeight). */
   frame: f(230, 'u8'),
+  /** In records of 252: where the text stands a second time (textPlace.ts): whether it is set by a point of its box, and that point (else the anchor again). */
+  placedLen: 252, unset1: f(232, 'i32'), unset2: f(236, 'i32'), placed: f(240, 'u8'), placeX: f(244, 'i32'), placeY: f(248, 'i32'),
 } as const;
 
 /**

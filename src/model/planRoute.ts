@@ -10,6 +10,8 @@
  *    0.3 mm inside its outline [the tool's choice]. Rules the plan made carry its comment: applied
  *    again they are brought up to date, and those of a plan before that the new one has no use
  *    for go, with the classes only they used.
+ *  - A class or a pair with an impedance (26.268): its width on each layer, and a pair's gap, are
+ *    what has it on the board's layer stack (planLines.ts), kept in the rule layer by layer.
  *  - Routing: each surface-mount pad of a poured net that is on another layer, or of a net a plane
  *    layer carries, gets a via into its pour or plane; the autorouter then takes the connections left, class by class in the plan's order,
  *    each kept to its class's layers and vias, a differential pair as one where it can be
@@ -30,19 +32,22 @@ import type { Vec2 } from '../core/geom';
 import { formatAltiumLength, parseLength } from '../core/units';
 import type { RouteClass, RoutePair, RoutePour, RoutingPlan } from '../ai/jobs';
 import { PropertyBag } from '../formats/altium/props';
-import { cloneRule, kindLabel, newRule, ruleKind, ruleLength, ruleName, rulePriority, type PcbRule } from '../formats/altium/rules';
+import { cloneRule, kindLabel, newRule, ruleEnabled, ruleKind, ruleLength, ruleName, rulePriority, type PcbRule } from '../formats/altium/rules';
 import { newPolygonProps } from '../formats/altium/polygonProps';
 import { layerToName, writeVertices } from '../formats/altium/pcbdoc';
 import { L, isCopper, isSignal, layerName, type LayerId } from './layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim } from './pcb';
 import { connections, ruleFor, runDrc, scoped, type Connection } from './drc';
-import { autoroute, fanout, netRouting, probeTrack, smdPads, type FanoutResult, type RouteJob } from './autoroute';
+import { autoroute, boardPairs, fanout, netRouting, probeTrack, smdPads, type AutorouteResult, type FanoutResult, type RouteJob } from './autoroute';
+import { BY_PIN, BY_PIN_PLANE, byCapacitor, supplyPins, type SupplyOrder } from './supplyPins';
+import { equaliseNetLengths } from './tuneEdit';
 import { addArcs, addPolygon, addTracks, addVias, removePrims, replaceRules, repour, repourMany } from './pcbEdit';
 import { reflow, trackKey, tracksByKey } from './reflow';
 import { classBag, setClasses, withMembers } from './pcbClasses';
-import { diffPairBag, diffPairsOf, pairRule, setDiffPairs } from './diffPairs';
+import { diffPairBag, diffPairsOf, setDiffPairs } from './diffPairs';
 import { insetOutline } from './pour';
 import { boardFrame, isRectangle, toUnits } from './layoutPlan';
+import { PLAIN_GAP, linesMissed, linesText, planLines, ruleLayer, widthKeys, workOutLines, type PlanLines } from './planLines';
 
 const MM = toUnits(1);
 /** The comment of the rules a plan made (Design › Rules shows it): how they are found again. */
@@ -55,6 +60,9 @@ const PAIR_SLACK = Math.round(0.01 * MM);
 const lower = (s: string) => s.toLowerCase();
 const slug = (name: string) => name.trim().replace(/[^\p{L}\p{N}+.-]+/gu, '_').replace(/^_+|_+$/g, '') || 'Class';
 export const planRuleName = (kind: 'Width' | 'Clearance', cls: string) => `${kind}_${slug(cls)}`;
+/** A pair's own Width rule, where its impedance gives it widths (a class may have the pair's name). */
+const pairWidthRule = (pair: string) => `Width_Pair_${slug(pair)}`;
+const tf = (b: boolean) => (b ? 'TRUE' : 'FALSE');
 const mine = (r: PcbRule) => r.bag.get('COMMENT') === PLAN_COMMENT;
 const sameLength = (a: string | undefined, b: string) => Math.abs((parseLength(a) ?? -1e12) - (parseLength(b) ?? 1e12)) < 2;
 const sameSet = (a: string[], b: string[]) => a.length === b.length && new Set([...a.map(lower), ...b.map(lower)]).size === a.length;
@@ -89,16 +97,31 @@ interface PlanState {
   pours: number[]; newPours: { net: number; layer: LayerId }[];
   /** What of the plan can't be put on this board, in words. */
   skipped: string[];
+  /** The widths and gaps its impedances come to on the board's stack. */
+  lines: PlanLines;
 }
 
 function planState(doc: PcbDocument, plan: RoutingPlan): PlanState {
   const base = baseRules(doc);
   const skipped: string[] = [];
   const units = (v: number) => Math.round(v * MM);
+  const lines = planLines(doc, plan, base), F = formatAltiumLength;
   // Rules: what the plan wants, by name
   const want = new Map<string, { kind: string; name: string; scope: string; set: Record<string, string>; props?: Record<string, string> }>();
+  // (a pair's own widths stand above its class's: what is for fewer nets comes first)
+  for (const p of plan.pairs) {
+    const at = lines.pairs.get(lower(p.name)); if (!at) continue;
+    const name = pairWidthRule(p.name), ws = at.map((l) => l.width);
+    want.set(lower(name), { kind: 'Width', name, scope: '', set: { MINLIMIT: F(Math.min(...ws, base.min)), PREFEREDWIDTH: F(ws[0]!), MAXLIMIT: F(Math.max(...ws, base.max)), ...widthKeys(at, base.min, base.max) } });
+    const missed = linesMissed(doc, p.ohms!, at); if (missed) skipped.push(`${p.name}: ${missed}`);
+  }
   for (const c of [...plan.classes].sort((a, b) => a.order - b.order)) {
-    if (c.width > 0) {
+    const at = lines.classes.get(lower(c.name));
+    if (at) {
+      const name = planRuleName('Width', c.name), ws = at.map((l) => l.width);
+      want.set(lower(name), { kind: 'Width', name, scope: `InNetClass('${c.name}')`, set: { MINLIMIT: F(Math.min(...ws, base.min)), PREFEREDWIDTH: F(ws[0]!), MAXLIMIT: F(Math.max(...ws, base.max)), ...widthKeys(at, base.min, base.max) } });
+      const missed = linesMissed(doc, c.ohms!, at); if (missed) skipped.push(`${c.name}: ${missed}`);
+    } else if (c.width > 0) {
       const w = units(c.width), name = planRuleName('Width', c.name);
       want.set(lower(name), { kind: 'Width', name, scope: `InNetClass('${c.name}')`, set: { MINLIMIT: formatAltiumLength(Math.min(w, base.min)), PREFEREDWIDTH: formatAltiumLength(w), MAXLIMIT: formatAltiumLength(Math.max(w, base.max)) } });
     }
@@ -110,6 +133,14 @@ function planState(doc: PcbDocument, plan: RoutingPlan): PlanState {
   if (plan.via) {
     const d = formatAltiumLength(units(plan.via.diameter)), h = formatAltiumLength(units(plan.via.hole));
     want.set(lower(VIA_RULE), { kind: 'RoutingVias', name: VIA_RULE, scope: 'All', set: { MINWIDTH: d, WIDTH: d, MAXWIDTH: d, MINHOLEWIDTH: h, HOLEWIDTH: h, MAXHOLEWIDTH: h } });
+  }
+  // Lengths to be made equal: a class's nets among themselves (and its pairs with one another), a pair's two tracks. A net keeps to
+  // one such rule, so where a class and its pairs both ask, the class's has both, at the finer tolerance
+  const inClass = (c: RouteClass) => plan.pairs.filter((p) => c.nets.some((n) => lower(n) === lower(p.p)));
+  for (const c of plan.classes) if (c.match) {
+    const own = inClass(c), within = own.filter((p) => p.match).map((p) => p.match!), name = `MatchedLengths_${slug(c.name)}`;
+    want.set(lower(name), { kind: 'MatchedLengths', name, scope: `InNetClass('${c.name}')`, set: { TOLERANCE: F(units(Math.min(c.match, ...within))) },
+      props: { USEDELAYUNITS: 'FALSE', CHECKOTHERS: tf(c.nets.length > 2 * own.length), CHECKNETSINDIFFPAIR: tf(within.length > 0), CHECKDIFFPAIRVSDIFFPAIR: tf(own.length > 1) } });
   }
   // Pairs: those the board doesn't have yet (by their nets, either way round), each under the name the board knows it by
   const have = diffPairsOf(doc);
@@ -127,17 +158,22 @@ function planState(doc: PcbDocument, plan: RoutingPlan): PlanState {
     }
     // Its Differential Pairs Routing rule: the width of its nets' class (the board's where the class gives none), the gap asked for (10 mil where none is)
     const cls = plan.classes.find((c) => c.nets.some((n) => lower(n) === lower(p.p)));
-    const w = formatAltiumLength(cls?.width ? units(cls.width) : base.width), g = formatAltiumLength(p.gap > 0 ? units(p.gap) : 100_000);
-    const set: Record<string, string> = { MINLIMIT: g, MAXLIMIT: g, MOSTFREQGAP: g };
+    const at = lines.pairs.get(lower(p.name)), gaps = at?.map((l) => l.gap) ?? [p.gap > 0 ? units(p.gap) : PLAIN_GAP];
+    const set: Record<string, string> = { MINLIMIT: F(Math.min(...gaps)), MAXLIMIT: F(Math.max(...gaps)), MOSTFREQGAP: F(gaps[0]!) };
     for (const l of signal) {
-      const n = l === L.TOP ? 'TOPLAYER' : l === L.BOTTOM ? 'BOTTOMLAYER' : `MIDLAYER${layerToName(l).replace(/^MID/, '')}`;
+      const line = at?.find((x) => x.layer === l), n = ruleLayer(l), w = F(line?.width ?? (cls?.width ? units(cls.width) : base.width)), g = F(line?.gap ?? gaps[0]!);
       Object.assign(set, { [`${n}_MINWIDTH`]: w, [`${n}_MAXWIDTH`]: w, [`${n}_PREFWIDTH`]: w, [`${n}_MINGAP`]: g, [`${n}_MAXGAP`]: g, [`${n}_PREFGAP`]: g });
     }
     const rule = `DiffPairsRouting_${slug(name)}`;
     want.set(lower(rule), { kind: 'DiffPairsRouting', name: rule, scope: `InDifferentialPair('${name}')`, set, props: { NETSCOPE: 'AnyNet', MAXUNCOUPLEDLENGTH: '500mil' } });
+    if (p.match && !cls?.match) {
+      const matched = `MatchedLengths_Pair_${slug(name)}`;
+      want.set(lower(matched), { kind: 'MatchedLengths', name: matched, scope: `InDifferentialPair('${name}')`, set: { TOLERANCE: F(units(p.match)) }, props: { USEDELAYUNITS: 'FALSE', CHECKOTHERS: 'FALSE', CHECKNETSINDIFFPAIR: 'TRUE', CHECKDIFFPAIRVSDIFFPAIR: 'FALSE' } });
+    }
     // A gap that is not well over the board's clearance: the pair's own two nets may come as near each other as their gap, less
     // a hundredth of a millimetre so that tracks laid at exactly the gap keep the rule (and nothing else may come so near)
-    const gapUnits = p.gap > 0 ? units(p.gap) : 100_000;
+    if (at) want.get(lower(pairWidthRule(p.name)))!.scope = `InDifferentialPair('${name}')`;
+    const gapUnits = Math.min(...gaps);
     if (gapUnits < base.gap + PAIR_SLACK + 1) {
       const within = `ClearanceInPair_${slug(name)}`;
       want.set(lower(within), { kind: 'Clearance', name: within, scope: `InDifferentialPair('${name}')`, set: { GAP: formatAltiumLength(gapUnits - PAIR_SLACK) }, props: { SCOPE2EXPRESSION: `InDifferentialPair('${name}')` } });
@@ -159,15 +195,18 @@ function planState(doc: PcbDocument, plan: RoutingPlan): PlanState {
       continue;
     }
     const r = rules[i]!;
-    if (mine(r) && (r.bag.get('SCOPE1EXPRESSION') ?? 'All') === w.scope && Object.entries(w.set).every(([k, v]) => sameLength(r.bag.get(k), v))) continue;
+    // A width of its own for a layer that the plan no longer has
+    const stale = w.kind === 'Width' ? r.bag.keys().filter((k) => /LAYER\d*_(MIN|MAX|PREF)WIDTH$/.test(k) && !(k in w.set)) : [];
+    if (mine(r) && !stale.length && (r.bag.get('SCOPE1EXPRESSION') ?? 'All') === w.scope && Object.entries(w.set).every(([k, v]) => sameLength(r.bag.get(k), v)) && (w.kind !== 'MatchedLengths' || Object.entries(w.props ?? {}).every(([k, v]) => r.bag.get(k) === v))) continue;
     const n = cloneRule(r);
+    for (const k of stale) n.bag.delete(k);
     n.bag.set('SCOPE1EXPRESSION', w.scope); n.bag.set('COMMENT', PLAN_COMMENT);
-    for (const [k, v] of Object.entries(w.set)) n.bag.set(k, v);
+    for (const [k, v] of Object.entries(w.kind === 'MatchedLengths' ? { ...w.props, ...w.set } : w.set)) n.bag.set(k, v);
     rules[i] = n; rulesChanged = true;
   }
   if (fresh.length) {
     // New ones above the rest of their kind (a lower priority number wins), in the plan's order
-    for (const kind of ['Width', 'Clearance', 'RoutingVias', 'DiffPairsRouting']) {
+    for (const kind of ['Width', 'Clearance', 'RoutingVias', 'DiffPairsRouting', 'MatchedLengths']) {
       const news = fresh.filter((r) => ruleKind(r) === kind);
       if (!news.length) continue;
       rules = rules.map((r) => { if (ruleKind(r) !== kind) return r; const n = cloneRule(r); n.bag.set('PRIORITY', String(rulePriority(r) + news.length)); return n; });
@@ -210,7 +249,7 @@ function planState(doc: PcbDocument, plan: RoutingPlan): PlanState {
     if (other) skipped.push(`${p.layer} has a pour of ${doc.nets[other.net]?.name ?? 'another net'} already: the plan's pour of ${p.net} is added over it, and takes what that one leaves`);
     newPours.push({ net, layer });
   }
-  return { rules, rulesChanged, bags, classesChanged, pairs, pairsChanged, pours, newPours, skipped };
+  return { rules, rulesChanged, bags, classesChanged, pairs, pairsChanged, pours, newPours, skipped, lines };
 }
 
 /** The outline of a plan's pour: the board's, a little inside its edge. */
@@ -275,6 +314,8 @@ export interface RoutingOnBoard {
   /** All the board's connections still to route, and those of nets in no class. */
   left: number; unclassed: number;
   skipped: string[];
+  /** The widths and gaps of the classes and pairs with an impedance, by name in lower case. */
+  lines: PlanLines;
 }
 
 export function routingOnBoard(doc: PcbDocument, plan: RoutingPlan): RoutingOnBoard {
@@ -300,7 +341,7 @@ export function routingOnBoard(doc: PcbDocument, plan: RoutingPlan): RoutingOnBo
   const have = diffPairsOf(doc);
   const pairs = plan.pairs.map((pair) => ({ pair, there: have.some((d) => (lower(d.pos) === lower(pair.p) && lower(d.neg) === lower(pair.n)) || (lower(d.pos) === lower(pair.n) && lower(d.neg) === lower(pair.p))) }));
   return { classes, pours, pairs, base, applied: !s.rulesChanged && !s.classesChanged && !s.pairsChanged && !s.newPours.length,
-    left: conns.length, unclassed: conns.filter((c) => !classed.has(c.net)).length, skipped: s.skipped };
+    left: conns.length, unclassed: conns.filter((c) => !classed.has(c.net)).length, skipped: s.skipped, lines: s.lines };
 }
 
 /* ─── Routing by the plan ────────────────────────────────────────────────────────────── */
@@ -319,12 +360,13 @@ export function planeNets(doc: PcbDocument): { net: number; layer: LayerId }[] {
 
 /**
  * Surface-mount pads of the plan's poured nets that are not on their pour's layer, and of the
- * nets the stack's planes carry, with nothing on them yet: each gets a via into its pour or plane.
+ * nets the stack's planes carry, with nothing on them yet: each gets a via into its pour or plane
+ * (but those in `except`: the supply pins that their capacitors feed).
  */
-export function planFanout(doc: PcbDocument, on: RoutingOnBoard): FanoutResult {
+export function planFanout(doc: PcbDocument, on: RoutingOnBoard, except: Set<PcbPad> = new Set()): FanoutResult {
   const layersOf = new Map<number, Set<LayerId>>();
   for (const p of [...on.pours, ...planeNets(doc)]) layersOf.set(p.net, (layersOf.get(p.net) ?? new Set()).add(p.layer));
-  return fanout(doc, smdPads(doc, (p: PcbPad) => { const ls = layersOf.get(p.net); return !!ls && !ls.has(p.layer); }));
+  return fanout(doc, smdPads(doc, (p: PcbPad) => { const ls = layersOf.get(p.net); return !!ls && !ls.has(p.layer) && !except.has(p); }));
 }
 
 /** Makes a change on the board (in the editor: one step of the run's undo); false when the board changed under the run, which then ends. */
@@ -343,6 +385,12 @@ export interface RouteRun {
   tracks: number; vias: number; flowed: number; arcs: number;
   /** Vias set for the signals' return current: beside layer changes (and changes that had no room for one), and in ground copper far from any. */
   wayBack: number; noWayBack: number; stitched: number;
+  /** Supply pins fed by way of their capacitor, of those that have one close by (with `supplies`). */
+  byCap: number; caps: number;
+  /** Connections that feeding them so would have left unmade: they were joined the shortest way instead. */
+  plain: number;
+  /** Nets made longer to match their group or their pair, and those still short of it (with `lengths`). */
+  tuned: number; short: string[];
   /** Track length added, mm. */
   length: number;
   ms: number; stopped: boolean;
@@ -362,14 +410,19 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   flowing?: boolean;
   /** Look after the signals' return paths (returnCost.ts). */
   returns?: boolean;
+  /** Bring a supply to each pin by way of the capacitor beside it (supplyPins.ts). */
+  supplies?: boolean;
+  /** Make lengths equal by the board's Matched Lengths rules once everything is routed. */
+  lengths?: boolean;
 }): Promise<RouteRun | null> {
   const t0 = Date.now();
   const before = connections(doc).length;
   const drcBefore = copperViolations(doc);
   let applied: PlanApplied = { classes: 0, rules: 0, pairs: 0, pours: 0, changed: false, skipped: [] };
+  if ([...plan.classes, ...plan.pairs].some((x) => x.ohms)) { o.progress?.('Widths from the layer stack'); await workOutLines(doc, plan, baseRules(doc), () => !!o.job?.cancelled); }
   if (!o.commit((add) => { applied = applyRoutingPlan(doc, plan, add); })) return null;
   const on = routingOnBoard(doc, plan);
-  const run: RouteRun = { before, left: before, fanned: 0, fanFailed: 0, routed: 0, necked: 0, narrowed: [], coupled: 0, pairs: 0, tracks: 0, vias: 0, flowed: 0, arcs: 0, wayBack: 0, noWayBack: 0, stitched: 0, length: 0, ms: 0, stopped: false, applied, drcBefore };
+  const run: RouteRun = { before, left: before, fanned: 0, fanFailed: 0, routed: 0, necked: 0, narrowed: [], coupled: 0, pairs: 0, tracks: 0, vias: 0, flowed: 0, arcs: 0, wayBack: 0, noWayBack: 0, stitched: 0, byCap: 0, caps: 0, plain: 0, tuned: 0, short: [], length: 0, ms: 0, stopped: false, applied, drcBefore };
   const repourAll = (add: (c: Change) => void) => { add(repourMany(doc, doc.polygons.filter((g) => !g.bag.bool('SHELVED') && (!g.type || /^polygon$/i.test(g.type))).map((g) => g.index))); };
   const lengthOf = (ts: { a: Vec2; b: Vec2 }[]) => ts.reduce((a, t) => a + Math.hypot(t.a.x - t.b.x, t.a.y - t.b.y), 0) / MM;
   // The tracks routed for classes that are to be free-flowing: reshaped once everything is routed
@@ -378,7 +431,9 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
 
   // Into the pours and planes
   o.progress?.('Vias into the pours');
-  const fan = planFanout(doc, on);
+  // (a supply pin with its capacitor close by gets no via of its own: the capacitor has it)
+  const flat = new Set([...on.pours, ...planeNets(doc)].map((p) => p.net)), within = (net: number) => (flat.has(net) ? BY_PIN_PLANE : BY_PIN);
+  const fan = planFanout(doc, on, new Set(o.supplies ? supplyPins(doc, within).map((x) => x.pin) : []));
   run.fanned = fan.done; run.fanFailed = fan.failed.length;
   if (fan.done) {
     if (!o.commit((add) => { add(addTracks(doc, fan.tracks)); add(addVias(doc, fan.vias)); repourAll(add); })) return null;
@@ -392,23 +447,36 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   plan.pairs.forEach((p, k) => { for (const n of [p.p, p.n]) { const i = netIndex(doc, n); if (i >= 0) pairOrder.set(i, k); } });
   // A class's pairs first, their two nets one after the other; nets of no class last
   const rank = (c: Connection) => (classOf.get(c.net)?.cls.order ?? 1e6) * 1000 + (pairOrder.get(c.net) ?? 999);
-  const narrowOf = (net: number) => { const w = netRouting(doc, net).width, r = ruleFor(doc, 'Width', probeTrack(net)); const min = r ? ruleLength(r, 'MINLIMIT', '10mil') : w; return min < w - 1 ? min : 0; };
+  // (not a net with an impedance: narrower, it would not have it, and is better left and said)
+  const held = new Set([...on.classes.filter((c) => on.lines.classes.has(lower(c.cls.name))).flatMap((c) => c.nets), ...plan.pairs.filter((p) => on.lines.pairs.has(lower(p.name))).flatMap((p) => [netIndex(doc, p.p), netIndex(doc, p.n)])]);
+  const narrowOf = (net: number) => { if (held.has(net)) return 0; const w = netRouting(doc, net).width, r = ruleFor(doc, 'Width', probeTrack(net)); const min = r ? ruleLength(r, 'MINLIMIT', '10mil') : w; return min < w - 1 ? min : 0; };
   // The board's differential pairs, each with the gap its rule gives it: laid side by side where they can be
-  const pairs = diffPairsOf(doc).map((d) => ({ p: netIndex(doc, d.pos), n: netIndex(doc, d.neg), gap: pairRule(doc, L.TOP, d).gap })).filter((x) => x.p >= 0 && x.n >= 0);
+  const pairs = boardPairs(doc);
   { const open = new Set(connections(doc).map((c) => c.net)); run.pairs = pairs.filter((x) => open.has(x.p) && open.has(x.n)).length; }
   // The first round at the planned widths. Then what is left: a net that had a connection fail goes at the narrowest its rule
   // allows (where that is narrower); what the pours' repouring parted is routed. A round that routes nothing ends it.
+  const laid = new Set<number>();
   const failedNets = new Set<number>(), narrowed = new Set<string>();
-  for (let round = 0; round < 3; round++) {
-    const conns = connections(doc);
-    if (!conns.length) break;
-    const of = conns.length;
+  for (let round = 0; round < 4; round++) {
+    const every = connections(doc);
+    if (!every.length) break;
+    // The first round feeds the supply pins by way of their capacitors; what has no room for that is joined as it can be after it
+    let supply: SupplyOrder | null = o.supplies && round === 0 ? byCapacitor(doc, every, every, within) : null;
+    const of = (supply?.conns ?? every).length, same = (a: Vec2, b: Vec2) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2, hung = (c: Connection) => !!supply?.pins.some((x) => x.pin.net === c.net && same(x.pin.at, c.b));
     const narrow = (net: number) => (round > 0 && failedNets.has(net) ? narrowOf(net) : 0);
-    const r = await autoroute(doc, conns, {
-      job: o.job, rank, verify: true, pairs, returns: o.returns,
-      how: (c) => { const k = classOf.get(c.net), w = narrow(c.net); return k || w ? { layers: k?.layers, vias: k?.cls.vias, ...(w ? { width: w } : {}) } : undefined; },
+    const go = () => autoroute(doc, supply?.conns ?? every, {
+      job: o.job, rank, verify: true, pairs, returns: o.returns, keepOff: supply?.keepOff,
+      how: (c) => { const k = classOf.get(c.net), w = narrow(c.net); const own = flat.has(c.net) && hung(c); return k || w || own ? { layers: k?.layers, vias: own ? 'none' : k?.cls.vias, ...(w ? { width: w } : {}) } : undefined; },
       progress: (i) => o.progress?.(`${round ? 'Again' : 'Routing'}: ${i} of ${of}`),
     });
+    let r = await go();
+    // Some of the rest left: tried the shortest way too, and what leaves less stands (that everything is joined comes first)
+    const rest = (x: AutorouteResult) => x.failed.filter((c) => !(flat.has(c.net) && hung(c))).length;
+    if (supply?.pins.length && rest(r) && !o.job?.cancelled) {
+      const kept = supply, first = r, left = rest(r);
+      supply = null; r = await go();
+      if (r.failed.length >= left || o.job?.cancelled) { supply = kept; r = first; } else run.plain = left - r.failed.length;
+    }
     if (o.job?.cancelled) run.stopped = true;
     if (r.tracks.length || r.vias.length) {
       for (const t of r.tracks) if (t.net !== undefined && narrow(t.net)) narrowed.add(doc.nets[t.net]?.name ?? '');
@@ -416,8 +484,19 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
       run.routed += r.routed; run.necked += r.necked; run.coupled += r.coupled; run.wayBack += r.wayBack; run.noWayBack += r.noWayBack; run.tracks += r.tracks.length; run.vias += r.vias.length; run.length += lengthOf(r.tracks);
       for (const t of r.tracks) if (t.net !== undefined && flowOf(t.net)) flowKeys.add(trackKey(t));
     }
-    for (const c of r.failed) failedNets.add(c.net);
-    if (run.stopped || (round > 0 && !r.routed)) break;
+    if (supply) {
+      const missed = r.failed.filter(hung);
+      run.caps = supply.pins.length; run.byCap = supply.pins.length - missed.length;
+      // A pin whose capacitor could not be reached has its own via into the plane or pour after all
+      const pads = missed.flatMap((c) => supply.pins.filter((x) => flat.has(c.net) && x.pin.net === c.net && same(x.pin.at, c.b)).map((x) => x.pin)), late = pads.length ? fanout(doc, pads) : null;
+      if (late?.done) { if (!o.commit((add) => { add(addTracks(doc, late.tracks)); add(addVias(doc, late.vias)); repourAll(add); })) return null; run.fanned += late.done; run.tracks += late.tracks.length; run.vias += late.vias.length; run.length += lengthOf(late.tracks); }
+      if (late) run.fanFailed += late.failed.length;
+    }
+    // (a supply pin its capacitor could not be reached from is joined as any other next: narrower only when that fails too)
+    const known = failedNets.size;
+    for (const c of r.failed) if (!hung(c)) failedNets.add(c.net);
+    for (const t of r.tracks) if (t.net !== undefined) laid.add(t.net);
+    if (run.stopped || (round > 0 && !r.routed && failedNets.size === known)) break;
   }
   // Free-flowing: the routes of the classes that ask for it (or of all, by the designer's preference), now that every route is there
   if (flowKeys.size) {
@@ -428,6 +507,14 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
       if (!o.commit((add) => { add(removePrims(doc, f.remove)); if (f.tracks.length) add(addTracks(doc, f.tracks)); if (f.arcs.length) add(addArcs(doc, f.arcs)); repourAll(add); })) return null;
       run.flowed = f.reshaped; run.arcs = f.arcs.length; run.tracks += f.tracks.length - f.remove.length; run.length += (f.after - f.before) / MM;
     }
+  }
+  // Nets that are to be of one length: the shorter ones made longer where there is room, of those routed here
+  if (o.lengths && !run.stopped && laid.size && doc.rules.some((r) => ruleKind(r) === 'MatchedLengths' && ruleEnabled(r))) {
+    o.progress?.('Making lengths equal');
+    let rep = null as ReturnType<typeof equaliseNetLengths> | null;
+    if (!o.commit((add) => { rep = equaliseNetLengths(doc, add, undefined, laid); if (rep.nets.length) repourAll(add); })) return null;
+    const done = rep as ReturnType<typeof equaliseNetLengths> | null;
+    if (done) { run.tuned = done.nets.filter((n) => n.after > n.before).length; run.short = done.said; }
   }
   // Ground copper far from any of its vias is joined to the rest (three rounds at most: each piece's farthest place first)
   if (o.returns && !run.stopped) for (let round = 0; round < 3; round++) {
@@ -499,11 +586,11 @@ export function routingText(plan: RoutingPlan): string {
   if (plan.summary) lines.push(plan.summary, '');
   lines.push('Classes, in the order they are routed:');
   for (const c of [...plan.classes].sort((a, b) => a.order - b.order)) {
-    lines.push(`${c.order}. ${c.name} (${[c.width ? `${c.width} mm wide` : 'the board\'s width', c.clearance ? `${c.clearance} mm clear` : '', c.layers.length ? `on ${c.layers.join(', ')}` : 'any layer', `vias: ${c.vias}`, c.style === 'flowing' ? 'free-flowing' : c.style === 'corners' ? 'with corners' : ''].filter(Boolean).join('; ')}): ${c.nets.join(', ')}${c.why ? `. ${c.why}` : ''}`);
+    lines.push(`${c.order}. ${c.name} (${[c.ohms ? `${c.ohms} Ω` : '', c.width ? `${c.width} mm wide` : 'the board\'s width', c.match ? `one length to within ${c.match} mm` : '', c.clearance ? `${c.clearance} mm clear` : '', c.layers.length ? `on ${c.layers.join(', ')}` : 'any layer', `vias: ${c.vias}`, c.style === 'flowing' ? 'free-flowing' : c.style === 'corners' ? 'with corners' : ''].filter(Boolean).join('; ')}): ${c.nets.join(', ')}${c.why ? `. ${c.why}` : ''}`);
   }
   if (plan.via) lines.push('', `Via: ${plan.via.diameter} mm across with a ${plan.via.hole} mm hole${plan.via.why ? `. ${plan.via.why}` : ''}`);
   if (plan.pours.length) lines.push('', 'Pours:', ...plan.pours.map((p) => `- ${p.net} over ${p.layer}${p.why ? `. ${p.why}` : ''}`));
-  if (plan.pairs.length) lines.push('', 'Differential pairs:', ...plan.pairs.map((p) => `- ${p.name}: ${p.p} and ${p.n}${p.gap ? `, ${p.gap} mm apart` : ''}${p.why ? `. ${p.why}` : ''}`));
+  if (plan.pairs.length) lines.push('', 'Differential pairs:', ...plan.pairs.map((p) => `- ${p.name}: ${p.p} and ${p.n}${p.ohms ? `, ${p.ohms} Ω` : ''}${p.gap ? `, ${p.gap} mm apart` : ''}${p.match ? `, one length to within ${p.match} mm` : ''}${p.why ? `. ${p.why}` : ''}`));
   if (plan.notes.length) lines.push('', 'Notes:', ...plan.notes.map((n) => `- ${n}`));
   return lines.join('\n');
 }
@@ -514,9 +601,15 @@ export function routeResultText(doc: PcbDocument, plan: RoutingPlan, run: RouteR
   lines.push(`${run.before} connection${run.before === 1 ? '' : 's'} to make before the run; ${run.left ? `${run.left} left` : 'none left'}.${run.stopped ? ' The run was stopped before its end.' : ''}`);
   if (run.fanned || run.fanFailed) lines.push(`Pads given a via into their pour or plane: ${run.fanned}${run.fanFailed ? `; ${run.fanFailed} had no room for one` : ''}.`);
   lines.push(`Routed by the autorouter: ${run.routed} connection${run.routed === 1 ? '' : 's'}; ${run.vias} via${run.vias === 1 ? '' : 's'} and ${Math.round(run.length * 10) / 10} mm of track added.`);
+  const on = planLines(doc, plan, baseRules(doc));
+  for (const c of plan.classes) { const t = linesText(doc, on.classes.get(lower(c.name)) ?? []); if (t) lines.push(`${c.name}, ${c.ohms} Ω: ${t}.`); }
+  for (const p of plan.pairs) { const t = linesText(doc, on.pairs.get(lower(p.name)) ?? []); if (t) lines.push(`${p.name}, ${p.ohms} Ω differential: ${t}.`); }
   if (run.pairs) lines.push(`Differential pairs laid side by side at their gap: ${run.coupled} of ${run.pairs}.`);
   if (run.flowed) lines.push(`Made free-flowing: ${run.flowed} route${run.flowed === 1 ? '' : 's'}, with ${run.arcs} arc${run.arcs === 1 ? '' : 's'}.`);
   if (run.wayBack) lines.push(`Vias of a plane's or a pour's net set beside layer changes, for the return current: ${run.wayBack}${run.noWayBack ? `; ${run.noWayBack} layer change${run.noWayBack === 1 ? '' : 's'} had no room for one` : ''}.`);
+  if (run.caps) lines.push(`Supply pins fed by way of the capacitor beside them: ${run.byCap} of ${run.caps}${run.byCap < run.caps ? '; the others have a via or a track of their own' : ''}.`);
+  if (run.plain) lines.push(`Supply pins were joined the shortest way: by way of the capacitors beside them, ${run.plain} more connection${run.plain === 1 ? '' : 's'} would have been left.`);
+  if (run.tuned || run.short.length) lines.push(`Nets made longer to match their group or their pair: ${run.tuned}.${run.short.length ? ` Still short, for want of room beside their tracks: ${run.short.join('; ')}.` : ''}`);
   if (run.stitched) lines.push(`Vias joining ground copper that was far from any: ${run.stitched}.`);
   if (run.necked) lines.push(`${run.necked} connection${run.necked === 1 ? ' is' : 's are'} necked down at a pad narrower than the track.`);
   if (run.narrowed.length) lines.push(`Routed narrower than their class's width, at the narrowest their rule allows, where the planned width could not get through: ${run.narrowed.join(', ')}.`);

@@ -21,7 +21,7 @@ import { clipboard } from '../editors/clipboard';
 import { lineClip } from '../model/smartPaste';
 import { splitPcbLib, splitSchLib, type SplitFile } from '../model/libSplit';
 import { zip } from '../formats/zip';
-import { saveFileAs } from '../platform/fs';
+import { hasFolderAccess, pickFolder, saveFileAs } from '../platform/fs';
 import { formatCoord, mil, mm, SCH_UNIT, parseLengthIn } from '../core/units';
 
 const SCHLIB: Scope[] = ['schlib'];
@@ -46,10 +46,9 @@ function askLength(title: string, label: string, value: number, then: (v: number
 
 /** Write split libraries to a folder the user picks (or, without folder access, one .zip). */
 async function deliverSplit(lib: string, files: SplitFile[]): Promise<void> {
-  const picker = (window as unknown as { showDirectoryPicker?: (o?: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
   try {
-    if (picker) {
-      const dir = await picker({ id: 'konium-split', mode: 'readwrite' });
+    if (hasFolderAccess()) {
+      const dir = await pickFolder('split', 'readwrite');
       for (const f of files) {
         const w = await (await dir.getFileHandle(f.name, { create: true })).createWritable();
         await w.write(f.bytes as Uint8Array<ArrayBuffer>);

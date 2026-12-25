@@ -6,6 +6,8 @@ import { isDocDirty, activeId, active, activeScope, closeHelp, closeHome, docs, 
 import { togglePanel } from './dock/store';
 import { ColourIcon, Icon, docIcon } from './icons';
 import { openMenuAt } from './MenuBar';
+import { DocGroupList } from './DocGroupList';
+import { closeGroupList, groupList, KIND_NAMES, openGroupList } from './docGroups';
 import { cmdClose } from './actions';
 import { PcbEditor } from '../editors/pcb/PcbEditor';
 import { SchEditor } from '../editors/sch/SchEditor';
@@ -38,9 +40,6 @@ export function moveDocTab(id: string, before: string | null): void {
 
 /** The page's own title, shown with no document active. */
 const firstTitle = typeof document !== 'undefined' ? document.title : 'Konium Designer';
-
-/** What a group of tabs is called (System › View › Group documents if need). */
-const KIND_NAMES: Record<string, string> = { SchDoc: 'schematics', PcbDoc: 'PCBs', SchLib: 'schematic libraries', PcbLib: 'PCB libraries', OutJob: 'output jobs', BomDoc: 'BOMs', Draftsman: 'drawings', CamDoc: 'CAM documents' };
 
 /** The tab strip of a window ('' the main one): its documents (with Home and help in the main one). */
 export function DocTabs({ win = '' }: { win?: string } = {}) {
@@ -118,11 +117,11 @@ export function DocTabs({ win = '' }: { win?: string } = {}) {
     const cur = list.find((d) => d.id === shownId);
     const menu = (e: MouseEvent) => {
       e.preventDefault();
-      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openMenuAt({ key: '', label: '', children: list.map((d) => ({ key: '', label: `${d.name}${isDocDirty(d) ? ' *' : ''}`, checked: d.id === shownId, action: () => { activeId.value = d.id; } })) }, r.left, r.bottom + 1);
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), g = groupList.value;
+      if (g?.win === win && g.kind === kind) closeGroupList(); else openGroupList(win, kind, r.left, r.bottom + 1);
     };
     return (
-      <div key={`g:${kind}`} role="tab" aria-selected={!!cur} aria-haspopup="menu" class={`doctab doctab-group kind-${kind.toLowerCase()}${cur ? ' on' : ''}`} data-doc-group={kind}
+      <div key={`g:${kind}`} role="tab" aria-selected={!!cur} aria-haspopup="listbox" aria-expanded={groupList.value?.win === win && groupList.value.kind === kind} data-ctx="docgroup" data-kind={kind} class={`doctab doctab-group kind-${kind.toLowerCase()}${cur ? ' on' : ''}`} data-doc-group={kind}
         onMouseDown={(e) => { if (e.button === 0) menu(e as unknown as MouseEvent); }} title={list.map((d) => d.name).join('\n')}>
         <ColourIcon name={docIcon((cur ?? list[0]!).name)} size={14} />
         <span class="doctab-name">{cur ? `${cur.name}${isDocDirty(cur) ? ' *' : ''}` : `${list.length} ${KIND_NAMES[kind] ?? kind}`}</span>
@@ -130,7 +129,10 @@ export function DocTabs({ win = '' }: { win?: string } = {}) {
       </div>
     );
   };
-  return (
+  // The list of a shared tab, while it is open; the documents of the kind gone but for one, it closes
+  const open = groupList.value?.win === win ? groupList.value : null, openList = open ? items.find((x): x is { kind: string; list: OpenDoc[] } => !('d' in x) && x.kind === open.kind)?.list : undefined;
+  useEffect(() => { if (open && !openList) closeGroupList(); });
+  return (<>
     <div class={`doctabs${settings.equalWidthTabs ? ' equal' : ''}${settings.multilineTabs ? ' multi' : ''}${hide ? ' autohide' : ''}`} role="tablist" ref={strip}>
       {main && homeOpen.value && (
         <div role="tab" aria-selected={shownId === HOME} class={`doctab kind-home${shownId === HOME ? ' on' : ''}`} data-doc={HOME}
@@ -165,7 +167,8 @@ export function DocTabs({ win = '' }: { win?: string } = {}) {
         );
       })}
     </div>
-  );
+    {open && openList && <DocGroupList key={open.kind} kind={open.kind} list={openList} shownId={shownId} x={open.x} y={open.y} />}
+  </>);
 }
 
 /** Mounts a window's document's editor view into a stable host element. */

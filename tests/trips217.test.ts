@@ -118,7 +118,7 @@ describe('what is kept in docs/measurements (R23)', () => {
 
   it('every round trip is whole: nothing changed, lost or added', () => {
     expect(trips.designs.map((d) => d.name)).toEqual(['Demo', 'Showcase', 'Measuring board']);
-    expect(trips.trips).toHaveLength(6);
+    expect(trips.trips).toHaveLength(9);
     for (const t of trips.trips) {
       const s = score(t.rows);
       expect([t.design, t.trip, s.changed, s.lost, s.added]).toEqual([t.design, t.trip, 0, 0, 0]);
