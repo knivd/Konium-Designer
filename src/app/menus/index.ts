@@ -18,7 +18,8 @@ for (const bar of Object.values(MENUBAR)) {
   const file = bar.find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&File' && Array.isArray(s[1]));
   if (!file || file[1].some((s) => Array.isArray(s) && s[1] === 'file.importWizard')) continue;
   const at = file[1].findIndex((s) => Array.isArray(s) && s[0] === 'S&mart PDF...');
-  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec);
+  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec,
+    0, ['S&hare for Review...', 'share.new'] as MenuSpec, ['Open Shared &Design...', 'share.open'] as MenuSpec);
 }
 
 /** Design › Templates (Konium's own, first in it): Title Block, Templates, and a template edited as a drawing and brought back to its sheets. */

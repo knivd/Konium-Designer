@@ -40,6 +40,19 @@ export class LedgerLogic {
     this.sql.exec(`UPDATE teams SET bytes = MAX(0, bytes + ?), last = ? WHERE team = ?`, Math.round(delta), now, team);
     return { ok: true };
   }
+  /**
+   * The same for a shared design (R34), kept in the same bucket under a row of its own: shares together have a ceiling below
+   * the store's, so that they can never take the room teams keep their projects in.
+   */
+  reserveShare(row: string, delta: number, maxShares: number, maxStore: number, now: number): Room {
+    this.enter(row, 0, now);
+    const shares = Number(this.sql.exec(`SELECT COALESCE(SUM(bytes), 0) AS n FROM teams WHERE team LIKE 'share:%'`).toArray()[0]?.n ?? 0);
+    if (delta > 0 && (shares + delta > maxShares || this.total() + delta > maxStore)) { if (this.team(row) === 0) this.leave(row); return { ok: false, why: 'store' }; }
+    this.sql.exec(`UPDATE teams SET bytes = MAX(0, bytes + ?), last = ? WHERE team = ?`, Math.round(delta), now, row);
+    return { ok: true };
+  }
+  /** A row taken out (a shared design that is no more). */
+  leave(team: string): void { this.sql.exec(`DELETE FROM teams WHERE team = ?`, team); }
   /** Room given back (the write it was taken for did not happen). */
   release(team: string, delta: number): void { this.sql.exec(`UPDATE teams SET bytes = MAX(0, bytes - ?) WHERE team = ?`, Math.round(delta), team); }
 

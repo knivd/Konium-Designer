@@ -627,7 +627,7 @@ export const LIBRARIES: Chapter = {
         ], head: ['From', 'What it is'] },
         { p: "**Finding a part.** Type the exact part number in the field at the top. The shelf is searched as you type, and Enter opens the first match. For a number that is not on your shelf the panel offers two things:" },
         { steps: [
-          '**Look in the World Library** asks the library for that number. The number is all that is sent, and nothing is asked before you press.',
+          '**Look in the World Library** asks the library for that number. The number is all that is sent, and nothing is asked before you press. A number the library does not have is counted there, without who asked for it, so that the parts most wanted are made first; one that several people have asked for is named on konium.app/parts.',
           'A part that is found is shown before you take it: what it is, who published it and when, its standing in the library (see below), and what the checks made here say of it.',
           '**Keep on My Shelf** puts it on your shelf. A part whose checks find a fault can\'t be kept as it is.',
           'A number the library does not have is offered to **Build It**: the Component Builder opens with the number, finds the datasheet, reads it and makes the footprint and the symbol for you to check; **Keep as a Part** there puts the result on your shelf.',

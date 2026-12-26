@@ -239,14 +239,6 @@ export function BomDocView({ od }: { od: OpenDoc }) {
               </table>
             )}
           </div>
-          <div class="bomdoc-foot">
-            <span class="muted small">{lines.length} line{lines.length === 1 ? '' : 's'}, {items.length} part{items.length === 1 ? '' : 's'}{bd.variant ? ` · variant ${bd.variant}` : ''}</span>
-            <span class="spacer" />
-            <select aria-label="Export format" value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as Format)}>
-              <option value="xlsx">Excel (*.xlsx)</option><option value="csv">CSV (*.csv)</option><option value="txt">Tab Delimited (*.txt)</option><option value="html">Web Page (*.html)</option></select>
-            <button class="btn" disabled={!rows.length} onClick={() => void exportFile()}>Export...</button>
-            <button class="btn" disabled={!rows.length || !supply} onClick={() => void jlcExport()} title={supply ? 'Comment, Designator, Footprint and LCSC Part # for JLCPCB\'s assembly service' : PLANNED_NOTE}>Export For JLCPCB...</button>
-          </div>
         </div>
         {!supply ? (
           <div class="bom-right planned-feature" title={PLANNED_NOTE}>
@@ -264,6 +256,14 @@ export function BomDocView({ od }: { od: OpenDoc }) {
           </fieldset>
           <Solutions bd={bd} line={line} prices={m} changed={changed} />
         </div>}
+      </div>
+      <div class="bomdoc-foot">
+        <span class="muted small">{lines.length} line{lines.length === 1 ? '' : 's'}, {items.length} part{items.length === 1 ? '' : 's'}{bd.variant ? ` · variant ${bd.variant}` : ''}</span>
+        <span class="spacer" />
+        <select aria-label="Export format" value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as Format)}>
+          <option value="xlsx">Excel (*.xlsx)</option><option value="csv">CSV (*.csv)</option><option value="txt">Tab Delimited (*.txt)</option><option value="html">Web Page (*.html)</option></select>
+        <button class="btn" disabled={!rows.length} onClick={() => void exportFile()}>Export...</button>
+        <button class="btn" disabled={!rows.length || !supply} onClick={() => void jlcExport()} title={supply ? 'Comment, Designator, Footprint and LCSC Part # for JLCPCB\'s assembly service' : PLANNED_NOTE}>Export For JLCPCB...</button>
       </div>
     </div>
   );

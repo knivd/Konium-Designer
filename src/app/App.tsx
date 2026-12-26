@@ -50,6 +50,10 @@ import { noteError } from './diagnostics';
 import { restoreInstalledLibraries } from './installedStore';
 import { featureOn } from '../core/release';
 import { askedPart, partAsked } from './worldLibrary';
+import { ReviewPins } from './ReviewPins';
+import { OpenSharedDialog } from './dialogs/ShareReview';
+import { shareLink } from './shares';
+import { sharedAtStart } from '../share/arrival';
 import { addonAsked, askedAddon } from './addons';
 import { restoreShelf } from './partShelf';
 import { installStarterLibrary } from './starterLibrary';
@@ -128,6 +132,9 @@ export function App() {
     if (featureOn('partsLibrary') && askedPart(location.search)) { partAsked.value = askedPart(location.search); showPanel('parts'); }
     // An add-on's public page (konium.app/parts/add-ons/...) opens it with ?addon=<kind>/<key>: Tools › Add-ons, on that add-on
     if (featureOn('partsLibrary') && askedAddon(location.search) !== null) { addonAsked.value = askedAddon(location.search)!; showPanel('addons'); }
+    // A design shared for review: opened by its link (konium.app/app/#share=...), what it leads to shown first
+    const link = featureOn('share') ? sharedAtStart() : null;
+    if (link !== null) showDialog(OpenSharedDialog, { link: link ? shareLink(link) : '#share=' });
     // System › General › Document Path: where file selectors start
     setDefaultStartIn(() => (settings.documentPath === 'last' ? undefined : settings.documentPath));
     void recallPlaces();
@@ -218,7 +225,7 @@ import { placeOf as docPlaceOf } from './docWindows';
 
 /** A document in a window's stage: its editor's view, or its own page by its kind. */
 export function Stage({ od }: { od: OpenDoc | null }) {
-  return od && plannedDoc(od) ? <PlannedDocView od={od} feature={plannedDoc(od)!} /> : od?.editor ? <ViewportHost od={od} /> : od?.doc.kind === 'OutJob' ? <OutJobView od={od} /> : od?.doc.kind === 'BomDoc' ? <BomDocView od={od} /> : od?.doc.kind === 'DbLink' ? <DbLinkView od={od} /> : od?.doc.kind === 'DbLib' ? <DbLibView od={od} /> : od?.doc.kind === 'StepDoc' ? <StepDocView od={od} /> : od?.doc.kind === 'SimText' ? <SimTextView key={od.id} od={od} /> : od?.doc.kind === 'SimData' ? <SimDataView key={od.id} od={od} /> : od?.doc.kind === 'Draftsman' ? <DraftView key={od.id} od={od} /> : od?.doc.kind === 'MbsDoc' ? <MbsView key={od.id} od={od} /> : od?.doc.kind === 'MbaDoc' ? <MbaView key={od.id} od={od} /> : od?.doc.kind === 'Diagram' ? <DiagramView key={od.id} od={od} /> : od?.doc.kind === 'Enclosure' ? <EnclosureView key={od.id} od={od} /> : od?.doc.kind === 'ReqDoc' ? <RequirementsView key={od.id} od={od} /> : od ? <InspectOnlyNotice od={od} /> : <EmptyStage />;
+  return od && plannedDoc(od) ? <PlannedDocView od={od} feature={plannedDoc(od)!} /> : od?.editor ? <><ViewportHost od={od} /><ReviewPins od={od} /></> : od?.doc.kind === 'OutJob' ? <OutJobView od={od} /> : od?.doc.kind === 'BomDoc' ? <BomDocView od={od} /> : od?.doc.kind === 'DbLink' ? <DbLinkView od={od} /> : od?.doc.kind === 'DbLib' ? <DbLibView od={od} /> : od?.doc.kind === 'StepDoc' ? <StepDocView od={od} /> : od?.doc.kind === 'SimText' ? <SimTextView key={od.id} od={od} /> : od?.doc.kind === 'SimData' ? <SimDataView key={od.id} od={od} /> : od?.doc.kind === 'Draftsman' ? <DraftView key={od.id} od={od} /> : od?.doc.kind === 'MbsDoc' ? <MbsView key={od.id} od={od} /> : od?.doc.kind === 'MbaDoc' ? <MbaView key={od.id} od={od} /> : od?.doc.kind === 'Diagram' ? <DiagramView key={od.id} od={od} /> : od?.doc.kind === 'Enclosure' ? <EnclosureView key={od.id} od={od} /> : od?.doc.kind === 'ReqDoc' ? <RequirementsView key={od.id} od={od} /> : od ? <InspectOnlyNotice od={od} /> : <EmptyStage />;
 }
 
 trackOwner('prefs', () => showPrefs.value);

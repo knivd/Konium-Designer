@@ -235,6 +235,19 @@ Each later release's What's New entry is drafted in docs/RELEASES.md, and adds t
 - What's New 26.123 (and its picture: the demo project's diagram), index.html (featureList and What you can do), llms.txt (fact-checked against the code: waypoints by connector kind, the toolbar's Insert, Print of the current page, PDF through the print dialog); docs/RELEASES.md R4 published. Smoke: Enclosure alone planned; a .drawio opens as Later.DgmDoc.
 - What's New: the log goes from 26.114 straight to 26.123 (the release build). The entries for 26.116 to 26.122 are taken out, and 26.116's one visible change (File › New's Multi-board Schematic and Assembly in the general File menu) is now the last item of 26.123's entry. Builds with nothing visible get no entry from now on. When the newest entry isn't the running build's, the smoke test checks that entry's own published SHA-256.
 
+## 26.273 (public, R34)
+
+- **Share for Review** (File), **Open Shared Design** (File, or the link itself) and the **Comments** panel, with pins over sheets and boards. What a browser sends is sealed first; the key is in the link after its #. `cloudflare/vcs` has a third job, konium.app/api/share; `install-konium.ps1` asks it at the end. One more row in every list of connections (21).
+- The key in a shared design's link is taken out of the address before anything can connect (`src/share/arrival.ts`, first in `startConnections`), and the visit counter is not loaded for such a visit; everywhere else it is told to leave what follows a # alone (tests/arrival273).
+- `unzipSync` takes a ceiling for everything it unpacks together. The viewport tells what lies over it of each frame (`onRender`).
+
+- **Ready to Order** (File › Fabrication Outputs): what is to be ordered, Check Everything, and one list with a verdict over it (src/model/orderCheck.ts, orderFiles.ts, src/app/orderRun.ts, src/app/panels/OrderPanel.tsx). Nothing in it is a new check: they are run together and answered side by side. What only wants looking at is ticked as looked at; what stops cannot be. Write the Files writes the house's files and a report with checksums. `konium-cli order` does the same but for the stock.
+- The house's files are read back before they are written out: the zip's Gerber and drill files through the readers, held against the board (tests/order273).
+- The world library counts the numbers it does not have (cloudflare/library: `wanted`), and answers at every address that begins with /parts.
+- A peg's hole with no number is no pad without a pin (src/model/partPackage.ts, tests/parts273).
+- The bill of materials' lists end level (its window and the BOM document).
+- Smoke "26.273: Ready to Order" and "26.273: Share for Review".
+
 ## 26.272 (public)
 
 - A part that names its datasheet by title and link, with no fingerprint of the file, is no longer said to name none: its checks say "Read from …, by its link".

@@ -75,7 +75,7 @@ export const PRINT_TYPES: Record<string, PrintJobKind | 'sch'> = {
  * page, and a house's files in one go. Not Output Job types: File › Assembly Outputs and
  * Fabrication Outputs offer them, and the command-line tool has them as kinds.
  */
-function billItems(p: Project | null, variant: Variant | null): { items: Record<string, string>[]; notFitted: Set<string> } {
+export function billItems(p: Project | null, variant: Variant | null): { items: Record<string, string>[]; notFitted: Set<string> } {
   const res = cmdCompileQuiet(p);
   if (!res) return { items: [], notFitted: new Set() };
   const wired = p ? boardOf(p) : null;

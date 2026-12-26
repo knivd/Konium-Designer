@@ -324,7 +324,7 @@ describe('what the pages cost and what they keep to themselves (26.206)', () => 
   });
 
   it('the Worker answers at the site\'s /parts as well as at the service\'s address', () => {
-    expect([...toml.matchAll(/pattern = "([^"]+)"/g)].map((m) => m[1])).toEqual(['konium.app/api/library/*', 'konium.app/parts', 'konium.app/parts/*']);
+    expect([...toml.matchAll(/pattern = "([^"]+)"/g)].map((m) => m[1])).toEqual(['konium.app/api/library/*', 'konium.app/parts*']);
     expect(toml).toMatch(/^PAGE_PER_DAY = "2000"$/m);
   });
 });

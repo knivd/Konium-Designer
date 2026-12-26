@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
+import { count } from '../../core/words';
 import { deliverOutputs } from './Outputs';
 import { notify } from '../state';
 import { bomColumns, bomCsv, bomHtml, bomTsv, buildBom, defaultBomSetup, type BomSetup } from '../../model/bom';
@@ -61,6 +62,7 @@ export function BomDialog({ name, project, items }: { name: string; project: Pro
             {FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
+        <span class="muted small">{`${count(rows.length, 'line')}, ${count(parts, 'part')}`}</span>
         <span class="spacer" />
         <button class="btn" onClick={() => void exportFile()}>Export...</button>
         <button class="btn default" onClick={ok}>OK</button>
@@ -90,7 +92,6 @@ export function BomDialog({ name, project, items }: { name: string; project: Pro
               <tbody>{rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p class="muted small">{rows.length} line{rows.length === 1 ? '' : 's'}, {parts} part{parts === 1 ? '' : 's'}</p>
         </div>
       </div>
     </Dialog>

@@ -108,7 +108,7 @@ ${e.checked?.length || e.built?.length || wrong ? `<ul>\n${[said('Found right by
 }
 
 /** The list: how many parts there are and the latest of them. */
-export function partsIndex(o: { parts: { key: string; mpn: string; status: string; name: string; by: string; published: string }[]; count: number; site: string }): string {
+export function partsIndex(o: { parts: { key: string; mpn: string; status: string; name: string; by: string; published: string }[]; count: number; wanted?: { key: string; times: number }[]; site: string }): string {
   const body = `<h1>World parts library</h1>
 <p class="lead">${esc(count(o.count, 'part'))}, each a schematic symbol and a PCB footprint with its 3D body, made and checked by the people who use Konium Designer and free to use for anything.</p>
 <p>Type a part number in Konium Designer (Tools &rsaquo; Parts) and it is fetched from here; a part that is not here yet is made from its datasheet and can be published for everyone.</p>
@@ -116,7 +116,12 @@ export function partsIndex(o: { parts: { key: string; mpn: string; status: strin
 <h2>The latest</h2>
 ${o.parts.length ? `<table><tr><th>Part</th><th>Published</th><th>Stands</th></tr>
 ${o.parts.map((p) => `<tr><td><a href="${esc(o.site)}/parts/${esc(p.key)}">${esc(p.mpn)}</a></td><td>${day(p.published)} by ${who(p)}</td><td>${esc(STATUS_NAMES[p.status as LibraryEntry['status']] ?? STATUS_NAMES.unverified)}</td></tr>`).join('\n')}
-</table>` : '<p>None yet.</p>'}`;
+</table>` : '<p>None yet.</p>'}
+${o.wanted?.length ? `<h2>Asked for, and not here yet</h2>
+<p>Part numbers that several people have typed in Konium Designer and that nobody has published, the most wanted first (letters and digits only). Whoever has the datasheet can make one and publish it.</p>
+<table><tr><th>Part</th><th>Asked for</th><th></th></tr>
+${o.wanted.map((w) => `<tr><td>${esc(w.key)}</td><td>${esc(count(w.times, 'time'))}</td><td><a href="${esc(o.site)}/app/?part=${encodeURIComponent(w.key)}" rel="nofollow">Make it</a></td></tr>`).join('\n')}
+</table>` : ''}`;
   return shell({ title: 'World parts library: symbols and footprints (Konium Designer)', description: `${o.count} free schematic symbols and PCB footprints with 3D bodies, made and checked by the people who use Konium Designer. Given to the public domain.`, canonical: `${o.site}/parts/`, body, site: o.site });
 }
 

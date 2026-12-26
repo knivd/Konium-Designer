@@ -8,9 +8,9 @@
  * ?features=all in the address (or localStorage "konium.features" = "all") switches everything on,
  * for testing; outside a browser (tests, tools) everything is on.
  */
-export const STAGE = 33;
+export const STAGE = 34;
 
-export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'partsLibrary' | 'starterLibrary';
+export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'order' | 'share' | 'partsLibrary' | 'starterLibrary';
 
 export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   si: { stage: 2, name: 'Signal Integrity' },
@@ -30,6 +30,8 @@ export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   aiLayout: { stage: 20, name: 'AI layout planner, Smart Router and free-flowing routing' },
   partsLibrary: { stage: 21, name: 'Parts library' },
   starterLibrary: { stage: 22, name: 'Starter library' },
+  order: { stage: 34, name: 'Ready to Order' },
+  share: { stage: 34, name: 'Share for Review' },
 };
 
 /** Commands that belong to a feature (they show as planned until it is on). */
@@ -47,7 +49,7 @@ export const FEATURE_COMMANDS: Record<string, Feature> = {
   'power.panel': 'analysis', 'thermal.panel': 'analysis', 'emc.panel': 'analysis', 'pdn.panel': 'analysis', 'field.panel': 'analysis',
   'antenna.panel': 'antenna', 'antenna.example': 'antenna',
   'live.panel': 'live', 'live.start': 'live', 'live.stop': 'live', 'live.hold': 'live', 'live.again': 'live', 'live.faster': 'live', 'live.slower': 'live', 'live.scope': 'live', 'live.examples': 'live', 'live.selection': 'live',
-  'tools.calculators': 'calculators',
+  'tools.calculators': 'calculators', 'output.readyToOrder': 'order', 'share.new': 'share', 'share.open': 'share', 'share.comments': 'share', 'share.comment': 'share',
   'ai.layoutPlanner': 'aiLayout', 'ai.layoutExample': 'aiLayout', 'ai.smartRouter': 'aiLayout', 'ai.routeExample': 'aiLayout', 'route.makeFlowing': 'aiLayout', 'ai.boardRun': 'aiLayout',
   'parts.panel': 'partsLibrary', 'parts.example': 'partsLibrary',
   'live.monitorWithContext': 'live', 'live.scopeWithContext': 'live', 'live.newScopeWithContext': 'live', 'live.unmonitorWithContext': 'live',

@@ -469,18 +469,35 @@ export interface DrawOptions {
   midPads?: boolean;
 }
 
-/** Whether copper of the pad's or via's net meets it on this layer: a track or arc ending on it, a fill or region under it. */
-function connectedOn(doc: PcbDocument, p: { at: Vec2; net: number }, reach: number, layer: LayerId): boolean {
-  if (p.net === NO_NET) return false;
-  const near = (q: Vec2) => Math.hypot(q.x - p.at.x, q.y - p.at.y) <= reach;
+/**
+ * Whether copper of a pad's or via's net meets it on a layer: a track or arc ending on it, a fill or region under it. The layer's
+ * ends and areas are gathered once, net by net: a board of thousands of pads asks thousands of times.
+ */
+function connectedOn(doc: PcbDocument, layer: LayerId): (p: { at: Vec2; net: number }, reach: number) => boolean {
+  const CELL = 400_000, nets = new Map<number, { ends: Map<string, Vec2[]>; areas: { box: [number, number, number, number]; outline: Vec2[] | null }[] }>();
+  const of = (net: number) => { let n = nets.get(net); if (!n) nets.set(net, n = { ends: new Map(), areas: [] }); return n; };
   for (const q of doc.prims) {
-    if (!('layer' in q) || q.layer !== layer || !('net' in q) || copperNet(doc, q) !== p.net) continue;
-    if (q.kind === 'track' && (near(q.a) || near(q.b))) return true;
-    if (q.kind === 'arc') { const e = [q.start, q.end].map((a) => ({ x: q.c.x + q.r * Math.cos((a * Math.PI) / 180), y: q.c.y + q.r * Math.sin((a * Math.PI) / 180) })); if (e.some(near)) return true; }
-    if (q.kind === 'region' && q.outline.length > 2 && pointInPoly(p.at, q.outline)) return true;
-    if (q.kind === 'fill' && p.at.x >= Math.min(q.a.x, q.b.x) && p.at.x <= Math.max(q.a.x, q.b.x) && p.at.y >= Math.min(q.a.y, q.b.y) && p.at.y <= Math.max(q.a.y, q.b.y)) return true;
+    if (!('layer' in q) || q.layer !== layer || !('net' in q) || (q.kind !== 'track' && q.kind !== 'arc' && q.kind !== 'region' && q.kind !== 'fill')) continue;
+    const net = copperNet(doc, q);
+    if (net === NO_NET) continue;
+    const n = of(net);
+    if (q.kind === 'track' || q.kind === 'arc') {
+      const e = q.kind === 'track' ? [q.a, q.b] : [q.start, q.end].map((a) => ({ x: q.c.x + q.r * Math.cos((a * Math.PI) / 180), y: q.c.y + q.r * Math.sin((a * Math.PI) / 180) }));
+      for (const v of e) { const k = `${Math.floor(v.x / CELL)}:${Math.floor(v.y / CELL)}`, l = n.ends.get(k); if (l) l.push(v); else n.ends.set(k, [v]); }
+    } else if (q.kind === 'fill') n.areas.push({ box: [Math.min(q.a.x, q.b.x), Math.min(q.a.y, q.b.y), Math.max(q.a.x, q.b.x), Math.max(q.a.y, q.b.y)], outline: null });
+    else if (q.outline.length > 2) {
+      const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const v of q.outline) { box[0] = Math.min(box[0], v.x); box[1] = Math.min(box[1], v.y); box[2] = Math.max(box[2], v.x); box[3] = Math.max(box[3], v.y); }
+      n.areas.push({ box, outline: q.outline });
+    }
   }
-  return false;
+  return (p, reach) => {
+    const n = p.net === NO_NET ? undefined : nets.get(p.net);
+    if (!n) return false;
+    const x0 = Math.floor((p.at.x - reach) / CELL), x1 = Math.floor((p.at.x + reach) / CELL), y0 = Math.floor((p.at.y - reach) / CELL), y1 = Math.floor((p.at.y + reach) / CELL);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (n.ends.get(`${x}:${y}`)?.some((q) => Math.hypot(q.x - p.at.x, q.y - p.at.y) <= reach)) return true;
+    return n.areas.some((a) => p.at.x >= a.box[0] && p.at.x <= a.box[2] && p.at.y >= a.box[1] && p.at.y <= a.box[3] && (!a.outline || pointInPoly(p.at, a.outline)));
+  };
 }
 
 /** One layer's content onto a sink: what the layer holds, pads and vias by stack, mask and paste openings, drill symbols and guides. */
@@ -501,9 +518,10 @@ export function drawLayer(plot: PlotSink, doc: PcbDocument, layer: LayerId, o: D
   if (isCopper(layer)) {
     // Include unconnected mid-layer pads off: an inner signal layer's through pads and vias only where they connect
     const stack = doc.board.copperStack, inner = o.midPads === false && isSignal(layer) && layer !== stack[0] && layer !== stack.at(-1);
+    const connected = inner ? connectedOn(doc, layer) : null;
     for (const p of doc.prims) {
       if (!keep(p)) continue;
-      if (inner && (p.kind === 'via' || (p.kind === 'pad' && p.layer === L.MULTI)) && !connectedOn(doc, p, p.kind === 'via' ? p.diameter / 2 : Math.max(p.top.w, p.top.h) / 2, layer)) continue;
+      if (connected && (p.kind === 'via' || (p.kind === 'pad' && p.layer === L.MULTI)) && !connected(p, p.kind === 'via' ? p.diameter / 2 : Math.max(p.top.w, p.top.h) / 2)) continue;
       if (p.kind === 'pad') { const st = stackFor(p, layer, doc); if (st) { plot.begin?.(metaFor(doc, p, layer)); plot.pad(p.at, st, p.rotation); } }
       else if (p.kind === 'via' && viaSpans(doc, p, layer)) { const d = viaDiameterOn(p, layer); if (d) { plot.begin?.(metaFor(doc, p, layer)); plot.dot(p.at, d); } }
     }

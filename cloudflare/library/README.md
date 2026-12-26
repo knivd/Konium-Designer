@@ -99,13 +99,13 @@ does not.
 
 ## Public pages (26.206)
 
-Beside the service, the Worker answers at the site's own `/parts` (the two routes in
-`wrangler.toml`): a page for each part of the world library, for people and for search engines.
+Beside the service, the Worker answers at the site's own `/parts` (the second route in
+`wrangler.toml`, which takes everything that begins with it, so that an address with a query is answered too): a page for each part of the world library, for people and for search engines.
 
 | Address | What |
 |---|---|
 | `/parts/<key>` | A part's page, made on request from the library's note (the index; the repository when the index does not know the part) and the part's record at the commit that holds it: what it is, its pins, where it stands and who has said what of it, who published it, the CC0 note, a button that opens Konium Designer with the number typed (`/app/?part=`), and a link to its files |
-| `/parts` | How many parts there are, and the latest 60 |
+| `/parts` | How many parts there are, the latest 60, and up to 40 numbers asked for that are not here |
 | `/parts/sitemap.xml` | The pages' addresses (20,000 at most: past that it has to become several sitemaps) |
 | `/parts/<a number as typed>` | Led to the part's key (301), on this site only |
 
@@ -113,6 +113,14 @@ Beside the service, the Worker answers at the site's own `/parts` (the two route
   datasheet is a link only where it is a web address; there is no script on a page and its policy
   lets none run; a page sits in no frame. A record is shown only if the library would still take
   it; otherwise the page says what the note says.
+- **What people look for and don't find is counted** (from 26.273), so that the parts most wanted
+  are made first. Of a look-up that finds nothing the store keeps the part's key (letters and
+  digits), how often it was asked for (once a day for each asker), the first and the last day, and
+  which of 48 boxes each asker fell into: enough to tell one person asking often from several, not
+  enough to tell who. A number is named in public (on `/parts` and at `/api/library/wanted`) only
+  when `WANTED_ASKERS` (3) different askers at least have wanted it: one that a single place asks
+  for may be its own. It is forgotten when the part is published, or half a year after it was
+  last asked for; 20,000 are kept at most.
 - **A company's own part has no page**, is in no list and in no sitemap.
 - **What it costs.** `PAGE_PER_DAY` (2,000) pages are made for one visitor in a day. A page asked
   for again within five minutes is answered from Cloudflare's cache (kept by its path alone). A

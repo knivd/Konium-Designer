@@ -8,7 +8,7 @@
     ai      the AI service (konium-ai): OpenRouter key, salt
     parts   part searches (konium-parts): Digi-Key and Mouser keys, salt
     report  bug reports (konium-report): Email Routing, the address reports go to, a GitHub token
-    vcs     version control (konium-vcs): the R2 bucket, salt
+    vcs     version control and shared designs (konium-vcs): the R2 bucket, salt
     library the world parts library (konium-library): a GitHub token for the parts' repository, its
             secret
     check   every part tried from outside, as a user would
@@ -363,7 +363,7 @@ function StepVcs {
   }
   if (-not (Deploy 'vcs')) { Result 'Version control' 'Failed' 'deploy'; return }
   try { PutSalt 'vcs' } catch { Result 'Version control' 'Failed' 'salt'; return }
-  Result 'Version control' 'Deployed' "konium.app/api/vcs, /api/git"
+  Result 'Version control' 'Deployed' "konium.app/api/vcs, /api/git, /api/share"
 }
 
 # The world parts library (among the default steps from 26.210, the library's release)
@@ -448,6 +448,11 @@ function StepCheck {
   $r = Fetch "https://$Domain/api/vcs/blob/index" 'GET' @{ Authorization = "Bearer $(NewSalt)" }
   if ($r.Code -eq 404) { Good 'Version control store answers'; Result 'Check: store' 'OK' '' }
   else { Bad "Version control store: $($r.Code) (404 expected)"; Result 'Check: store' 'Failed' "$($r.Code)" }
+
+  # A link that leads to nothing: 404 as well
+  $r = Fetch "https://$Domain/api/share" 'GET' @{ Authorization = "Bearer $(NewSalt)" }
+  if ($r.Code -eq 404) { Good 'Sharing for review answers'; Result 'Check: sharing' 'OK' '' }
+  else { Bad "Sharing for review: $($r.Code) (404 expected)"; Result 'Check: sharing' 'Failed' "$($r.Code)" }
 }
 
 # ---- Run ------------------------------------------------------------------------------------

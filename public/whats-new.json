@@ -1,6 +1,43 @@
 {
  "releases": [
   {
+   "version": "26.273",
+   "title": "Share a design for review, and Ready to Order",
+   "sha256": "73db25fbfd26379b5446b476b2e1186224bcabcf2959986768e49d0813b52a49",
+   "items": [
+    {
+     "text": "File, Share for Review... puts a project behind a link. Whoever has the link opens the design in a browser, with no account and nothing to install, looks at its sheets and its board, and writes comments pinned to a part, a net or a place.",
+     "image": "whats-new/26.273-comments.webp",
+     "alt": "A regulator board with three numbered pins, at the regulator, at a capacitor and on a track, and beside it the Comments panel: three comments with their writers and times, the first with an answer under it."
+    },
+    {
+     "text": "The comments come into the new Comments panel and stand as numbered pins on the sheets and the board. You answer them, mark them resolved, and put a newer version behind the same link when you have changed the design. A comment on a part goes along when the part has moved."
+    },
+    {
+     "text": "The documents and the comments are sealed in your browser before they are sent, with a key that is only in the link, so konium.app keeps something it can't read. A link lasts 7, 30 or 90 days, and you can stop it at any time. Whoever has the link has the files: give it to the people who should see the design, and to nobody else.",
+     "image": "whats-new/26.273-share.webp",
+     "alt": "The Share for Review window: the project's documents with a tick each, the sender's name, a word to the reviewers, how long the design is kept, and a note that whoever has the link has the files."
+    },
+    {
+     "text": "File, Fabrication Outputs, Ready to Order... says whether a board can be sent off today. One press checks the schematic, the board against it, the routing, the design rules, what the board house makes, the bill of materials and how the parts are turned, and asks the suppliers for stock when you tell it to. The answer is one list with a verdict; a click on what was found goes to the place.",
+     "image": "whats-new/26.273-order.webp",
+     "alt": "The Ready to Order panel beside the regulator board: the verdict says one thing has to be put right first, and in the list of checks below it the stock has a red cross, with a capacitor of which too few are left."
+    },
+    {
+     "text": "The board house's files are written and then read back: every hole, the copper over every pad and the edge of the board must be in them, and the bill of materials and the placement list must name the same parts. They are saved together with a report of what was checked and each file's checksum. On a large board the files are also written many times faster."
+    },
+    {
+     "text": "The command-line tool has the same check as order, for a build server: its exit status says whether anything stands in the way."
+    },
+    {
+     "text": "The parts library has grown by 131 common parts, from regulators and microcontrollers to connectors, published by Konium Designer and Unverified until somebody has compared them with their datasheets. The library also counts the part numbers people look for and don't find, without who asked for them, and konium.app/parts names those that several people have asked for."
+    },
+    {
+     "text": "Fixed: the page konium.app/parts opened with something after a question mark, as some sites add to a link, was not found; the hole for a connector's peg was reported as a pad without a pin; the lists of the bill of materials did not end level."
+    }
+   ]
+  },
+  {
    "version": "26.272",
    "title": "Title blocks and templates, easy to change",
    "sha256": "4bdd9c8127de1174e47c99f23b2e3069e572ba70a8582f7828328669045cfe27",

@@ -7,7 +7,11 @@
  *   they chose to show, and when;
  * - an index of the parts published through this service (which commit holds each, its standing,
  *   who published it), so that a part is found without asking GitHub. Lost, it fills again from
- *   the repository, which is the truth.
+ *   the repository, which is the truth;
+ * - the part numbers looked for that are not here (their keys: letters and digits alone), with how
+ *   often and between which days, so that the parts most wanted are made first. Who asked is not
+ *   kept: only which of 48 boxes the asker falls into for that part, enough to tell one person
+ *   asking often from several, and not enough to tell who.
  */
 
 /** The part of SQLite this needs (Durable Objects' ctx.storage.sql; node:sqlite in tests). */
@@ -25,6 +29,10 @@ export interface Indexed {
 }
 /** A part as a list shows it. */
 export interface Listed { key: string; mpn: string; status: string; by: string; name: string; published: string }
+/** A part number looked for and not found: how often (once a day for each asker), from how many places at least, and the days of the first and the last time. */
+export interface Wanted { key: string; times: number; askers: number; first: string; last: string }
+/** How many askers' boxes a wanted part has; how many wanted parts are kept; and for how many days one that nobody asks for again is. */
+export const ASKER_BOXES = 48, WANTED_MOST = 20_000, WANTED_DAYS = 180;
 /** The most one list holds (a sitemap's size; past it the sitemap becomes several). */
 export const LIST_MOST = 20_000;
 
@@ -34,6 +42,7 @@ export class LibraryStoreLogic {
     sql.exec(`CREATE TABLE IF NOT EXISTS signins (id TEXT PRIMARY KEY, uid TEXT, email TEXT, code TEXT, until INTEGER, confirmed INTEGER)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS contributors (uid TEXT PRIMARY KEY, email TEXT, name TEXT, since INTEGER, last INTEGER, client TEXT)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS parts (key TEXT PRIMARY KEY, mpn TEXT, status TEXT, by TEXT, name TEXT, published TEXT, revision INTEGER, licence TEXT, app TEXT, commit_sha TEXT, uid TEXT, more TEXT)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS wanted (key TEXT PRIMARY KEY, times INTEGER, boxes TEXT, first TEXT, last TEXT)`);
     // (a table made before the approval step has no column for what is said of a part)
     try { sql.exec(`ALTER TABLE parts ADD COLUMN more TEXT`); } catch { /* it has one */ }
   }
@@ -78,6 +87,25 @@ export class LibraryStoreLogic {
       ON CONFLICT (key) DO UPDATE SET mpn = excluded.mpn, status = excluded.status, by = excluded.by, name = excluded.name, published = excluded.published,
       revision = excluded.revision, licence = excluded.licence, app = excluded.app, commit_sha = excluded.commit_sha, uid = excluded.uid, more = excluded.more`,
     p.key, p.mpn, p.status, p.by, p.name, p.published, p.revision, p.licence, p.app, p.commit, p.uid, p.more ?? '');
+    // (here now: nobody has to ask for it any more)
+    this.sql.exec(`DELETE FROM wanted WHERE key = ?`, p.key);
+  }
+
+  /** A part number looked for that is not here, by an asker of box `box` (0 to ASKER_BOXES - 1). */
+  want(key: string, box: number, day: string): void {
+    const r = this.sql.exec(`SELECT times, boxes FROM wanted WHERE key = ?`, key).toArray()[0];
+    const boxes = (r ? String(r.boxes) : '').padEnd(ASKER_BOXES, '0').split(''); boxes[Math.max(0, Math.min(ASKER_BOXES - 1, Math.floor(box) || 0))] = '1';
+    if (!r) {
+      // Full: those asked for once, longest ago, make room (a flood of made-up numbers pushes out itself)
+      const n = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM wanted`).toArray()[0]?.n ?? 0);
+      if (n >= WANTED_MOST) this.sql.exec(`DELETE FROM wanted WHERE key IN (SELECT key FROM wanted ORDER BY times ASC, last ASC, key ASC LIMIT ?)`, n - WANTED_MOST + 1);
+      this.sql.exec(`INSERT INTO wanted (key, times, boxes, first, last) VALUES (?, 1, ?, ?, ?)`, key, boxes.join(''), day, day);
+    } else this.sql.exec(`UPDATE wanted SET times = ?, boxes = ?, last = ? WHERE key = ?`, Number(r.times) + 1, boxes.join(''), day, key);
+  }
+  /** The parts most asked for, by `askers` different askers at least: those from the most askers first. */
+  wanted(askers: number, limit: number): Wanted[] {
+    return this.sql.exec(`SELECT key, times, LENGTH(REPLACE(boxes, '0', '')) AS askers, first, last FROM wanted WHERE LENGTH(REPLACE(boxes, '0', '')) >= ? ORDER BY askers DESC, times DESC, last DESC, key ASC LIMIT ?`, Math.max(1, Math.round(askers) || 1), Math.max(1, Math.min(LIST_MOST, Math.round(limit) || 1))).toArray()
+      .map((r) => ({ key: String(r.key), times: Number(r.times), askers: Number(r.askers), first: String(r.first), last: String(r.last) }));
   }
   /** How many parts the index holds. */
   partCount(): number { return Number(this.sql.exec(`SELECT COUNT(*) AS n FROM parts`).toArray()[0]?.n ?? 0); }
@@ -87,9 +115,10 @@ export class LibraryStoreLogic {
       .map((r) => ({ key: String(r.key), mpn: String(r.mpn), status: String(r.status), by: String(r.by), name: String(r.name ?? ''), published: String(r.published) }));
   }
 
-  /** Periods long past and sign-ins that ran out: forgotten. */
+  /** Periods long past, sign-ins that ran out, and wanted parts that nobody has asked for in half a year: forgotten. */
   prune(beforePeriod: string, now: number): void {
     this.sql.exec(`DELETE FROM counts WHERE period < ?`, beforePeriod);
     this.sql.exec(`DELETE FROM signins WHERE until < ?`, now);
+    this.sql.exec(`DELETE FROM wanted WHERE last < ?`, new Date(now - WANTED_DAYS * 86_400_000).toISOString().slice(0, 10));
   }
 }

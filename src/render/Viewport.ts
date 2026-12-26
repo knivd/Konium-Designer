@@ -335,7 +335,10 @@ export class Viewport {
     if (hud && this.cursorScreen) this.text.hud(hud.lines, this.cursorScreen, this.dpr, hud.background);
     if (this.client.repaintIndicator?.()) this.text.repaintMark(this.dpr, (this.repaints = (this.repaints + 1) % 2) === 0 ? '#e5484d' : '#3cb371');
     this.afterRender?.();
+    for (const f of this.onRender) f();
   }
+  /** Called after each frame too: what lies over the view as elements of the page and moves with it (a review's pins). */
+  readonly onRender = new Set<() => void>();
   /** Called after each frame (the compare view keeps the other side at this one's place and zoom). */
   afterRender: (() => void) | null = null;
   private repaints = 0;

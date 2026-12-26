@@ -2646,8 +2646,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.272 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.272" in first and more == "Earlier releases (47)" and rels_all == 50 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 131
+    check(f"Help › What's New: the Home page's feature log — 26.273 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.273" in first and more == "Earlier releases (48)" and rels_all == 51 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 134
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -3699,7 +3699,7 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('help.about')"); page.wait_for_timeout(300)
     about_rows = page.locator(".about-net tbody tr").count()
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 20)   # (18 from 26.246, 17 from 26.210: the world parts library's connection is in the release)
+    check(f"Release stage (R8, 26.146): version control on: File › Open Project from Version Control not planned ({'planned' not in vc_cls}); About lists its connection ({about_rows})", "planned" not in vc_cls and about_rows == 21)   # (20 before shared designs, 26.273; 18 from 26.246, 17 from 26.210: the world parts library's connection is in the release)
     check(f"Release stage (R8, 26.146): nothing in File › New greyed as planned ({planned}, {tags} tags); Diagram, Draftsman, Multi-board Schematic, Enclosure and Requirements on; File › New › Enclosure and › Requirements make one each ({enc_tabs}, {req_tabs}); the Requirements panel opens ({req_panel})",
           planned == [] and tags == 0 and "planned" not in diagram_cls and "planned" not in enc_cls and "planned" not in req_cls
           and "planned" not in draftsman and "planned" not in mbs and "planned feature" not in toast.lower() and enc_tabs >= 1 and enc_view >= 1
@@ -3807,7 +3807,7 @@ with sync_playwright() as p:
     pr = page.locator(".dlg.prefs")
     prt = pr.inner_text() if pr.count() else ""
     check("Preferences › System › Network Activity: Allow network activity, Check konium.app for updates, the connections listed",
-          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 20)
+          "Allow Konium Designer to use network activity" in prt and "Check konium.app for updates and What's New" in prt and pr.locator(".about-net tbody tr").count() == 21)
     shot(page, "99-network-activity.png")
     pr.locator(".btn", has_text="Cancel").click(); page.wait_for_timeout(200)
     net.locator(".link", has_text="What Konium Designer connects to").click(); page.wait_for_timeout(400)
@@ -3819,7 +3819,7 @@ with sync_playwright() as p:
           and "Copyright (C) 2026" in ab.inner_text() and ab.locator(".btn", has_text="Contact the Author").count() == 1
           and src_link.count() == 1 and src_link.get_attribute("href") == "https://github.com/knivd/konium-designer" and "noopener" in (src_link.get_attribute("rel") or "")
           and ab.locator(".btn", has_text="Licence...").count() == 1 and ab.locator(".btn", has_text="Third-Party Software...").count() == 1
-          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 20 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
+          and ab.locator(".btn", has_text="Audit").count() == 0 and "github.com (the source code)" in rows[-1] and len(rows) == 21 and all(r.rstrip().endswith("Allowed") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click")
           and any("konium.app, then OpenRouter (openrouter.ai)" in r for r in rows) and any("konium.app, then Digi-Key (api.digikey.com) or Mouser (api.mouser.com)" in r for r in rows) and "ko-fi.com" in rows[-1]
           and ab.evaluate("e => e.scrollTop") > 100)
     shot(page, "98-about-connections.png")
@@ -3860,7 +3860,7 @@ with sync_playwright() as p:
     rows = page.locator(".about-net tbody tr").all_inner_texts()
     page.keyboard.press("Escape")
     check(f"Offline: the page's policy refuses outside connections ({tried}, {len(viol)} refused), What's New not asked for, About says each is stopped, the service worker told",
-          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 20 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
+          "connect-src data: blob:" in meta and tried == "refused" and len(viol) >= 1 and "Network activity is off: What's New" in wn and len(rows) == 21 and all(r.rstrip().endswith("Stopped") for r in rows[:-1]) and rows[-1].rstrip().endswith("Your click") and flag
           and net.locator("input").nth(1).is_disabled() and page.locator(".menubar-chip.offline").count() == 1)
     shot(page, "98-offline.png")
     # Loaded again with Offline on: sealed before the app could connect; the demo, its board and 3D work with nothing refused
@@ -7649,7 +7649,7 @@ with sync_playwright() as p:
     rows_rel = pg.locator(".about-net tbody tr").all_inner_texts()
     lib_row = next((r for r in rows_all if r.startswith("World parts library")), "")
     check(f"…About's list of connections: with every feature on, {len(rows_all)} rows, the world library's among them ('{lib_row[:70]}…'); in the release itself {len(rows_rel)}, with it too",
-          len(rows_all) == 20 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 20 and any(r.startswith("World parts library") for r in rows_rel))
+          len(rows_all) == 21 and "github.com" in lib_row and "never published" in lib_row and "Nothing of your designs" in lib_row and len(rows_rel) == 21 and any(r.startswith("World parts library") for r in rows_rel))
     c.close()
 
     # 26.203 (R21, step 3, planned): approval. A part of the library reviewed from the shelf (it is right; a board with it works; something is
@@ -12023,6 +12023,108 @@ E1 out 0 in 0 1
     pg.evaluate("window.konium.run('sch.templates')"); pg.wait_for_timeout(900); again272 = t272.locator(".tpl-list [role=option]").evaluate_all("(l) => l.map((x) => x.firstChild.textContent)")[5:7]
     check(f"…in the next session they are there still ({again272})", again272 == ["House", "Upright A3"])
     c.close()
+
+    # 26.273: Ready to Order. Everything that decides whether a board can be ordered, checked behind one button and
+    # answered in one list; stock asked for (a stand-in answers); what is to be looked at ticked; the files written
+    import subprocess, zipfile, io as io273
+    c, pg = site_page("26.273-order")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    dir273 = os.path.join(OUT, "order273"); made273 = subprocess.run(["npx", "vite-node", "tests/tools/order/main.ts", "--", dir273], capture_output=True, text=True, timeout=180)
+    pg.evaluate("(l) => window.konium.openBatch(l.map((f) => ({ name: f[0], path: f[0], bytes: new Uint8Array(f[1]) })))", [[n, list(open(os.path.join(dir273, n), "rb").read())] for n in sorted(os.listdir(dir273))] if made273.returncode == 0 else []); pg.wait_for_timeout(1800)
+    show_panel(pg, "projects"); pg.locator(".tree-doc", has_text="Regulator.PcbDoc").first.dblclick(); pg.wait_for_timeout(1200); pg.evaluate("window.konium.run('view.fit')")
+    asked273, short273 = [], {"C9900013": 2}
+    def jlc273(r):
+        n = re.search(r"search=(C\d+)", r.request.url).group(1); asked273.append(n)
+        r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps({"components": [{"lcsc": int(n[1:]), "mfr": "Trial " + n, "package": "0805", "stock": short273.get(n, 48000), "is_basic": True}]}))
+    c.route("https://jlcsearch.tscircuit.com/**", jlc273)
+    pg.evaluate("window.konium.run('output.readyToOrder')"); pg.wait_for_timeout(500); o273 = pg.locator(".orderpanel"); shot(pg, "273-start.png")
+    ROWS273 = "(l) => l.map((x) => [x.querySelector('b').textContent, [...x.classList].filter((k) => k !== 'ord-row').join(' ')])"
+    end273 = lambda: o273.locator(".ord-end").inner_text()
+    check(f"26.273: File › Fabrication Outputs › Ready to Order opens its panel ({o273.count()}); its fields in one column", o273.count() == 1 and len(set(o273.locator(".pw-field > select, .pw-field > input, .pw-field > .ord-field").evaluate_all("(l) => l.map((x) => Math.round(x.getBoundingClientRect().left))"))) == 1)
+    o273.locator("button", has_text="Check Everything").click(); o273.locator(".ord-end").wait_for(timeout=30000); pg.wait_for_timeout(300); shot(pg, "273-checked.png")
+    rows273 = o273.locator(".ord-row").evaluate_all(ROWS273)
+    check(f"…Check Everything answers in one list ({rows273}), ending in {end273()!r}; nothing was asked for by itself ({asked273})",
+          [r[1] for r in rows273] == ["pass"] * 6 + ["look", "look", "pass"] and [r[0] for r in rows273][:3] == ["Schematic", "Board and schematic", "Routing"] and end273() == "Nothing in the way: 2 things to look at before you order" and asked273 == [])
+    o273.locator("button", has_text="Ask for stock").click(); o273.locator("button", has_text="Ask again").wait_for(timeout=15000); pg.wait_for_timeout(300)
+    stock273 = o273.locator(".ord-row", has_text="Stock").first; says273 = stock273.locator(".ord-what > span").inner_text(); stock273.locator("button", has_text="Show").click(); pg.wait_for_timeout(200)
+    line273 = stock273.locator(".pw-issues li").all_inner_texts(); shot(pg, "273-short.png")
+    check(f"…stock is asked for number by number ({len(asked273)}): {says273!r}, {line273}, and it is {end273()!r}", len(asked273) == 6 and line273 == ["C2: 2 of C9900013 in stock, 5 needed"] and end273().startswith("Not ready: 1 thing to put right first"))
+    stock273.locator(".pw-issues button").first.click(); pg.wait_for_timeout(500); sel273 = pg.evaluate(f"[...{ED}.selection].length"); check(f"…a click on a line shows the part on the board ({sel273} objects selected)", sel273 > 2)
+    short273.clear(); o273.locator("button", has_text="Ask again").click(); pg.wait_for_timeout(1500)
+    o273.locator(".ord-row", has_text="Placement").first.locator("input[type=checkbox]").click(); pg.wait_for_timeout(300); shot(pg, "273-ready.png"); ready273 = end273()
+    pg.evaluate("""() => { window.__out273 = []; window.showSaveFilePicker = async (o) => ({ kind: 'file', name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer ?? b); window.__out273.push([o.suggestedName, [...u]]); }, close: async () => {} }) }); }""")
+    o273.locator("button", has_text="Write the Files").click(); pg.wait_for_timeout(1500); out273 = pg.evaluate("window.__out273")
+    names273 = sorted(n.split("/")[-1] for n in zipfile.ZipFile(io273.BytesIO(bytes(out273[0][1]))).namelist()) if out273 else []
+    check(f"…with stock there and the placement looked at it is {ready273!r}; Write the Files gives the house's files and the report ({names273})",
+          ready273 == "Ready to order" and names273 == ["Regulator - Ready to Order.html", "Regulator-BOM-JLCPCB.csv", "Regulator-CPL-JLCPCB.csv", "Regulator-Gerber.zip"])
+    # The board changed: the answer no longer stands; a net cut open stops the order, and a click goes there
+    pg.evaluate(f"(() => {{ const e = {ED}, n = e.doc.nets.findIndex((x) => x.name === 'NetD1_A'); e.select(e.doc.prims.filter((p) => p.kind === 'track' && p.net === n).map((p) => e.keyOf(e.doc.prims.indexOf(p)))); }})()"); pg.evaluate("window.konium.run('edit.delete')"); pg.wait_for_timeout(700)
+    gone273 = (o273.locator(".ord-row").count(), o273.locator(".pw-run [role=status]").first.inner_text())
+    show_panel(pg, "readyToOrder"); o273.locator("button", has_text="Check Everything").click(); o273.locator(".ord-end").wait_for(timeout=30000); pg.wait_for_timeout(300)
+    route273 = o273.locator(".ord-row", has_text="Routing").first; route273.locator("button", has_text="Show").click(); pg.wait_for_timeout(200); route273.locator(".pw-issues button").first.click(); pg.wait_for_timeout(500); shot(pg, "273-open.png")
+    check(f"…a track deleted takes the answer away ({gone273}); checked again, {route273.locator('.ord-what > span').inner_text()!r}", gone273 == (0, "Changed since the check: check again.") and "1 net not routed to the end" in route273.inner_text() and "stop" in route273.get_attribute("class"))
+    c.close()
+
+    # 26.273: Share for Review. A project behind a link, its service run here for real (tests/tools/share/serve.ts): sealed
+    # and sent, opened by the link in another browser, comments pinned, answered, resolved, a newer version, and stopped
+    import socket
+    with socket.socket() as s273: s273.bind(("127.0.0.1", 0)); port273 = s273.getsockname()[1]
+    srv273 = subprocess.Popen(["npx", "vite-node", "tests/tools/share/serve.ts", "--", str(port273)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); said273 = srv273.stdout.readline()
+    sent273 = []
+    def share273(r):
+        q = r.request; sent273.append((q.method, q.url, q.post_data_buffer or b""))
+        a = r.fetch(url=q.url.replace("https://konium.app", f"http://127.0.0.1:{port273}")); r.fulfill(response=a)
+    c, pg = site_page("26.273-share"); c.route("https://konium.app/api/share**", share273); c.grant_permissions(["clipboard-read", "clipboard-write"])
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600); pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    LOAD273 = "(l) => window.konium.openBatch(l.map((f) => ({ name: f[0], path: f[0], bytes: new Uint8Array(f[1]) })))"
+    pg.evaluate(LOAD273, [[n, list(open(os.path.join(dir273, n), "rb").read())] for n in sorted(os.listdir(dir273))]); pg.wait_for_timeout(1800)
+    show_panel(pg, "projects"); pg.locator(".tree-doc", has_text="Regulator.PcbDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    pg.evaluate("window.konium.run('share.new')"); pg.wait_for_timeout(500); d273 = pg.locator(".dlg.sharereview")
+    ticked273 = d273.locator(".sr-docs label").evaluate_all("(l) => l.map((x) => [x.children[1].textContent, x.children[0].checked])")
+    d273.locator("input[type=text]").first.fill("Ada"); d273.locator("textarea").fill("The regulator first, please"); shot(pg, "273-share.png"); before273 = len(sent273)
+    d273.locator(".dlg-foot .btn.default").click(); d273.locator(".sr-link").wait_for(timeout=20000); pg.wait_for_timeout(300); shot(pg, "273-link.png"); link273 = d273.locator(".sr-link input").input_value()
+    d273.locator("button", has_text="Copy").click(); pg.wait_for_timeout(200); clip273 = pg.evaluate("navigator.clipboard.readText()"); key273 = link273.split("#share=")[-1]
+    wire273 = b"".join(u.encode() + b for _, u, b in sent273)
+    check(f"26.273: File › Share for Review ticks what reviewers look at ({ticked273}); nothing went before Share ({before273}); the link ({link273[:34]}...) is given and copied; neither its key nor a document's name went to the service ({len(wire273)} bytes sent)",
+          ticked273 == [["Regulator.SchDoc", True], ["Regulator.PcbDoc", True], ["Regulator.PcbLib", False]] and before273 == 0 and re.fullmatch(r"https://konium\.app/app/#share=[0-9A-Z]{32}", link273) and clip273 == link273 and key273.encode() not in wire273 and b"Regulator" not in wire273)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    # Another browser, with the link: what it leads to first, then the project in memory
+    c2, pg2 = site_page("26.273-reviewer"); c2.route("https://konium.app/api/share**", share273)
+    pg2.goto(URL + "#share=" + key273); pg2.wait_for_function("window.konium !== undefined", timeout=60000); o2 = pg2.locator(".dlg.sharereview"); o2.locator(".sr-docs").wait_for(timeout=20000); pg2.wait_for_timeout(300); shot(pg2, "273-arrived.png")
+    lead273 = o2.locator(".dlg-body").inner_text().replace("\n", " "); clean273 = pg2.evaluate("location.hash"); before2 = pg2.evaluate("window.konium.state.projects.value.length")
+    o2.locator(".btn.default", has_text="Open").click(); pg2.wait_for_timeout(2500); names2 = pg2.evaluate("[window.konium.state.projects.value.map((p) => p.name), window.konium.state.projects.value[0]?.prj.documents]"); cm2 = pg2.locator(".commentspanel")
+    check(f"…the link opened elsewhere shows what it leads to ({lead273[:150]!r}...) with the address bar cleaned of it ({clean273!r}) and nothing opened yet ({before2}); Open brings it up in memory ({names2}) with the Comments panel ({cm2.count()})",
+          "shared by Ada" in lead273 and "The regulator first, please" in lead273 and clean273 == "" and before2 == 0 and names2 == [["Regulator.PrjPcb"], ["Regulator.SchDoc", "Regulator.PcbDoc"]] and cm2.count() == 1)
+    # A comment on the regulator, by a click on the board
+    show_panel(pg2, "projects"); pg2.locator(".tree-doc", has_text="Regulator.PcbDoc").first.dblclick(); pg2.wait_for_timeout(700); pg2.evaluate("window.konium.run('view.fit')"); pg2.wait_for_timeout(500); show_panel(pg2, "comments")
+    AT2 = f"((n) => {{ const e = {ED}, k = e.doc.components.find((x) => x.designator === n), b = e.boundsOf(e.componentKeys(k.index)), r = e.viewport.host.getBoundingClientRect(), q = e.viewport.cam.toScreen({{ x: b.minX * 0.7 + b.maxX * 0.3, y: b.minY * 0.3 + b.maxY * 0.7 }}); return [r.left + q.x, r.top + q.y]; }})"
+    cm2.locator("button", has_text="Pin a Comment").click(); pg2.wait_for_timeout(200); pg2.mouse.click(*pg2.evaluate(AT2 + "('C1')")); pg2.wait_for_timeout(400); where2 = cm2.locator(".cm-where span").inner_text()
+    cm2.locator(".cm-new textarea").fill("Is 10 µF enough here?\nThe datasheet asks for 22."); cm2.locator(".cm-send input").fill("Bo"); shot(pg2, "273-writing.png"); cm2.locator(".cm-send .btn").click(); cm2.locator(".cm-item").wait_for(timeout=10000)
+    cm2.locator("button", has_text="General Comment").click(); cm2.locator(".cm-new textarea").fill("Good otherwise."); cm2.locator(".cm-send .btn").click(); pg2.wait_for_timeout(700); shot(pg2, "273-comments.png")
+    pin2 = pg2.locator(".rv-pin").evaluate_all("(l) => l.map((x) => [x.textContent, Math.round(x.getBoundingClientRect().left), Math.round(x.getBoundingClientRect().top)])"); spot2 = pg2.evaluate(AT2 + "('C1')")
+    check(f"…a click on the board pins a comment to the part there ({where2!r}); its pin {pin2} stands where the click was ({[round(v) for v in spot2]})", where2 == "C1 on Regulator.PcbDoc" and len(pin2) == 1 and pin2[0][0] == "1" and abs(pin2[0][1] - spot2[0]) < 3 and abs(pin2[0][2] - spot2[1]) < 3)
+    # The sender sees both, answers one and resolves the other; a pin keeps its place when the view moves
+    show_panel(pg, "comments"); cm = pg.locator(".commentspanel"); cm.locator("button[aria-label='Look for new comments']").click(); cm.locator(".cm-item").nth(1).wait_for(timeout=10000)
+    texts273 = cm.locator(".cm-item").evaluate_all("(l) => l.map((x) => [x.querySelector('.cm-no').textContent, x.querySelector('.cm-by b').textContent, x.querySelector('.cm-text').textContent, x.querySelector('.cm-at').textContent])")
+    own273 = cm.locator("button", has_text="Take back").count()
+    cm.locator(".cm-item").first.locator("button", has_text="Answer").click(); cm.locator(".cm-reply textarea").fill("22 µF from the next version on"); cm.locator(".cm-reply .btn.default").click(); cm.locator(".cm-answer").wait_for(timeout=10000)
+    cm.locator(".cm-item").nth(1).locator("button", has_text="Resolve").click(); pg.wait_for_timeout(800); open273 = cm.locator(".cm-head h4").inner_text()
+    pg.locator(".rv-pin span").first.wait_for(timeout=5000); a273 = pg.evaluate("(() => { const r = document.querySelector('.rv-pin').getBoundingClientRect(); return [r.left, r.top]; })()"); pg.evaluate(f"(() => {{ const v = {ED}.viewport; v.cam.panScreen(-60, 35); v.requestRender(); }})()"); pg.wait_for_timeout(300); b273 = pg.evaluate("(() => { const r = document.querySelector('.rv-pin').getBoundingClientRect(); return [r.left, r.top]; })()"); shot(pg, "273-sender.png")
+    check(f"…the sender's panel has them ({texts273}), another's can't be taken back ({own273}); answered and one resolved: {open273!r}; the pin goes with the view ({[round(b273[k] - a273[k]) for k in (0, 1)]})",
+          [t[:2] for t in texts273] == [["1", "Bo"], ["2", "Bo"]] and texts273[0][2].startswith("Is 10") and texts273[1][3] == "The whole design" and own273 == 0 and open273 == "1 open comment" and [round(b273[k] - a273[k]) for k in (0, 1)] == [-60, 35])
+    # A newer version: the reviewer is told
+    pg.keyboard.press("Escape"); pg.evaluate("window.konium.run('share.new')"); pg.wait_for_timeout(400); d273.locator("[role=tab]", has_text="Links").click(); pg.wait_for_timeout(200); shot(pg, "273-links.png"); d273.locator("button[aria-label='Send What Is Here Now']").click(); pg.wait_for_timeout(1500); ver273 = d273.locator(".sr-share").first.inner_text(); pg.keyboard.press("Escape")
+    cm2.locator("button[aria-label='Look for new comments']").click(); pg2.wait_for_timeout(800); newer2 = cm2.locator(".cm-newer").count(); ans2 = cm2.locator(".cm-answer .cm-text").inner_text(); own2 = cm2.locator("button", has_text="Take back").count()
+    cm2.locator(".cm-item").first.locator("button", has_text="Take back").click(); pg2.wait_for_timeout(700); left2 = cm2.locator(".cm-item").count()
+    check(f"…a newer version goes behind the same link ({ver273[-12:]!r}): the reviewer is told ({newer2}) and has the answer ({ans2!r}); one's own comment is taken back ({own2} offered, {left2} left open)", "version 2" in ver273 and newer2 == 1 and ans2 == "22 µF from the next version on" and own2 >= 1 and left2 == 0)
+    # Stopped: gone for everybody
+    pg.evaluate("window.konium.run('share.new')"); pg.wait_for_timeout(400); d273.locator("[role=tab]", has_text="Links").click(); d273.locator("button[aria-label='Stop Sharing...']").click(); pg.wait_for_timeout(300); pg.locator(".dlg.confirm .btn.default").click(); pg.wait_for_timeout(1200); none273 = pg.locator(".dlg.sharereview .sr-share").count(); pg.keyboard.press("Escape")
+    cm2.locator("button[aria-label='Look for new comments']").click(); pg2.wait_for_timeout(800); gone2 = cm2.inner_text().replace("\n", " "); shot(pg2, "273-gone.png")
+    check(f"…stopped, it is out of the list ({none273}) and there no more for the reviewer ({gone2[:90]!r}), whose copy stays open", none273 == 0 and "shared no more" in gone2 and pg2.evaluate("window.konium.state.projects.value.length") == 1)
+    # (the answer that it is there no more is a 404, which the browser writes in its console)
+    errors[:] = [e for e in errors if not ("26.273-reviewer" in e and "404" in e)]
+    srv273.terminate(); c2.close(); c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

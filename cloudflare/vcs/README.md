@@ -2,7 +2,7 @@
 
 (The commands are written for Windows, where `npx.cmd` is needed in PowerShell; elsewhere it is `npx`.)
 
-Two jobs, one Worker:
+Three jobs, one Worker:
 
 - **`konium.app/api/vcs/*`: Konium's store.** Teams keep their projects here when they don't use
   a Git server of their own. A team is known only by the token its key gives; the key itself
@@ -14,6 +14,13 @@ Two jobs, one Worker:
   Gitea…), which don't let pages reach them directly. Only Git's own requests are passed on, over
   HTTPS, with the sign-in as it came; nothing is kept or logged. A self-hosted server that allows
   pages (CORS) needn't use it: Preferences › Data Management › Version Control › Reached through.
+
+- **`konium.app/api/share/*`: designs shared for review** (R34, from 26.273). A design and what is
+  written about it, behind a link. The link carries its key after the #, which a browser never sends:
+  from it come the token a request shows here and the key everything is sealed with, so a share is
+  known here by a number and can't be read. `src/share.ts` has the requests, `src/shareStore.ts` one
+  share (a Durable Object each: until when, whose, how many versions, the sealed comments); the design
+  lies in the same bucket, under `s/`.
 
 ## Set-up (once)
 
@@ -32,7 +39,7 @@ Two jobs, one Worker:
    ```
    npx.cmd wrangler deploy
    ```
-   It creates the routes `konium.app/api/vcs/*` and `konium.app/api/git/*`, and the store's ledger
+   It creates the routes `konium.app/api/vcs/*`, `konium.app/api/git/*` and `konium.app/api/share*`, and the store's ledger
    (a Durable Object with SQLite; the migration in `wrangler.toml` makes it on the first deploy that
    has it, with nothing to do by hand). A team that kept projects before the ledger existed is
    entered at what it keeps the next time it writes.
@@ -47,6 +54,12 @@ Two jobs, one Worker:
 | `USER_MB_PER_DAY` | 1024 | What one user (by IP address) may write in a day |
 | `NEW_TEAMS_PER_USER` | 3 | New teams one user may start in a day |
 | `NEW_TEAMS_PER_DAY` | 200 | New teams a day for the whole service |
+| `MAX_SHARE_MB` | 25 | One shared design, packed |
+| `MAX_SHARES_GB` | 10 | All shared designs together (within `MAX_STORE_GB`, so that they can't take the teams' room) |
+| `SHARES_PER_USER` | 20 | New shared designs a day for one user; `SHARES_PER_DAY` (1000) for the service |
+| `SHARE_MB_PER_USER` | 300 | What one user may send a day for sharing |
+| `NOTES_PER_SHARE` | 2000 | Comments one design takes; `NOTES_PER_USER` (500) what one user may write a day |
+| `OPENS_PER_DAY` | 500 | How often one link is opened a day (it is no place to put files for the public) |
 | `LIMITER` | 300 a minute | Requests from one IP address (an IPv6 address counts by its /64, the subscriber's network) |
 
 Teams are anonymous (a team is whoever holds its key), so anyone can start one; the ledger is what
@@ -56,6 +69,23 @@ gives its room back. A write must say its size (`Content-Length`): one that does
 (411) without being read. A full team is told so (507) and can move its projects to a Git server
 of its own: the history goes with them. A full store answers 507 to everyone until `MAX_STORE_GB`
 is raised.
+
+## Shared designs
+
+- **Who may do what.** Whoever has the link reads the design and writes comments. Replacing it, keeping
+  it longer and stopping it take a second secret, made by the sender's browser and kept there; only its
+  hash is kept here.
+- **When its time is up** (7, 30 or 90 days, set by its owner) the share's object wakes, deletes the
+  design from the bucket, gives the room back to the ledger and deletes itself. Stopping it does the same
+  at once. Asking for a share that is not there leaves nothing behind.
+- **One that must not stand.** What is shared can't be read here, but a link somebody passes on can be
+  stopped by the service: set a secret of 32 characters or more once
+  (`npx.cmd wrangler secret put SHARE_ADMIN`), then, with the link in question,
+  ```
+  node takedown.mjs "https://konium.app/app/#share=..."
+  ```
+  which asks for that secret and deletes the design and its comments. Without the secret set, only the
+  owner can stop a share.
 
 ## The relay
 

@@ -1,5 +1,5 @@
 /**
- * Konium's version control Worker, two jobs:
+ * Konium's version control Worker, three jobs:
  *
  * /api/vcs/blob/<name>: the store teams keep their projects in (an R2 bucket). A team is known
  * by the token its key gives (the key itself never comes here); what it keeps arrives sealed with
@@ -21,9 +21,12 @@
  * types are passed on (anything else as plain bytes), never the server's other headers; it is
  * marked as a download that is not to be sniffed or run; and a browser that asks for it as a
  * page is refused.
+ *
+ * /api/share: designs shared for review by a link, sealed as teams' projects are (share.ts).
  */
 
 import { limitKey } from '../../limitKey';
+import { handleShare, type ShareApi } from './share';
 import type { Room, Taken } from './ledger';
 
 export interface R2Object { httpEtag: string; size: number; body?: ReadableStream; arrayBuffer?(): Promise<ArrayBuffer> }
@@ -31,6 +34,7 @@ export interface R2Like {
   get(key: string): Promise<(R2Object & { body: ReadableStream }) | null>;
   head(key: string): Promise<R2Object | null>;
   put(key: string, value: ArrayBuffer | Uint8Array | ReadableStream, o?: { onlyIf?: Headers }): Promise<R2Object | null>;
+  delete(key: string): Promise<void>;
 }
 export interface Env {
   STORE: R2Like;
@@ -43,6 +47,17 @@ export interface Env {
   USER_MB_PER_DAY?: string;
   NEW_TEAMS_PER_USER?: string;
   NEW_TEAMS_PER_DAY?: string;
+  /** Shared designs: the largest, all together (GB), new ones a day for a user and for the service, megabytes a day for a user, comments for one design and for a user a day, how often one is opened a day. */
+  MAX_SHARE_MB?: string;
+  MAX_SHARES_GB?: string;
+  SHARES_PER_USER?: string;
+  SHARES_PER_DAY?: string;
+  SHARE_MB_PER_USER?: string;
+  NOTES_PER_SHARE?: string;
+  NOTES_PER_USER?: string;
+  OPENS_PER_DAY?: string;
+  /** A secret that stops any shared design (32 characters at least), for one that must not stand; none: only its owner can. */
+  SHARE_ADMIN?: string;
   LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
@@ -52,6 +67,8 @@ export interface LedgerApi {
   enter(team: string, bytes: number, now: number): void | Promise<void>;
   reserve(team: string, delta: number, maxTeam: number, maxStore: number, now: number): Room | Promise<Room>;
   release(team: string, delta: number): void | Promise<void>;
+  reserveShare(row: string, delta: number, maxShares: number, maxStore: number, now: number): Room | Promise<Room>;
+  leave(team: string): void | Promise<void>;
   take(day: string, who: string, kind: string, limit: number, units?: number): Taken | Promise<Taken>;
   prune(beforeDay: string): void | Promise<void>;
 }
@@ -69,11 +86,13 @@ const reply = (body: object, status: number, extra: Record<string, string> = {})
 const NAME = /^[A-Za-z0-9._-]{1,64}(\/[A-Za-z0-9._-]{1,64}){0,3}$/;
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-export async function handle(req: Request, env: Env, fetcher: typeof fetch = fetch, ledger?: LedgerApi, now = Date.now()): Promise<Response> {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+export async function handle(req: Request, env: Env, fetcher: typeof fetch = fetch, ledger?: LedgerApi, now = Date.now(), shares?: (id: string) => ShareApi): Promise<Response> {
+  const sharing = /^\/api\/share(\/|$)/.test(new URL(req.url).pathname);
+  if (req.method === 'OPTIONS' && !sharing) return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   const ip = limitKey(req.headers.get('CF-Connecting-IP') ?? 'unknown');
   if (env.LIMITER && !(await env.LIMITER.limit({ key: ip })).success) return reply({ error: 'Too many requests from here just now: try again in a minute' }, 429);
+  if (sharing) return handleShare(req, url, env, ledger, shares, now);
   if (url.pathname.startsWith('/api/vcs/blob/')) {
     let name: string;
     try { name = decodeURIComponent(url.pathname.slice('/api/vcs/blob/'.length)); } catch { return reply({ error: 'Not a name the store takes' }, 400); }

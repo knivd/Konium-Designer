@@ -1,3 +1,6 @@
+import { ShareReviewDialog, OpenSharedDialog } from './dialogs/ShareReview';
+import { projectInFront, startComment } from './panels/CommentsPanel';
+import { reviewOf } from './shares';
 import { ImportWizardDialog } from './dialogs/ImportWizard';
 import { ExportWizardDialog } from './dialogs/ExportWizard';
 import { commands, type Command, type Scope } from '../core/commands';
@@ -101,7 +104,7 @@ import { SupportDialog } from './dialogs/Support';
 import { ReportBugDialog } from './dialogs/ReportBug';
 import { ContactDialog } from './dialogs/Contact';
 import { GetKoniumDialog } from './dialogs/GetKonium';
-import { layout, layoutJson, loadLayoutJson, panelOpen, restoreLayout, togglePanel, toggleFloating } from './dock/store';
+import { layout, layoutJson, loadLayoutJson, panelOpen, restoreLayout, showPanel, togglePanel, toggleFloating } from './dock/store';
 import { switchFloatingFocus } from './dock/Dock';
 import { pickTextFile, saveFileAs } from '../platform/fs';
 import { PANELS, panelAvailable, panelTitle, type PanelCategory } from './dock/panels';
@@ -169,6 +172,10 @@ commands.register(
   // File
   { id: 'file.open', label: 'Open...', run: cmdOpen },
   { id: 'file.openProject', label: 'Open Project...', run: cmdOpenProject },
+  { id: 'share.new', label: 'Share for Review...', run: () => showDialog(ShareReviewDialog, { project: projectInFront() }) },
+  { id: 'share.open', label: 'Open Shared Design...', run: () => showDialog(OpenSharedDialog, { link: '' }) },
+  { id: 'share.comments', label: 'Comments', run: () => showPanel('comments') },
+  { id: 'share.comment', label: 'Pin a Comment', enabled: () => !!reviewOf(projectInFront()), run: () => { showPanel('comments'); startComment(); } },
   { id: 'file.importWizard', label: 'Import Wizard', run: () => showDialog(ImportWizardDialog, { files: [] }) },
   { id: 'file.exportWizard', label: 'Export Wizard', run: () => showDialog(ExportWizardDialog, { type: undefined }) },
   { id: 'file.exportKicad', label: 'KiCad Project', run: () => showDialog(ExportWizardDialog, { type: 'kicad' }) },
@@ -598,7 +605,7 @@ registerMenuProvider('@fabOutputs', () => [
   item('M', 'output.maskSet', 'Mask Set'), item('N', 'output.drill', 'NC Drill Files'), item('O', 'output.odb', 'ODB++ Files'),
   item('P', 'output.powerPlane', 'Power-Plane Set'), item('T', 'output.testPoint', 'Test Point Report'),
   // Konium Designer's own: a board house's files in one go (model/fabSets)
-  item('J', 'output.boardHouse.jlcpcb', 'Files For JLCPCB', true), item('W', 'output.boardHouse.pcbway', 'Files For PCBWay'), item('H', 'output.boardHouse.generic', 'Files For Another House'), item('R', 'output.partRotations', 'Part Rotations...'),
+  item('Y', 'output.readyToOrder', 'Ready to Order...', true), item('J', 'output.boardHouse.jlcpcb', 'Files For JLCPCB'), item('W', 'output.boardHouse.pcbway', 'Files For PCBWay'), item('H', 'output.boardHouse.generic', 'Files For Another House'), item('R', 'output.partRotations', 'Part Rotations...'),
 ]);
 registerMenuProvider('@exports', () => [item('S', 'file.exportStep', 'STEP 3D'), item('L', 'file.exportStl', 'STL 3D'), item('F', 'file.exportGltf', 'glTF 3D'), item('V', 'file.exportVrml', 'VRML 3D'), item('I', 'file.exportIdf', 'IDF 3D'), item('3', 'file.exportPdf3d', 'PDF3D'), item('U', 'file.exportPicture3d', '3D Picture...'), item('K', 'file.exportKicad', 'KiCad Project...'), item('P', 'file.exportPads', 'PADS ASCII...'), item('E', 'file.exportEasyeda', 'EasyEDA...'), item('R', 'file.exportEasyedaPro', 'EasyEDA Pro...'), item('O', 'file.exportCadence', 'OrCAD and Allegro...'), item('G', 'file.exportEagle', 'EAGLE...'), item('T', 'file.exportDiptrace', 'DipTrace...'), item('C', 'file.exportSpecctra', 'Specctra Design...'), item('N', 'file.exportGencad', 'GenCAD...'), item('D', 'file.exportEdif', 'EDIF Schematic...')]);
 registerMenuProvider('@assemblyOutputs', () => [item('A', 'output.assemblyDrawings', 'Assembly Drawings'), item('G', 'output.pnp', 'Generates pick and place files'), item('T', 'output.testPoint', 'Test Point Report'), item('I', 'output.interactiveBom', 'Interactive BOM'), item('R', 'output.partRotations', 'Part Rotations...')]);

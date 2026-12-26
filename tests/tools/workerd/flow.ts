@@ -31,4 +31,9 @@ export async function flow(f: typeof fetch, w: ReturnType<typeof world>, say: (s
   const all = await page('/parts/add-ons'); say('the page of all of them', all.status === 200 && l.addons.every((e) => all.text.includes(e.name)), String(all.status));
   const map = await page('/parts/sitemap.xml'); say('the site\'s map names them', l.addons.every((e) => map.text.includes(e.key)), String(map.status));
   await withdrawAddon(l.addons[0]!, f); say('one taken out', (w.filesAt(w.head())['addons/index.json'] ?? '').includes(l.addons[0]!.key) === false, '');
+  // (26.273) a number that is not there is counted, and named once several have asked for it
+  for (let k = 1; k < 8; k++) await f('https://konium.app/api/library/part/WANTEDPART9', { headers: { 'CF-Connecting-IP': `198.51.100.${k}` } });
+  const wanted = await (await f('https://konium.app/api/library/wanted')).json() as { wanted: { key: string; times: number }[] };
+  say('a number several people looked for is named', wanted.wanted.some((x) => x.key === 'WANTEDPART9' && x.times === 7), JSON.stringify(wanted));
+  const parts = await page('/parts/?from=elsewhere'); say('the page of the parts answers with a query, and names it', parts.status === 200 && parts.text.includes('WANTEDPART9'), String(parts.status));
 }

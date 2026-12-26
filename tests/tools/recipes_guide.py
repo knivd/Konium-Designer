@@ -867,6 +867,23 @@ def _(pg):
     return ".dlg.partrotations"
 
 
+@recipe("out-ready")
+def _(pg):
+    # File › Fabrication Outputs › Ready to Order on the sample that can be ordered (tests/tools/order): a stand-in answers for the stock
+    import json, os, re, subprocess, tempfile
+    d = tempfile.mkdtemp(); subprocess.run(["npx", "vite-node", "tests/tools/order/main.ts", "--", d], check=True, capture_output=True, timeout=180)
+    pg.context.route("https://jlcsearch.tscircuit.com/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
+        body=json.dumps({"components": [{"lcsc": int(re.search(r"search=C(\d+)", r.request.url).group(1)), "mfr": "Sample", "stock": 48000, "is_basic": True}]})))
+    pg.evaluate("(l) => window.konium.openBatch(l.map((f) => ({ name: f[0], path: f[0], bytes: new Uint8Array(f[1]) })))", [[n, list(open(os.path.join(d, n), "rb").read())] for n in sorted(os.listdir(d))])
+    pg.wait_for_timeout(1800); pg.locator(".tree-doc", has_text="Regulator.PcbDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    run(pg, "output.readyToOrder", 700); o = pg.locator(".orderpanel")
+    o.locator("button", has_text="Check Everything").click(); o.locator(".ord-end").wait_for(timeout=30000)
+    o.locator("button", has_text="Ask for stock").click(); o.locator("button", has_text="Ask again").wait_for(timeout=15000)
+    o.locator(".ord-row", has_text="Placement").first.locator("input[type=checkbox]").click(); pg.wait_for_timeout(200)
+    o.evaluate("(e) => { e.scrollTop = 0; }"); run(pg, "view.fit", 400)
+    return None
+
+
 @recipe("out-interactive-bom")
 def _(pg):
     # File › Assembly Outputs › Interactive BOM of the demo board: the page itself, a line pointed at and its part lit
@@ -1203,6 +1220,29 @@ def _(pg):
     pg.wait_for_function("window.konium.liveLights().some((l) => l.brightness > 0.6)", timeout=20000)
     run(pg, "live.hold", 500)
     ev(pg, "document.querySelector(\".livepanel section[aria-label='The part selected']\").scrollIntoView({block: 'end'})", 300)
+    return None
+
+
+@recipe("kd-share")
+def _(pg):
+    # File › Share for Review on the sample that can be ordered, its service run here (tests/tools/share): two comments, one answered
+    import os, socket, subprocess, tempfile
+    d = tempfile.mkdtemp(); subprocess.run(["npx", "vite-node", "tests/tools/order/main.ts", "--", d], check=True, capture_output=True, timeout=180)
+    with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    srv = subprocess.Popen(["npx", "vite-node", "tests/tools/share/serve.ts", "--", str(port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); srv.stdout.readline()
+    pg.context.route("https://konium.app/api/share**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://konium.app", f"http://127.0.0.1:{port}"))))
+    pg.evaluate("(l) => window.konium.openBatch(l.map((f) => ({ name: f[0], path: f[0], bytes: new Uint8Array(f[1]) })))", [[n, list(open(os.path.join(d, n), "rb").read())] for n in sorted(os.listdir(d))])
+    pg.wait_for_timeout(1800); pg.locator(".tree-doc", has_text="Regulator.PcbDoc").first.dblclick(); pg.wait_for_timeout(1000)
+    run(pg, "share.new", 500); g = pg.locator(".dlg.sharereview"); g.locator("input[type=text]").first.fill("Ada"); g.locator(".dlg-foot .btn.default").click(); g.locator(".sr-link").wait_for(timeout=20000); pg.keyboard.press("Escape"); pg.wait_for_timeout(400); run(pg, "view.fit", 500)
+    c = pg.locator(".commentspanel")
+    def write(part, fx, fy, text, who):
+        c.locator("button", has_text="Pin a Comment").click(); pg.wait_for_timeout(200)
+        x, y = pg.evaluate("([n, fx, fy]) => { const e = window.konium.state.active.value.editor, k = e.doc.components.find((x) => x.designator === n), b = e.boundsOf(e.componentKeys(k.index)), r = e.viewport.host.getBoundingClientRect(), q = e.viewport.cam.toScreen({ x: b.minX + (b.maxX - b.minX) * fx, y: b.minY + (b.maxY - b.minY) * fy }); return [r.left + q.x, r.top + q.y]; }", [part, fx, fy])
+        pg.mouse.click(x, y); pg.wait_for_timeout(300); c.locator(".cm-new textarea").fill(text); c.locator(".cm-send input").fill(who); c.locator(".cm-send .btn").click(); pg.wait_for_timeout(700)
+    write("U1", 0.8, 0.55, "Is there enough copper under the tab at 500 mA?", "Bo"); write("C2", 0.3, 0.4, "22 µF at 6.3 V loses half of it at 3.3 V: a 10 V part?", "Cleo")
+    pg.evaluate("localStorage.setItem('konium.reviewer', JSON.stringify({ who: '00000000000000ad', name: 'Ada' }))")
+    a = c.locator(".cm-item").first; a.locator("button", has_text="Answer").click(); a.locator("textarea").fill("The bottom pour comes up beside it in the next version."); a.locator(".cm-reply .btn.default").click(); pg.wait_for_timeout(700)
+    pg.evaluate("document.activeElement?.blur()"); pg.mouse.move(700, 700); pg.wait_for_timeout(300)
     return None
 
 

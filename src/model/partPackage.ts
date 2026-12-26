@@ -93,7 +93,7 @@ export function makePart(o: PartInput): PartPackage {
   const pads = padNames(o.footprint.records);
   const record: PartRecord = {
     format: PART_FORMAT, mpn, maker: o.maker.trim(), device: o.device.trim(), description: o.description.trim(),
-    package: { name: o.packageName.trim(), pins: new Set(pads).size, footprint: o.footprint.name, from: o.from },
+    package: { name: o.packageName.trim(), pins: new Set(pads.filter(Boolean)).size, footprint: o.footprint.name, from: o.from },
     symbol: o.symbol.libRef, pins: o.pins.map((p) => ({ number: p.number, name: p.name, type: p.type })),
     datasheet: { ...o.datasheet, pinPages: [...o.datasheet.pinPages], packagePages: [...o.datasheet.packagePages] },
     made: { at: (o.at ?? new Date()).toISOString(), app: o.app, by: o.by },
@@ -139,7 +139,7 @@ export function partChecks(p: PartPackage): PartCheck[] {
   const pads = [...new Set(padNames(fp.records))];
   const twice = pins.filter((n, i) => pins.indexOf(n) !== i);
   if (twice.length) out.push({ level: 'error', text: `Pin numbers used twice: ${some([...new Set(twice)])}` });
-  const noPad = pins.filter((n) => !pads.includes(n)), noPin = pads.filter((n) => !pins.includes(n));
+  const noPad = pins.filter((n) => !pads.includes(n)), noPin = pads.filter((n) => n && !pins.includes(n));   // (a hole for a connector's peg has no number, and no pin to want)
   if (noPad.length) out.push({ level: 'error', text: `Pins with no pad in the footprint: ${some(noPad)}` });
   if (noPin.length) out.push({ level: 'warning', text: `Pads with no pin in the symbol: ${some(noPin)}` });
   if (!noPad.length && !noPin.length && !twice.length) out.push({ level: 'note', text: `Every one of its ${pins.length} pins has its pad, and every pad its pin` });

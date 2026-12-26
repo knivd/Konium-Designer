@@ -577,6 +577,14 @@ As built in 26.259: two ways out. GenCAD, the file test and assembly systems rea
 
 Released as 26.260.
 
+## R34 (STAGE = 34): ready to order, and shared for review, public from 26.273
+
+Released as 26.273.
+
+Share for Review. A project behind a link: whoever has the link opens the design in a browser, with no account, and writes comments pinned to parts, nets and places; they come into the Comments panel and stand as numbered pins on the sheets and the board, are answered and resolved, and a newer version goes behind the same link. The documents and the comments are sealed in the browser with a key that is only in the link. `cloudflare/vcs` keeps them (konium.app/api/share) and deletes them when their time is up; it is deployed with this build, and so is `cloudflare/library`.
+
+Ready to Order. One button checks everything that decides whether a board can be sent to a board house today (the schematic, the board against it, routing, design rules, what the house makes, the bill of materials, stock, how the parts are turned), writes the house's files, reads them back and holds them against the board, and answers go or no-go. The world parts library counts the part numbers people look for and don't find, and names those that several have asked for.
+
 ## R33 (STAGE = 33): to KiCad and back, and assembly, public from 26.271
 
 Released as 26.271.

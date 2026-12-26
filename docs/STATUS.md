@@ -2,7 +2,7 @@
 
 The state of each part of the program and the record of what each release added. The newest work is in UNRELEASED.md; the plan is docs/RELEASES.md.
 
-## Status (26.272)
+## Status (26.273)
 
 | Area | State |
 |---|---|
@@ -238,6 +238,9 @@ The state of each part of the program and the record of what each release added.
 | Title blocks and templates (26.272) | `src/model/titleBlock.ts`: a block as a table (rows of cells, a picture) drawn in the sheet's corner in units of 10 mil, read back from a template that is one, and said why when it is not; `src/model/schTemplate.ts`: a template applied with its fonts, pictures and parameters, taken off, and a sheet's template as a document of its own; `src/app/templates.ts`: the ready-made ones, those kept in the browser, the project's, and sheets brought up to date from one. The drawing is an ordinary template, so a sheet needs nothing of Konium's to show it. |
 | A board's place in its file (26.272) | `src/formats/altium/workspace.ts`: a board from another tool's file lies whole between 0 and 100 inches with its origin, as a PcbDoc needs; what lies further off is left out and told. |
 | A sheet's pictures in prints (26.272) | `src/editors/sch/schImages.ts`, `src/formats/picture.ts`, `src/formats/pdf/svgPdf.ts`: the embedded file itself goes into the SVG and the PDF; PNG, JPEG and BMP are read without a browser, other kinds by it. |
+| Ready to Order (26.273) | `src/model/orderCheck.ts`: the rows (schematic, board against it, routing, rules, the house's profile, bill, stock, placement, files), each passing, to look at or stopping, and the verdict; `src/model/orderFiles.ts`: the house's files read back by the Gerber and drill readers and held against the board (every hole, copper over every pad, the edge, the bill against the placement list); `src/app/orderRun.ts` gathers and asks for stock; the panel `src/app/panels/OrderPanel.tsx`; the report `src/formats/orderReport.ts`; `konium-cli order`; tests/order273, tests/tools/order/sample.ts |
+| Share for Review (26.273) | `cloudflare/vcs/src/share.ts` (requests, limits), `shareStore.ts` (one Durable Object for each share, which deletes itself and its design at the end of its time); `src/share/link.ts` (the key after the #, the token and the seal made from it), `pack.ts` (the package, opened as a stranger's archive), `review.ts` (the comments worked out of a list that is only added to); `src/platform/shareService.ts`; `src/app/shares.ts`, `dialogs/ShareReview.tsx`, `panels/CommentsPanel.tsx`, `ReviewPins.tsx`; tests/share273, tests/shares273, tests/tools/share, tests/tools/workerd |
+| Wanted parts (26.273) | `cloudflare/library/src/store.ts` `want`, `wanted`: numbers looked for and not found, counted once a day for each asker, of whom one of 48 boxes is kept; named on /parts and at /api/library/wanted from three askers on; forgotten when published or after half a year; tests/wanted273 |
 | The list of a shared tab (26.270) | `src/app/docGroups.ts` (selection and menu), `DocGroupList.tsx`. |
 | Boards turned in a panel (26.269, R33) | `src/model/panel.ts` `turn`, `onCell`. |
 | Windows laid out evenly (26.267) | `src/app/styles.css` "Frames side by side"; measured by `tests/tools/uiAudit.py` (frames, fields, ticks, names) over every command, panel, object, document kind and preference page. |

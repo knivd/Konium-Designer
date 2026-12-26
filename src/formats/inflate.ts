@@ -23,11 +23,11 @@ function huff(lengths: ArrayLike<number>, n: number): Huff {
 /** What one entry may come to when unpacked: an archive that says or makes more is refused, not followed until memory runs out. */
 export const MAX_INFLATED = 1 << 30;
 
-export function inflateRawSync(src: Uint8Array, sizeHint = 0): Uint8Array {
-  if (sizeHint > MAX_INFLATED) throw new Error('DEFLATE: more than this can unpack at once');
-  let out = new Uint8Array(Math.max(1024, sizeHint || Math.min(src.length * 4, MAX_INFLATED)));
+export function inflateRawSync(src: Uint8Array, sizeHint = 0, most = MAX_INFLATED): Uint8Array {
+  if (sizeHint > most) throw new Error('DEFLATE: more than this can unpack at once');
+  let out = new Uint8Array(Math.max(1024, sizeHint || Math.min(src.length * 4, most)));
   let o = 0, pos = 0, bit = 0, buf = 0;
-  const need = (n: number) => { if (o + n > MAX_INFLATED) throw new Error('DEFLATE: more than this can unpack at once'); if (o + n > out.length) { const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out.subarray(0, o)); out = b; } };
+  const need = (n: number) => { if (o + n > most) throw new Error('DEFLATE: more than this can unpack at once'); if (o + n > out.length) { const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out.subarray(0, o)); out = b; } };
   const bits = (n: number): number => {
     while (bit < n) { if (pos >= src.length) throw new Error('DEFLATE: data ends early'); buf |= src[pos++]! << bit; bit += 8; }
     const v = buf & ((1 << n) - 1);
@@ -98,8 +98,8 @@ export function inflateRawSync(src: Uint8Array, sizeHint = 0): Uint8Array {
   return out.slice(0, o);
 }
 
-/** A ZIP's entries read at once (stored and deflated), names as written (AD's use \). */
-export function unzipSync(bytes: Uint8Array): { name: string; bytes: Uint8Array }[] {
+/** A ZIP's entries read at once (stored and deflated), names as written (AD's use \); `most`: what they may come to together. */
+export function unzipSync(bytes: Uint8Array, most = Infinity): { name: string; bytes: Uint8Array }[] {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65_557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -118,8 +118,10 @@ export function unzipSync(bytes: Uint8Array): { name: string; bytes: Uint8Array 
     const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
     const raw = bytes.subarray(start, start + csize);
     if (method === 0) out.push({ name, bytes: raw.slice() });
-    else if (method === 8) out.push({ name, bytes: inflateRawSync(raw, usize) });
+    else if (method === 8) out.push({ name, bytes: inflateRawSync(raw, usize, Math.min(MAX_INFLATED, most)) });
     else throw new Error(`${name}: ZIP method ${method}`);
+    most -= out.at(-1)!.bytes.length;
+    if (most < 0) throw new Error('This archive unpacks to more than can be opened here');
   }
   return out;
 }

@@ -23,6 +23,9 @@ import { compileOptions, projectSheets } from '../app/project';
 import { compileProject } from '../model/compile';
 import { boardHouseFiles, containerOutputs, containerPdfName, interactiveBomFile, outputFiles, outputPages, outputVariantName, statusEntry } from '../app/outjobRun';
 import { FAB_HOUSES } from '../model/fabSets';
+import { defaultOrder, orderReport, orderVerdict, runOrder } from '../app/orderRun';
+import { STATE_WORDS } from '../formats/orderReport';
+import { footprintFinder } from '../app/eco';
 import { pagesPdf } from '../app/pdfExport';
 import { svgFiles } from '../app/svgFiles';
 import { PAPERS, pageSetup } from '../app/print';
@@ -99,6 +102,11 @@ Commands
   outjob <project> [job]      Run the Folder Structure and PDF containers of an Output Job, as Generate content does.
   erc <design>                Compile the schematics and list what is wrong. Exit status 1 when there are errors.
   drc <design>                Run the design rule check on the board. Exit status 1 when there are violations.
+  order <design> [house]      Everything that decides whether the design can be ordered, in one go: the schematic, the
+                              board against it, routing, design rules, what the house makes, the bill, how the parts
+                              are turned, and the house's files written and read back. Writes the files and a report.
+                              House: ${FAB_HOUSES.map((h) => h.id).join(', ')}. Exit status 1 when something has to be put
+                              right first. No supplier is asked for stock: the tool makes no connections.
   convert <design> <format>   Write the design in another format: ${EXPORTERS.map((e) => e.id).join(', ')};
                               prjpcb writes the project and its documents (.PrjPcb, .SchDoc, .PcbDoc).
   panel <design> [house]      Make a panel of the board, <board>-Panel.PcbDoc, beside it: copies in rows and columns,
@@ -118,12 +126,13 @@ Options
   -o, --out <folder>      Where the files go. Without it: the project's output folder
                           ("Project Outputs for <name>") beside the design.
   --zip                   outputs, outjob: one .zip in place of the files.
-  --variant <name>        outputs: the assembly variant the placement file and the BOM are made for.
+  --variant <name>        outputs, order: the assembly variant the placement file and the BOM are made for.
   --bom-format <format>   outputs: ${BOM_FORMATS.join(', ')} (xlsx without it).
   --container <name>      outjob: that container alone.
   --paper <name>          PDFs: ${Object.keys(PAPERS).join(', ')} (A4 without it); --portrait turns it upright.
   --colours <set>         PDFs: ${COLOURS.join(', ')} (colour without it).
   --report <file>         drc: write the report (.html) as well.
+  --bare                  order: bare boards, with no parts on them.
   --columns <n>           panel: boards across (2 without it); --rows <n>: boards up (2 without it).
   --turn rows|columns|boards  panel: every other row, column or board turned by 180 degrees.
   --vcut                  panel: V-cuts in place of tabs with mouse bites.
@@ -132,8 +141,8 @@ Options
   --no-fiducials          panel: no fiducials; --no-tooling: no tooling holes; --no-bites: tabs without mouse bites.
   --on <document>         run: the document the script runs on (a .PcbDoc or .SchDoc of the project by its name).
   --save                  run: write the documents the script changed back to their files.
-  --warnings-as-errors    erc: a warning fails the check too.
-  --json                  erc, drc, info: the result as JSON on standard output.
+  --warnings-as-errors    erc: a warning fails the check too; order: so does a thing to look at.
+  --json                  erc, drc, order, info: the result as JSON on standard output.
   -q, --quiet             Say nothing but errors.
   -h, --help              This text.
   -V, --version           The version.
@@ -149,6 +158,8 @@ interface Options {
   out?: string; zip: boolean; variant?: string; bomFormat: (typeof BOM_FORMATS)[number]; container?: string; report?: string;
   paper?: string; portrait: boolean; colours?: (typeof COLOURS)[number];
   warningsAsErrors: boolean; json: boolean; quiet: boolean;
+  /** order: bare boards. */
+  bare: boolean;
   /** panel: what is said over the house's figures. */
   panel: Partial<PanelSetup>;
   /** run: the document to run on, and whether its changes are saved. */
@@ -157,7 +168,7 @@ interface Options {
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, panel: {}, saveChanges: false };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, bare: false, panel: {}, saveChanges: false };
   const number = (flag: string, text: string, least: number): number => { const v = Number(text); if (!Number.isFinite(v) || v < least) throw new UsageError(`${flag}: ${text} is not a number of ${least} or more`); return v; };
   const words: string[] = [];
   let help = false, version = false;
@@ -189,6 +200,7 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--no-bites': opts.panel.bites = false; break;
       case '--on': opts.on = take(); break;
       case '--save': opts.saveChanges = true; break;
+      case '--bare': opts.bare = true; break;
       case '--json': opts.json = true; break;
       case '-q': case '--quiet': opts.quiet = true; break;
       case '-h': case '--help': help = true; break;
@@ -375,6 +387,29 @@ function cmdDrc(io: Io, t: Target, o: Options, say: (s: string) => void): number
   return r.violations.length ? 1 : 0;
 }
 
+/** order: every check that decides whether it can be ordered, and the house's files. */
+async function cmdOrder(io: Io, t: Target, house: string | undefined, o: Options, say: (s: string) => void): Promise<number> {
+  const b = boardOfTarget(t);
+  if (!b) throw new UsageError(`${t.project.name}: no PCB document to order`);
+  const id = (house ?? 'jlcpcb').toLowerCase();
+  if (!FAB_HOUSES.some((h) => h.id === id)) throw new UsageError(`${house}: not a board house (${FAB_HOUSES.map((h) => h.id).join(', ')})`);
+  const v = variantOf(t, o.variant), made = runOrder(t.project, b, { ...defaultOrder(), house: id, assembly: !o.bare, variant: v?.name ?? '' }, footprintFinder(t.project));
+  // (no connections from here: whether the parts are in stock is for the program to ask)
+  const r = { ...made, rows: made.rows.filter((x) => x.id !== 'stock') }, end = orderVerdict(r.rows, new Set()), failed = end.stops > 0 || (o.warningsAsErrors && end.looks > 0);
+  const where = deliver(io, t, o, [...r.files, await orderReport(r, new Set())], 'Order');
+  if (o.json) {
+    io.out(JSON.stringify({ board: b.name, house: id, ready: end.go, passed: !failed, checks: r.rows.map((x) => ({ check: x.id, state: x.state, says: x.says, findings: x.findings.map((f) => f.message) })), notes: r.notes, files: r.files.map((f) => f.name) }, null, 1));
+    return failed ? 1 : 0;
+  }
+  for (const x of r.rows) {
+    say(`${STATE_WORDS[x.state].padEnd(12)} ${x.title}: ${x.says}`);
+    if (x.state !== 'pass') for (const f of x.findings) io.err(`${x.title}: ${f.message}`);
+  }
+  for (const n of r.notes) io.err(n);
+  say(`${b.name}: ${end.says}. ${plural(r.files.length, 'file')} and the report written to ${where}`);
+  return failed ? 1 : 0;
+}
+
 /** panel: the board's panel as a board of its own, beside it. */
 function cmdPanel(io: Io, t: Target, house: string | undefined, o: Options, say: (s: string) => void): number {
   const b = boardOfTarget(t);
@@ -498,7 +533,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (version) { io.out(`Konium Designer ${CLI_VERSION}`); return 0; }
     if (help || !command || command === 'help') { io.out(HELP); return command || help ? 0 : 2; }
     if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
-    if (!['outputs', 'outjob', 'erc', 'drc', 'convert', 'panel', 'run', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, convert, panel, run, info, licences; --help says more)`);
+    if (!['outputs', 'outjob', 'erc', 'drc', 'order', 'convert', 'panel', 'run', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, order, convert, panel, run, info, licences; --help says more)`);
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
     // The paper and colours PDFs are written on (the program's Page Setup)
     Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });
@@ -510,6 +545,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
       case 'outjob': return await cmdOutJob(io, t, rest[0], opts, say);
       case 'erc': return cmdErc(io, t, opts, say);
       case 'drc': return cmdDrc(io, t, opts, say);
+      case 'order': return await cmdOrder(io, t, rest[0], opts, say);
       case 'convert': return await cmdConvert(io, t, rest[0], opts, say);
       case 'panel': return cmdPanel(io, t, rest[0], opts, say);
       case 'run': return await cmdRun(io, t, rest[0], opts, say);

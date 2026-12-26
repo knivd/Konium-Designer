@@ -46,6 +46,8 @@ export const CONTEXT: Record<string, string> = {
   'panel:powerAnalysis': 'pcb-power',
   'panel:thermalAnalysis': 'pcb-thermal',
   'panel:emcCheck': 'pcb-emc',
+  'panel:readyToOrder': 'out-ready',
+  'panel:comments': 'kd-share',
   'panel:supplyImpedance': 'pcb-pdn',
   'panel:fieldSolver': 'pcb-field',
   'panel:calculators': 'calculators',

@@ -9,13 +9,13 @@
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const PREFIX = 'KON1';
 
-function base32(b: Uint8Array): string {
+export function base32(b: Uint8Array): string {
   let bits = 0, v = 0, out = '';
   for (const x of b) { v = (v << 8) | x; bits += 8; while (bits >= 5) { out += ALPHABET[(v >>> (bits - 5)) & 31]; bits -= 5; } }
   if (bits) out += ALPHABET[(v << (5 - bits)) & 31];
   return out;
 }
-function unbase32(s: string): Uint8Array | null {
+export function unbase32(s: string): Uint8Array | null {
   const out: number[] = [];
   let bits = 0, v = 0;
   for (const c of s) {

@@ -1,5 +1,6 @@
-# Konium's version control Worker: teams' projects kept sealed (konium.app/api/vcs) and a relay for
-# teams' own Git servers (konium.app/api/git). The SALT is a secret (npx.cmd wrangler secret put SALT).
+# Konium's version control Worker: teams' projects kept sealed (konium.app/api/vcs), a relay for
+# teams' own Git servers (konium.app/api/git), and designs shared for review by a link, sealed too
+# (konium.app/api/share). The SALT is a secret (npx.cmd wrangler secret put SALT).
 name = "konium-vcs"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
@@ -7,6 +8,7 @@ compatibility_date = "2025-09-01"
 routes = [
   { pattern = "konium.app/api/vcs/*", zone_name = "konium.app" },
   { pattern = "konium.app/api/git/*", zone_name = "konium.app" },
+  { pattern = "konium.app/api/share*", zone_name = "konium.app" },
 ]
 
 # The bucket teams' projects are kept in (create it first: npx.cmd wrangler r2 bucket create konium-vcs)
@@ -19,9 +21,18 @@ bucket_name = "konium-vcs"
 name = "LEDGER"
 class_name = "Ledger"
 
+# One for each design shared for review: until when, whose, and what was written about it
+[[durable_objects.bindings]]
+name = "SHARES"
+class_name = "Share"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Ledger"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Share"]
 
 [vars]
 # A team's store at most, and one push at most (in MB)
@@ -34,6 +45,17 @@ USER_MB_PER_DAY = "1024"
 NEW_TEAMS_PER_USER = "3"
 # New teams a day for the whole service
 NEW_TEAMS_PER_DAY = "200"
+# Designs shared for review: the largest (in MB), all of them together (in GB, within MAX_STORE_GB)
+MAX_SHARE_MB = "25"
+MAX_SHARES_GB = "10"
+# New ones a day for one user and for the service, and what one user may send a day (in MB)
+SHARES_PER_USER = "20"
+SHARES_PER_DAY = "1000"
+SHARE_MB_PER_USER = "300"
+# Comments one design takes, and one user may write a day; how often one link is opened a day
+NOTES_PER_SHARE = "2000"
+NOTES_PER_USER = "500"
+OPENS_PER_DAY = "500"
 
 # Requests a minute from one IP address at most
 [[ratelimits]]

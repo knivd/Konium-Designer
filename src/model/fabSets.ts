@@ -49,8 +49,10 @@ interface Placed { ref: string; x: number; y: number; rotation: number; bottom: 
 /** Where each part sits: the middle of its pads, from the board's relative origin; and whether all its pads are on one side. */
 function placements(doc: PcbDocument, rotation: (index: number) => number, notFitted?: Set<string>): Placed[] {
   const o = doc.board.origin;
+  const padsOf = new Map<number, { at: { x: number; y: number }; layer: number }[]>();
+  for (const p of doc.prims) if (p.kind === 'pad') { const l = padsOf.get(p.component); if (l) l.push(p); else padsOf.set(p.component, [p]); }
   return doc.components.filter((c) => c.designator && !notFitted?.has(c.designator)).map((c) => {
-    const pads = doc.prims.filter((p) => p.kind === 'pad' && p.component === c.index) as { at: { x: number; y: number }; layer: number }[];
+    const pads = padsOf.get(c.index) ?? [];
     const xs = pads.map((p) => p.at.x), ys = pads.map((p) => p.at.y);
     const at = pads.length ? { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 } : c.at;
     return { ref: c.designator, x: at.x - o.x, y: at.y - o.y, rotation: rotation(c.index), bottom: c.layer === L.BOTTOM, smd: pads.length > 0 && pads.every((p) => p.layer !== L.MULTI), footprint: c.pattern };

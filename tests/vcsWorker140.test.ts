@@ -15,6 +15,7 @@ function memoryR2(): R2Like & { keys(): string[] } {
     keys: () => [...m.keys()],
     async get(k) { const o = m.get(k); return o ? obj(o) : null; },
     async head(k) { const o = m.get(k); return o ? obj(o) : null; },
+    async delete(k) { m.delete(k); },
     async put(k, v, o) {
       const cur = m.get(k);
       const im = o?.onlyIf?.get('If-Match'), inm = o?.onlyIf?.get('If-None-Match');

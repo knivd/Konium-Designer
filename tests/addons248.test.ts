@@ -104,7 +104,7 @@ describe('the add-ons\' public pages (26.248)', () => {
   it('its address is among the pages\' paths and the routes that are there already', () => {
     for (const p of ['/parts', '/parts/', '/parts/ABC123', '/parts/add-ons', '/parts/add-ons/', '/parts/add-ons/script/count-the-vias']) expect(isPagePath(p), p).toBe(true);
     for (const p of ['/parts/ABC/def', '/parts/add-ons/script', '/parts/add-ons/script/a/b', '/api/library/addons', '/partsx']) expect(isPagePath(p), p).toBe(false);
-    expect(toml).toContain('pattern = "konium.app/parts/*"');
+    expect(toml).toContain('pattern = "konium.app/parts*"');
   });
 });
 

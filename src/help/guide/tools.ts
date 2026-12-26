@@ -37,6 +37,7 @@ export const TOOLS: Chapter = {
           ['Calculators', '**Tools › Calculators...** (every editor), and the Home page', '[Calculators](#calculators)'],
           ['Add-ons: scripts, component libraries and colour themes', '**Tools › Add-ons...** (every editor)', '[Add-ons](#addons)'],
           ['Version control', '**Project › Version Control**', '[Version control](#kd-vcs)'],
+          ['Share for review', '**File › Share for Review**', '[Sharing a design for review](#kd-share)'],
           ['Comparing versions', 'Document History, and the Storage Manager', '[Comparing two versions](#kd-compare)'],
           ['Scripting', '**Tools › Scripts...** (PCB, PCB library and schematic editors)', '[Scripting](#kd-scripting)'],
           ['Pads of any shape', '**Tools › Convert › Create Pad from Selected Primitives**', '[Pads of any shape](#kd-polygon-pads)'],
@@ -1056,6 +1057,29 @@ export const TOOLS: Chapter = {
         { p: "Teams and sign-ins change at once, not on OK." },
         { p: "**Repository Settings...** shows where the project is kept, the team key (**Copy Key**), its folder and its latest version (and whether it is pushed). **Move to Another Place…** moves the project, with every version, to an empty repository on a Git server or to a team's store (**Move and Push Everything**); your colleagues then open it from the new place." },
         { p: "A project marked ⌂ (a repository in its folder with nowhere to push to) is given a place the same way." },
+      ],
+    },
+    {
+      id: 'kd-share',
+      title: 'Sharing a design for review',
+      blocks: [
+        { p: '**File › Share for Review...** puts a project behind a link. Whoever has the link opens the design in their browser, with no account and nothing to install, looks at its sheets, its board and the board in 3D, and writes comments pinned to a part, a net or a place. You see them where they are meant, answer them and tick them off.' },
+        { steps: [
+          'Bring the project to the front and choose **File › Share for Review...**. The schematics, the board and the bill of materials are ticked; libraries and output jobs are not. Untick what the reviewers don\'t need. A sheet or a board that is in no project is put into one first, by a press.',
+          'Give the name they know you by and, if you like, a word about what to look at first. Choose how long the design is kept: a week, 30 days or 90.',
+          'Press **Share**, then **Copy**, and send the link to the people who should see the design, and to nobody else.',
+        ] },
+        { img: 'kd-share', alt: 'A small regulator board shared for review. Two numbered pins stand on it, at the regulator and at a capacitor. Beside it the Comments panel: the project\'s name with its tools, its buttons Pin a Comment and General Comment, and two comments with their numbers, writers and times, the first with an answer under it.', caption: 'Comments where they are meant' },
+        { p: '**Writing a comment.** In the Comments panel press **Pin a Comment** and click the part, the net or the spot it is about; write, and press **Send** (or Ctrl+Enter). **General Comment** is about the design as a whole. A comment on a part goes along when a newer version has the part elsewhere. Under each comment are **Answer**, **Resolve** and, on your own, **Take back**. A click on a comment goes to its place; a click on a pin brings up its comment. What others write comes in every half minute while the panel is open. The icons at the top look for new comments at once, hide the pins, save all the comments as a text and copy the link.' },
+        { p: '**Opening a link.** A link you are given opens Konium Designer and shows what it leads to: the project, who shared it, their note and the files. **Open** brings it up as a project in memory; nothing is written to your computer until you save it. In the program itself, **File › Open Shared Design...** takes the link. The name on a design or a comment is what its writer typed.' },
+        { p: '**A newer version.** When you have changed the design, open **Links** (**File › Share for Review...**, or the last icon in the Comments panel) and press **Send What Is Here Now**: it takes the place of the version before, under the same link, and the comments stay. Those who have the older one open are told. The other icons there copy the link, keep it 30 days from now, and stop it: **Stop Sharing** deletes the design and its comments at once.' },
+        { p: '**Who can read it.** The documents and the comments are sealed in your browser before they are sent (AES-256), with a key that is only in the link, behind its #. A browser does not send that part of an address to a server, so konium.app keeps something it can\'t read and can\'t be asked to show. It also means that the link is all it takes: whoever has it can open the design, keep the files and pass the link on, and what they have opened stays with them when you stop it.' },
+        { table: [
+          ['Size', '25 MB for a design, packed.'],
+          ['Time', '7, 30 or 90 days, then the design and its comments are deleted. Its owner can set it anew.'],
+          ['Where the links are kept', 'In the browser you shared from, under **Links**. Only from there can a share be replaced, extended or stopped: a browser whose data is cleared loses that, and the share ends by itself.'],
+        ], head: ['Limit', 'What it is'] },
+        { note: 'For people who work on one project together, use [Version control](#kd-vcs): it keeps every version and joins their changes. Sharing is for showing a design and hearing what is wrong with it.' },
       ],
     },
     {

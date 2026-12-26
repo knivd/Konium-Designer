@@ -18,6 +18,7 @@
  *
  * GET  /config                 is the library set up; its repository and licence
  * GET  /part/<key>             { found, entry, commit }: the library's note about a part
+ * GET  /wanted               { wanted: [{ key, times }] }: numbers looked for that are not here, asked for by several people
  * GET  /part/<key>/<file>?c=   part.json, symbol.SchLib or footprint.PcbLib, at that commit
  * POST /signin   { email }     mails the link → { ticket }
  * GET  /confirm?id=&code=      the page the link opens; its button POSTs /confirm
@@ -44,7 +45,7 @@ import {
   ORG_RECORD_PREFIX, PRIVATE_LICENCE, atDomain, cleanRecord, forMessage, mailAddress, oneLine, orgDomain, orgRecordName, partFolder, readEntry, recordProblems, reservedNumber, RESERVED_NOTE, shownName, standing, standingText,
   type LibraryEntry, type LibraryFile, type OrgPart, type OrgRole,
 } from '../../../src/model/worldLibrary';
-import { LIST_MOST, type Contributor, type Indexed, type Listed, type SignIn, type Taken } from './store';
+import { ASKER_BOXES, LIST_MOST, type Contributor, type Indexed, type Listed, type SignIn, type Taken, type Wanted } from './store';
 import { PAGE_HEADERS, partMissing, partPage, partsIndex, partsSitemap } from './pages';
 import type { PartRecord } from '../../../src/model/partPackage';
 import type { OrgStoreApi } from './org';
@@ -80,6 +81,8 @@ export interface LibraryEnv {
   CHECK_PER_DAY?: string;
   /** How many of the library's public pages are made for one visitor in a day. */
   PAGE_PER_DAY?: string;
+  /** From how many different askers on a part that is not here is named in public (3): a number only one place asks for may be its own. */
+  WANTED_ASKERS?: string;
   /** Company libraries (step 4): the domains that may have one ('*' for any; unset for none), how many parts each may hold, and how old a sign-in may be. */
   ORG_DOMAINS?: string;
   ORG_PARTS?: string;
@@ -99,6 +102,8 @@ export interface LibraryStoreApi {
   keepPart(p: Indexed): void | Promise<void>;
   partCount(): number | Promise<number>;
   latest(limit: number): Listed[] | Promise<Listed[]>;
+  want(key: string, box: number, day: string): void | Promise<void>;
+  wanted(askers: number, limit: number): Wanted[] | Promise<Wanted[]>;
   prune(beforePeriod: string, now: number): void | Promise<void>;
 }
 
@@ -106,7 +111,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 const reply = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const int = (v: string | undefined, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && v !== undefined && v !== '' ? n : d; };
 
-export const limits = (env: LibraryEnv) => ({ fetch: int(env.FETCH_PER_DAY, 500), signin: int(env.SIGNIN_PER_HOUR, 5), publish: int(env.PUBLISH_PER_DAY, 20), check: int(env.CHECK_PER_DAY, 40), page: int(env.PAGE_PER_DAY, 2000) });
+export const limits = (env: LibraryEnv) => ({ fetch: int(env.FETCH_PER_DAY, 500), signin: int(env.SIGNIN_PER_HOUR, 5), publish: int(env.PUBLISH_PER_DAY, 20), check: int(env.CHECK_PER_DAY, 40), page: int(env.PAGE_PER_DAY, 2000), wanted: Math.max(2, int(env.WANTED_ASKERS, 3)) });
 /** A sign-in link's life, a session's, and a blob pass's. */
 export const SIGNIN_MS = 15 * 60_000, SESSION_MS = 90 * 86_400_000, PASS_MS = 30 * 60_000;
 /**
@@ -426,8 +431,8 @@ const STALE = () => page('The parts library: link no longer good', '<h1>This lin
 
 /** Is this one of the library's public pages (the site's /parts, never the service's own paths). */
 export const isPagePath = (pathname: string): boolean => /^\/parts(?:\/[^/]*)?\/?$/.test(pathname) || /^\/parts\/add-ons\/[^/]+\/[^/]+\/?$/.test(pathname);
-/** How long a page may be kept by whoever fetched it (seconds); how many parts the list shows; how often in an hour the repository is asked about a part the index doesn't know. */
-export const PAGE_SECONDS = 300, PAGE_LATEST = 60, PAGE_MISSES_PER_HOUR = 300;
+/** How long a page may be kept by whoever fetched it (seconds); how many parts the list shows, and how many of those most asked for; how often in an hour the repository is asked about a part the index doesn't know. */
+export const PAGE_SECONDS = 300, PAGE_LATEST = 60, PAGE_WANTED = 40, PAGE_MISSES_PER_HOUR = 300;
 
 async function shownPages(req: Request, env: LibraryEnv, store: LibraryStoreApi, fetchFn: typeof fetch, now: number, pathname: string): Promise<Response> {
   const site = siteOf(env), head = req.method === 'HEAD', lim = limits(env);
@@ -441,7 +446,7 @@ async function shownPages(req: Request, env: LibraryEnv, store: LibraryStoreApi,
     return missing('That is today\'s pages from here', `The parts library makes ${lim.page} pages a day for one visitor: the count starts again tomorrow (UTC).`, 429, { 'Retry-After': '3600' });
   }
   const seg = pathname.replace(/\/+$/, '').slice('/parts'.length).replace(/^\//, '');
-  if (!seg) return send(partsIndex({ parts: await store.latest(PAGE_LATEST), count: await store.partCount(), site }));
+  if (!seg) return send(partsIndex({ parts: await store.latest(PAGE_LATEST), count: await store.partCount(), wanted: await store.wanted(lim.wanted, PAGE_WANTED), site }));
   if (seg === 'sitemap.xml') {
     const added = await listed({ fetchFn, now, repo: repoOf(env), branch: branchOf(env), rawUrl: (ref, p) => rawUrl(env, ref, p), ghJson: (m, p, b) => ghJson(env, fetchFn, m, p, b) }).then((l) => l.list, () => []);
     return new Response(head ? null : partsSitemap(await store.latest(LIST_MOST), site, added.map((e) => ({ path: addonPath(e), published: e.published }))), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
@@ -512,6 +517,8 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
 
   // (the library's public pages are the site's own /parts: not the service's paths, and answered as pages)
   if (isPagePath(url.pathname)) return shownPages(req, env, store, fetchFn, now, url.pathname);
+  // (the route is everything that begins with /parts, so that an address with a query is answered too: what is none of the pages is said to be none)
+  if (url.pathname.startsWith('/parts')) return new Response(req.method === 'HEAD' ? null : partMissing({ title: 'No such page', text: 'There is no page at this address in the world parts library.', site: siteOf(env) }), { status: 404, headers: { ...PAGE_HEADERS, 'Cache-Control': 'no-store' } });
 
   if (req.method === 'GET' && path === '/config') {
     return reply({ ready: ready(env), signIn: canSignIn(env), repo, web: repo ? `https://github.com/${repo}` : '', licence: LIBRARY_LICENCE, publishPerDay: lim.publish, parts: ready(env) ? await store.partCount() : 0, addons: true });
@@ -538,9 +545,19 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     const known = await store.part(key);
     if (known) return reply({ found: true, entry: entryOf(known), commit: known.commit });
     const entry = await fromRepo(env, fetchFn, key);
-    if (!entry) return reply({ found: false });
+    if (!entry) {
+      // Counted, so that what is asked for most is made first: once a day for each asker, and of who asked only the box
+      if ((await store.take(day, 'everyone', 'prune', 1)).ok) await store.prune(new Date(now - 3 * 86_400_000).toISOString().slice(0, 10), now);
+      if (!reservedNumber(key) && (await store.take(day, client, `miss:${key}`, 1)).ok) await store.want(key, parseInt((await hmac(env.LIBRARY_SECRET!, `want|${key}|${client}`)).slice(0, 8), 16) % ASKER_BOXES, day);
+      return reply({ found: false });
+    }
     await store.keepPart(indexed(entry, '', ''));
     return reply({ found: true, entry, commit: '' });
+  }
+
+  if (req.method === 'GET' && path === '/wanted') {
+    if (!(await store.take(day, await clientOf(req, env), 'page', lim.page)).ok) return reply({ error: 'That is today\'s lists from here: the count starts again tomorrow (UTC)' }, 429);
+    return reply({ wanted: (await store.wanted(lim.wanted, 200)).map((w) => ({ key: w.key, times: w.times })) });
   }
 
   /* Add-ons (R28): the list and the files need no sign-in */

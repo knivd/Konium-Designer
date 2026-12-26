@@ -185,6 +185,15 @@ const P: Record<string, preact.ComponentChildren> = {
   // The analysis panels' tools (their run is kpStart)
   anVias: <><circle cx="4.5" cy="5" r="3" /><circle cx="4.5" cy="5" r="0.8" /><path d="M1.5 12.5h7" /><path d="M12 9v5M9.5 11.5h5" /></>,
   anReport: <><path d="M4 1.5h5l3 3v10H4z" /><path d="M9 1.5v3h3" /><path d="M6 8.2h4M6 10.8h4" /></>,
+  // Shared for review: the link, a newer version sent, kept longer; a comment's pin
+  shareLink: <><circle cx="4" cy="8" r="2.1" /><circle cx="12" cy="3.8" r="2.1" /><circle cx="12" cy="12.2" r="2.1" /><path d="M5.9 7l4.2-2.2M5.9 9l4.2 2.2" /></>,
+  shareAgain: <><path d="M8 10.5V2.6M4.9 5.6L8 2.5l3.1 3.1" /><path d="M2.5 9.5v3.8h11V9.5" /></>,
+  shareLonger: <><circle cx="7" cy="8.6" r="5" /><path d="M7 5.8v2.9l2 1.3" /><path d="M13 2v4M11 4h4" /></>,
+  cmPin: <><path d="M2.2 3.2h11.6v7.6H8.6L5.4 13.8v-3H2.2z" /><path d="M8 5v4M6 7h4" /></>,
+  // Ready to Order: a check passed, one to look at, one that stops
+  orderPass: <><circle cx="8" cy="8" r="6" /><path d="M5.2 8.3l2 2 3.6-4.2" stroke-width="1.6" /></>,
+  orderLook: <><path d="M8 2.2l6.3 11.3H1.7z" /><path d="M8 6.4v3.4" stroke-width="1.6" /><circle cx="8" cy="11.6" r="0.7" fill="currentColor" stroke="none" /></>,
+  orderStop: <><circle cx="8" cy="8" r="6" /><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" stroke-width="1.6" /></>,
   anWarmUp: <><path d="M2.5 2.5v11h11" /><path d="M4.2 11.6c2-5.4 4.5-7 8.6-7.3" /></>,
   anPick: <><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" /></>,
   // Help › Get Konium Designer on This Computer: its two actions

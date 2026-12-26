@@ -92,6 +92,7 @@ export function outputCommands(): Command[] {
     { id: 'output.testPoint', label: 'Test Point Report', scopes: ['pcb'], enabled: has, run: () => { const e = board(); if (e) showDialog(TestPointSetupDialog, { ed: e }); } },
     { id: 'output.interactiveBom', label: 'Interactive BOM', scopes: ['pcb'], enabled: has, run: interactiveBomCommand },
     ...FAB_HOUSES.map((h): Command => ({ id: `output.boardHouse.${h.id}`, label: `Files For ${h.label}`, scopes: ['pcb'], enabled: has, run: boardHouseCommand(h.id) })),
+    { id: 'output.readyToOrder', label: 'Ready to Order...', scopes: ['pcb'], enabled: has, run: () => showPanel('readyToOrder') },
     { id: 'output.partRotations', label: 'Part Rotations...', scopes: ['pcb'], enabled: has, run: () => { const e = board(); if (e) showDialog(PartRotationsDialog, { ed: e }); } },
     // File › New › Output Job File: Job1.OutJob in the focused project, open in its tab
     { id: 'ad:WorkspaceManager:NewJob', label: 'Output Job File', run: () => {

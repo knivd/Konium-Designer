@@ -70,6 +70,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'thermalAnalysis', title: () => 'Thermal Analysis', category: (s) => (s === 'pcb' ? 'PCB' : null), when: (s) => s === 'pcb', place: tool, key: 'H' },
   // Konium's: the layout checked for broken return paths, decoupling and stitching (Tools › EMC Check)
   { id: 'emcCheck', title: () => 'EMC Check', category: (s) => (s === 'pcb' ? 'PCB' : null), when: (s) => s === 'pcb', place: tool, key: 'E' },
+  // Konium's: everything that decides whether the board can be ordered, in one list (File › Fabrication Outputs › Ready to Order)
+  { id: 'readyToOrder', title: () => 'Ready to Order', category: (s) => (s === 'pcb' ? 'PCB' : null), when: (s) => s === 'pcb', place: tool, key: 'Q' },
   // Konium's: a supply's impedance against frequency, its planes' resonances, conducted emission (Tools › Supply Impedance)
   { id: 'supplyImpedance', title: () => 'Supply Impedance', category: (s) => (s === 'pcb' ? 'PCB' : null), when: (s) => s === 'pcb', place: tool, key: 'Z' },
   // Konium's: a track's impedance from its cross-section, solved (Tools › Field Solver)
@@ -82,6 +84,9 @@ export const PANELS: PanelMeta[] = [
   { id: 'liveScope', title: () => 'Live Scope', category: (s) => (s === 'sch' ? 'SCH' : null), when: (s) => s === 'sch', place: { side: 'bottom' }, key: 'O' },
   // Konium's: the project's requirements, to see, verify and link to the design (any document in front)
   { id: 'requirements', title: () => 'Requirements', category: () => 'Design Compiler', place: edge, key: 'Q' },
+  // Konium's: what was written on a design shared for review by a link (File › Share for Review)
+  // (docked and pinned: the pins and what they say are looked at together)
+  { id: 'comments', title: () => 'Comments', category: () => 'Design Compiler', place: { side: 'right', group: 'review' }, key: 'O' },
   // Konium's: scripts run on the board or footprint in front (Tools › Scripts)
   { id: 'scripts', title: () => 'Scripts', category: () => 'System', place: tool, key: 'R' },
   { id: 'library', title: (s) => (s === 'pcblib' ? 'PCB Library' : 'SCH Library'), category: (s) => (s === 'schlib' ? 'SCH' : s === 'pcblib' ? 'PCB' : null),

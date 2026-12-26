@@ -46,8 +46,14 @@ export function boardOf(p: Project): { name: string; doc: PcbDocument; od?: Open
   return doc ? { name, doc } : null;
 }
 
+/** The project's BOM document, open or read from its file (null: it has none): its part choices are what the parts are bought by. */
+export function bomDocOf(p: Project): BomDocument | null {
+  const name = namesOf(p, /\.bomdoc$/i)[0], od = name ? openIn(p, name) : undefined;
+  return !name ? null : od?.doc.kind === 'BomDoc' ? (od.doc as BomDocument) : fromFile(p, name, readBomDoc);
+}
+
 /** What changes the design: each open document's edits, and the files. */
-function revision(p: Project): string {
+export function revision(p: Project): string {
   return docs.value.filter((d) => d.projectId === p.id && d.doc.kind !== 'ReqDoc').map((d) => `${d.name}:${d.editor?.undo.revision ?? (d.doc as { dirty?: boolean }).dirty ?? 0}`).join('|') + `#${p.files.size}#${p.prj.documents.length}`;
 }
 
@@ -103,9 +109,7 @@ export function designFacts(p: Project | null): DesignFacts {
       const res = compileProject(sheets, compileOptions(p));
       const comps = variantComponents(res.components, null).filter(inBom);
       const items = bomItems(comps);
-      const bomName = namesOf(p, /\.bomdoc$/i)[0];
-      const bomOd = bomName ? openIn(p, bomName) : undefined;
-      const bd = bomName ? (bomOd?.doc.kind === 'BomDoc' ? (bomOd.doc as BomDocument) : fromFile(p, bomName, readBomDoc)) : null;
+      const bd = bomDocOf(p);
       const lines = bomLines(items, bd?.setup ?? defaultBomSetup(), bd);
       facts.design = { parts: comps.length, lines: lines.length, errors: res.messages.filter((m) => m.level === 'error').length };
       facts.temps = comps.map((c) => { const t = tempParam(c.params); const r = t ? parseTempRange(t) : null; return { designator: c.designator, min: r?.min, max: r?.max }; });

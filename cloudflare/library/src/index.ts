@@ -5,7 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { handle, isPagePath, type LibraryEnv } from './handler';
-import { LibraryStoreLogic, type Contributor, type Indexed, type Listed, type SignIn, type Taken } from './store';
+import { LibraryStoreLogic, type Contributor, type Indexed, type Listed, type SignIn, type Taken, type Wanted } from './store';
 import { OrgStoreLogic, type OrgFile, type OrgStored } from './org';
 import type { OrgRole } from '../../../src/model/worldLibrary';
 
@@ -53,6 +53,8 @@ export class Store extends DurableObject {
   keepPart(p: Indexed): void { this.logic.keepPart(p); }
   partCount(): number { return this.logic.partCount(); }
   latest(limit: number): Listed[] { return this.logic.latest(limit); }
+  want(key: string, box: number, day: string): void { this.logic.want(key, box, day); }
+  wanted(askers: number, limit: number): Wanted[] { return this.logic.wanted(askers, limit); }
   prune(beforePeriod: string, now: number): void { this.logic.prune(beforePeriod, now); }
 }
 
