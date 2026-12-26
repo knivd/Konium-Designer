@@ -23,7 +23,8 @@ import { symbolFromPorts, symbolsFromSheets } from '../model/makeLib';
 import { partToPortsChanges, partToSheetSymbolChanges, pushPartToSheet } from '../model/convertPart';
 import { addRecords } from '../model/schEdit';
 import { writeSchLib } from '../formats/altium/schlib';
-import { applyTemplateChanges, removeTemplateChanges, templateOf } from '../model/schTemplate';
+import { applyTemplateChanges, removeTemplateChanges, templateName, templateOf } from '../model/schTemplate';
+import { templateFileOf } from './templates';
 import type { SchDocument } from '../model/sch';
 import { addSheet, cmdClose, cmdSaveProject, cycleTab, editObject, openDocument, projectFolder } from './actions';
 import { showDialog } from './dialogs';
@@ -401,7 +402,9 @@ export function projectCommands(): Command[] {
       id, label: id.endsWith('UpdateCurrentTemplate') ? 'Update Current Template...' : 'Choose a File...', scopes: SCH, enabled: () => !!sheet(), run: async () => {
         const e = sheet();
         if (!e) return;
-        const f = await pickFile('.SchDot,.SchDoc');
+        // Update Current Template: the project's own file of that name, or the one kept in this browser, needs no asking
+        const had = id.endsWith('UpdateCurrentTemplate') ? await templateFileOf(templateName(e.doc), activeProject()) : null;
+        const f = had ?? await pickFile('.SchDot,.SchDoc');
         if (!f) return;
         let tpl: SchDocument;
         try { tpl = readSchDoc(f.bytes, f.name); } catch (err) { notify(`${f.name}: ${(err as Error).message}`, 'error'); return; }

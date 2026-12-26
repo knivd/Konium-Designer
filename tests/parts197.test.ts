@@ -71,6 +71,9 @@ describe('what can be checked of a part without its datasheet (26.197)', () => {
     expect(c[0]).toEqual({ level: 'note', text: 'Every one of its 8 pins has its pad, and every pad its pin' });
     expect(c[1]).toEqual({ level: 'warning', text: 'It doesn\'t say which datasheet it was read from' });
     expect(c).toHaveLength(2);
+    // A sheet read on its maker's page: named, with no fingerprint of a file
+    const p = part(); p.record.datasheet = { ...p.record.datasheet, url: 'https://example.com/ex1833.pdf', title: 'EX1833, Rev. 2' };
+    expect(partChecks(p)[1]).toEqual({ level: 'note', text: 'Read from EX1833, Rev. 2, by its link (no fingerprint of the file was kept)' });
   });
   it('a pin without a pad, a pad without a pin, a symbol that links another footprint', () => {
     const base = part();

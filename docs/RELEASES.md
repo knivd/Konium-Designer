@@ -610,3 +610,9 @@ As built in 26.265: the EMC Check sets the vias it asks for (Set the Vias): besi
 A BOM document's prices and costs in the currency chosen for it, one of 31. Digi-Key is asked for its own prices in the 26 currencies it has; Mouser's and JLCPCB's are converted at the European Central Bank's reference rates of the day and marked so. One total for parts from several suppliers. `cloudflare/parts` is deployed with it.
 
 Farnell with Newark and element14, TME, Arrow and LCSC searched from a BOM document with the user's own key; Digi-Key and Mouser without one as before, or with one. `cloudflare/parts` passes such a search on and keeps nothing of it; it is deployed with this build.
+
+## 26.272: title blocks and templates
+
+A sheet's title block is filled in and laid out in a window of its own, as a table beside its drawing, for one sheet or the whole project; ready-made templates, templates kept in the browser and the project's own are applied, made and edited from one list, or drawn as a document of their own that the sheets using it follow.
+
+A board brought in from another tool's file lies whole in the area a .PcbDoc has for it.

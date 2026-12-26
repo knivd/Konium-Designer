@@ -145,7 +145,9 @@ export function partChecks(p: PartPackage): PartCheck[] {
   if (!noPad.length && !noPin.length && !twice.length) out.push({ level: 'note', text: `Every one of its ${pins.length} pins has its pad, and every pad its pin` });
   const linked = linkedFootprints(sym.bags);
   if (!linked.includes(fp.name)) out.push({ level: 'error', text: linked.length ? `The symbol links the footprint ${linked[0]}, not ${fp.name}` : 'The symbol links no footprint' });
-  if (!p.record.datasheet.sha256) out.push({ level: 'warning', text: 'It doesn\'t say which datasheet it was read from' });
+  const sheet = p.record.datasheet;
+  if (!sheet.sha256 && sheet.url && sheet.title) out.push({ level: 'note', text: `Read from ${sheet.title}, by its link (no fingerprint of the file was kept)` });
+  else if (!sheet.sha256) out.push({ level: 'warning', text: 'It doesn\'t say which datasheet it was read from' });
   else if (!p.record.datasheet.url) out.push({ level: 'warning', text: 'Its datasheet was a file given by hand: it has no link to it' });
   return out;
 }

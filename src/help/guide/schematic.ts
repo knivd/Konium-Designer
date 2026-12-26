@@ -93,8 +93,35 @@ export const SCHEMATIC: Chapter = {
         },
         { p: "**Parameters** lists the document's parameters (Name and Value), with Add... and Remove.... The title block and special strings show them (see [Parameters and special strings](#sch-parameters)). Right-click › **Options › Document Parameters...** opens this tab directly." },
         { p: "**Units** chooses Use Imperial Unit System (Mils, Inches, Dxp Defaults or Auto-Imperial) or Use Metric Unit System (Millimetres, Centimetres, Metres or Auto-Metric). Lengths in the dialog convert when you change it, and the status bar shows lengths on this sheet in the chosen unit." },
-        { p: "**Templates.** A template (.SchDot, or a .SchDoc used as one) brings a title block and other graphics to the sheet. **Design › Templates › Project Templates**, **General Templates** and **Configuration Templates** each ask for the template file and apply it; **Update Current Template...** asks for the file again and applies it afresh; **Remove Current Template...** takes the template off after asking. Each is one undo step." },
+        { p: "What the sheet's title block shows, how it is laid out, and sheet templates have a section of their own: [Title blocks and templates](#sch-templates)." },
         { note: "New sheets start at the size set in **Preferences › Schematic › General** (Default Blank Sheet Template or Size), in the unit system chosen in **Preferences › Schematic › Default Units** (**Units at start-up**), as its **Imperial unit used** or **Metric unit used**." },
+      ],
+    },
+    {
+      id: 'sch-templates',
+      title: 'Title blocks and templates',
+      blocks: [
+        { p: "Double-click a sheet's title block (or right-click it, or choose **Design › Templates › Title Block...**) to change it. The window has two tabs, and OK is one undo step on each sheet it changes." },
+        { img: 'sch-title-block', alt: 'The Title Block window on its Layout tab: the block drawn large with one cell chosen, under it on the left the tools for cells and rows and what the cell shows, on the right the width, font, sizes, colours and picture of the whole block.', caption: 'A title block laid out as a table' },
+        {
+          head: ['Tab', 'What it is for'],
+          table: [
+            ['Fill In', "What each cell shows: the company, the title, the revision and so on, drawn in the block as you type. What is ticked under **Every sheet** goes to all sheets of the project. The sheet size, the file's name and today's date are known by the program. **Number the Sheets...** opens [Number Schematic Sheets](#sch-annotate)."],
+            ['Layout', "The block as a table. Choose a cell in the drawing and say what it shows: a field, another parameter of the document, or a fixed text, with a small label if you like. The tools add, move and take out cells and rows; the lines between them can be dragged. Beside them are the width, the font, the text sizes, the colours and a picture (a logo). **Start from** puts in one of the ready-made layouts."],
+          ],
+        },
+        { p: "A sheet that has the built-in title block, or none, starts on **Layout** with the ready-made ones to choose from. The new block takes the built-in one's place." },
+        { p: "**Templates.** A template is a sheet's title block, border and other drawing kept under a name (.SchDot), to be used on many sheets. **Design › Templates › Templates...** lists the ready-made ones, those you keep in this browser and the .SchDot files of the project, each with its picture." },
+        { img: 'sch-templates', alt: 'The Templates window: on the left the lists Ready-made, My templates and the project, on the right the chosen template as a whole sheet and its title block enlarged, with Apply to This Sheet, Apply to All Sheets, Edit, Save as a File and Take Out below.', caption: 'Design › Templates › Templates...' },
+        {
+          list: [
+            "**Apply to This Sheet**, **Apply to All Sheets**: the template takes the place of the one the sheet has. What was filled in stays. A ready-made one is drawn for the sheet's own size; any other brings its size with it.",
+            "**New...** makes a template from a name, a sheet size and the same table as above; **Edit...** changes one (a ready-made one becomes one of your own). **Add a File...** takes in a .SchDot or .SchDoc file, **Save as a File...** writes one, and **Keep This Sheet's...** keeps the one that is on the sheet.",
+            "**New schematics start from this one**: every new sheet has it from the start (the same setting as **Preferences › Data Management › Templates**).",
+          ],
+        },
+        { p: "**As a drawing.** For what a table can't do (a border of your own, slanted lines, more pictures) choose **Design › Templates › Edit Current Template as a Drawing**, or **Edit as a Drawing** in either window. The template opens as a document of its own, where you draw with the **Place** menu as on any sheet; a text such as =Title shows that parameter on the sheets. Save it, and the sheets that use it are offered the new one; **Design › Templates › Update Sheets from This Template** does the same at any time." },
+        { p: "**Update Current Template...** brings the sheet the template of that name from the project or from this browser, and asks for the file when neither has it. **Remove Current Template...** takes the template off after asking. **Project Templates**, **General Templates** and **Configuration Templates** each ask for a template file and apply it. Each is one undo step." },
       ],
     },
     {

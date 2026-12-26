@@ -6,9 +6,9 @@ import type { OpenDoc } from '../state';
 /** AD's Save As types for a schematic or a board: binary, or ASCII (its text format, one record a line). */
 export function saveTypes(od: OpenDoc): { id: 'binary' | 'ascii'; label: string }[] {
   if (od.doc.kind === 'SchDoc') {
-    // A sheet opened from an ASCII file is written as ASCII (its records are text)
-    return od.doc.asciiEol !== null ? [{ id: 'ascii', label: 'Advanced Schematic ascii (*.SchDoc)' }]
-      : [{ id: 'binary', label: 'Advanced Schematic binary (*.SchDoc)' }, { id: 'ascii', label: 'Advanced Schematic ascii (*.SchDoc)' }];
+    // A sheet template keeps its own kind; a sheet opened from an ASCII file is written as ASCII (its records are text)
+    const [kind, ext] = /\.schdot$/i.test(od.name) ? ['Advanced Schematic template', '*.SchDot'] : ['Advanced Schematic', '*.SchDoc'], ascii = { id: 'ascii' as const, label: `${kind} ascii (${ext})` };
+    return od.doc.asciiEol !== null ? [ascii] : [{ id: 'binary', label: `${kind} binary (${ext})` }, ascii];
   }
   if (od.doc.kind === 'PcbDoc') return [{ id: 'binary', label: 'PCB Binary Files (*.PcbDoc)' }, { id: 'ascii', label: 'PCB ASCII File (*.PcbDoc)' }];
   return [];

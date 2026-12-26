@@ -21,6 +21,17 @@ for (const bar of Object.values(MENUBAR)) {
   if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec);
 }
 
+/** Design › Templates (Konium's own, first in it): Title Block, Templates, and a template edited as a drawing and brought back to its sheets. */
+{
+  const design = (MENUBAR.sch ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Design' && Array.isArray(s[1]));
+  const templates = design?.[1].find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Templates' && Array.isArray(s[1]));
+  if (templates && !templates[1].some((s) => Array.isArray(s) && s[1] === 'sch.titleBlock')) templates[1].unshift(['&Title Block...', 'sch.titleBlock'] as MenuSpec, ['Te&mplates...', 'sch.templates'] as MenuSpec,
+    ['&Edit Current Template as a Drawing', 'sch.editTemplate'] as MenuSpec, ['Update &Sheets from This Template', 'sch.updateFromTemplate'] as MenuSpec, 0);
+  // Right-click on the title block
+  const free = CONTEXT.sch;
+  if (Array.isArray(free) && Array.isArray(free[1]) && !(free[1] as MenuSpec[]).some((s) => Array.isArray(s) && s[1] === 'sch.titleBlockWithContext')) (free[1] as MenuSpec[]).unshift(['&Title Block...', 'sch.titleBlockWithContext'] as MenuSpec, 0);
+}
+
 /**
  * The schematic's right-click menu, first of all (Konium's): what a running sheet's Live Simulation can do with the wire,
  * pin or two-pin part right-clicked. Each shows only while it applies ("…WithContext").

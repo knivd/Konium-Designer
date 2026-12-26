@@ -89,14 +89,10 @@ export interface BrdOptions {
 
 export function convertAllegroBrd(bytes: Uint8Array, fileName: string, opts: BrdOptions = {}): BrdResult {
   const db = readBrd(bytes);
-  // Anything still left of or below AD's positive space (text running past its anchor, arcs): moved again
-  const first = build(db, fileName, opts, { x: 0, y: 0 });
-  const edge = mil(100);
-  if (first.lo.x >= edge && first.lo.y >= edge) return first.result;
-  return build(db, fileName, opts, { x: Math.max(0, edge - first.lo.x), y: Math.max(0, edge - first.lo.y) }).result;
+  return build(db, fileName, opts);
 }
 
-function build(db: BrdDb, fileName: string, opts: BrdOptions, nudge: Vec2): { result: BrdResult; lo: Vec2 } {
+function build(db: BrdDb, fileName: string, opts: BrdOptions): BrdResult {
   const name = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_') || 'Board';
   const warnings: string[] = [...db.warnings];
   const tally = new Map<string, number>();
@@ -240,20 +236,13 @@ function build(db: BrdDb, fileName: string, opts: BrdOptions, nudge: Vec2): { re
   }
   if (!Number.isFinite(minX)) for (const fp of db.byType.get(0x2d) ?? []) widen(fp.x as number, fp.y as number);
   if (!Number.isFinite(minX)) { minX = 0; minY = 0; }
-  // Drawings far left of or below the outline (a drawing format, notes) moved into AD's positive space: their extent first
-  let fx = Infinity, fy = Infinity;
-  const see = (x: unknown, y: unknown) => { if (typeof x === 'number' && x < fx) fx = x; if (typeof y === 'number' && y < fy) fy = y; };
-  const segs = (first: unknown, tail: number) => { for (const s of chain(first, tail)) if (s.t >= 0x15 && s.t <= 0x17 || s.t === 0x01) { see(s.sx, s.sy); see(s.ex, s.ey); } };
-  for (const b of ll('0x14')) if (b.t === 0x14) segs(b.segment, b.key);
-  for (const b of [...ll('0x24_0x28'), ...ll('shapes')]) { if (b.t === 0x28) segs(b.firstSeg, b.key); else if (b.t === 0x24 || b.t === 0x0e) { const c = b.coords as number[]; see(Math.min(c[0]!, c[2]!), Math.min(c[1]!, c[3]!)); } }
-  for (const t of [...ll('0x03_0x30'), ...(db.byType.get(0x30) ?? []).filter((x) => x.group as number), ...(db.byType.get(0x2d) ?? [])]) if (t.t === 0x30 || t.t === 0x2d) see(t.x, t.y);
-  const base = { x: mil(1000) - minX * f, y: mil(1000) - minY * f };
-  const lift = (v: number, b0: number) => (Number.isFinite(v) ? Math.max(0, mil(200) - (v * f + b0)) : 0);
-  const ox = base.x + lift(fx, base.x) + nudge.x, oy = base.y + lift(fy, base.y) + nudge.y;
-  // Every board point's extent: the sheet, and whether anything lies outside AD's positive space
+  // (what lies left of or below zero then, a drawing format, notes or Allegro's origin, is brought in with the whole board: altium/workspace.ts)
+  const ox = mil(1000) - minX * f, oy = mil(1000) - minY * f;
+  // Every board point's extent, for the sheet; a place no PcbDoc can hold (its numbers end at 214 inches) stays at the far end
+  const held = (v: number) => Math.max(-2_100_000_000, Math.min(2_100_000_000, Math.round(v)));
   const lo = { x: Infinity, y: Infinity }, hi = { x: -Infinity, y: -Infinity };
   const P = (x: number, y: number): Vec2 => {
-    const q = { x: Math.round(x * f + ox), y: Math.round(y * f + oy) };
+    const q = { x: held(x * f + ox), y: held(y * f + oy) };
     if (q.x < lo.x) lo.x = q.x; if (q.y < lo.y) lo.y = q.y; if (q.x > hi.x) hi.x = q.x; if (q.y > hi.y) hi.y = q.y;
     return q;
   };
@@ -881,7 +870,7 @@ function build(db: BrdDb, fileName: string, opts: BrdOptions, nudge: Vec2): { re
 
   /* ── the board ── */
   const xs = flat(outline).map((p) => p.x), ys = flat(outline).map((p) => p.y);
-  const board = newBoardRecord({ fileName: `${name}.PcbDoc`, origin: { x: Math.round(ox), y: Math.round(oy) }, outline,
+  const board = newBoardRecord({ fileName: `${name}.PcbDoc`, origin: { x: held(ox), y: held(oy) }, outline,
     sheet: { x: 0, y: 0, width: Math.max(Math.max(...xs) + mil(2000), hi.x + mil(500)), height: Math.max(Math.max(...ys) + mil(2000), hi.y + mil(500)) }, mechanical: [...mechNames.keys()] });
   for (const [n, nm] of mechNames) board.set(`LAYER${mechLayer(n)}NAME`, nm);
   // Rules: the physical constraint sets' widths and spacings (DEFAULT the board's, the rest net classes), vias from what the board uses most
@@ -894,15 +883,14 @@ function build(db: BrdDb, fileName: string, opts: BrdOptions, nudge: Vec2): { re
     if (Number.isFinite(lo) && lo < mmOf('MINLIMIT')) r.bag.set('MINLIMIT', `${Math.round(lo * 10000) / 10000}mm`);
     if (hi > mmOf('MAXLIMIT')) r.bag.set('MAXLIMIT', `${Math.round(hi * 10000) / 10000}mm`);
   }
-  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes }, `${name}.PcbDoc`);
+  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   applyStackLayers(pcb, copperNames.slice(0, Math.min(32, nCu)).map((n) => ({ name: n })), []);
   for (const [n, nm] of mechNames) pcb.board.layerNames.set(mechLayer(n), nm);
   for (const [k, n] of tally) warnings.push(`Left out or approximated: ${k} (${n})`);
   const footprints = footprintsFromBoard(pcb);
   return {
-    result: { bytes: writePcbDoc(pcb), name, footprints, warnings,
-      stats: { components: nComps, pads: nPads, vias: vias.length, tracks: nTracks, nets: nets.length, layers: nCu, pours: polygons.length } },
-    lo: { x: Math.min(lo.x, ...xs), y: Math.min(lo.y, ...ys) },
+    bytes: writePcbDoc(pcb), name, footprints, warnings,
+    stats: { components: nComps, pads: nPads, vias: vias.length, tracks: nTracks, nets: nets.length, layers: nCu, pours: polygons.length },
   };
 }
 

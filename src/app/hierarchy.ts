@@ -8,6 +8,7 @@
 import type { Command, Scope } from '../core/commands';
 import type { Tool, ToolPointer } from '../core/tools';
 import type { Vec2 } from '../core/geom';
+import type { Change } from '../core/undo';
 import { mil } from '../core/units';
 import type { PropertyBag } from '../formats/altium/props';
 import { PickTool } from '../editors/Editor';
@@ -417,4 +418,16 @@ export function addPorts(ed: SchEditor, list: { name: string; io: number }[]): v
   const lowest = Math.min(...portsOf(ed.doc).map((q) => q.at.y));
   const bags = portColumns(ed.doc, list, Number.isFinite(lowest) ? lowest - mil(200) : undefined);
   ed.undo.transact(`Add ${bags.length} port${bags.length === 1 ? '' : 's'}`, (tx) => tx.add(addRecords(ed.doc, bags)));
+}
+
+/** Apply changes to one sheet as one undo step, opening it (without a tab change) when closed. */
+export function editSheet(p: Project | null, name: string, label: string, build: (doc: SchDocument) => (Change | null)[]): boolean {
+  const od = openSheet(name, p, false);
+  const ed = od?.editor;
+  if (!(ed instanceof SchEditor)) return false;
+  const ch = build(ed.doc).filter((c): c is Change => !!c);
+  if (!ch.length) return false;
+  ed.undo.transact(label, (tx) => { for (const c of ch) tx.add(c); });
+  ed.invalidate();
+  return true;
 }

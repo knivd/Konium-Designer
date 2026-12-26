@@ -354,8 +354,9 @@ export function logicSymbols(style: SymbolStyle = 'european'): StarterSymbol[] {
     const s = new StarterSymbol(libRef, description, gates.length + 1), g = kit.get(ref)!;
     gates.forEach((pins, k) => s.part(g, k + 1, pins.length === 3 ? { 1: pins[0]!, 2: pins[1]!, 3: pins[2]! } : { 1: pins[0]!, 2: pins[1]! }));
     const p = gates.length + 1;
-    s.rect([-5, -10], [5, 10], p).pin('14', 'VCC', [0, 10], 1, 10, { part: p, electrical: 7 }).pin('7', 'GND', [0, -10], 3, 10, { part: p, electrical: 7 });
-    return s.designator('U?', [-10, 22]).param('Comment', libRef, [-10, -30], true).packages(sharedChoices(['SOIC-14', 'TSSOP-14', 'DIP-14']), 'SOIC-14');
+    // (room for both names, and the texts beside its pins, not across them)
+    s.rect([-10, -30], [10, 30], p).pin('14', 'VCC', [0, 30], 1, 10, { part: p, electrical: 7 }).pin('7', 'GND', [0, -30], 3, 10, { part: p, electrical: 7 });
+    return s.designator('U?', [4, 32]).param('Comment', libRef, [4, -40], true).packages(sharedChoices(['SOIC-14', 'TSSOP-14', 'DIP-14']), 'SOIC-14');
   };
   const QUAD = [['1', '2', '3'], ['4', '5', '6'], ['9', '10', '8'], ['12', '13', '11']];
   const HEX = [['1', '2'], ['3', '4'], ['5', '6'], ['9', '8'], ['11', '10'], ['13', '12']];

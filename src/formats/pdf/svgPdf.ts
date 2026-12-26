@@ -177,15 +177,15 @@ function bytesOfBase64(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-/** A PNG's pixels: 8 bits a channel, not interlaced (what a canvas writes). Null for any other. */
+/** A PNG's pixels, of any depth, not interlaced. Null for any other. */
 export function readPng(b: Uint8Array): PdfImage | null {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length < 33 || v.getUint32(0) !== 0x89504e47) return null;
-  let w = 0, h = 0, type = 0, palette: Uint8Array | null = null, trns: Uint8Array | null = null;
+  let w = 0, h = 0, type = 0, depth = 8, palette: Uint8Array | null = null, trns: Uint8Array | null = null;
   const idat: Uint8Array[] = [];
   for (let o = 8; o + 8 <= b.length;) {
     const len = v.getUint32(o), tag = String.fromCharCode(b[o + 4]!, b[o + 5]!, b[o + 6]!, b[o + 7]!), data = b.subarray(o + 8, o + 8 + len);
-    if (tag === 'IHDR') { w = v.getUint32(o + 8); h = v.getUint32(o + 12); type = b[o + 17]!; if (b[o + 16] !== 8 || b[o + 20] !== 0) return null; }
+    if (tag === 'IHDR') { w = v.getUint32(o + 8); h = v.getUint32(o + 12); type = b[o + 17]!; depth = b[o + 16]!; if (b[o + 20] !== 0) return null; }
     else if (tag === 'PLTE') palette = data;
     else if (tag === 'tRNS') trns = data;
     else if (tag === 'IDAT') idat.push(data);
@@ -197,18 +197,29 @@ export function readPng(b: Uint8Array): PdfImage | null {
   const z = new Uint8Array(idat.reduce((s, d) => s + d.length, 0));
   let zo = 0;
   for (const d of idat) { z.set(d, zo); zo += d.length; }
-  const stride = w * ch, raw = inflateRawSync(z.subarray(2), (stride + 1) * h);
+  // (what a row holds, and how far back the byte lies that its filter looks at)
+  const stride = Math.ceil((w * ch * depth) / 8), back = Math.max(1, (ch * depth) >> 3), raw = inflateRawSync(z.subarray(2), (stride + 1) * h);
   if (raw.length < (stride + 1) * h) return null;
-  const px = new Uint8Array(stride * h);
+  let px = new Uint8Array(stride * h);
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)]!, src = y * (stride + 1) + 1, dst = y * stride;
     for (let x = 0; x < stride; x++) {
-      const a = x >= ch ? px[dst + x - ch]! : 0, up = y ? px[dst + x - stride]! : 0, c = x >= ch && y ? px[dst + x - stride - ch]! : 0;
+      const a = x >= back ? px[dst + x - back]! : 0, up = y ? px[dst + x - stride]! : 0, c = x >= back && y ? px[dst + x - stride - back]! : 0;
       let add = 0;
       if (f === 1) add = a; else if (f === 2) add = up; else if (f === 3) add = (a + up) >> 1;
       else if (f === 4) { const p = a + up - c, pa = Math.abs(p - a), pb = Math.abs(p - up), pc = Math.abs(p - c); add = pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
       px[dst + x] = (raw[src + x]! + add) & 255;
     }
+  }
+  if (depth !== 8) {
+    // One byte a channel: the upper of two, or the bits spread (a palette's numbers as they are)
+    const eight = new Uint8Array(w * ch * h), top = (1 << depth) - 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w * ch; x++) {
+      if (depth === 16) { eight[y * w * ch + x] = px[y * stride + x * 2]!; continue; }
+      const bit = x * depth, v1 = (px[y * stride + (bit >> 3)]! >> (8 - depth - (bit & 7))) & top;
+      eight[y * w * ch + x] = type === 3 ? v1 : Math.round((v1 * 255) / top);
+    }
+    px = eight;
   }
   const rgb = new Uint8Array(w * h * 3);
   const hasAlpha = type === 4 || type === 6 || (type === 3 && !!trns);
@@ -222,6 +233,37 @@ export function readPng(b: Uint8Array): PdfImage | null {
     if (alpha) alpha[i] = a;
   }
   return { width: w, height: h, rgb, alpha };
+}
+/** A Windows bitmap's pixels: 1, 4 or 8 bits with a palette, 24 or 32, not packed. Null for any other. */
+export function readBmp(b: Uint8Array): PdfImage | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 54 || b[0] !== 0x42 || b[1] !== 0x4d) return null;
+  const start = v.getUint32(10, true), head = v.getUint32(14, true), w = v.getInt32(18, true), high = v.getInt32(22, true), h = Math.abs(high), bits = v.getUint16(28, true), packed = v.getUint32(30, true);
+  if (head < 40 || w <= 0 || !h || w * h > 1 << 27 || ![1, 4, 8, 24, 32].includes(bits) || (packed !== 0 && !(packed === 3 && bits === 32))) return null;
+  const stride = Math.ceil((w * bits) / 32) * 4, colours = 14 + head;
+  if (start + stride * h > b.length) return null;
+  const rgb = new Uint8Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    const row = start + (high > 0 ? h - 1 - y : y) * stride;
+    for (let x = 0; x < w; x++) {
+      const at = bits >= 24 ? row + (x * bits) / 8 : colours + ((b[row + ((x * bits) >> 3)]! >> (8 - bits - ((x * bits) & 7))) & ((1 << bits) - 1)) * 4, o = (y * w + x) * 3;
+      rgb[o] = b[at + 2]!; rgb[o + 1] = b[at + 1]!; rgb[o + 2] = b[at]!;
+    }
+  }
+  return { width: w, height: h, rgb };
+}
+/** Any other picture the browser itself can show (null where there is no browser). */
+async function readByBrowser(href: string): Promise<PdfImage | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  try {
+    const i = new Image(); i.src = href; await i.decode();
+    // (a drawing without a size of its own is drawn 1000 pixels wide)
+    const w = i.naturalWidth || 1000, h = i.naturalHeight || 1000, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d')!; g.drawImage(i, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), alpha = new Uint8Array(w * h);
+    for (let k = 0; k < w * h; k++) { rgb[k * 3] = px[k * 4]!; rgb[k * 3 + 1] = px[k * 4 + 1]!; rgb[k * 3 + 2] = px[k * 4 + 2]!; alpha[k] = px[k * 4 + 3]!; }
+    return { width: w, height: h, rgb, alpha };
+  } catch { return null; }
 }
 /** A JPEG file's size and whether it is grey, for putting it into the PDF as it is. */
 function readJpeg(b: Uint8Array): PdfImage | null {
@@ -361,16 +403,23 @@ class PageWriter {
 
   private async image(m: Mat, node: Node, opacity: number): Promise<void> {
     const a = node.attrs, href = a.href ?? a['xlink:href'] ?? '';
-    const data = /^data:image\/(png|jpe?g);base64,(.*)$/is.exec(href);
+    const data = /^data:image\/(png|jpe?g|bmp|gif|webp|x-icon|svg\+xml);base64,(.*)$/is.exec(href);
     if (!data) return;
     let img: PdfImage | null = null;
-    try { const bytes = bytesOfBase64(data[2]!); img = data[1]!.toLowerCase() === 'png' ? readPng(bytes) : readJpeg(bytes); } catch { img = null; }
-    if (!img) return;
-    const name = await this.doc.image(img);
-    const w = n(a.width), h = n(a.height), x = n(a.x), y = n(a.y);
-    // The picture's unit square (its foot at the bottom) onto its box, whose top is at y
-    const k = mul(mul(m, transformOf(a.transform) ?? [1, 0, 0, 1, 0, 0]), [w, 0, 0, -h, x, y + h]);
+    const type = data[1]!.toLowerCase();
+    try { const bytes = bytesOfBase64(data[2]!); img = type === 'png' ? readPng(bytes) : type === 'bmp' ? readBmp(bytes) : /jp/.test(type) ? readJpeg(bytes) : null; } catch { img = null; }
+    img ??= await readByBrowser(href);
+    const w = n(a.width), h = n(a.height), x = n(a.x), y = n(a.y), at = mul(m, transformOf(a.transform) ?? [1, 0, 0, 1, 0, 0]);
     this.alpha(n(a.opacity, 1) * opacity, 1, '');
+    if (!img) {
+      // (a kind of picture that can't be read here: its frame, crossed)
+      const p = (px: number, py: number) => `${num(at[0] * px + at[2] * py + at[4])} ${num(at[1] * px + at[3] * py + at[5])}`;
+      this.ops.push(`q 0.5 w 0.5 G ${p(x, y)} m ${p(x + w, y)} l ${p(x + w, y + h)} l ${p(x, y + h)} l h ${p(x, y)} m ${p(x + w, y + h)} l ${p(x + w, y)} m ${p(x, y + h)} l S Q`);
+      return;
+    }
+    const name = await this.doc.image(img);
+    // The picture's unit square (its foot at the bottom) onto its box, whose top is at y
+    const k = mul(at, [w, 0, 0, -h, x, y + h]);
     this.ops.push(`q ${k.map((v) => v.toFixed(5).replace(/\.?0+$/, '') || '0').join(' ')} cm /${name} Do Q`);
   }
 

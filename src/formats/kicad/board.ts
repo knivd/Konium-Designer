@@ -11,6 +11,7 @@
  */
 import { writeMechLayout } from '../../model/pcbBoard';
 import { newBoardRecord, defaultStack } from '../altium/board6';
+import { WORKSPACE, shiftInto } from '../altium/workspace';
 import type { PcbRawRecord } from '../altium/framing';
 import { applyStackLayers, assemblePcbDoc } from '../altium/assemble';
 import { PropertyBag } from '../altium/props';
@@ -711,7 +712,13 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   }
   const aux = kid(kid(root, 'setup'), 'aux_axis_origin');
   const xs = vertices.map((v) => v.p.x), ys = vertices.map((v) => v.p.y);
-  const origin = aux && (num(aux, 0) || num(aux, 1)) ? P({ x: num(aux, 0), y: num(aux, 1) }) : { x: Math.min(...xs), y: Math.min(...ys) };
+  const corner = { x: Math.min(...xs), y: Math.min(...ys) }, own = aux && (num(aux, 0) || num(aux, 1)) ? { x: Math.round(OX + mm(num(aux, 0))), y: Math.round(OY - mm(num(aux, 1))) } : corner;
+  // Drawn off KiCad's page so far that some of it is outside the area a PcbDoc's places lie in: once more, with its zero moved
+  if (!opts.frame) {
+    const shift = shiftInto(ext, { x0: corner.x, y0: corner.y, x1: Math.max(...xs), y1: Math.max(...ys) }, own);
+    if (shift && (shift.d.x || shift.d.y)) return convertBoard(text, { ...opts, tree: root, frame: { x: OX + shift.d.x, y: OY + shift.d.y } });
+  }
+  const origin = own.x < 0 || own.y < 0 || own.x > WORKSPACE || own.y > WORKSPACE ? corner : own;
   const board = newBoardRecord({ fileName: opts.name, origin, outline: vertices, sheet: { x: 0, y: 0, width: Math.round(mm(Math.max(pageH * 1.42, 297)) + mil(2000)), height: Math.round(mm(pageH) + mil(2000)) },
     mechanical: [1, 2, 3, 13, 15] });
   // KiCad's layers as this import maps them, for the way back (exportPcb: Mechanical 1 Edge.Cuts again)
@@ -736,7 +743,7 @@ export function convertBoard(text: string, opts: BoardOptions): BoardResult {
   const { rules, classes } = boardRules(opts.rules, kicadNames, netNames);
   // Every net keeps KiCad's name, and the one it was given for the schematics' compile, for the way back (kicadNetKeys)
   const netKeys = kicadNames.map((k, i) => kicadNetKeys(k, netNames[i]!));
-  const doc = assemblePcbDoc({ board, nets: netNames, netKeys, comps, polygons, pads, tracks, vias, arcs, texts, regions, fills, bodies, models, rules, classes }, opts.name);
+  const doc = assemblePcbDoc({ board, nets: netNames, netKeys, comps, polygons, pads, tracks, vias, arcs, texts, regions, fills, bodies, models, rules, classes, tell: false }, opts.name);
   for (const d of dims) addDimension(doc, d).apply();
   // Each footprint's kept items, once for its alike, and told by where its own things are in the part (now the parts are placed)
   writeFootprintStore(doc, fpStore);

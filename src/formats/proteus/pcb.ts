@@ -448,7 +448,7 @@ export function convertProteusPcb(b: PrBoard, stem: string, opts: { /** The shee
   const xs = outline.map((v) => v.p.x), ys = outline.map((v) => v.p.y), file = opts.fileName ?? `${stem}.PcbDoc`;
   const board = newBoardRecord({ fileName: file, origin: P(b.origin), outline, sheet: { x: 0, y: 0, width: Math.max(...xs) + mil(2000), height: Math.max(...ys) + mil(2000) }, mechanical: [...mechNames.keys()] });
   for (const [m, nm] of mechNames) board.set(`LAYER${mechLayer(m)}NAME`, nm);
-  const doc = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, bodies, rules: [...first, ...rules], classes }, file);
+  const doc = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, bodies, rules: [...first, ...rules], classes, tell: (t) => { warnings.push(t); } }, file);
   const at = new Map(b.stack.map((l, i) => [l.layer, i]));
   const coppers: StackCopper[] = order.map((l) => { const s = b.stack.find((x) => x.kind === 1 && x.layer === l); return { name: b.names[l], thickness: s && s.thickness > 0 ? len(s.thickness) : undefined }; });
   const rest = Math.max(0, b.thickness - 3500 * order.length) / (order.length - 1);

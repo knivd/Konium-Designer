@@ -1005,7 +1005,7 @@ export function convertPadsLayout(text: string, fileName: string, source?: Uint8
   for (const rec of [...pads, ...tracks, ...arcs, ...vias, ...texts, ...regions]) tagPads(rec, 'I');
   board.set('PADSBASE', `${b.units} ${bx} ${by}`);
   if (levelBack.size) board.set('PADSLEVELS', [...levelBack].map(([l, v]) => `${l}:${v}`).join(','));
-  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes }, `${name}.PcbDoc`);
+  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   applyStackLayers(pcb, copperIds.map((id, i) => {
     const d = def(i + 1);
     return { name: d?.name || undefined, thickness: d?.copper ? d.copper * f : undefined, plane: id >= L.PLANE1 && id <= L.PLANE16, net: planeNets[i] };

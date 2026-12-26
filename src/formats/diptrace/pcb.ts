@@ -602,7 +602,7 @@ export function convertDipTracePcb(doc: DtDoc, name: string, opts: { stem?: stri
   }
   if (extra.length) for (const r of rules) if (['Clearance', 'PolygonConnect'].includes(r.bag.get('RULEKIND') ?? '') && !extra.includes(r)) r.bag.set('PRIORITY', String(Number(r.bag.get('PRIORITY') ?? '1') + prio - 1));
 
-  const pcbDoc = assemblePcbDoc({ board: boardRec, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules: [...extra, ...rules], classes: classBags }, `${name}.PcbDoc`);
+  const pcbDoc = assemblePcbDoc({ board: boardRec, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules: [...extra, ...rules], classes: classBags, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   // The stack: copper names and thicknesses, the dielectrics between, the planes' nets
   const items = kidsOf(kid(board, 'LayerStackItems'), 'LayerStackItem');
   const mat = (it?: XEl) => kid(it, 'Material');

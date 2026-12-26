@@ -357,7 +357,7 @@ export const GETTING_STARTED: Chapter = {
             "A new document gets a free name (Sheet1.SchDoc, PCB1.PcbDoc, SchLib1.SchLib, PcbLib1.PcbLib and so on) and goes into the active project, or becomes a free document when no project is open.",
             "It is unsaved until you save it. For a project opened from its folder, saving a new document writes it into that folder, beside the project file.",
             "File › New also makes BOM documents, CAM documents, output job files, database libraries and links, simulation files, multi-board schematics and assemblies, diagrams, enclosures, requirements and 3D models (STEP).",
-            "To start new schematics from a sheet template, choose one in **Preferences › Data Management › Templates** (**Choose Template...**) and tick **Use templates for new documents**.",
+            "To start new schematics from a sheet template, tick **New schematics start from this one** in **Design › Templates › Templates...** (see [Title blocks and templates](#sch-templates)), or choose a file in **Preferences › Data Management › Templates**.",
           ],
         },
       ],

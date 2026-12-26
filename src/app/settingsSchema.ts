@@ -155,6 +155,7 @@ export const PAGES: Page[] = [
   { id: 'dm-templates', group: 'Data Management', title: 'Templates', sections: [
     { title: 'Templates', fields: [
       { label: 'Template', help: 'The sheet template (.SchDot) new schematics start from, kept in this browser.', type: { kind: 'action', command: 'dm.chooseTemplate', button: 'Choose Template...' } },
+      { label: 'All templates', help: 'The ready-made ones, your own and the project\'s, with their pictures: make one, edit it, start new schematics from it.', type: { kind: 'action', command: 'dm.templates', button: 'Templates...' } },
       { key: 'templateName', label: 'Template chosen', help: 'Its name (choose another with the button above).', type: T, off: () => true },
       sw('useTemplates', 'Use templates for new documents', 'File › New › Schematic starts from the template chosen.')] },
   ] },

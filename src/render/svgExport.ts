@@ -1,3 +1,4 @@
+import { dataAddress } from '../formats/picture';
 import type { Vec2 } from '../core/geom';
 import type { BBox } from '../core/geom';
 import { INSTANCE_FLOATS, Kind, type Scene, type TextItem } from './Scene';
@@ -155,11 +156,16 @@ export function sceneToSvg(scene: Scene, box: BBox, opts: SvgOptions): string {
     }
     for (const im of g.images) {
       try {
-        const cv = document.createElement('canvas');
-        const src = im.src as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
-        cv.width = (src as { width: number }).width; cv.height = (src as { height: number }).height;
-        cv.getContext('2d')!.drawImage(src, 0, 0);
-        out.push(`<image href="${cv.toDataURL()}" x="${S(im.minX + ox)}" y="${S(-(im.maxY + oy))}" width="${S(im.maxX - im.minX)}" height="${S(im.maxY - im.minY)}" preserveAspectRatio="none"/>`);
+        // A PNG or JPEG as its own file; another kind as a PNG when it can be drawn here, else as its file too
+        let href = im.file && (/png|jpeg/.test(im.file.type) || !im.src) ? dataAddress(im.file) : '';
+        if (!href) {
+          const cv = document.createElement('canvas');
+          const src = im.src as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+          cv.width = (src as { width: number }).width; cv.height = (src as { height: number }).height;
+          cv.getContext('2d')!.drawImage(src, 0, 0);
+          href = cv.toDataURL();
+        }
+        out.push(`<image href="${href}" x="${S(im.minX + ox)}" y="${S(-(im.maxY + oy))}" width="${S(im.maxX - im.minX)}" height="${S(im.maxY - im.minY)}" preserveAspectRatio="none"/>`);
       } catch { /* a picture that can't be read back prints as its frame */ }
     }
     for (const t of g.texts) out.push(textSvg(t, ox, oy, mode));

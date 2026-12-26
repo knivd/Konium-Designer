@@ -70,6 +70,7 @@ export class TextLayer {
   }
 
   private drawImage(im: ImageItem, scene: Scene, cam: Camera, dpr: number, alpha: number): void {
+    if (!im.src) return;
     const o = scene.origin;
     const a = cam.toScreen({ x: im.minX + o.x, y: im.maxY + o.y }), b = cam.toScreen({ x: im.maxX + o.x, y: im.minY + o.y });
     const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);

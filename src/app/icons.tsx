@@ -103,6 +103,17 @@ const P: Record<string, preact.ComponentChildren> = {
   partsRefresh: <><path d="M13 8a5 5 0 1 1-1.6-3.7" /><path d="M13.2 2.2v2.6h-2.6" /></>,
   /* A company's own library: its building. A text copied: two sheets */
   partsCompany: <><path d="M3 14V3.2a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1V14" /><path d="M10 7h2.2a1 1 0 0 1 1 1v6" /><path d="M1.8 14h12.4" /><path d="M5.4 5h2.2M5.4 7.6h2.2M5.4 10.2h2.2" stroke-width="1.1" /></>,
+  // Title blocks (26.272): a cell added at the left or right, taken out, moved; a row above or below, taken out, moved
+  tbCellBefore: <><rect x="8.5" y="4" width="5.5" height="8" rx="0.6" /><path d="M4.2 5.6v4.8M1.8 8h4.8" /></>,
+  tbCellAfter: <><rect x="2" y="4" width="5.5" height="8" rx="0.6" /><path d="M11.8 5.6v4.8M9.4 8h4.8" /></>,
+  tbCellOut: <><rect x="2" y="4" width="5.5" height="8" rx="0.6" /><path d="M9.8 6l4 4M13.8 6l-4 4" /></>,
+  tbCellLeft: <><rect x="9" y="4" width="5" height="8" rx="0.6" /><path d="M6.8 8H2M4.2 5.8L2 8l2.2 2.2" /></>,
+  tbCellRight: <><rect x="2" y="4" width="5" height="8" rx="0.6" /><path d="M9.2 8H14M11.8 5.8L14 8l-2.2 2.2" /></>,
+  tbRowAbove: <><rect x="2" y="9" width="12" height="4.8" rx="0.6" /><path d="M8 1.8v5M5.5 4.3h5" /></>,
+  tbRowBelow: <><rect x="2" y="2.2" width="12" height="4.8" rx="0.6" /><path d="M8 9.2v5M5.5 11.7h5" /></>,
+  tbRowOut: <><rect x="2" y="2.2" width="12" height="4.8" rx="0.6" /><path d="M6 9.8l4 4M10 9.8l-4 4" /></>,
+  tbRowUp: <><rect x="2" y="9.4" width="12" height="4.4" rx="0.6" /><path d="M8 7.4V2M5.8 4.2L8 2l2.2 2.2" /></>,
+  tbRowDown: <><rect x="2" y="2.2" width="12" height="4.4" rx="0.6" /><path d="M8 8.6V14M5.8 11.8L8 14l2.2-2.2" /></>,
   // Snippets (R27): make one of the selection, add a folder, take a folder off the list, allow a folder again, rename
   snipNew: <><rect x="2" y="2" width="9" height="9" rx="1" stroke-dasharray="2 1.6" /><path d="M12 9.6v4.8M9.6 12h4.8" /></>,
   snipFolderAdd: <><path d="M8 12.5H1.8v-9h4l1.4 1.5h6.9V8" /><path d="M12 9.8v4.4M9.8 12h4.4" /></>,
@@ -617,7 +628,7 @@ export function ColourIcon({ name, size = 16 }: { name: string; size?: number })
 /** Icon for a document by file name. */
 export function docIcon(name: string): string {
   const ext = (name.split('.').pop() ?? '').toLowerCase();
-  return ({ prjpcb: 'prjpcb', libpkg: 'libpkg', prjmbd: 'prjmbd', prjhar: 'prjhar', wirdoc: 'wirDoc', ldrdoc: 'ldrDoc', hardwf: 'draftDoc', drawio: 'diagramDoc', dgmdoc: 'diagramDoc', enclosure: 'enclosureDoc', reqdoc: 'reqDoc', mbsdoc: 'mbsDoc', mbadoc: 'mbaDoc', dsnwrk: 'dsnwrk', schdoc: 'schdoc', pcbdoc: 'pcbdoc', schlib: 'schlib', pcblib: 'pcblib', intlib: 'schlib', harness: 'harnessDoc', bomdoc: 'bomdoc', pcbdwf: 'draftDoc', dblib: 'dblibDoc', svndblib: 'dblibDoc', dblink: 'dblinkDoc', step: 'stepDoc', stp: 'stepDoc', nsx: 'nsxDoc', cir: 'nsxDoc', sp: 'nsxDoc', spi: 'nsxDoc', mdl: 'mdlDoc', ckt: 'cktDoc', sdf: 'sdfDoc' } as Record<string, string>)[ext] ?? 'file';
+  return ({ prjpcb: 'prjpcb', libpkg: 'libpkg', prjmbd: 'prjmbd', prjhar: 'prjhar', wirdoc: 'wirDoc', ldrdoc: 'ldrDoc', hardwf: 'draftDoc', drawio: 'diagramDoc', dgmdoc: 'diagramDoc', enclosure: 'enclosureDoc', reqdoc: 'reqDoc', mbsdoc: 'mbsDoc', mbadoc: 'mbaDoc', dsnwrk: 'dsnwrk', schdoc: 'schdoc', schdot: 'schdoc', pcbdoc: 'pcbdoc', schlib: 'schlib', pcblib: 'pcblib', intlib: 'schlib', harness: 'harnessDoc', bomdoc: 'bomdoc', pcbdwf: 'draftDoc', dblib: 'dblibDoc', svndblib: 'dblibDoc', dblink: 'dblinkDoc', step: 'stepDoc', stp: 'stepDoc', nsx: 'nsxDoc', cir: 'nsxDoc', sp: 'nsxDoc', spi: 'nsxDoc', mdl: 'mdlDoc', ckt: 'cktDoc', sdf: 'sdfDoc' } as Record<string, string>)[ext] ?? 'file';
 }
 
 /**

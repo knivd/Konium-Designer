@@ -24,9 +24,14 @@ export async function chooseTemplate(): Promise<void> {
   const f = await pickFile('.SchDot,.SchDoc');
   if (!f) return;
   try { readSchDoc(f.bytes, f.name); } catch (e) { notify(`${f.name}: ${(e as Error).message}`, 'error'); return; }
-  try { writeLocal(TPL_KEY, JSON.stringify({ name: f.name, data: b64(f.bytes) })); } catch { notify(`${f.name} is too big to keep in the browser`, 'error'); return; }
+  if (setNewSheetTemplate(f)) notify(`New schematics start from ${f.name}`);
+}
+/** The template new schematics start from, or none. False: too big to keep. */
+export function setNewSheetTemplate(f: { name: string; bytes: Uint8Array } | null): boolean {
+  if (!f) { updateSettings({ useTemplates: false }); return true; }
+  try { writeLocal(TPL_KEY, JSON.stringify({ name: f.name, data: b64(f.bytes) })); } catch { notify(`${f.name} is too big to keep in the browser`, 'error'); return false; }
   updateSettings({ templateName: f.name, useTemplates: true });
-  notify(`New schematics start from ${f.name}`);
+  return true;
 }
 
 /** The template new schematics start from (null: none, or Use templates off). */

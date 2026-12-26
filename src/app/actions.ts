@@ -186,6 +186,8 @@ function makeEditor(od: OpenDoc): Editor | null {
         void import('./hierarchy').then((h) => { if (!h.hierarchyJump(e, p.raw)) { const hit = e.hits(p.raw)[0]; if (hit) e.editObject?.(hit.key, p); } });
         return true;
       };
+      // Double-click the title block: what it shows, and its layout
+      e.doubleClickedNothing = (p) => { void import('./templates').then((t) => t.doubleClickedSheet(e, p.raw)); };
       e.inPlaceEdit = (key) => { editInPlace(e, key); };
       e.notice = (m) => notify(m);
       e.violations = () => sheetViolations(e.doc.name, e.undo.editedAt);
@@ -720,6 +722,8 @@ async function saveNow(od: OpenDoc | null, as: boolean): Promise<boolean> {
       }
       notify(`Saved the device sheet ${od.name}: the designs that use it have it as it now is`, 'ok', 5000);
     });
+    // A sheet template saved: the sheets that use it are offered it
+    if (od.doc.kind === 'SchDoc' && /\.schdot$/i.test(od.name)) void import('./templates').then((t) => t.templateSaved(od));
     if (od.doc.kind === 'PcbLib') markPcbLibSaved(od.doc, bytes);
     if (at !== undefined) od.editor!.undo.markSavedAt(at); else od.editor?.undo.markSaved();
     if (od.doc.kind === 'OutJob') { od.doc.dirty = false; od.doc.original = bytes; tick.value++; }

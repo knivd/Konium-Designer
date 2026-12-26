@@ -2646,8 +2646,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.271 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.271" in first and more == "Earlier releases (46)" and rels_all == 49 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 128
+    check(f"Help › What's New: the Home page's feature log — 26.272 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.272" in first and more == "Earlier releases (47)" and rels_all == 50 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 131
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -11938,6 +11938,90 @@ E1 out 0 in 0 1
     d271.locator(".pd-text").fill("25 °C ±1"); pg.wait_for_timeout(200); said271 = d271.locator("[data-note=stroke-own]").inner_text() if d271.locator("[data-note=stroke-own]").count() else ""
     check(f"…the String window says which letters of a stroke text the desktop software has not ({said271!r}), and nothing of plain ones ({none271})", none271 == 0 and "no ° ±" in said271)
     pg.keyboard.press("Escape")
+    c.close()
+
+    # 26.272: document templates edited the easy way. Title Block fills in what a sheet shows and lays its block out as a
+    # table; Templates lists the ready-made ones, one's own and the project's; a template opens as a drawing of its own
+    # and, saved, is offered to the sheets that use it
+    c, pg = site_page("26.272-templates")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(800)
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500); show_panel(pg, "projects")
+    pg.locator(".tree-doc", has_text="Symbols.SchDoc").first.dblclick(); pg.wait_for_timeout(900)
+    SHEETS272 = """(() => { const out = {}, take = (d, n) => { const t = (d.objects.find((o) => o.record === 39) || { index: 0 }).index, by = (k) => (d.records.find((r) => r.bag && r.bag.get('RECORD') === '41' && (r.bag.get('NAME') || '').toLowerCase() === k) || { bag: { get: () => null } }).bag.get('TEXT');
+      out[n] = { tpl: d.records[1].bag.get('TEMPLATEFILENAME'), on: t > 0, company: by('companyname'), title: by('title'), texts: d.objects.filter((o) => o.kind === 'text' && o.owner === t).map((o) => o.text), size: [d.sheet.width / 100000, d.sheet.height / 100000] }; };
+      for (const d of window.konium.state.docs.value) if (d.doc.kind === 'SchDoc') take(d.doc, d.name); return out; })()"""
+    pg.evaluate("window.konium.run('sch.templates')"); pg.wait_for_timeout(900); t272 = pg.locator(".dlg.templates")
+    listed272 = t272.locator(".tpl-list [role=option]").evaluate_all("(l) => l.map((x) => x.firstChild.textContent)")
+    t272.locator(".tpl-list [role=option]", has_text="With company").click(); pg.wait_for_timeout(500)
+    seen272 = t272.locator(".tpl-block text").evaluate_all("(l) => l.map((x) => x.textContent)")
+    t272.locator("button", has_text="Apply to All 3 Sheets").click(); pg.wait_for_timeout(700); shot(pg, "272-templates.png")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300); all272 = pg.evaluate(SHEETS272)
+    check(f"26.272: Design › Templates › Templates... lists the ready-made ones ({listed272}) with the block's own picture ({seen272[:5]}); Apply to All puts one on every sheet ({ {n: d['tpl'] for n, d in all272.items()} }), their sizes kept",
+          listed272[:5] == ["Standard", "With company", "With approvals", "Small", "Strip along the edge"] and "Drawn by" in seen272 and len(all272) == 3 and all(d["on"] and d["tpl"] == "Konium Company.SchDot" and "=CompanyName" in d["texts"] for d in all272.values()))
+    # A double-click on the block opens it, to fill in; what is ticked goes to every sheet
+    pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
+    AT272 = f"""((dx, dy) => {{ const e = {ED}, r = e.viewport.host.getBoundingClientRect(), q = e.viewport.cam.toScreen({{ x: e.doc.sheet.width - dx * 100000, y: dy * 100000 }}); return [r.left + q.x, r.top + q.y]; }})"""
+    at272 = pg.evaluate(AT272 + "(200, 75)"); pg.mouse.dblclick(*at272); pg.wait_for_timeout(700); d272 = pg.locator(".dlg.titleblock"); open272 = d272.count()
+    fields272 = d272.locator(".tb-vrow:not(.tb-vhead) > span:first-child").all_inner_texts()
+    d272.locator("input[aria-label=Company]").fill("Konium Works"); d272.locator("input[aria-label=Title]").fill("All the symbols"); d272.locator("input[aria-label='Sheet number']").fill("2"); pg.wait_for_timeout(200); shot(pg, "272-fillin.png")
+    drawn272 = d272.locator(".tb-draw text").evaluate_all("(l) => l.map((x) => x.textContent)")
+    d272.locator(".dlg-foot .btn.default").click(); pg.wait_for_timeout(600); filled272 = pg.evaluate(SHEETS272)
+    check(f"…a double-click on a sheet's title block opens Title Block ({open272}): its cells ({fields272}) filled in beside the drawing ({'Konium Works' in drawn272}); the company goes to every sheet ({[d['company'] for d in filled272.values()]}), the title to this one ({[d['title'] for d in filled272.values()]})",
+          open272 == 1 and fields272[:3] == ["Company", "Title", "Size"] and "Konium Works" in drawn272 and "All the symbols" in drawn272 and [d["company"] for d in filled272.values()].count("Konium Works") == 3 and filled272["Symbols.SchDoc"]["title"] == "All the symbols" and [d["title"] for d in filled272.values()].count("All the symbols") == 1)
+    pg.mouse.click(*at272, button="right"); pg.wait_for_timeout(300); on272 = pg.locator(".menu-popup .menu-item").evaluate_all("(l) => l.map((x) => x.dataset.label)")[:1]; pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    away272 = pg.evaluate(AT272 + "(560, 420)"); pg.mouse.click(*away272, button="right"); pg.wait_for_timeout(300); off272 = pg.locator(".menu-popup .menu-item").evaluate_all("(l) => l.map((x) => x.dataset.label)"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    check(f"…a right-click on it begins with {on272}, one elsewhere has none", on272 == ["Title Block..."] and "Title Block..." not in off272)
+    # The layout as a table: a row added, what it shows chosen, a line dragged, a picture; on every sheet with OK
+    pg.evaluate("window.konium.run('sch.titleBlock')"); pg.wait_for_timeout(600); d272.locator(".dlg-tabs button", has_text="Layout").click(); pg.wait_for_timeout(300)
+    d272.locator(".tb-cell").last.click(); pg.wait_for_timeout(150); d272.locator("button[aria-label='Add a row below']").click(); pg.wait_for_timeout(200)
+    form272 = d272.locator(".tb-cellform"); form272.locator("select").select_option("=CheckedBy"); pg.wait_for_timeout(150); label272 = form272.locator("input[type=text]").first.input_value()
+    d272.locator("button[aria-label='Add a cell after']").click(); pg.wait_for_timeout(200); form272.locator("select").select_option("=ApprovedBy"); pg.wait_for_timeout(200)
+    grip272 = d272.locator(".tb-grip-x").nth(4).bounding_box(); wide272 = d272.locator(".tb-cell").evaluate_all("(l) => l.map((x) => +x.getAttribute('width'))")
+    pg.mouse.move(grip272["x"] + grip272["width"] / 2, grip272["y"] + grip272["height"] / 2); pg.mouse.down(); pg.mouse.move(grip272["x"] - 90, grip272["y"] + 6, steps=6); pg.mouse.up(); pg.wait_for_timeout(250)
+    after272 = d272.locator(".tb-cell").evaluate_all("(l) => l.map((x) => +x.getAttribute('width'))")
+    png272 = pg.evaluate("""(async () => { const c = new OffscreenCanvas(240, 120), g = c.getContext('2d'); g.fillStyle = '#d2b04c'; g.fillRect(0, 0, 240, 120); g.fillStyle = '#13201d'; g.fillRect(20, 20, 60, 80); g.fillRect(100, 45, 120, 30);
+      return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())]; })()""")
+    with pg.expect_file_chooser() as fc272:
+        d272.locator("button", has_text="Choose...").click()
+    fc272.value.set_files({"name": "Mark.png", "mimeType": "image/png", "buffer": bytes(png272)}); pg.wait_for_timeout(700); pic272 = d272.locator(".tb-draw image").count(); shot(pg, "272-layout.png")
+    d272.locator(".dlg-foot .btn.default").click(); pg.wait_for_timeout(700); laid272 = pg.evaluate(SHEETS272); pg.wait_for_timeout(500); shot(pg, "272-sheet.png")
+    check(f"…its Layout: a row for {label272!r} and Approved by, a line dragged (widths {wide272[-2:]} to {after272[-2:]}), a picture ({pic272}); OK gives every sheet the new block ({[('=ApprovedBy' in d['texts'], len(d['texts'])) for d in laid272.values()]}), what was filled in still there ({laid272['Symbols.SchDoc']['company']})",
+          label272 == "Checked by" and wide272 != after272 and round(sum(after272), 1) == round(sum(wide272), 1) and pic272 == 1 and all("=ApprovedBy" in d["texts"] and "=CheckedBy" in d["texts"] for d in laid272.values()) and laid272["Symbols.SchDoc"]["company"] == "Konium Works")
+    pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(400); one272 = "=ApprovedBy" in pg.evaluate(SHEETS272)["Symbols.SchDoc"]["texts"]; pg.evaluate("window.konium.run('edit.redo')"); pg.wait_for_timeout(400)
+    # Kept in this browser, and a template of one's own made from a table: there again in the next session; a new schematic starts from it
+    pg.evaluate("window.konium.run('sch.titleBlock')"); pg.wait_for_timeout(600); d272.locator("button", has_text="Keep as a Template...").click(); pg.wait_for_timeout(400)
+    pg.locator(".dlg", has_text="Name").last.locator("input[type=text]").last.fill("House"); pg.locator(".dlg").last.locator(".btn.default").click(); pg.wait_for_timeout(500)
+    for _ in range(3):
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.evaluate("window.konium.run('sch.templates')"); pg.wait_for_timeout(700); t272.locator("button", has_text="New...").first.click(); pg.wait_for_timeout(600)
+    n272 = pg.locator(".dlg.titleblock"); n272.locator(".tb-head input").fill("Upright A3"); n272.locator(".tb-head select").first.select_option(label="A3"); n272.locator(".tb-head select").last.select_option("1"); n272.locator(".tb-blockform select").first.select_option("approvals"); pg.wait_for_timeout(300); shot(pg, "272-new.png")
+    n272.locator(".dlg-foot .btn.default").click(); pg.wait_for_timeout(700); mine272 = t272.locator(".tpl-list [role=option]").evaluate_all("(l) => l.map((x) => x.firstChild.textContent)")[5:]
+    t272.locator("label", has_text="New schematics start from this one").locator("input").click(); pg.wait_for_timeout(300); shot(pg, "272-mine.png"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pg.evaluate("window.konium.run('file.newSch')"); pg.wait_for_timeout(900); fresh272 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.records[1].bag.get('TEMPLATEFILENAME'), d.sheet.width / 100000, d.sheet.height / 100000]; }})()")
+    check(f"…OK is one undo step on a sheet ({not one272}); kept and new templates are in the list ({mine272}); a new schematic starts from the one ticked ({fresh272})", not one272 and mine272 == ["House", "Upright A3"] and fresh272[0] == "Upright A3.SchDot" and fresh272[2] > fresh272[1])
+    # A sheet with the built-in block, or none: a layout chosen from pictures takes its place
+    pg.evaluate("window.konium.prefs.set({ useTemplates: false })"); pg.evaluate("window.konium.run('file.newSch')"); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(400)
+    built272 = pg.evaluate(f"{ED}.doc.sheet.titleBlock"); pg.mouse.dblclick(*pg.evaluate(AT272 + "(100, 60)")); pg.wait_for_timeout(700); starts272 = pg.locator(".tb-start > span").all_inner_texts(); shot(pg, "272-starts.png")
+    if starts272: pg.locator(".tb-start", has_text="As on the other sheets").click(); pg.wait_for_timeout(300); every272 = d272.locator(".tb-every input").is_checked(); d272.locator(".dlg-foot .btn.default").click(); pg.wait_for_timeout(600)
+    new272 = pg.evaluate(f"(() => {{ const d = {ED}.doc; return [d.sheet.titleBlock, d.records[1].bag.get('TEMPLATEFILENAME'), d.objects.filter((o) => o.kind === 'text').map((o) => o.text)]; }})()"); works272 = pg.evaluate(SHEETS272)["Sheet2.SchDoc"]["company"]; said272 = pg.locator(".toast").last.inner_text(); shot(pg, "272-small.png")
+    check(f"…on a new sheet with the built-in block ({built272}) a double-click offers the layouts, first the other sheets' own ({starts272}); it takes the built-in one's place on this sheet alone ({every272}, {new272[:2]}, {said272!r}), the company with it ({works272})", built272 and len(starts272) == 6 and starts272[0] == "As on the other sheets (Demo Title Block)" and not every272 and new272[:2] == [False, "Demo Title Block.SchDot"] and "=ApprovedBy" in new272[2] and "1 sheet changed" in said272 and works272 == "Konium Works")
+    # A template as a drawing: its fields as they are written; a text changed there, saved, is offered to the sheets
+    pg.locator(".tree-doc", has_text="Symbols.SchDoc").first.dblclick(); pg.wait_for_timeout(600); pg.evaluate("window.konium.run('sch.editTemplate')"); pg.wait_for_timeout(1000)
+    name272 = pg.evaluate("window.konium.state.active.value.name"); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500); shot(pg, "272-drawing.png")
+    lab272 = pg.evaluate(f"(() => {{ const e = {ED}, t = e.doc.objects.find((o) => o.kind === 'text' && o.text === 'Checked by'), r = e.viewport.host.getBoundingClientRect(), q = e.viewport.cam.toScreen({{ x: t.at.x + 100000, y: t.at.y + 15000 }}); return [r.left + q.x, r.top + q.y]; }})()")
+    pg.mouse.dblclick(*lab272); pg.wait_for_timeout(700)
+    pg.locator(".dlg input[type=text]").last.wait_for(); a272 = pg.locator(".dlg", has_text="Annotation"); f272 = a272.locator("input[type=text]").evaluate_all("(l) => l.findIndex((x) => x.value === 'Checked by')")
+    a272.locator("input[type=text]").nth(f272).fill("Looked over by"); a272.locator(".btn.default").click(); pg.wait_for_timeout(400)
+    pg.evaluate("""() => { window.__saves272 = []; window.showSaveFilePicker = async (o) => ({ kind: 'file', name: o.suggestedName, createWritable: async () => ({ write: async (b) => { window.__saves272.push(o.suggestedName); }, close: async () => {} }) }); }""")
+    pg.evaluate("window.konium.run('file.save')"); pg.wait_for_timeout(900); ask272 = pg.locator(".dlg", has_text="Update Sheets").inner_text().replace("\n", " ") if pg.locator(".dlg", has_text="Update Sheets").count() else ""; shot(pg, "272-update.png")
+    if ask272: pg.locator(".dlg", has_text="Update Sheets").locator(".btn", has_text="Update").first.click()
+    pg.wait_for_timeout(700); last272 = {n: d for n, d in pg.evaluate(SHEETS272).items() if n != "Sheet1.SchDoc"}
+    check(f"…Edit Current Template as a Drawing opens {name272}; a text changed in it and saved ({pg.evaluate('window.__saves272')}) is offered to the sheets that use it ({ask272[:120]!r}) and is on them ({['Looked over by' in d['texts'] for d in last272.values()]}), what was filled in kept",
+          name272 == "Demo Title Block.SchDot" and "4 sheets use Demo Title Block.SchDot" in ask272 and sum("Looked over by" in d["texts"] for n, d in last272.items() if n.endswith(".SchDoc")) == 4 and last272["Symbols.SchDoc"]["title"] == "All the symbols")
+    pg.reload(); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(1500); pg.evaluate("window.konium.run('file.newSch')"); pg.wait_for_timeout(900)
+    pg.evaluate("window.konium.run('sch.templates')"); pg.wait_for_timeout(900); again272 = t272.locator(".tpl-list [role=option]").evaluate_all("(l) => l.map((x) => x.firstChild.textContent)")[5:7]
+    check(f"…in the next session they are there still ({again272})", again272 == ["House", "Upright A3"])
     c.close()
     b.close()
 

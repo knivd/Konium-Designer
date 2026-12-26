@@ -15,7 +15,7 @@ The program itself: https://konium.app/app/ (it runs in the browser on the user'
 ## Files it opens and saves
 
 - Altium projects: .PrjPcb
-- Schematics: .SchDoc
+- Schematics: .SchDoc, and their templates, .SchDot
 - PCBs: .PcbDoc
 - Libraries: .SchLib, .PcbLib (and reads integrated libraries, .IntLib)
 - Database libraries: .DbLib (their Excel, CSV, Access or SQLite database read in the browser) and database links, .DbLink
@@ -41,6 +41,7 @@ The program itself: https://konium.app/app/ (it runs in the browser on the user'
 ## What it does
 
 - Schematic capture: parts, wires, buses, net labels, ports, sheet symbols and harnesses; annotation; compile and electrical rules check (ERC).
+- Title blocks and templates: a double-click on a sheet's title block fills it in (for the sheet or for every sheet of the project) and lays it out as a table with a logo; Design › Templates › Templates... has ready-made templates, one's own and the project's .SchDot files; a template can be drawn as a document of its own, and the sheets that use it follow.
 - PCB layout: interactive routing (walkaround, push), differential pairs, length tuning, polygon pours, rooms, unions, design rules and design rule check (DRC).
 - Push-and-shove routing: Push Obstacles and Hug And Push Obstacles push whole bundles of tracks at the least pitch, vias with their tracks on every layer, and differential pairs as pairs; Interactive Multi-Routing and Interactive Differential Pair Routing push too; one undo step takes a route and all it pushed back.
 - Length tuning in time: a net's delay worked out from the layer stack by the field solver (each layer's cross-section, each via); Length and Matched Lengths rules in Delay Units (picoseconds); Interactive Length Tuning and Tools › Equalise Net Lengths to a time; the PCB panel's Delay (ps) column.

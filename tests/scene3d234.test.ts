@@ -5,7 +5,7 @@ import { boardScene, drillOutlines, scene3dFile, sceneBounds, standInWords, writ
 import { shrunk } from '../src/formats/scene3d/vrml';
 import { encodePng } from '../src/formats/png';
 import { crc32 } from '../src/formats/zip';
-import { inflate } from '../src/editors/sch/schImages';
+import { inflateRawSync } from '../src/formats/inflate';
 import { primitiveStep } from '../src/formats/step/write';
 import { editBodyRecord } from '../src/model/body3d';
 import type { PcbBody, PcbDocument } from '../src/model/pcb';
@@ -235,7 +235,7 @@ describe('a PNG from pixels (26.234)', () => {
     }
     expect(chunks.map((c) => c.type)).toEqual(['IHDR', 'IDAT', 'IEND']);
     expect(Array.from(chunks[0]!.data)).toEqual([0, 0, 0, 10, 0, 0, 0, 6, 8, 6, 0, 0, 0]);
-    const raw = await inflate(chunks[1]!.data);
+    const raw = inflateRawSync(chunks[1]!.data.subarray(2));
     expect(raw.length).toBe((10 * 4 + 1) * 6);
     for (let y = 0; y < 6; y++) { expect(raw[y * 41]).toBe(0); expect(Array.from(raw.subarray(y * 41 + 1, y * 41 + 41))).toEqual(Array.from(t.rgba.subarray(y * 40, y * 40 + 40))); }
     await expect(encodePng(new Uint8Array(8), 4, 4)).rejects.toThrow();

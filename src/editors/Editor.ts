@@ -412,8 +412,10 @@ export abstract class Editor implements ViewportClient {
     if (this.tool !== this.selectTool || p.button !== 0) return;
     if (p.ctrl && this.ctrlDoubleClick?.(p)) return;
     const hit = this.hits(p.raw)[0];
-    if (hit) this.editObject?.(hit.key, p);
+    if (hit) this.editObject?.(hit.key, p); else this.doubleClickedNothing?.(p);
   }
+  /** A double-click where nothing can be picked (a sheet's title block, which is drawn and not an object). */
+  doubleClickedNothing?: (p: ToolPointer) => void;
   wantsDrag(p: ToolPointer): boolean { return this.tool === this.selectTool && !this.gripAt(p.raw) && this.hits(p.raw).length === 0; }
   boxSelect(b: BBox, crossing: boolean): void {
     this.selection = new Set(this.normaliseSelection(this.itemsIn(b, crossing).map((i) => i.key), crossing));

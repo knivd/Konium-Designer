@@ -421,6 +421,38 @@ def _(pg):
     return ".dlg.docopts"
 
 
+def _titled(pg):
+    """The demo's first sheet with the ready-made block 'With company' on it, filled in (invented names)."""
+    demo(pg, "Demo.SchDoc")
+    run(pg, "sch.templates", 900)
+    pg.locator(".tpl-list [role=option]", has_text="With company").click(); pg.wait_for_timeout(400)
+    pg.locator(".dlg.templates button", has_text="Apply to All").click(); pg.wait_for_timeout(600)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    run(pg, "sch.titleBlock", 700)
+    for name, text in (("Company", "Northfield Instruments"), ("Title", "Power supply"), ("Number", "NI-1042"), ("Revision", "C"), ("Date", "26 December 2026"), ("Drawn by", "A. Marsh"), ("Sheet number", "1"), ("Number of sheets", "3")):
+        pg.locator(f".dlg.titleblock input[aria-label='{name}']").fill(text)
+    pg.locator(".dlg.titleblock .dlg-foot .btn.default").click(); pg.wait_for_timeout(700)
+
+
+@recipe("sch-title-block")
+def _(pg):
+    _titled(pg)
+    run(pg, "sch.titleBlock", 700)
+    pg.locator(".dlg.titleblock .dlg-tabs button", has_text="Layout").click(); pg.wait_for_timeout(300)
+    pg.locator(".tb-cell").nth(3).click(); pg.wait_for_timeout(200)
+    pg.locator(".toast").first.wait_for(state="detached", timeout=9000)
+    return ".dlg.titleblock"
+
+
+@recipe("sch-templates")
+def _(pg):
+    _titled(pg)
+    run(pg, "sch.templates", 900)
+    pg.locator(".tpl-list [role=option]", has_text="With approvals").click(); pg.wait_for_timeout(400)
+    pg.locator(".toast").first.wait_for(state="detached", timeout=9000)
+    return ".dlg.templates"
+
+
 @recipe("sch-place-part")
 def _(pg):
     demo_sch(pg)

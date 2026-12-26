@@ -80,7 +80,7 @@ export function detect(bytes: Uint8Array, name: string): DocKind {
     // A CAM document Konium saved [est: AD's own .Cam files are binary, and inspected only]
     if (isCamText(bytesToBin(bytes.subarray(0, 400)))) return 'CamDoc';
   }
-  return ({ schdoc: 'SchDoc', pcbdoc: 'PcbDoc', prjpcb: 'PrjPcb', schlib: 'SchLib', pcblib: 'PcbLib', intlib: 'IntLib', outjob: 'OutJob', bomdoc: 'BomDoc', dblink: 'DbLink', dblib: 'DbLib', svndblib: 'DbLib' } as Record<string, DocKind>)[ext(name)] ?? 'Unknown';
+  return ({ schdoc: 'SchDoc', schdot: 'SchDoc', pcbdoc: 'PcbDoc', prjpcb: 'PrjPcb', schlib: 'SchLib', pcblib: 'PcbLib', intlib: 'IntLib', outjob: 'OutJob', bomdoc: 'BomDoc', dblink: 'DbLink', dblib: 'DbLib', svndblib: 'DbLib' } as Record<string, DocKind>)[ext(name)] ?? 'Unknown';
 }
 
 export function load(input: Uint8Array, name: string): LoadedDoc {

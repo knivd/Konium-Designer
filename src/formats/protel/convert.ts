@@ -114,7 +114,7 @@ export function convertProtelAscii(text: string, fileName: string): ProtelResult
   const all = pts.length ? pts : box;
   const board = newBoardRecord({ fileName: `${name}.PcbDoc`, origin: { x: x0, y: y0 }, outline,
     sheet: { x: 0, y: 0, width: Math.max(...all.map((p) => p.x)) + mil(1000), height: Math.max(...all.map((p) => p.y)) + mil(1000) }, mechanical: [1, 2, 3, 4] });
-  const pcb = assemblePcbDoc({ board, nets: b.nets, comps, pads, tracks, vias, arcs, fills, texts }, `${name}.PcbDoc`);
+  const pcb = assemblePcbDoc({ board, nets: b.nets, comps, pads, tracks, vias, arcs, fills, texts, tell: (t) => { messages.push({ level: 'info', message: t }); } }, `${name}.PcbDoc`);
   // The inner layers its objects are on: mid layers up to the last one used, then planes likewise (the file says no order for them)
   const on = new Set<LayerId>([b, ...b.comps].flatMap((g) => [...g.tracks, ...g.arcs, ...g.fills, ...g.pads, ...g.texts].map((x) => x.layer)));
   const last = (first: LayerId, count: number): number => { for (let k = count; k >= 1; k--) if (on.has((first + k - 1) as LayerId)) return k; return 0; };

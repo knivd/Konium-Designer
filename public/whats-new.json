@@ -1,6 +1,43 @@
 {
  "releases": [
   {
+   "version": "26.272",
+   "title": "Title blocks and templates, easy to change",
+   "sha256": "4bdd9c8127de1174e47c99f23b2e3069e572ba70a8582f7828328669045cfe27",
+   "items": [
+    {
+     "text": "Double-click a sheet's title block to fill it in. The window draws the block and has a field for each of its cells, and what you tick under Every sheet, such as the revision and the names, goes to all sheets of the project.",
+     "image": "whats-new/26.272-fillin.webp",
+     "alt": "The Title Block window on its Fill In tab: the title block drawn at the top with a logo, the project, the title and the names, and under it a field for each cell with a tick for every sheet."
+    },
+    {
+     "text": "Its layout is a table, changed without drawing: choose a cell and say what it shows, add, move and take out cells and rows, drag the lines between them, set the width, the font, the sizes and the colours, and put in a logo.",
+     "image": "whats-new/26.272-layout.webp",
+     "alt": "The Title Block window on its Layout tab: the cell with the document number chosen in the drawing, its settings and the tools for cells and rows on the left, the width, font, colours and picture of the whole block on the right."
+    },
+    {
+     "text": "Design, Templates, Templates... lists five ready-made templates, your own, kept in the browser, and the project's .SchDot files, each with its picture. Apply one to a sheet or to every sheet, make a new one, edit one, or have new schematics start from it.",
+     "image": "whats-new/26.272-templates.webp",
+     "alt": "The Templates window: a template of one's own chosen in the list, on the right the whole sheet with it and its title block enlarged, and below the buttons to apply it to this sheet or to all three sheets, edit it and save it as a file."
+    },
+    {
+     "text": "What a table cannot do, you draw: Edit Current Template as a Drawing opens the template as a document of its own. When you save it, the sheets that use it are offered the new one."
+    },
+    {
+     "text": "A template brings its fonts, its pictures and its parameters to a sheet, and what was filled in on the sheet stays. Update Current Template... looks for the template in the project and in the browser, and asks for the file only when neither has it."
+    },
+    {
+     "text": "A picture on a sheet, such as a logo, is in the schematic's PDF also when that sheet was not open, and in PDFs made from the command line."
+    },
+    {
+     "text": "Fixed: a board brought in from another tool's file could be saved outside the area that a .PcbDoc has for a board, and the desktop software then showed it empty. It happened to Gerber files that lie below zero and to some Allegro boards. The whole board is now moved inside, together with its origin, so its coordinates read as before. If you have saved such a board, import the original file and save it again."
+    },
+    {
+     "text": "The checks of a part that names its datasheet by a link no longer say that it names none, and the supply part of the starter library's logic symbols is drawn with room for its texts."
+    }
+   ]
+  },
+  {
    "version": "26.271",
    "title": "High-speed routing, to KiCad and back, part rotations for the assembly house",
    "sha256": "e9df3bf334b88b52f257686f6ad8117baf28d24e002f0925f8c8b345664e9aab",

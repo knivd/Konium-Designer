@@ -12,6 +12,7 @@ import { joinRuleRecords, type PcbRule } from './rules';
 import { readPcbDoc, withWideStrings } from './pcbdoc';
 import { SIDE_STREAMS, carryPrimInfo, writePrimInfo } from './primInfo';
 import { sealKept } from '../kicad/kept';
+import { bringInto } from './workspace';
 import { newBoardClasses, newBoardRules } from './newBoard';
 import { addStackLayer, readStack, setStack } from '../../model/pcbStack';
 import { L } from '../../model/layers';
@@ -30,9 +31,15 @@ export interface BoardParts {
   models?: Map<string, string>;
   /** AD's default rules and classes when not given. */
   rules?: PcbRule[]; classes?: PropertyBag[];
+  /** What was done to bring the board into the area a PcbDoc's places lie in (workspace.ts) is told here; `false`: it stays where it was put (KiCad's, moved by its own importer). */
+  tell?: ((text: string) => void) | false;
 }
 
 export function assemblePcbDoc(p: BoardParts, name: string): PcbDocument {
+  if (p.tell !== false) {
+    const lists = [p.pads, p.tracks, p.vias, p.fills, p.arcs, p.texts, p.regions, p.bodies].filter((l): l is PcbRawRecord[] => !!l);
+    for (const t of bringInto({ board: p.board, comps: p.comps, polygons: p.polygons ?? [], records: lists }, carryPrimInfo)) p.tell?.(t);
+  }
   const root = newEntry('Root Entry', 'root');
   const fh = new BinWriter(32).u32(19);
   for (const ch of 'PCB 5.0 Bi') fh.u8(ch.charCodeAt(0)).u8(0);

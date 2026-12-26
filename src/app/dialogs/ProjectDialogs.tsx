@@ -7,23 +7,10 @@ import { SR, bagOf, type SchDocument } from '../../model/sch';
 import { setProps } from '../../model/schEdit';
 import { docParam, docParamChange, partParamChange, partParams } from '../../model/schParams';
 import type { Change } from '../../core/undo';
-import { SchEditor } from '../../editors/sch/SchEditor';
-import { openSheet } from '../hierarchy';
+import { editSheet, openSheet } from '../hierarchy';
 import { projectSheets, crossProbe } from '../project';
 import { cmdClose } from '../actions';
 import type { SheetInput } from '../../model/compile';
-
-/** Apply changes to one sheet as one undo step, opening it (without a tab change) when closed. */
-function editSheet(p: Project | null, name: string, label: string, build: (doc: SchDocument) => (Change | null)[]): boolean {
-  const od = openSheet(name, p, false);
-  const ed = od?.editor;
-  if (!(ed instanceof SchEditor)) return false;
-  const ch = build(ed.doc).filter((c): c is Change => !!c);
-  if (!ch.length) return false;
-  ed.undo.transact(label, (tx) => { for (const c of ch) tx.add(c); });
-  ed.invalidate();
-  return true;
-}
 
 /* ─── Tools › Annotation › Number Schematic Sheets ─────────────────────────────────── */
 

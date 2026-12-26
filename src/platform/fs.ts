@@ -14,7 +14,7 @@ export interface PickedFile {
 
 /** Other tools' files File › Open imports (as the Import Wizard does; formats/importers' IMPORT_EXTS). */
 export const OTHER_TOOL_EXTS = ['.kicad_pro', '.kicad_sch', '.kicad_pcb', '.kicad_sym', '.kicad_mod', '.kicad_dru', '.kicad_prl', '.konium', '.xml', '.cvg', '.asc', '.asy', '.txt', '.json', '.zip', '.epro', '.epro2', '.elibz', '.elibz2', '.efoo', '.esym', '.pdsprj', '.lia', '.csa', '.cpa', '.CSPcbDoc', '.CMPcbDoc', '.SWPcbDoc', '.fab', '.lyt', '.lib', '.dsn', '.ses', '.olb', '.brd', '.sch', '.sym', '.fp', '.lbr', '.dchxml', '.dipxml', '.elixml', '.libxml', '.dch', '.dip', '.eli', '.edf', '.edn', '.edif', '.eds', '.pcb', '.drawio', '.vsdx'] as `.${string}`[];
-const ALTIUM_EXTS = ['.PrjPcb', '.LibPkg', '.PrjMbd', '.PrjHar', '.DsnWrk', '.PCBDwf', '.HarDwf', '.MbsDoc', '.MbaDoc', '.WirDoc', '.LdrDoc', '.DgmDoc', '.drawio', '.Enclosure', '.ReqDoc', '.SchDoc', '.PcbDoc', '.SchLib', '.PcbLib', '.IntLib', '.OutJob', '.BomDoc', '.DbLink', '.DbLib', '.SVNDbLib', '.nsx', '.mdl', '.ckt', '.lib', '.inc', '.sub', '.mod', '.sdf', '.cir', '.sp', '.step', '.stp', '.stl', '.Cam'];
+const ALTIUM_EXTS = ['.PrjPcb', '.LibPkg', '.PrjMbd', '.PrjHar', '.DsnWrk', '.PCBDwf', '.HarDwf', '.MbsDoc', '.MbaDoc', '.WirDoc', '.LdrDoc', '.DgmDoc', '.drawio', '.Enclosure', '.ReqDoc', '.SchDoc', '.SchDot', '.PcbDoc', '.SchLib', '.PcbLib', '.IntLib', '.OutJob', '.BomDoc', '.DbLink', '.DbLib', '.SVNDbLib', '.nsx', '.mdl', '.ckt', '.lib', '.inc', '.sub', '.mod', '.sdf', '.cir', '.sp', '.step', '.stp', '.stl', '.Cam'];
 /** Fabrication files File › Open opens in the CAM editor (their content decides). */
 const CAM_FILE_EXTS = ['.gbr', '.ger', '.pho', '.art', '.gtl', '.gbl', '.gto', '.gbo', '.gts', '.gbs', '.gtp', '.gbp', '.gko', '.gm1', '.gd1', '.gg1', '.drl', '.xln', '.nc', '.drd'];
 
@@ -133,7 +133,7 @@ export async function openFiles(where: { id?: string; kind?: PlaceKind; startIn?
   });
 }
 
-const RELEVANT = /\.(prjpcb|libpkg|prjmbd|prjhar|dsnwrk|schdoc|(?:cs|cm|sw|pw)?pcbdoc|schlib|pcblib|intlib|outjob|harness|bomdoc|dblink|dblib|svndblib|nsx|mdl|ckt|cir|lib|inc|sub|mod|sdf|pcbdwf|hardwf|mbsdoc|mbadoc|wirdoc|ldrdoc|dgmdoc|drawio|enclosure|reqdoc)$/i;
+const RELEVANT = /\.(prjpcb|libpkg|prjmbd|prjhar|dsnwrk|schdoc|schdot|(?:cs|cm|sw|pw)?pcbdoc|schlib|pcblib|intlib|outjob|harness|bomdoc|dblink|dblib|svndblib|nsx|mdl|ckt|cir|lib|inc|sub|mod|sdf|pcbdwf|hardwf|mbsdoc|mbadoc|wirdoc|ldrdoc|dgmdoc|drawio|enclosure|reqdoc)$/i;
 const SKIP_DIRS = /^(History|Project Logs|Project Outputs|__Previews|\.)/i;
 
 /** Collect Altium files under a folder (a few levels deep, skipping history/output folders). */

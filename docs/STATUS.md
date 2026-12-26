@@ -2,7 +2,7 @@
 
 The state of each part of the program and the record of what each release added. The newest work is in UNRELEASED.md; the plan is docs/RELEASES.md.
 
-## Status (26.271)
+## Status (26.272)
 
 | Area | State |
 |---|---|
@@ -235,6 +235,9 @@ The state of each part of the program and the record of what each release added.
 | The place of the last file selector (26.270) | `src/platform/fs.ts` `places`: a handle for each kind, kept by `handleStore.ts`. |
 | A text's second place (26.271) | `src/formats/altium/textPlace.ts`: texts of 252 bytes say where they stand twice; `followText` and `settleText` keep the second with the first wherever a text is written, moved or edited, `placedTexts` as a board or library is saved. |
 | Texts at any zoom (26.271) | `src/render/TextLayer.ts`: drawn as themselves until less than 0.4 of a pixel, a small string's strokes thinner with it (`thinnest`); boxes only below a size chosen in Draft Thresholds. |
+| Title blocks and templates (26.272) | `src/model/titleBlock.ts`: a block as a table (rows of cells, a picture) drawn in the sheet's corner in units of 10 mil, read back from a template that is one, and said why when it is not; `src/model/schTemplate.ts`: a template applied with its fonts, pictures and parameters, taken off, and a sheet's template as a document of its own; `src/app/templates.ts`: the ready-made ones, those kept in the browser, the project's, and sheets brought up to date from one. The drawing is an ordinary template, so a sheet needs nothing of Konium's to show it. |
+| A board's place in its file (26.272) | `src/formats/altium/workspace.ts`: a board from another tool's file lies whole between 0 and 100 inches with its origin, as a PcbDoc needs; what lies further off is left out and told. |
+| A sheet's pictures in prints (26.272) | `src/editors/sch/schImages.ts`, `src/formats/picture.ts`, `src/formats/pdf/svgPdf.ts`: the embedded file itself goes into the SVG and the PDF; PNG, JPEG and BMP are read without a browser, other kinds by it. |
 | The list of a shared tab (26.270) | `src/app/docGroups.ts` (selection and menu), `DocGroupList.tsx`. |
 | Boards turned in a panel (26.269, R33) | `src/model/panel.ts` `turn`, `onCell`. |
 | Windows laid out evenly (26.267) | `src/app/styles.css` "Frames side by side"; measured by `tests/tools/uiAudit.py` (frames, fields, ticks, names) over every command, panel, object, document kind and preference page. |

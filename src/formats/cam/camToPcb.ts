@@ -131,7 +131,7 @@ export function camToPcb(d: CamDocument): CamToPcbResult {
   const name = `${d.name.replace(/\.cam$/i, '')}.PcbDoc`;
   const board = newBoardRecord({ fileName: name, origin: { x: minX, y: minY }, outline: outline.map((p) => ({ p })),
     sheet: { x: minX - mil(1000), y: minY - mil(1000), width: Math.max(...xs) - minX + mil(2000), height: Math.max(...ys) - minY + mil(2000) }, mechanical: Array.from({ length: Math.max(1, mech - 1) }, (_, k) => k + 1) });
-  const pcb = assemblePcbDoc({ board, nets: netNames, comps: [], pads, tracks, vias, arcs, regions }, name);
+  const pcb = assemblePcbDoc({ board, nets: netNames, comps: [], pads, tracks, vias, arcs, regions, tell: (t) => { warnings.push(t); } }, name);
   if (inner.length) applyStackLayers(pcb, [top, ...inner, bottom].filter((x): x is CamLayer => !!x).map((l) => ({ name: l.name, plane: l.type === 'Plane' })), []);
   return { bytes: writePcbDoc(pcb), name, stats: { tracks: tracks.length, arcs: arcs.length, pads: pads.length, vias: viaCount, regions: regions.length, nets: netNames.length }, warnings: [...new Set(warnings)] };
 }

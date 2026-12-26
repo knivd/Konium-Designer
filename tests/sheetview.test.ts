@@ -11,7 +11,7 @@ import { specialResolver, specialTerms } from '../src/model/schSpecial';
 import { sheetHierarchy } from '../src/model/schHierarchy';
 import { sheetEntryOutline, SHEET_ENTRY_TEXT_AT } from '../src/editors/sch/symbols';
 import { directiveItems } from '../src/model/schPlace';
-import { inflate } from '../src/editors/sch/schImages';
+import { inflateRawSync } from '../src/formats/inflate';
 
 const load = () => readSchDoc(demoSchDoc(), 'Demo.SchDoc');
 
@@ -74,7 +74,7 @@ describe('schematic view details (26.014)', () => {
     expect(files.map((f) => f.name)).toEqual(['C:\\logos\\mark.png']);
     expect(storedFile(files, 'mark.png')?.name).toBe('C:\\logos\\mark.png');
     expect(storedFile(files, 'D:\\other\\MARK.PNG')?.name).toBe('C:\\logos\\mark.png');
-    expect([...(await inflate(files[0]!.data))]).toEqual([...png]);
+    expect([...(inflateRawSync(files[0]!.data.subarray(2)))]).toEqual([...png]);
   });
 
   it('the Projects tree lists child sheets in the project\u2019s document order', () => {

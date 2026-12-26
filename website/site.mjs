@@ -287,7 +287,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
         <div class="split">
           <div>
             <h2>The files you already have</h2>
-            <p>Konium Designer reads and writes the same files: projects (.PrjPcb), schematics (.SchDoc), boards (.PcbDoc), schematic and PCB libraries (.SchLib, .PcbLib), Output Jobs (.OutJob), Draftsman drawings (.PCBDwf), database libraries (.DbLib) and BOM documents (.BomDoc). It reads integrated libraries (.IntLib).</p>
+            <p>Konium Designer reads and writes the same files: projects (.PrjPcb), schematics and their templates (.SchDoc, .SchDot), boards (.PcbDoc), schematic and PCB libraries (.SchLib, .PcbLib), Output Jobs (.OutJob), Draftsman drawings (.PCBDwf), database libraries (.DbLib) and BOM documents (.BomDoc). It reads integrated libraries (.IntLib).</p>
             <p>Drop a project folder on the window and it opens as you know it. A project can go back and forth: start or change it here, open it in the desktop software, and bring it back.</p>
           </div>
           ${shot(rel, 'assets/img/schematic.webp', 'The showcase project\'s MCU sheet in the schematic editor: the microcontroller with its pins wired to net labels, a debug connector and a QSPI flash beside it.', 'The MCU sheet of the same project.', d.size)}
@@ -363,6 +363,7 @@ function jsonLd(d) {
 export const FEATURES = [
   { id: 'schematic', h: 'Schematic capture', img: 'assets/img/schematic.webp', alt: 'The showcase project\'s MCU sheet in the schematic editor.',
     p: ['Parts, wires, buses, net labels, ports, sheet symbols and harnesses, with annotation, compile and the electrical rules check. Shift+drag copies what you press on.',
+      'Double-click a sheet\'s title block to fill it in, for that sheet or for every sheet of the project, and to change its layout as a table: cells, rows, sizes, colours and a logo, without drawing. Ready-made templates, your own and the project\'s .SchDot files are in one list, and a template can also be opened and drawn as a document of its own.',
       'Update the PCB from the schematic, and the schematic from the PCB, through engineering change orders.'] },
   { id: 'pcb', h: 'PCB layout', img: 'assets/img/pcb-editor.webp', alt: 'The showcase board in the PCB editor.',
     p: ['Interactive routing that walks round obstacles or pushes them, differential pairs, length tuning, polygon pours, rooms, unions, design rules and the design rule check. The Layer Stack Manager, rigid-flex boards and Board Planning Mode.',

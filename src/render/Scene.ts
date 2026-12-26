@@ -1,3 +1,4 @@
+import type { PictureFile } from '../formats/picture';
 import { emptyBox, extend, type BBox, type Vec2 } from '../core/geom';
 import { fromSymbol, isSymbolFamily } from './symbolFont';
 
@@ -89,7 +90,13 @@ export interface TextItem {
 export interface TextOutline { pieces?: { outline: Vec2[]; holes: Vec2[][] }[]; lines?: Vec2[][]; width: number; box: Vec2[]; /** The anchor, in the same units. */ at?: Vec2; /** About the anchor, as the canvas takes it, once made. */ path?: Path2D }
 
 /** A picture (schematic images): scene-relative box, world units; drawn on the text layer. */
-export interface ImageItem { minX: number; minY: number; maxX: number; maxY: number; src: CanvasImageSource }
+export interface ImageItem {
+  minX: number; minY: number; maxX: number; maxY: number;
+  /** The picture to draw (null: still being read, nothing is drawn yet). */
+  src: CanvasImageSource | null;
+  /** Its file, when there is one: what an SVG or a PDF is given, read or not. */
+  file?: PictureFile;
+}
 
 export interface DrawGroup {
   key: string;
@@ -207,9 +214,9 @@ export class Scene {
     try { fn(); } finally { g.prims.darken = was; }
   }
 
-  image(g: DrawGroup, a: Vec2, b: Vec2, src: CanvasImageSource): void {
+  image(g: DrawGroup, a: Vec2, b: Vec2, src: CanvasImageSource | null, file?: PictureFile): void {
     const ra = this.rel(a), rb = this.rel(b);
-    g.images.push({ minX: Math.min(ra.x, rb.x), minY: Math.min(ra.y, rb.y), maxX: Math.max(ra.x, rb.x), maxY: Math.max(ra.y, rb.y), src });
+    g.images.push({ minX: Math.min(ra.x, rb.x), minY: Math.min(ra.y, rb.y), maxX: Math.max(ra.x, rb.x), maxY: Math.max(ra.y, rb.y), src, file });
     this.grow(a, 0); this.grow(b, 0);
   }
 

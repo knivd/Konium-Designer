@@ -693,7 +693,7 @@ export function convertEagleBrd(doc: EagleDoc, name: string, opts: { stem?: stri
   }
   if (extra.length) for (const r of rules) if (['Clearance', 'PolygonConnect'].includes(r.bag.get('RULEKIND') ?? '') && !extra.includes(r)) r.bag.set('PRIORITY', String(Number(r.bag.get('PRIORITY') ?? '1') + prio - 1));
 
-  const pcbDoc = assemblePcbDoc({ board: boardRec, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules: [...extra, ...rules], classes: classBags }, `${name}.PcbDoc`);
+  const pcbDoc = assemblePcbDoc({ board: boardRec, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules: [...extra, ...rules], classes: classBags, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   // The stack: the copper's names and thicknesses (mtCopper), the dielectrics' (mtIsolate)
   const thick = (R.raw.get('mtCopper') ?? '').split(/\s+/).map((v) => ruleLen(v));
   const isol = (R.raw.get('mtIsolate') ?? '').split(/\s+/).map((v) => ruleLen(v)).filter((v): v is number => v !== undefined);

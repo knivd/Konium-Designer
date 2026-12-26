@@ -381,7 +381,7 @@ export function convertEasyedaPcb(doc: Record<string, unknown>, fileName: string
   const mmOf = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) * 0.254 : undefined);
   const { rules, classes } = boardRules({ clearance: mmOf(dr.clearance), trackWidth: mmOf(dr.trackWidth), viaDiameter: mmOf(dr.viaHoleDiameter), viaDrill: mmOf(dr.viaHoleD), classes: [] }, nets, nets);
 
-  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes }, `${name}.PcbDoc`);
+  const pcb = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   applyStackLayers(pcb, copperOrder.map((id) => ({ name: layerName.get(id) || undefined })), []);
   for (const [m, nm] of mechNames) pcb.board.layerNames.set(mechLayer(m), nm);
   const unpoured = pourOrder.filter((p) => !p.poured);

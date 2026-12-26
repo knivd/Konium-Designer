@@ -3,7 +3,7 @@ import type { CompiledLook } from '../../model/compiledView';
 import { PlaceWireTool } from './PlaceWireTool';
 import { bezierPts, powerGlyph, type PowerGlyph, type Pt } from './powerPort';
 import { ieeeGlyph } from './ieee';
-import { embeddedImage, linkedImage } from './schImages';
+import { embeddedPicture, linkedImage } from './schImages';
 import { sheetFrame } from './sheetFrame';
 import { fromBgr } from '../../model/common';
 import { DIFF_PAIR, PARAMETER_SET, JUNCTION_DIAMETER, JUNCTION_SIZES, noErcGlyph, OFF_SHEET, SHEET_ENTRY_TEXT_AT, pinGlyph, portOutline, sheetEntryOutline, type Glyph } from './symbols';
@@ -661,7 +661,8 @@ export class SchEditor extends Editor {
     const g = scene.group('objects', 0);
     const lib = this.libraryMode;
     const ctx = this.specials?.() ?? { docName: doc.name };
-    this.special = lib ? (t) => t : specialResolver(doc, this.compiledView ? { ...ctx, overrides: this.compiledView.specials } : ctx, settings.schShowSpecialNames);
+    // (a template shows its fields as they are written, '=Title', since it is they that are edited there)
+    this.special = lib || /\.schdot$/i.test(doc.name) ? (t) => t : specialResolver(doc, this.compiledView ? { ...ctx, overrides: this.compiledView.specials } : ctx, settings.schShowSpecialNames);
     if (!lib && (doc.sheet.border || doc.sheet.titleBlock)) {
       // Border, reference zones and title block in the sheet's border colour, in the system font
       const sb = doc.records.find((r) => r.bag?.int('RECORD', -1) === SR.SHEET)?.bag;
@@ -699,7 +700,7 @@ export class SchEditor extends Editor {
       const o = this.compiledView ? this.compiledObject(o0) : o0;
       const owner = o.owner >= 0 ? doc.objects[o.owner] : undefined;
       // Template graphics (a sheet template's title block, under its TEMPLATE record, which isShown counts as a model's
-      // records): drawn with Document Options › Show Template Graphics on, never picked (Design › Templates changes them)
+      // records): drawn with Document Options › Show Template Graphics on, never picked (Design › Templates changes them, and a double-click opens Title Block)
       if (owner?.record === SR.TEMPLATE) {
         if (doc.sheet.showTemplate && !o.hidden && o.kind !== 'meta') this.drawObject(o, font, (_b, _t, draw) => draw(scene, masked && !this.unmasked(o.index) ? masked : g));
         continue;
@@ -1073,12 +1074,12 @@ export class SchEditor extends Editor {
       }
       case 'image': {
         const pts = [o.a, { x: o.b.x, y: o.a.y }, o.b, { x: o.a.x, y: o.b.y }];
-        // An embedded picture once decoded; a linked one (or one still decoding) as a crossed box
-        const img = o.embedded ? embeddedImage(this.doc, o.file, () => this.invalidate()) : linkedImage(o.file);
+        // An embedded picture (its file at once, for a print; its drawing once read); a linked one that isn't at hand as a crossed box
+        const { img, file } = o.embedded ? embeddedPicture(this.doc, o.file, () => this.invalidate()) : { img: linkedImage(o.file), file: undefined }, has = !!img || !!file;
         add(boxOfPoints(pts), () => true, (s, g, c) => {
-          if (img && c === undefined) { s.image(g, o.a, o.b, img); return; }
+          if (has && c === undefined) { s.image(g, o.a, o.b, img, file); return; }
           s.polyline(g, pts, 0, C(0x7a8580, c), true);
-          if (!img) { s.segment(g, o.a, o.b, 0, C(0x7a8580, c)); s.segment(g, pts[1]!, pts[3]!, 0, C(0x7a8580, c)); }
+          if (!has) { s.segment(g, o.a, o.b, 0, C(0x7a8580, c)); s.segment(g, pts[1]!, pts[3]!, 0, C(0x7a8580, c)); }
         });
         break;
       }

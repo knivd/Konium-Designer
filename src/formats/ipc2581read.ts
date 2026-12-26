@@ -397,7 +397,7 @@ export function convertIpc2581(text: string, fileName: string): IpcResult {
   for (const n of planeNets.values()) netOf(n);
 
   /* ── the file ── */
-  const pcb = assemblePcbDoc({ board, nets, comps, pads, tracks, vias, arcs, texts, regions, bodies }, `${name}.PcbDoc`);
+  const pcb = assemblePcbDoc({ board, nets, comps, pads, tracks, vias, arcs, texts, regions, bodies, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   // The stack: copper names and thicknesses, dielectrics between
   const thick = new Map(stackLayers.map((s) => [s.attrs.layerOrGroupRef ?? '', attrNum(s, 'thickness') * k]));
   const diel = stackLayers.filter((s) => /DIEL/.test(fn(byName.get(s.attrs.layerOrGroupRef ?? ''))));

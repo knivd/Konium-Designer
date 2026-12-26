@@ -302,7 +302,7 @@ export function convertPcadPcb(b: PbBoard, stem: string, opts: PcadPcbOptions = 
   const xs = outline.map((v) => v.p.x), ys = outline.map((v) => v.p.y), file = opts.fileName ?? `${stem}.PcbDoc`;
   const board = newBoardRecord({ fileName: file, origin: { x: Math.min(...xs), y: Math.min(...ys) }, outline, sheet: { x: 0, y: 0, width: Math.max(...xs) + mil(2000), height: Math.max(...ys) + mil(2000) }, mechanical: [...mechNames.keys()] });
   for (const [m, nm] of mechNames) board.set(`LAYER${mechLayer(m)}NAME`, nm);
-  const doc = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, bodies: [], rules: [...first, ...rules], classes }, file);
+  const doc = assemblePcbDoc({ board, nets, comps, polygons, pads, tracks, vias, arcs, texts, regions, bodies: [], rules: [...first, ...rules], classes, tell: (t) => { warnings.push(t); } }, file);
   applyStackLayers(doc, order.map((n): StackCopper => { const l = layerOf.get(n), i = l?.net ? netOf(l.net) : undefined; return { name: n === PB.TOP || n === PB.BOTTOM ? undefined : l?.name, ...(asPlane(n) ? { plane: true, ...(i !== undefined && nets[i] ? { net: nets[i] } : {}) } : {}) }; }), []);
   for (const [m, nm] of mechNames) doc.board.layerNames.set(mechLayer(m), nm);
   repourMany(doc, pours.filter((p) => !p.copper).map((p) => p.index), true).apply();

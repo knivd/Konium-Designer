@@ -624,7 +624,7 @@ export function convertProPcb(p: ProProject, pcb: ProDoc, name: string): ProPcbR
     minTrack: toMm(Array.isArray(track) && typeof track[1] !== 'object' ? track[1] : undefined),
     viaDiameter: toMm(via?.[2]), viaDrill: toMm(via?.[5]), classes: [] }, nets, nets);
 
-  const pcbDoc = assemblePcbDoc({ board, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes }, `${name}.PcbDoc`);
+  const pcbDoc = assemblePcbDoc({ board, nets, comps: compBags, polygons, pads, tracks, vias, arcs, texts, regions, rules, classes, tell: (t) => { warnings.push(t); } }, `${name}.PcbDoc`);
   // The stack: copper names and weights, the dielectrics between them (in the layer table's order)
   const phys = new Map<number, Rec>();
   for (const r of recs) if (r[0] === 'LAYER_PHYS') phys.set(n(r[1]), r);
