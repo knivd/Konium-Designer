@@ -1,6 +1,6 @@
 {
- "build": "26.273",
- "date": "2026-12-26",
+ "build": "26.278",
+ "date": "2026-12-27",
  "designs": [
   {
    "name": "Demo",
@@ -1062,9 +1062,9 @@
     },
     {
      "kind": "Tracks",
-     "before": 1161,
-     "after": 1161,
-     "same": 1161,
+     "before": 1142,
+     "after": 1142,
+     "same": 1142,
      "changed": 0,
      "lost": 0,
      "added": 0,
@@ -1082,9 +1082,9 @@
     },
     {
      "kind": "Vias",
-     "before": 358,
-     "after": 358,
-     "same": 358,
+     "before": 369,
+     "after": 369,
+     "same": 369,
      "changed": 0,
      "lost": 0,
      "added": 0,
@@ -1201,9 +1201,9 @@
     },
     {
      "kind": "Board: track",
-     "before": 1043,
-     "after": 1043,
-     "same": 1043,
+     "before": 1024,
+     "after": 1024,
+     "same": 1024,
      "changed": 0,
      "lost": 0,
      "added": 0,
@@ -1221,9 +1221,9 @@
     },
     {
      "kind": "Board: via",
-     "before": 358,
-     "after": 358,
-     "same": 358,
+     "before": 369,
+     "after": 369,
+     "same": 369,
      "changed": 0,
      "lost": 0,
      "added": 0,
@@ -1352,7 +1352,7 @@
    ],
    "notes": [
     "net names kept: 139 of 139",
-    "KiCad's own identifiers (uuids) kept: 4,620 of 4,620",
+    "KiCad's own identifiers (uuids) kept: 4,612 of 4,612",
     "the board comes back where it was on its page",
     "1 warnings on the way"
    ]
@@ -1523,9 +1523,9 @@
     },
     {
      "kind": "Tracks",
-     "before": 1161,
-     "after": 1161,
-     "same": 1161,
+     "before": 1142,
+     "after": 1142,
+     "same": 1142,
      "changed": 0,
      "lost": 0,
      "added": 0,
@@ -1543,9 +1543,9 @@
     },
     {
      "kind": "Vias",
-     "before": 358,
-     "after": 358,
-     "same": 358,
+     "before": 369,
+     "after": 369,
+     "same": 369,
      "changed": 0,
      "lost": 0,
      "added": 0,

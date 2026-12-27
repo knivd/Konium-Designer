@@ -14,7 +14,7 @@
 import { OFFLINE_NOTE, mayConnect } from '../platform/network';
 import { settings, updateSettings, type Settings } from '../core/settings';
 import { JOBS, citations, parseJsonAnswer, withSources, type JobKind, type JobSpec, type Message, type Part } from './jobs';
-import { CHEAP_MODEL, LATEST_ALIAS, OFFERED_FAMILIES, aliasKey, successor } from './models';
+import { CHEAP_MODEL, LATEST_ALIAS, OFFERED_FAMILIES, nameOf, newestModels, successor, type ListedModel } from './models';
 
 export type AiMode = 'off' | 'konium' | 'key' | 'local';
 export type Role = 'text' | 'vision';
@@ -25,6 +25,8 @@ export interface ModelInfo {
   /** Takes pictures: true, false, or null when the endpoint doesn't say (a guess by name is in `visionGuess`). */
   vision: boolean | null;
   visionGuess?: boolean;
+  /** Tried on datasheets' drawings (OpenRouter's list; the service has the others apart). */
+  drawings?: boolean;
   /** US dollars per million tokens, when known. */
   priceIn?: number;
   priceOut?: number;
@@ -148,6 +150,8 @@ const VISION_NAMES = /(vision|[-_.]vl\b|vl[-_:]|llava|bakllava|gemma-?3|gemma3|q
 
 export interface ServiceConfig {
   models: ModelInfo[]; defaults: Partial<Record<Role | 'model', string>>; allowance: { jobs: number; left: number; weighed?: boolean }; shareCache: boolean;
+  /** More models, for jobs in words alone (a service from before 26.278 has none). */
+  words?: ModelInfo[];
   /** The cheap text model, and the jobs it does whatever model is chosen (a service from before 26.142 doesn't say). */
   cheap?: ModelInfo; cheapJobs?: JobKind[];
   /** The jobs the service runs (a service from before 26.076 doesn't say). */
@@ -193,10 +197,10 @@ export async function listModels(mode: AiMode = settings.aiMode, s: AiSettings =
       context: typeof m.context_length === 'number' ? m.context_length : undefined,
     };
   }).filter((m) => m.id);
-  // OpenRouter: the "latest" aliases (each a family's newest, never retired) of the families Konium offers, taking pictures, the cheapest first
+  // OpenRouter: every maker's newest models (its "latest" aliases, which never retire) that take pictures, by the names of the models they stand for now
   if (mode === 'key' && s.aiProvider === 'openrouter' && !all) {
-    return out.filter((m) => LATEST_ALIAS.test(m.id) && OFFERED_FAMILIES.includes(aliasKey(m.id)) && m.vision)
-      .sort((a, b) => (a.priceOut ?? 0) - (b.priceOut ?? 0) || (a.priceIn ?? 0) - (b.priceIn ?? 0) || a.id.localeCompare(b.id));
+    const by = new Map(out.map((m) => [m.id, m]));
+    return newestModels(rows as unknown as ListedModel[], { families: OFFERED_FAMILIES, makers: null, maxIn: Infinity, maxOut: Infinity }).flatMap((x) => { const m = by.get(x.m.id); return m && m.priceIn !== undefined ? [{ ...m, name: nameOf(x.m), drawings: x.drawings }] : []; });
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -208,6 +212,9 @@ export async function listModels(mode: AiMode = settings.aiMode, s: AiSettings =
 export function modelFor(mode: AiMode = settings.aiMode, chosen: Record<string, string> = settings.aiModels): string {
   return chosen[`${mode}:model`] || chosen[`${mode}:vision`] || chosen[`${mode}:text`] || '';
 }
+/** The model chosen for one job in words alone, beside the one for every job ('': as in Preferences). */
+export const jobModel = (job: JobKind, mode: AiMode = settings.aiMode, chosen: Record<string, string> = settings.aiModels): string => chosen[`${mode}:job-${job}`] || '';
+export function withJobModel(chosen: Record<string, string>, mode: AiMode, job: JobKind, id: string): Record<string, string> { const out = { ...chosen }; if (id) out[`${mode}:job-${job}`] = id; else delete out[`${mode}:job-${job}`]; return out; }
 /** The choices with this mode's model set (its older per-role choices dropped). */
 export function withModel(chosen: Record<string, string>, mode: AiMode, id: string): Record<string, string> {
   const out = Object.fromEntries(Object.entries(chosen).filter(([k]) => k !== `${mode}:text` && k !== `${mode}:vision`));

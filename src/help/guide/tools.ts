@@ -12,6 +12,7 @@ export const TOOLS: Chapter = {
         { p: "This chapter covers the tools around the schematic and PCB editors: AI review of a design, requirements, diagrams, enclosures to 3D print, 3D models, multi-board and harness projects, signal integrity, simulation, version control and scripting. They work on the same projects as everything else, and the documents they make are saved with the project like any other. The analyses of the board itself (power, temperature, EMC, supply impedance, track impedance and antennas) are listed here too; their sections are in the PCB design chapter." },
         { table: [
           ['Design Adviser', '**Tools › Design Adviser...** (schematic and PCB editors)', '[The Design Adviser](#kd-adviser)'],
+          ['Prompt to Gerbers', '**Project › Prompt to Gerbers...**, **File › New › Prompt to Gerbers...** and the button beside Live Simulation', '[Prompt to Gerbers](#design-builder)'],
           ['Layout Planner', '**Tools › Layout Planner...** (PCB editor)', '[The Layout Planner](#pcb-layout-planner)'],
           ['Smart Router', '**Tools › Smart Router...** (PCB editor)', '[The Smart Router](#pcb-smart-router)'],
           ['Plan, Place and Route', '**Tools › Plan, Place and Route...** (PCB editor)', '[Plan, Place and Route in one run](#pcb-board-run)'],

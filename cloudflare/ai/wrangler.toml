@@ -27,8 +27,11 @@ DAILY_BUDGET_USD = "1.00"
 # family's alias; empty: the first, the cheapest). One model does every job. A survey costs about $0.03–0.25, a
 # footprint $0.02–0.20 (more with its checks).
 FAMILIES = "anthropic/claude-opus, openai/gpt-sol, google/gemini-pro, google/gemini-flash"
-MAX_PRICE_IN = "10"
-MAX_PRICE_OUT = "50"
+# The makers whose other newest models (Claude Sonnet and Haiku, GPT Terra and Luna, whatever they bring out next) are
+# offered beside them for jobs in words, such as Prompt to Gerbers; empty: Anthropic, OpenAI and Google; "none": no others.
+MAKERS = ""
+MAX_PRICE_IN = "6"
+MAX_PRICE_OUT = "25"
 DEFAULT_MODEL = "~google/gemini-flash-latest"
 # The cheap text model for plain text jobs (a specification's requirements); empty: qwen/qwen3.8-flash. Its family's newest once retired.
 CHEAP_MODEL = ""

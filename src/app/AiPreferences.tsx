@@ -2,7 +2,8 @@ import { locale } from '../core/locale';
 import { useEffect, useState } from 'preact/hooks';
 import type { Settings } from '../core/settings';
 import { followSuccessors, shownId } from '../ai/models';
-import { jobTokens,
+import { ModelOptions, modelName } from './panels/aiModels';
+import {
   LOCAL_PRESETS, aiKey, destination, connection, listModels, monthUsage, money, serviceConfig, setAiKey, testConnection,
   modelFor, withModel, type AiMode, type ModelInfo, type ServiceConfig,
 } from '../ai/client';
@@ -16,8 +17,6 @@ const MODES: [AiMode, string, string][] = [
   ['local', 'Local model', 'Ollama, LM Studio, llama.cpp … on this computer or your network. Nothing leaves it.'],
 ];
 
-const price = (m: ModelInfo) => (m.priceIn !== undefined && m.priceOut !== undefined ? ` — $${fmt(m.priceIn)} / $${fmt(m.priceOut)} per M tokens` : '');
-const fmt = (n: number) => (n < 0.1 ? n.toFixed(3) : n < 10 ? n.toFixed(2) : n.toFixed(0));
 const reads = (m: ModelInfo) => m.vision === true || (m.vision === null && m.visionGuess);
 
 /**
@@ -69,9 +68,7 @@ export function AiPreferences({ draft, set }: { draft: Settings; set: SetDraft }
     return (
       <label class="pref-row ai-model">{label}
         <select value={now} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
-          <option value="">{mode === 'konium' ? `Default${def ? ` (${models?.find((m) => m.id === def)?.name ?? def})` : ''}` : '(choose one)'}</option>
-          {now && !list.some((m) => m.id === now) && <option value={now}>{shownId(now)}</option>}
-          {list.map((m) => <option key={m.id} value={m.id}>{m.name !== m.id ? `${m.name} (${shownId(m.id)})` : shownId(m.id)}{price(m)}{mode === 'konium' && m.weight ? ` — ${jobTokens(m.weight)} a job` : ''}{m.vision === null && m.visionGuess ? ' — takes pictures?' : ''}</option>)}
+          <ModelOptions list={list} value={now} mode={mode} first={mode === 'konium' ? `Default${def ? ` (${modelName(models ?? [], def)})` : ''}` : '(choose one)'} />
         </select>
         <span class="pref-help">{help}</span>
       </label>
@@ -82,7 +79,7 @@ export function AiPreferences({ draft, set }: { draft: Settings; set: SetDraft }
     <>
       <fieldset class="pref-section wide ai-modes">
         <legend>AI</legend>
-        <p class="pref-help">Konium Designer's AI tools (Tools › Component Builder in the libraries) run only when you start them, and show what they will send before sending it.</p>
+        <p class="pref-help">Konium Designer's AI tools (Prompt to Gerbers, the Component Builder, the Design Adviser and others) run only when you start them, and show what they will send before sending it.</p>
         {MODES.map(([m, label, help]) => (
           <label key={m} class="pref-row ai-mode">
             <input type="radio" name="ai-mode" checked={mode === m} onChange={() => set({ aiMode: m })} />
@@ -145,7 +142,7 @@ export function AiPreferences({ draft, set }: { draft: Settings; set: SetDraft }
               {models && models.length > 12 && <input type="text" placeholder="Filter" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />}
             </div>
           )}
-          {picker('Model', mode === 'konium' ? 'Every job, from the datasheet\'s survey to the footprint, on one model: the service offers the latest Claude Opus, GPT Sol, Gemini Pro and Gemini Flash, each always its family\'s newest — on a hard datasheet Opus made a usable footprint and the others came close; others fall short. Gemini Flash is the default, for its price. A specification split into requirements runs on Qwen Flash, a cheap text model (always its family\'s newest), whichever is chosen.' : draft.aiProvider === 'openrouter' && mode === 'key' ? 'Every job, from the datasheet\'s survey to the footprint, on one model: the latest Claude Opus, GPT Sol, Gemini Pro and Gemini Flash on OpenRouter, each always its family\'s newest (Opus reads land patterns best). A specification split into requirements runs on Qwen Flash, a cheap text model (always its family\'s newest), whichever is chosen.' : 'Every job, from the datasheet\'s survey to the footprint, on one model: it must take pictures, and a frontier model reads land patterns best.')}
+          {picker('Model', `${mode === 'konium' ? 'Each is the newest of its family, by itself: when a newer one comes out, it is the one that runs. ' : mode === 'key' && draft.aiProvider === 'openrouter' ? 'Each is the newest of its family on OpenRouter, by itself: when a newer one comes out, it is the one that runs. ' : ''}One model does every job, from a datasheet's survey to its footprint, so it must take pictures. ${mode === 'local' || draft.aiProvider === 'custom' ? 'A frontier model reads land patterns best.' : 'On a hard datasheet in November 2026 Claude Opus made a usable footprint; GPT Sol and Google\'s two came close.'} Prompt to Gerbers has a choice of its own in its panel.${mode === 'konium' || (mode === 'key' && draft.aiProvider === 'openrouter') ? ' A specification split into requirements runs on Qwen Flash, a cheap text model, whichever is chosen.' : ''}`)}
           <div class="sync-buttons">
             <button class="btn" disabled={busy} onClick={() => void test()}>Test</button>
             {status && <span class={status.bad ? 'ai-status bad' : 'ai-status'}>{status.text}</span>}

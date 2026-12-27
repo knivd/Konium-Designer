@@ -263,7 +263,7 @@ export function BomDocView({ od }: { od: OpenDoc }) {
         <select aria-label="Export format" value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as Format)}>
           <option value="xlsx">Excel (*.xlsx)</option><option value="csv">CSV (*.csv)</option><option value="txt">Tab Delimited (*.txt)</option><option value="html">Web Page (*.html)</option></select>
         <button class="btn" disabled={!rows.length} onClick={() => void exportFile()}>Export...</button>
-        <button class="btn" disabled={!rows.length || !supply} onClick={() => void jlcExport()} title={supply ? 'Comment, Designator, Footprint and LCSC Part # for JLCPCB\'s assembly service' : PLANNED_NOTE}>Export For JLCPCB...</button>
+        <button class="btn" disabled={!rows.length || !supply} onClick={() => void jlcExport()} title={supply ? 'Comment, Designator, Footprint, LCSC Part # and the maker\'s part number for JLCPCB\'s assembly service' : PLANNED_NOTE}>Export For JLCPCB...</button>
       </div>
     </div>
   );

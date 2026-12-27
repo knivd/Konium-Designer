@@ -1,4 +1,5 @@
 """The User Guide's picture recipes (see helpPictures.py): one per picture id."""
+import json
 from helpPictures import recipe, run, panel, hide_panel, demo, tab, menu, deselect, default_layout  # noqa: F401
 
 K = "window.konium"
@@ -270,6 +271,44 @@ def routed_example(pg):
     pg.locator(".smart-router .btn", has_text="Route by the Plan").click()
     pg.wait_for_function("(document.querySelector('.smart-router .lp-result') || {}).innerText && document.querySelector('.smart-router .lp-result').innerText.includes('Routed:')", timeout=90000)
     pg.wait_for_timeout(900)
+
+
+def design_service(pg):
+    """The Konium service's answer about itself, so that the Model list has something in it."""
+    m = lambda i, n, w: {"id": i, "name": n, "vision": True, "roles": ["text", "vision"], "weight": w}
+    body = {"models": [m("~google/gemini-flash-latest", "Gemini Helium", 1), m("~anthropic/claude-opus-latest", "Claude Opus 5.6", 3)], "words": [], "defaults": {"model": "~google/gemini-flash-latest"},
+            "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": True, "jobs": ["design", "ping"]}
+    pg.route("https://konium.app/api/ai/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
+    ev(pg, f"{K}.prefs.set({{ aiMode: 'konium' }})", 700)
+
+
+@recipe("design-builder")
+def _(pg):
+    design_service(pg)
+    pg.evaluate("window.konium.run('ai.designExample')")
+    pg.locator(".dsbuilder .lp-plan").wait_for(timeout=60000)
+    pinned(pg, "Prompt to Gerbers")
+    hide_panel(pg, "projects")
+    pg.locator(".dsbuilder .btn", has_text="Open the Schematic").click()
+    pg.wait_for_timeout(2500)
+    run(pg, "view.fit", 900)
+    ev(pg, "document.querySelectorAll('.toast, .notice').forEach((x) => x.remove())", 200)
+    return None
+
+
+@recipe("design-board")
+def _(pg):
+    design_service(pg)
+    pg.evaluate("window.konium.run('ai.designExample')")
+    pg.locator(".dsbuilder .lp-plan").wait_for(timeout=60000)
+    pinned(pg, "Prompt to Gerbers")
+    hide_panel(pg, "projects")
+    pg.locator(".dsbuilder .btn", has_text="Make the Board").click()
+    pg.locator(".dsbuilder .sb-end").wait_for(timeout=180000)
+    pg.wait_for_timeout(1500)
+    run(pg, "view.fit", 900)
+    ev(pg, "document.querySelectorAll('.toast, .notice').forEach((x) => x.remove()); document.querySelector('.dsbuilder .sb-end').closest('.lp-card').scrollIntoView({ block: 'start' })", 300)
+    return None
 
 
 @recipe("pcb-layout-planner")

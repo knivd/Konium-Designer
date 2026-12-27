@@ -4,7 +4,7 @@ import iconsSrc from '../src/app/icons.tsx?raw';
 
 /** Commands that do the same thing in another place may share a picture; nothing else does. */
 const SAME = [
-  ['file.open', 'wm.openDoc'], ['file.save', 'wm.saveDoc'], ['file.saveAll', 'wm.saveCategory'], ['file.saveAs', 'wm.saveDocAs'], ['edit.copy', 'msg.copy'],
+  ['file.open', 'wm.openDoc'], ['project.prompt', 'ai.designBuilder', 'file.newFromWords'], ['file.save', 'wm.saveDoc'], ['file.saveAll', 'wm.saveCategory'], ['file.saveAs', 'wm.saveDocAs'], ['edit.copy', 'msg.copy'],
   ['tools.erc', 'wm.compileProject', 'wm.recompileProject', 'tools.recompile'], ['ad:Sch:SetSnapGrid', 'ad:PCB:PopupSnapGridOther'],
   // A room command and its right-click form for the room under the cursor
   ...['Move', 'EditRoomVertices', 'Autoroute', 'UnRoute', 'SelectRoomConnections', 'Cut', 'WrapRoomsAroundComponentsNonOrtho', 'WrapRoomsAroundComponentsOrtho', 'WrapRoomsAroundComponentsBoundingRect']

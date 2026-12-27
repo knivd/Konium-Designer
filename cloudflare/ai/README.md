@@ -27,7 +27,7 @@ What keeps the bill in hand:
 | Datasheets fetched for a user a day | `FETCHES_PER_DAY` in `src/handler.ts` | 100 |
 | The service's spend a day: a job's likely cost is set aside before the model is asked and settled to what it did cost after, so jobs started together cannot run past it | `DAILY_BUDGET_USD` | $1.00 |
 | The month | OpenRouter's **credit limit on the key** | set it (step 2) |
-| Model price ceiling (automatic choice) | `MAX_PRICE_IN` / `MAX_PRICE_OUT` ($ per M tokens) | 10 / 50 |
+| Model price ceiling (automatic choice) | `MAX_PRICE_IN` / `MAX_PRICE_OUT` ($ per M tokens) | 6 / 25 |
 | Providers that train on the data | excluded (`data_collection: deny`) | — |
 
 When a limit is reached, users are told to come back tomorrow or use their own key or a local model.
@@ -76,12 +76,18 @@ automatic choice: from OpenRouter's live list, the "latest" aliases (`~anthropic
 of the families in `FAMILIES` — Claude Opus, GPT Sol, Gemini Pro and Gemini Flash: on a hard
 datasheet only Claude Opus and GPT Astra made a usable footprint, Gemini Pro, Gemini Flash, Claude
 Fable and GPT Sol came close, the rest fell short, and Fable and Astra cost too much for every day
-— that take pictures, priced under `MAX_PRICE_IN` / `MAX_PRICE_OUT`, the cheapest first. Users see
-them named without the `~`. `DEFAULT_MODEL` is the default (Gemini Flash, for its price; any alias
-that takes pictures, whatever its family and price; a model's id stands for its family's alias;
-empty: the first, the cheapest); users can choose any of them in Preferences › System › AI or in the builder.
+— that take pictures, priced under `MAX_PRICE_IN` / `MAX_PRICE_OUT`, the cheapest first. Beside
+them, for the jobs in words alone (Prompt to Gerbers, for one), the other aliases of the makers in
+`MAKERS` (empty: Anthropic, OpenAI and Google; `none`: no others) under the same prices, unless the
+model behind one is more than 270 days older than the newest on the list: `/config` gives these
+apart, as `words`, and a job with pictures never runs on one. Users see each by the name of the
+model it stands for that day ("Claude Opus 5.6"), as OpenRouter's list says it (`alias_target`), so
+a new model is in the menu as soon as the alias moves on. `DEFAULT_MODEL` is the default (the newest
+Gemini Flash; any alias that takes pictures, whatever its family and price; a model's id stands for
+its family's alias; empty: the first, the cheapest); users can choose any of them in Preferences ›
+System › AI, in the builder, or for Prompt to Gerbers alone in its panel.
 To try another family, add it to `FAMILIES` (the alias without `~` and `-latest`:
-`anthropic/claude-fable`); to try a model with no alias (a newest Gemini, Qwen, Meta, MiMo), set
+`anthropic/claude-fable`) and raise the price ceiling if it is dearer than that; to try a model with no alias (a newest Gemini, Qwen, Meta, MiMo), set
 `MODELS` in `wrangler.toml` to OpenRouter model ids (openrouter.ai/models):
 
 ```toml
@@ -116,11 +122,14 @@ answer): nobody can put a reading of their own making there. The cache has an en
 (`MAX_ANSWERS` in `src/store.ts`, 20,000); past it the answers longest untouched go. Nothing of anyone's design is kept — only what was read from a public
 datasheet. Users can switch sharing off in Preferences › System › AI.
 
-## Costs (indicative, November 2026)
+## Costs (indicative, December 2026)
 
-The models offered cost $0.03–10 per million tokens in and $0.09–50 out (the frontier ones $2–10 in,
-$6–50 out). A survey of a 50-page datasheet (about 40k tokens in, 2k out) costs about $0.10 on Gemini
-Pro or GPT Sol and $0.50 on Claude Fable or GPT Astra; a footprint (finding the drawings, then reading
-them with some thinking) $0.05–0.60, and each round of checking it about as much again.
-`DAILY_BUDGET_USD` stops the service for the day when reached: set it (and the key's monthly limit)
-to what you're willing to spend — $1 lasts a handful of jobs.
+The models offered cost $0.10–4 per million tokens in and $0.50–20 out; the default (Gemini Flash's
+newest) $1.50 and $7.50. A survey of a 50-page datasheet (about 40k tokens in, 2k out) costs about
+$0.08 on the default and $0.20 on Claude Opus or Gemini Pro; a footprint (finding the drawings, then
+reading them with some thinking) several times as much on the dear ones as on the default, and each
+round of checking it about as much again. Prompt to Gerbers sends about 8k tokens and gets back 5 to
+10k [estimate, not measured on a live model]: about $0.05–0.09 on the default, under a cent on the
+cheapest (Claude Haiku, GPT Luna). `DAILY_BUDGET_USD` stops the service for the day when reached: set
+it (and the key's monthly limit) to what you're willing to spend. $1 a day is some fifteen designs on
+the default model, for all users together.

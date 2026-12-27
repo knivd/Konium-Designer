@@ -32,10 +32,10 @@ describe('OpenRouter\'s "latest" aliases only (26.080)', () => {
       { id: '~google/gemini-flash-latest', name: '~Google: Gemini Flash Latest', architecture: { input_modalities: ['text', 'image'] }, pricing: { prompt: '0.00000075', completion: '0.00000375' } },
     ];
     const cfg = (o: Partial<AiSettings>): AiSettings => ({ aiMode: 'key', aiProvider: 'openrouter', aiCustomBase: 'https://llm.example/v1', aiLocalBase: '', aiModels: {}, aiShareCache: false, ...o });
-    it('OpenRouter: the aliases of the families offered (26.082: no Claude Fable, too dear), taking pictures, the cheapest first (26.083), named without the ~; another endpoint: all it lists', async () => {
+    it('OpenRouter: every maker\'s aliases that take pictures (26.278; before, four families\' only), the cheapest first (26.083), named without the ~, the families tried on drawings marked; another endpoint: all it lists', async () => {
       vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data }))));
       const or = await listModels('key', cfg({}));
-      expect(or.map((m) => [m.id, m.name])).toEqual([['~google/gemini-flash-latest', 'Google: Gemini Flash Latest'], ['~anthropic/claude-opus-latest', 'Anthropic: Claude Opus Latest']]);
+      expect(or.map((m) => [m.id, m.name, m.drawings])).toEqual([['~google/gemini-flash-latest', 'Gemini Flash Latest', true], ['~anthropic/claude-opus-latest', 'Claude Opus Latest', true], ['~anthropic/claude-fable-latest', 'Claude Fable Latest', false]]);
       const custom = await listModels('key', cfg({ aiProvider: 'custom' }));
       expect(custom).toHaveLength(6);
     });

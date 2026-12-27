@@ -272,7 +272,8 @@ describe('the website, after its review (26.169)', () => {
 
   it("each page's first picture is fetched at once, the others when they come near", () => {
     const home = page('index.html'), imgs = [...home.matchAll(/<img [^>]+>/g)].map((m) => m[0]);
-    expect(imgs.length).toBe(3);
+    // (26.278) with the board made by Prompt to Gerbers
+    expect(imgs.length).toBe(4);
     expect(imgs[0]).toContain('fetchpriority="high"');
     expect(imgs[0]).not.toContain('loading="lazy"');
     for (const i of imgs.slice(1)) expect(i).toContain('loading="lazy"');
@@ -365,10 +366,10 @@ describe('free, said first and said exactly (26.205)', () => {
   it('the home page says it is free beside its name, and what that covers in the section right under the first', () => {
     const hero = home.slice(home.indexOf('<section class="hero">'), home.indexOf('</section>'));
     // (26.222) the headline under the program's name, and Free straight after it
-    expect(text(hero)).toMatch(/Konium Designer\s+Your Altium projects,\s+and more than Altium\.\s+No licence\. No install\.\s+Free\s+The whole program, for any use, work included\. No account, no licence key, no adverts\./);
+    expect(text(hero)).toMatch(/Konium Designer\s+Your Altium projects,\s+and more than Altium\.\s+No licence\. No subscription\.\s+Free\s+The whole program, for any use, work included\. No account, no licence key, no adverts\./);
     expect(hero).toContain('<a href="#free">');
     const sections = [...home.matchAll(/<section[^>]*>[\s\S]*?<h[12][^>]*>([\s\S]*?)<\/h[12]>/g)].map((m) => text(m[1]!).replace(/\s+/g, ' ').trim());
-    expect(sections.slice(0, 4)).toEqual(['Your Altium projects, and more than Altium. No licence. No install.', 'More than Altium, item by item', 'Free', 'It runs on your computer']);
+    expect(sections.slice(0, 5)).toEqual(['Your Altium projects, and more than Altium. No licence. No subscription.', 'Prompt to Gerbers', 'More than Altium, item by item', 'Free', 'It runs on your computer']);
     expect(home).toContain('<section class="band" id="free">');
   });
   it('what free does not cover is said: the AI service\'s allowance, as the service is set, and what is ordered from others', () => {

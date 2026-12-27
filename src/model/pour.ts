@@ -56,8 +56,8 @@ function lowestFirst(paths: Paths): Paths {
   return keyed.map((k) => k.p);
 }
 
-function grow(paths: Paths, delta: number, closed: boolean): Paths {
-  const co = new C.ClipperOffset(2, ARC_TOL / S);
+function grow(paths: Paths, delta: number, closed: boolean, tol = ARC_TOL): Paths {
+  const co = new C.ClipperOffset(2, tol / S);
   co.AddPaths(lowestFirst(paths), C.JoinType.jtRound, closed ? C.EndType.etClosedPolygon : C.EndType.etOpenRound);
   const out: Paths = [];
   co.Execute(out, delta / S);
@@ -126,6 +126,20 @@ function circleAround(c: Vec2, r: number): Path {
   return Array.from({ length: n }, (_, k) => ({ X: Math.round((c.x - OX + R * Math.cos((2 * Math.PI * k) / n)) / S), Y: Math.round((c.y - OY + R * Math.sin((2 * Math.PI * k) / n)) / S) }));
 }
 
+/** The same round a line from a to b: its two ends as halves of such a polygon, its sides at r. */
+function lineAround(a: Vec2, b: Vec2, r: number): Path {
+  if (r <= 0 || (a.x === b.x && a.y === b.y)) return circleAround(a, r);
+  const n = Math.max(4, Math.ceil(Math.PI / 2 / Math.acos(r / (r + ARC_TOL)))), step = Math.PI / n, R = (r + S) / Math.cos(step / 2), along = Math.atan2(b.y - a.y, b.x - a.x), out: Path = [];
+  for (const [c, from] of [[b, along - Math.PI / 2], [a, along + Math.PI / 2]] as const) for (let k = 0; k < n; k++) { const t = from + (k + 0.5) * step; out.push({ X: Math.round((c.x - OX + R * Math.cos(t)) / S), Y: Math.round((c.y - OY + R * Math.sin(t)) / S) }); }
+  return out;
+}
+
+/**
+ * Clipper ends each arc of an offset with the chord that is left over, up to half as long again as
+ * the others, which so lies more than twice as deep in the arc: corners are grown finer for it.
+ */
+const CORNER_TOL = ARC_TOL * 0.53;
+
 /** A shape (from the DRC model) grown by `d`, as Clipper paths. Arcs are approximated by chords
  *  whose ends lie on the arc, so the growth adds the arc tolerance to keep the full clearance. */
 function shapePaths(s: Shape, d0: number): Paths {
@@ -133,12 +147,12 @@ function shapePaths(s: Shape, d0: number): Paths {
   const d = d0 > 0 ? d0 + ARC_TOL * 1.2 : d0;
   // A circle as a polygon round it (Clipper's offset of a single point closes with one longer chord)
   if (g.t === 'circle') return [circleAround(g.c, g.r + d0)];
-  if (g.t === 'seg') return grow([toPath([g.a, g.b])], g.r + d, false);
-  const outer = d > 0 ? grow([toPath(g.pts)], d, true) : [toPath(g.pts)];
+  if (g.t === 'seg') return [lineAround(g.a, g.b, g.r + d0)];
+  const outer = d > 0 ? grow([toPath(g.pts)], d, true, CORNER_TOL) : [toPath(g.pts)];
   if (!g.holes.length) return outer;
   // A region's holes are open: what the pour fills inside one keeps the clearance from its edge
   const ccw = (p: Path) => (C.Clipper.Orientation(p) ? p : p.slice().reverse());
-  const holes = g.holes.flatMap((h) => (d > 0 ? grow([ccw(toPath(h))], -d, true) : [toPath(h)]));
+  const holes = g.holes.flatMap((h) => (d > 0 ? grow([ccw(toPath(h))], -d, true, CORNER_TOL) : [toPath(h)]));
   return clip(outer, holes, C.ClipType.ctDifference);
 }
 
@@ -296,7 +310,9 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
         const a = ((rot + k * 90) * Math.PI) / 180;
         const end = { x: p.at.x + Math.cos(a) * ext, y: p.at.y + Math.sin(a) * ext };
         spokes.push(...grow([toPath([p.at, end])], cw / 2, false).map((q) => q));
-        anchors.push({ x: p.at.x + Math.cos(a) * (ext - cw - gap / 2), y: p.at.y + Math.sin(a) * (ext - cw - gap / 2) });
+        // Where the conductor bridges the gap, just outside the pad that way: a long pad's side is much nearer than its end, and copper further off may be another piece
+        const face = p.kind === 'pad' ? (layer === L.BOTTOM ? p.bot : p.top) : { w: 0, h: 0 }, t = p.kind === 'pad' ? a - (p.rotation * Math.PI) / 180 : 0, half = s.g.t === 'circle' || p.kind !== 'pad' ? ext - cw - gap : Math.min(face.w / 2 / Math.max(1e-9, Math.abs(Math.cos(t))), face.h / 2 / Math.max(1e-9, Math.abs(Math.sin(t))));
+        anchors.push({ x: p.at.x + Math.cos(a) * (half + gap / 2), y: p.at.y + Math.sin(a) * (half + gap / 2) });
       }
     } else {
       if (!pourOverSameNet) obstacle(s, clearanceGap(doc, self, p) || len('10mil', '10mil'));
@@ -310,28 +326,28 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
   for (const p of doc.prims) {
     const kl = 'layer' in p ? p.layer : 0;
     if (!(('keepout' in p && p.keepout && kl === layer) || kl === L.KEEPOUT)) continue;
-    if (p.kind === 'track') obstacles.push(...grow([toPath([p.a, p.b])], p.width / 2 + clearanceGap(doc, self, p), false));
+    if (p.kind === 'track') obstacles.push(lineAround(p.a, p.b, p.width / 2 + clearanceGap(doc, self, p)));
     else if (p.kind === 'arc') {
       // A keep-out arc: its centre line in short steps, grown by half its width and the clearance
       let sweep = (((p.end - p.start) % 360) + 360) % 360;
       if (sweep === 0) sweep = 360;
       const n = Math.max(8, Math.ceil(sweep / 5));
       const pts = Array.from({ length: n + 1 }, (_, k) => { const a = ((p.start + (sweep * k) / n) * Math.PI) / 180; return { x: p.c.x + p.r * Math.cos(a), y: p.c.y + p.r * Math.sin(a) }; });
-      obstacles.push(...grow([toPath(pts)], p.width / 2 + clearanceGap(doc, self, p), false));
+      obstacles.push(...grow([toPath(pts)], p.width / 2 + clearanceGap(doc, self, p) + ARC_TOL * 1.2, false, CORNER_TOL));
     } else if (p.kind === 'region' || p.kind === 'fill') {
       const pts = p.kind === 'region' ? p.outline : [p.a, { x: p.b.x, y: p.a.y }, p.b, { x: p.a.x, y: p.b.y }];
-      obstacles.push(...grow([toPath(pts)], clearanceGap(doc, self, p), true));
+      obstacles.push(...grow([toPath(pts)], clearanceGap(doc, self, p) + ARC_TOL * 1.2, true, CORNER_TOL));
     }
   }
   // Text on this layer of another net (or no net) is an obstacle too
   for (const p of doc.prims) {
     if (p.kind !== 'text' || p.layer !== layer || p.hidden) continue;
     // A barcode keeps the pour off its whole box
-    if (p.barcode) { obstacles.push(...grow([toPath(barcodeShape(p.text, p.at, p.rotation, p.mirrored, p.height, p.barcode).box)], clearanceGap(doc, self, p), true)); continue; }
+    if (p.barcode) { obstacles.push(...grow([toPath(barcodeShape(p.text, p.at, p.rotation, p.mirrored, p.height, p.barcode).box)], clearanceGap(doc, self, p) + ARC_TOL * 1.2, true, CORNER_TOL)); continue; }
     const ink = textInk(p, doc);
-    if (ink?.lines?.length) obstacles.push(...grow(ink.lines.map(toPath), ink.width / 2 + clearanceGap(doc, self, p), false));
+    if (ink?.lines?.length) obstacles.push(...grow(ink.lines.map(toPath), ink.width / 2 + clearanceGap(doc, self, p) + ARC_TOL * 1.2, false, CORNER_TOL));
     // (a filled letter's inside is left bare: the pour doesn't go into an O)
-    if (ink?.pieces?.length) obstacles.push(...grow(ink.pieces.map((q) => toPath(q.outline)), clearanceGap(doc, self, p), true));
+    if (ink?.pieces?.length) obstacles.push(...grow(ink.pieces.map((q) => toPath(q.outline)), clearanceGap(doc, self, p) + ARC_TOL * 1.2, true, CORNER_TOL));
   }
 
   const blocked = union(obstacles);
@@ -339,9 +355,10 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
   let copper = clip(open, union(gaps), C.ClipType.ctDifference);
   // Remove Necks When Copper Width Less Than: copper narrower than the threshold goes (shrunk by half of it, grown back,
   // and nothing beyond what there was: where a neck was cut, the corner grown back would stand out into the clearance)
+  let neck = 0;
   if (b.bool('REMOVENECKS')) {
     const wr = b.bool('NECKWIDTHFROMRULE') ? ruleFor(doc, 'Width', self) : undefined;
-    const neck = wr ? ruleLength(wr, 'MINLIMIT', '5mil') : len(b.get('NECKWIDTHTHRESHOLD'), '5mil');
+    neck = wr ? ruleLength(wr, 'MINLIMIT', '5mil') : len(b.get('NECKWIDTHTHRESHOLD'), '5mil');
     if (neck > 0) copper = clip(sharpGrow(sharpGrow(copper, -neck / 2), neck / 2), copper, C.ClipType.ctIntersection);
   }
   if (spokes.length) copper = union(copper, clip(union(spokes), open, C.ClipType.ctIntersection));
@@ -366,6 +383,8 @@ function pourAbout(doc: PcbDocument, poly: PcbPolygon, aroundAll: boolean): Pour
     const inside = (v: Vec2) => { const q = { X: Math.round((v.x - OX) / S), Y: Math.round((v.y - OY) / S) }; return C.Clipper.PointInPolygon(q, isl.outer) !== 0 && !isl.holes.some((h) => C.Clipper.PointInPolygon(q, h) === 1); };
     const area = (Math.abs(C.Clipper.Area(isl.outer)) - isl.holes.reduce((a, h) => a + Math.abs(C.Clipper.Area(h)), 0)) * S * S;
     if ((removeDead && net !== NO_NET && !anchors.some(inside)) || (minArea && area < minArea)) { out.removed++; continue; }
+    // (what is left of a relief's conductor where something crosses it: thinner than a neck all over, and joined to nothing)
+    if (neck > 0 && area < 25 * neck * neck && !sharpGrow([isl.outer], -neck / 2).length) { out.removed++; continue; }
     out.regions.push({ outline: fromPath(isl.outer), holes: isl.holes.map(fromPath) });
   }
 

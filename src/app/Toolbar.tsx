@@ -57,6 +57,8 @@ const ICONS: Record<string, string> = {
   'align.left': 'alignLeft', 'align.right': 'alignRight', 'align.top': 'alignTop', 'align.bottom': 'alignBottom', 'align.hCentre': 'alignHCentre', 'align.vCentre': 'alignVCentre',
   'align.distributeH': 'distributeH', 'align.distributeV': 'distributeV', 'align.toGrid': 'toGrid',
   'ad:PCB:ArrangeComponentsWithinRoom': 'roomArrange', 'ad:PCB:AlignComponentsDialog': 'alignTools',
+  // Prompt to Gerbers, wherever it is offered
+  'project.prompt': 'schBuilder', 'ai.designBuilder': 'schBuilder', 'file.newFromWords': 'schBuilder',
   // Grids
   'view.grid': 'gridTool', 'view.gridReverse': 'gridReverse', 'view.visibleGrid': 'gridVisible',
   // PCB

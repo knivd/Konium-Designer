@@ -17,17 +17,18 @@ const bundled = new Set<string>();
  * for Node, dist/download/konium-cli.mjs, written beside the app's build (which empties dist
  * first, so this runs after it). Nothing is left outside the file but Node's own modules.
  *
- * Two things the app packs in for its window are left out, with a stand-in that says so if it is
- * ever asked for: pdf.js (datasheets for the AI tools) and the enclosure designer's solid kernel.
+ * Three things the app packs in for its window are left out, with a stand-in in their place: pdf.js
+ * (datasheets for the AI tools), the enclosure designer's solid kernel and the parts of the Schematic Builder's blocks.
  */
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   publicDir: false,
   plugins: [preact(), pdfFontsPlugin(import.meta.url), {
     name: 'konium-cli-left-out',
-    resolveId(id) { return id === 'virtual:pdfjs' || id === 'virtual:manifold' ? `\0${id}` : null; },
+    resolveId(id) { return id === 'virtual:pdfjs' || id === 'virtual:manifold' || id === 'virtual:blockparts' ? `\0${id}` : null; },
     load(id) {
       if (id === '\0virtual:pdfjs') return 'export const main = ""; export const worker = "";';
+      if (id === '\0virtual:blockparts') return 'export const schlib = ""; export const pcblib = "";';
       if (id === '\0virtual:manifold') return 'export default function () { throw new Error("The enclosure designer\'s solids are not part of the command-line tool"); }\nexport const wasmGz = "";';
       return null;
     },

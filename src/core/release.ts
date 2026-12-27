@@ -8,9 +8,9 @@
  * ?features=all in the address (or localStorage "konium.features" = "all") switches everything on,
  * for testing; outside a browser (tests, tools) everything is on.
  */
-export const STAGE = 34;
+export const STAGE = 35;
 
-export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'order' | 'share' | 'partsLibrary' | 'starterLibrary';
+export type Feature = 'si' | 'multiboard' | 'harness' | 'bomSupply' | 'diagrams' | 'routeGuide' | 'enclosure' | 'requirements' | 'versionControl' | 'scripting' | 'analysis' | 'antenna' | 'live' | 'calculators' | 'aiLayout' | 'aiDesign' | 'order' | 'share' | 'partsLibrary' | 'starterLibrary';
 
 export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   si: { stage: 2, name: 'Signal Integrity' },
@@ -32,6 +32,7 @@ export const FEATURES: Record<Feature, { stage: number; name: string }> = {
   starterLibrary: { stage: 22, name: 'Starter library' },
   order: { stage: 34, name: 'Ready to Order' },
   share: { stage: 34, name: 'Share for Review' },
+  aiDesign: { stage: 35, name: 'Prompt to Gerbers' },
 };
 
 /** Commands that belong to a feature (they show as planned until it is on). */
@@ -51,6 +52,7 @@ export const FEATURE_COMMANDS: Record<string, Feature> = {
   'live.panel': 'live', 'live.start': 'live', 'live.stop': 'live', 'live.hold': 'live', 'live.again': 'live', 'live.faster': 'live', 'live.slower': 'live', 'live.scope': 'live', 'live.examples': 'live', 'live.selection': 'live',
   'tools.calculators': 'calculators', 'output.readyToOrder': 'order', 'share.new': 'share', 'share.open': 'share', 'share.comments': 'share', 'share.comment': 'share',
   'ai.layoutPlanner': 'aiLayout', 'ai.layoutExample': 'aiLayout', 'ai.smartRouter': 'aiLayout', 'ai.routeExample': 'aiLayout', 'route.makeFlowing': 'aiLayout', 'ai.boardRun': 'aiLayout',
+  'ai.designBuilder': 'aiDesign', 'project.prompt': 'aiDesign', 'ai.designExample': 'aiDesign', 'file.newFromWords': 'aiDesign',
   'parts.panel': 'partsLibrary', 'parts.example': 'partsLibrary',
   'live.monitorWithContext': 'live', 'live.scopeWithContext': 'live', 'live.newScopeWithContext': 'live', 'live.unmonitorWithContext': 'live',
 };

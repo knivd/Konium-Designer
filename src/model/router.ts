@@ -66,7 +66,7 @@ const boxOf = (g: Geom): BBox => {
   return { minX, minY, maxX, maxY };
 };
 const grow = (b: BBox, d: number): BBox => ({ minX: b.minX - d, minY: b.minY - d, maxX: b.maxX + d, maxY: b.maxY + d });
-const boxPts = (pts: Vec2[], d = 0): BBox => {
+export const boxPts = (pts: Vec2[], d = 0): BBox => {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
   return grow({ minX, minY, maxX, maxY }, d);

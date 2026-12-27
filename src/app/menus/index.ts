@@ -145,8 +145,11 @@ for (const bar of Object.values(MENUBAR)) {
   if (!nw || nw[1].some((s) => Array.isArray(s) && s[1] === 'file.newMbs')) continue;
   const at = nw[1].findIndex((s) => Array.isArray(s) && s[1] === 'file.newDraftsman');
   const more = [['Multi-board Sc&hematic', 'file.newMbs'], ['Multi-board &Assembly', 'file.newMba'], ['D&iagram', 'file.newDiagram'], ['E&nclosure', 'file.newEnclosure'], ['&Requirements', 'file.newRequirements']] as MenuSpec[];
+  // …and a design from a description in words (R35), after Schematic
+  const sch = nw[1].findIndex((s) => Array.isArray(s) && s[1] === 'file.newSch');
   // The general File menu (no document, or one with no editor of its own) has no Draftsman entry: at its end
   if (at >= 0) nw[1].splice(at + 1, 0, ...more); else nw[1].push(...more);
+  if (sch >= 0) nw[1].splice(sch + 1, 0, ['Prompt to Gerbers...', 'file.newFromWords'] as MenuSpec);
 }
 
 /**
@@ -177,6 +180,13 @@ for (const bar of Object.values(MENUBAR)) {
     const items: MenuSpec[] = docMenu ? [['&Commit Whole Project...', 'vcs.commit'], ['&Update Whole Project', 'vcs.update'], 0, ['Document &History...', 'vcs.docHistory'], 0, ['&Lock', 'vcs.lock'], ['U&nlock', 'vcs.unlock']] : vcItems();
     m[1].splice(at + 1, 0, ['Version Con&trol', items]);
   }
+}
+
+/** Project › Prompt to Gerbers (Konium's, R35): first in every Project menu and in a project's own, as what it makes is the whole project. */
+{
+  const put = (items: MenuSpec[]): void => { if (!items.some((s) => Array.isArray(s) && s[1] === 'project.prompt')) items.unshift(['Prompt to &Gerbers...', 'project.prompt'], 0); };
+  for (const bar of Object.values(MENUBAR)) { const prj = bar.find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === 'Proje&ct' && Array.isArray(s[1])); if (prj) put(prj[1]); }
+  const own = CONTEXT.wm_project; if (Array.isArray(own) && Array.isArray(own[1])) put(own[1] as MenuSpec[]);
 }
 
 /** Tools › Convert › Create Pad from Selected Primitives (Konium's polygon pads), after Create Region, wherever that is. */
@@ -232,6 +242,11 @@ for (const bar of Object.values(MENUBAR)) {
   if (pcbTools && !pcbTools[1].some((s) => Array.isArray(s) && s[1] === 'parts.panel')) {
     const at = pcbTools[1].findIndex((s) => Array.isArray(s) && s[1] === 'ai.boardRun');
     pcbTools[1].splice(at + 1, 0, ['Parts...', 'parts.panel'] as MenuSpec);
+  }
+  // Prompt to Gerbers (Konium's, R35): before Parts in the schematic editor
+  if (tools && !tools[1].some((s) => Array.isArray(s) && s[1] === 'ai.designBuilder')) {
+    const at = tools[1].findIndex((s) => Array.isArray(s) && s[1] === 'parts.panel');
+    tools[1].splice(at, 0, ['Prompt to Gerbers...', 'ai.designBuilder'] as MenuSpec);
   }
   // Signal Integrity (AD's; its I is the adviser's here): before the adviser in the schematic editor, after Re-Annotate in the PCB editor
   if (tools && !tools[1].some((s) => Array.isArray(s) && s[1] === 'si.panel')) {

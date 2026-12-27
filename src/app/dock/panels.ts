@@ -53,6 +53,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'calculators', title: () => 'Calculators', category: () => 'System', place: edge, key: 'U' },
   // Konium's (R21): the parts kept in this browser, each an exact part number with its symbol and footprint (Tools › Parts)
   { id: 'parts', title: () => 'Parts', category: () => 'System', place: edge, key: 'K' },
+  // Konium's (R35): a description in words to a schematic, with any document in front or none (Project › Prompt to Gerbers)
+  { id: 'designBuilder', title: () => 'Prompt to Gerbers', category: () => 'System', place: edge, key: 'H' },
   { id: 'navigator', title: () => 'Navigator', category: () => 'Design Compiler', place: left, key: 'N' },
   // Konium's: the AI design review of the project or sheet in front (Tools › Design Adviser)
   { id: 'adviser', title: () => 'Design Adviser', category: (s) => (s === 'sch' ? 'SCH' : s === 'pcb' ? 'PCB' : null), when: (s) => s === 'sch' || s === 'pcb', place: tool, key: 'D' },

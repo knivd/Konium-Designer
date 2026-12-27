@@ -2,6 +2,8 @@ import type { Command } from '../core/commands';
 import { showDialog } from './dialogs';
 import { AiBuilderDialog } from './dialogs/AiBuilder';
 import { addExamplePart } from './panels/PartsPanel';
+import { openBuilderExample, promptToGerbers } from './panels/DesignBuilderPanel';
+import { focusedProject } from './workspace';
 import { showPanel, slideOut } from './dock/store';
 import { active, activeScope, openHelp } from './state';
 import { contextSection } from '../help/context';
@@ -19,6 +21,13 @@ export function aiCommands(): Command[] {
   return [
     { id: 'ai.componentBuilder', label: 'Component Builder...', scopes: ['schlib', 'pcblib'], run: () => showDialog(AiBuilderDialog, { part: '' }) },
     { id: 'ai.adviser', label: 'Design Adviser...', scopes: ['sch', 'pcb'], run: () => showPanel('adviser') },
+    // Konium's (R35): what somebody wants, in their own words, to a schematic of ready circuit blocks, a board and the files for it
+    { id: 'ai.designBuilder', label: 'Prompt to Gerbers...', run: () => promptToGerbers() },
+    { id: 'file.newFromWords', label: 'Prompt to Gerbers...', run: () => promptToGerbers() },
+    // Project, and a project's own menu: the design goes into that project
+    { id: 'project.prompt', label: 'Prompt to Gerbers...', run: () => promptToGerbers({ project: focusedProject() }) },
+    // …and what it makes, shown without a model
+    { id: 'ai.designExample', label: 'Show the Prompt to Gerbers Example', run: () => { showPanel('designBuilder'); void openBuilderExample(); } },
     // Konium's (R20): where the board's parts go, planned by the model chosen before any is placed
     { id: 'ai.layoutPlanner', label: 'Layout Planner...', scopes: ['pcb'], run: () => showPanel('layoutPlanner') },
     // …and a board of Konium's own to try it on: a small USB sensor node, its parts still beside the outline

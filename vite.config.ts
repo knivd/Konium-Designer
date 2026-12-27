@@ -4,7 +4,7 @@ import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { fileURLToPath, URL } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { deflateRawSync, gzipSync } from 'node:zlib';
 // @ts-expect-error a build tool in plain JavaScript, shared with the tests
 import { notices, noticesElement, packageOf } from './tests/tools/notices.mjs';
 // @ts-expect-error a build tool in plain JavaScript, shared with the command-line tool's build
@@ -51,6 +51,15 @@ export default defineConfig({
       if (!raw.includes(node) || !/new URL\("manifold\.wasm",import\.meta\.url\)\.href/.test(raw)) throw new Error('manifold-3d: its loader has changed');
       const js = raw.replace(node, '').replace(/new URL\("manifold\.wasm",import\.meta\.url\)\.href/g, '"manifold.wasm"');
       return `${js}\nexport const wasmGz = ${JSON.stringify(gzipSync(readFileSync(new URL('manifold.wasm', dir)), { level: 9 }).toString('base64'))};\n`;
+    },
+  }, {
+    // The circuit blocks' parts (the Schematic Builder), compressed into Konium and unpacked when first needed (src/design/parts.ts)
+    name: 'konium-blockparts',
+    resolveId(id) { return id === 'virtual:blockparts' ? '\0virtual:blockparts' : null; },
+    load(id) {
+      if (id !== '\0virtual:blockparts') return null;
+      const pack = (f: string) => JSON.stringify(deflateRawSync(readFileSync(new URL(`./src/design/parts/Circuit Blocks.${f}`, import.meta.url)), { level: 9 }).toString('base64'));
+      return `export const schlib = ${pack('SchLib')};\nexport const pcblib = ${pack('PcbLib')};\n`;
     },
   }, {
     // The licence notices of the software built in, put into the page itself so that every copy of the one file carries them

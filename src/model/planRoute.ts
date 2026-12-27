@@ -282,6 +282,8 @@ export function applyRoutingPlan(doc: PcbDocument, plan: RoutingPlan, add: (c: C
     const i = doc.polygons.length;
     const name = `${doc.nets[p.net]?.name ?? 'NoNet'}_L${p.layer === 32 ? 2 : p.layer}_P${String(i).padStart(3, '0')}`;
     const bag = newPolygonProps(layerToName(p.layer), p.net, name, i);
+    // (copper thinner than 5 mil is more than some houses make, and slivers come loose)
+    bag.set('REMOVENECKS', 'TRUE');
     writeVertices(bag, outline.map((q) => ({ p: q })));
     add(addPolygon(doc, bag));
     add(repour(doc, i));
@@ -363,10 +365,10 @@ export function planeNets(doc: PcbDocument): { net: number; layer: LayerId }[] {
  * nets the stack's planes carry, with nothing on them yet: each gets a via into its pour or plane
  * (but those in `except`: the supply pins that their capacitors feed).
  */
-export function planFanout(doc: PcbDocument, on: RoutingOnBoard, except: Set<PcbPad> = new Set()): FanoutResult {
+export function planFanout(doc: PcbDocument, on: RoutingOnBoard, except: Set<PcbPad> = new Set(), plain = true): FanoutResult {
   const layersOf = new Map<number, Set<LayerId>>();
   for (const p of [...on.pours, ...planeNets(doc)]) layersOf.set(p.net, (layersOf.get(p.net) ?? new Set()).add(p.layer));
-  return fanout(doc, smdPads(doc, (p: PcbPad) => { const ls = layersOf.get(p.net); return !!ls && !ls.has(p.layer) && !except.has(p); }));
+  return fanout(doc, smdPads(doc, (p: PcbPad) => { const ls = layersOf.get(p.net); return !!ls && !ls.has(p.layer) && !except.has(p); }), { plain });
 }
 
 /** Makes a change on the board (in the editor: one step of the run's undo); false when the board changed under the run, which then ends. */
@@ -412,6 +414,8 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   returns?: boolean;
   /** Bring a supply to each pin by way of the capacitor beside it (supplyPins.ts). */
   supplies?: boolean;
+  /** Routes give way to one another by price (autoroute, `negotiate`). */
+  negotiate?: boolean;
   /** Make lengths equal by the board's Matched Lengths rules once everything is routed. */
   lengths?: boolean;
 }): Promise<RouteRun | null> {
@@ -433,7 +437,8 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
   o.progress?.('Vias into the pours');
   // (a supply pin with its capacitor close by gets no via of its own: the capacitor has it)
   const flat = new Set([...on.pours, ...planeNets(doc)].map((p) => p.net)), within = (net: number) => (flat.has(net) ? BY_PIN_PLANE : BY_PIN);
-  const fan = planFanout(doc, on, new Set(o.supplies ? supplyPins(doc, within).map((x) => x.pin) : []));
+  // (every pad its via where routes give way to one another; else those with no easy way out are left to the router, whose tracks a via under the part would shut out)
+  const fan = planFanout(doc, on, new Set(o.supplies ? supplyPins(doc, within).map((x) => x.pin) : []), !o.negotiate);
   run.fanned = fan.done; run.fanFailed = fan.failed.length;
   if (fan.done) {
     if (!o.commit((add) => { add(addTracks(doc, fan.tracks)); add(addVias(doc, fan.vias)); repourAll(add); })) return null;
@@ -465,13 +470,13 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
     const of = (supply?.conns ?? every).length, same = (a: Vec2, b: Vec2) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2, hung = (c: Connection) => !!supply?.pins.some((x) => x.pin.net === c.net && same(x.pin.at, c.b));
     const narrow = (net: number) => (round > 0 && failedNets.has(net) ? narrowOf(net) : 0);
     const go = () => autoroute(doc, supply?.conns ?? every, {
-      job: o.job, rank, verify: true, pairs, returns: o.returns, keepOff: supply?.keepOff,
+      job: o.job, rank, verify: true, pairs, returns: o.returns, keepOff: supply?.keepOff, negotiate: o.negotiate,
       how: (c) => { const k = classOf.get(c.net), w = narrow(c.net); const own = flat.has(c.net) && hung(c); return k || w || own ? { layers: k?.layers, vias: own ? 'none' : k?.cls.vias, ...(w ? { width: w } : {}) } : undefined; },
       progress: (i) => o.progress?.(`${round ? 'Again' : 'Routing'}: ${i} of ${of}`),
     });
     let r = await go();
     // Some of the rest left: tried the shortest way too, and what leaves less stands (that everything is joined comes first)
-    const rest = (x: AutorouteResult) => x.failed.filter((c) => !(flat.has(c.net) && hung(c))).length;
+    const rest = (x: AutorouteResult) => x.failed.filter((c) => !((flat.has(c.net) || o.negotiate) && hung(c))).length;
     if (supply?.pins.length && rest(r) && !o.job?.cancelled) {
       const kept = supply, first = r, left = rest(r);
       supply = null; r = await go();
@@ -488,7 +493,7 @@ export async function routeByPlan(doc: PcbDocument, plan: RoutingPlan, o: {
       const missed = r.failed.filter(hung);
       run.caps = supply.pins.length; run.byCap = supply.pins.length - missed.length;
       // A pin whose capacitor could not be reached has its own via into the plane or pour after all
-      const pads = missed.flatMap((c) => supply.pins.filter((x) => flat.has(c.net) && x.pin.net === c.net && same(x.pin.at, c.b)).map((x) => x.pin)), late = pads.length ? fanout(doc, pads) : null;
+      const pads = missed.flatMap((c) => supply.pins.filter((x) => flat.has(c.net) && x.pin.net === c.net && same(x.pin.at, c.b)).map((x) => x.pin)), late = pads.length ? fanout(doc, pads, { plain: !o.negotiate }) : null;
       if (late?.done) { if (!o.commit((add) => { add(addTracks(doc, late.tracks)); add(addVias(doc, late.vias)); repourAll(add); })) return null; run.fanned += late.done; run.tracks += late.tracks.length; run.vias += late.vias.length; run.length += lengthOf(late.tracks); }
       if (late) run.fanFailed += late.failed.length;
     }

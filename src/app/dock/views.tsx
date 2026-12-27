@@ -35,6 +35,7 @@ import { AddonsPanel } from '../panels/AddonsPanel';
 import { SignalIntegrityPanel } from '../panels/SignalIntegrityPanel';
 import { AdviserPanel } from '../panels/AdviserPanel';
 import { LayoutPlannerPanel } from '../panels/LayoutPlannerPanel';
+import { DesignBuilderPanel } from '../panels/DesignBuilderPanel';
 import { SmartRouterPanel } from '../panels/SmartRouterPanel';
 import { BoardRunPanel } from '../panels/BoardRunPanel';
 import { PartsPanel } from '../panels/PartsPanel';
@@ -66,6 +67,7 @@ export function renderPanel(id: string): VNode | null {
     case 'snippets': return <SnippetsPanel />;
     case 'addons': return <AddonsPanel />;
     case 'adviser': return <AdviserPanel />;
+    case 'designBuilder': return featureOn('aiDesign') ? <DesignBuilderPanel /> : <PlannedPanel feature="aiDesign" />;
     case 'layoutPlanner': return featureOn('aiLayout') ? <LayoutPlannerPanel /> : <PlannedPanel feature="aiLayout" />;
     case 'smartRouter': return featureOn('aiLayout') ? <SmartRouterPanel /> : <PlannedPanel feature="aiLayout" />;
     case 'boardRun': return featureOn('aiLayout') ? <BoardRunPanel /> : <PlannedPanel feature="aiLayout" />;

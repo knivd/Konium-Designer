@@ -7,7 +7,7 @@ import { formerValue } from '../../core/former';
 import { readLocal, writeLocal } from '../../core/storage';
 import { settings } from '../../core/settings';
 import type { Scope } from '../../core/commands';
-import { activate, allGroups, closePanel, emptyLayout, findPanel, frontOf, isOpen, openPanel, rearranged, sanitiseLayout, toggleFloatHidden, tuckPanel, type Layout } from './layout';
+import { activate, allGroups, closePanel, emptyLayout, findPanel, frontOf, isOpen, openPanel, rearranged, sanitiseLayout, setAutoHide, toggleFloatHidden, tuckPanel, type Layout } from './layout';
 import { DEFAULT_LEFT, KNOWN_PANELS, MAIN_GROUP, arrangement, defaultRight, panelAvailable, panelMeta } from './panels';
 import { featureOn } from '../../core/release';
 
@@ -93,6 +93,12 @@ export function showPanel(id: string): void {
   setLayout(openPanel(layout.value, id, m.place, scopeNow(), !!m.when));
   const f = findPanel(layout.value, id);
   if (f?.g.autoHide) slideOut.value = f.g.id;
+}
+
+/** Show a panel and keep it there: one tucked away at an edge would go again at the next click in a document. */
+export function dockPanel(id: string): void {
+  showPanel(id); const f = findPanel(layout.value, id);
+  if (f?.g.autoHide) { setLayout(setAutoHide(layout.value, f.g.id, false)); slideOut.value = null; }
 }
 
 export function hidePanel(id: string): void {

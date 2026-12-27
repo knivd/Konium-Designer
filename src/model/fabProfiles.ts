@@ -196,7 +196,9 @@ export function profileRuleSet(p: FabProfile): PcbRule[] {
 /** The board's copper and holes checked against what the house can make (the board's own rules aside). */
 export function checkAgainstProfile(doc: PcbDocument, p: FabProfile): DrcReport {
   const rules = profileRuleSet(p);
-  const view: PcbDocument = { ...doc, rules, waivers: [] };
+  // (how far the mask opens beyond a pad is no limit but the board's own shape: without it every opening was taken for 4 mil wider than its pad)
+  const shape = doc.rules.filter((r) => ruleEnabled(r) && ruleKind(r) === 'SolderMaskExpansion');
+  const view: PcbDocument = { ...doc, rules: [...rules, ...shape], waivers: [] };
   return runDrc(view, new Set(rules.map(ruleKind)));
 }
 

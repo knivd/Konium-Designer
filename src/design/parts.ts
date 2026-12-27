@@ -1,0 +1,24 @@
+/**
+ * The library parts the circuit blocks are made of, which the program carries (so that a sheet is made without a connection):
+ * their symbols and their footprints as two library files, taken from the parts library by tests/tools/blockParts.ts and packed
+ * into the page at build time (vite.config.ts, virtual:blockparts). Unpacked once, when they are first needed.
+ */
+import { inflateRawSync } from '../formats/inflate';
+import type { PropertyBag } from '../formats/altium/props';
+import { readPcbLib, type PcbLibrary } from '../formats/altium/pcblib';
+import { readSchLib } from '../formats/altium/schlib';
+
+export const BLOCK_LIB = 'Circuit Blocks';
+export interface LibSymbol { libRef: string; bags: PropertyBag[] }
+let symbols: Map<string, LibSymbol> | null = null, pcb: PcbLibrary | null = null;
+
+/** Gets the parts ready. The sheet drawing (src/design/draw.ts) needs it done once. */
+export async function loadBlockParts(): Promise<void> {
+  if (symbols) return;
+  const packed = await import('virtual:blockparts'), open = (t: string): Uint8Array => inflateRawSync(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)));
+  pcb = readPcbLib(open(packed.pcblib), `${BLOCK_LIB}.PcbLib`);
+  symbols = new Map((readSchLib(open(packed.schlib), `${BLOCK_LIB}.SchLib`).symbols as unknown as LibSymbol[]).map((s) => [s.libRef, s]));
+}
+const ready = <T>(v: T | null): T => { if (!v) throw new Error('The blocks\' parts are not unpacked yet'); return v; };
+export const blockSymbol = (mpn: string): LibSymbol | undefined => ready(symbols).get(mpn);
+export const blockFootprints = (): PcbLibrary => ready(pcb);

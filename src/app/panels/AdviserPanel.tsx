@@ -1,3 +1,4 @@
+import { ModelOptions } from './aiModels';
 import { webLink } from '../../core/webLink';
 import { locale } from '../../core/locale';
 import { AiOff } from './kv';
@@ -371,8 +372,6 @@ export function AdviserPanel() {
   };
 
   const choose = (id: string) => { updateSettings({ aiModels: withModel(settings.aiModels, mode, id) }); setChosen(id); };
-  const per = (n: number) => (n < 0.1 ? n.toFixed(3) : n < 10 ? n.toFixed(2) : n.toFixed(0));
-  const priced = (m: ModelInfo) => `${m.name}${m.priceIn !== undefined && m.priceOut !== undefined ? ` — $${per(m.priceIn)} / $${per(m.priceOut)}` : ''}`;
 
   const done = run?.state === 'done' ? run : null;
   const dismissed = run ? loadDismissed(run.key).map((x) => x.toLowerCase()) : [];
@@ -440,9 +439,7 @@ export function AdviserPanel() {
         </select>
         <label for="adv-model">Model</label>
         <select id="adv-model" aria-label="Model" value={chosen} disabled={checking} title={checking ? 'Locked while a check is under way' : undefined} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
-          <option value="">{mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'}</option>
-          {chosen && !models.list.some((m) => m.id === chosen) && <option value={chosen}>{nameOf(chosen)}</option>}
-          {models.list.map((m) => <option key={m.id} value={m.id}>{priced(m)}</option>)}
+          <ModelOptions list={models.list} value={chosen} mode={mode} first={mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'} />
         </select>
         <label for="adv-focus">Look at</label>
         <input id="adv-focus" type="text" placeholder="anything in particular? (optional)" value={focus} disabled={checking} onInput={(e) => setFocus((e.target as HTMLInputElement).value)} />

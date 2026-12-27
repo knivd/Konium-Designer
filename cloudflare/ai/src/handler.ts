@@ -23,7 +23,7 @@
  * POST /accept  { job, cacheKey, answer }: an answer the designer accepted, for the shared cache
  */
 import { JOBS, citations, withSources, type JobKind, type JobSpec, type Message } from '../../../src/ai/jobs';
-import { CHEAP_MODEL, LATEST_ALIAS, OFFERED_FAMILIES, aliasKey, successor } from '../../../src/ai/models';
+import { CHEAP_MODEL, LATEST_ALIAS, MAKERS, OFFERED_FAMILIES, nameOf, newestModels, successor, type ListedModel } from '../../../src/ai/models';
 import { donateMessages, fitNote } from '../../../src/ai/donate';
 import type { Cached, Taken } from './store';
 import { limitKey } from '../../limitKey';
@@ -44,6 +44,8 @@ export interface AiEnv {
   DEFAULT_MODEL?: string;
   /** The families offered, by their aliases without ~ and -latest ("anthropic/claude-opus, google/gemini-flash"); empty: Konium's own choice. */
   FAMILIES?: string;
+  /** The makers whose other newest models are offered for jobs in words (empty: Anthropic, OpenAI and Google; 'none': no others). */
+  MAKERS?: string;
   /** The cheap text model for plain text jobs (a specification's requirements), whatever is chosen for drawings; empty: CHEAP_MODEL. Its family's newest once retired. */
   CHEAP_MODEL?: string;
 }
@@ -73,7 +75,8 @@ export interface ServiceModel { id: string; name: string; roles: Role[]; vision:
 const TYPICAL_IN = 20_000, TYPICAL_OUT = 4_000;
 const typical = (m: Pick<ServiceModel, 'priceIn' | 'priceOut'>) => (m.priceIn === undefined || m.priceOut === undefined ? undefined : m.priceIn * TYPICAL_IN + m.priceOut * TYPICAL_OUT);
 export function weighed<M extends Omit<ServiceModel, 'weight'>>(models: M[]): (M & { weight: number })[] {
-  const costs = models.map(typical).filter((c): c is number => c !== undefined && c > 0);
+  // Against the cheapest that does every job: a cheaper one for words alone takes one token too
+  const every = models.filter((m) => m.roles.includes('vision')), costs = (every.length ? every : models).map(typical).filter((c): c is number => c !== undefined && c > 0);
   const base = costs.length ? Math.min(...costs) : 0;
   return models.map((m) => { const c = typical(m); return { ...m, weight: base > 0 && c !== undefined ? Math.max(1, Math.round(c / base)) : 1 }; });
 }
@@ -84,7 +87,7 @@ const reply = (body: object, status = 200) => new Response(JSON.stringify(body),
 
 /** The jobs the service runs, how many a user gets a day (by kind), and the cacheable ones. */
 const COUNTED: Partial<Record<JobKind, 'jobs' | 'locate' | 'review' | 'detail' | 'ping'>> = {
-  survey: 'jobs', locate: 'locate', package: 'jobs', review: 'review', pins: 'jobs', advise: 'jobs', board: 'jobs', datasheet: 'detail', part: 'detail', ask: 'detail', mpn: 'jobs', reqs: 'jobs', reqadvise: 'jobs', script: 'jobs', layout: 'jobs', routing: 'jobs', ping: 'ping',
+  survey: 'jobs', locate: 'locate', package: 'jobs', review: 'review', pins: 'jobs', advise: 'jobs', board: 'jobs', datasheet: 'detail', part: 'detail', ask: 'detail', mpn: 'jobs', reqs: 'jobs', reqadvise: 'jobs', script: 'jobs', layout: 'jobs', routing: 'jobs', design: 'jobs', ping: 'ping',
 };
 const CACHEABLE: JobKind[] = ['survey', 'package', 'pins', 'datasheet'];
 /**
@@ -104,11 +107,10 @@ const MAX_INPUT = 300_000, MAX_BODY = 8_000_000;
  * Claude Opus, GPT Sol, Gemini Pro and Gemini Flash), taking pictures — every job may read drawings
  * — under the price ceiling, the cheapest first. One model does a whole job, survey to footprint.
  */
+/** MAKERS in the settings: a list of makers, or 'none' for the families alone. */
+const makers = (env: AiEnv) => (env.MAKERS?.trim() ? env.MAKERS.split(/[\s,]+/).filter((m) => m && m !== 'none') : MAKERS);
 const families = (env: AiEnv) => (env.FAMILIES?.trim() ? env.FAMILIES.split(/[\s,]+/).filter(Boolean) : OFFERED_FAMILIES);
-const offered = (m: OrModel, fam: string[], maxIn: number, maxOut: number) => LATEST_ALIAS.test(m.id) && fam.includes(aliasKey(m.id))
-  && !!m.architecture?.input_modalities?.includes('image') && (perM(m.pricing?.prompt) ?? Infinity) <= maxIn && (perM(m.pricing?.completion) ?? Infinity) <= maxOut;
-
-interface OrModel { id: string; name?: string; created?: number; pricing?: { prompt?: string; completion?: string }; architecture?: { input_modalities?: string[] } }
+type OrModel = ListedModel;
 let listCache: { at: number; list: OrModel[] } | null = null;
 
 async function openRouterModels(fetchFn: typeof fetch, now: number): Promise<OrModel[]> {
@@ -135,7 +137,7 @@ async function listed(env: AiEnv, fetchFn: typeof fetch, now: number): Promise<O
   const describe = (m: OrModel, roles: Role[], name?: string): Omit<ServiceModel, 'weight'> => {
     const vision = !!m.architecture?.input_modalities?.includes('image');
     // Names as shown: an alias's without its ~
-    return { id: m.id, name: (name ?? m.name ?? m.id).replace(/^~\s*/, ''), roles: roles.filter((r) => r === 'text' || vision), vision, priceIn: perM(m.pricing?.prompt), priceOut: perM(m.pricing?.completion) };
+    return { id: m.id, name: name ?? nameOf(m), roles: roles.filter((r) => r === 'text' || vision), vision, priceIn: perM(m.pricing?.prompt), priceOut: perM(m.pricing?.completion) };
   };
   if (env.MODELS?.trim()) {
     let named: { id: string; label?: string; roles?: Role[] }[] = [];
@@ -153,12 +155,11 @@ async function listed(env: AiEnv, fetchFn: typeof fetch, now: number): Promise<O
   }
   const maxIn = Number(env.MAX_PRICE_IN ?? 10), maxOut = Number(env.MAX_PRICE_OUT ?? 50);
   const fam = families(env);
-  const out = list.filter((m) => offered(m, fam, maxIn, maxOut))
-    .sort((a, b) => (perM(a.pricing?.completion) ?? 0) - (perM(b.pricing?.completion) ?? 0) || (perM(a.pricing?.prompt) ?? 0) - (perM(b.pricing?.prompt) ?? 0) || a.id.localeCompare(b.id))
-    .map((m) => describe(m, ['text', 'vision']));
+  // Every job on the families tried on drawings; the makers' other newest models for the jobs in words
+  const out = newestModels(list, { families: fam, makers: makers(env), maxIn, maxOut }).map((x) => describe(x.m, x.drawings ? ['text', 'vision'] : ['text']));
   // The default named by the author, whatever its price: an alias taking pictures (a model's id stands for its family's alias)
-  const named = env.DEFAULT_MODEL ? successor(env.DEFAULT_MODEL, list.filter((m) => LATEST_ALIAS.test(m.id) && offered(m, [aliasKey(m.id)], Infinity, Infinity))) : null;
-  if (named && !out.some((o) => o.id === named.id)) out.unshift(describe(named, ['text', 'vision']));
+  const named = env.DEFAULT_MODEL ? successor(env.DEFAULT_MODEL, list.filter((m) => LATEST_ALIAS.test(m.id) && !!m.architecture?.input_modalities?.includes('image'))) : null;
+  if (named) { const at = out.findIndex((o) => o.id === named.id); if (at < 0) out.unshift(describe(named, ['text', 'vision'])); else if (!out[at]!.roles.includes('vision')) out[at] = describe(named, ['text', 'vision']); }
   return out;
 }
 
@@ -172,7 +173,7 @@ export async function cheapModel(env: AiEnv, fetchFn: typeof fetch, now: number)
   try { list = await openRouterModels(fetchFn, now); } catch { return null; }
   const m = successor(env.CHEAP_MODEL?.trim() || CHEAP_MODEL, list);
   if (!m) return null;
-  return { id: m.id, name: (m.name ?? m.id).replace(/^~\s*/, ''), roles: ['text'], vision: !!m.architecture?.input_modalities?.includes('image'), priceIn: perM(m.pricing?.prompt), priceOut: perM(m.pricing?.completion), weight: 1 };
+  return { id: m.id, name: nameOf(m), roles: ['text'], vision: !!m.architecture?.input_modalities?.includes('image'), priceIn: perM(m.pricing?.prompt), priceOut: perM(m.pricing?.completion), weight: 1 };
 }
 /** The jobs run on the cheap text model. */
 const CHEAP_JOBS = (Object.keys(JOBS) as JobKind[]).filter((k) => (JOBS[k] as JobSpec<unknown, unknown>).cheap);
@@ -205,7 +206,9 @@ export async function handle(req: Request, env: AiEnv, store: StoreApi, fetchFn:
     const limit = jobsPerDay(env);
     const shown = (m: ServiceModel) => ({ id: m.id, name: m.name, vision: m.vision, roles: m.roles, priceIn: m.priceIn, priceOut: m.priceOut, weight: m.weight });
     return reply({
-      models: models.map(shown),
+      models: models.filter((m) => m.roles.includes('vision')).map(shown),
+      // …and more for the jobs in words, apart: an app from before 26.278 would offer them for drawings as well
+      words: models.filter((m) => !m.roles.includes('vision')).map(shown),
       // The cheap text model, and the jobs it does whatever model is chosen
       ...(cheap ? { cheap: shown(cheap), cheapJobs: CHEAP_JOBS } : {}),
       defaults: defaults(models, env),

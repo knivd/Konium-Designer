@@ -26,12 +26,37 @@ export function familyOf(id: string): string {
 export const LATEST_ALIAS = /^~[\w.-]+\/[\w.-]+-latest$/;
 
 /**
- * The families offered (their "latest" aliases): those that make a usable footprint of a hard
+ * The families offered for every job, drawings with them (their "latest" aliases): those that make a usable footprint of a hard
  * drawing, or come close, at a price for every day [est: a USB-C receptacle's datasheet, November
  * 2026 — Claude Opus and GPT Astra right, Gemini Pro, Gemini Flash, Claude Fable and GPT Sol close;
  * Fable and Astra left out for their price, the rest for falling short].
  */
 export const OFFERED_FAMILIES = ['anthropic/claude-opus', 'openai/gpt-sol', 'google/gemini-pro', 'google/gemini-flash'];
+/** The makers whose other newest models are offered for jobs in words, whatever family they bring out next. */
+export const MAKERS = ['anthropic', 'openai', 'google'];
+
+/** A model as OpenRouter lists it; an alias says which model it stands for now. */
+export interface ListedModel { id: string; name?: string; created?: number; pricing?: { prompt?: string; completion?: string }; architecture?: { input_modalities?: string[] }; alias_target?: { slug?: string; name?: string } }
+/** A model's name as shown: an alias by the model it stands for now ("Gemini Helium"), without its maker in front, so that a new one is seen as such. */
+export const nameOf = (m: Pick<ListedModel, 'id' | 'name' | 'alias_target'>): string => (m.alias_target?.name || m.name || m.id).replace(/^~\s*/, '').replace(/^[^:]{2,20}: (?=\S)/, '');
+const perM = (x?: string): number => { const n = Number(x); return x !== undefined && Number.isFinite(n) && n >= 0 ? n * 1e6 : Infinity; };
+/** A family's newest that is older than this is left out: its maker has gone on to another. */
+const STALE_DAYS = 270;
+/**
+ * The newest model of each family, by OpenRouter's "latest" aliases, the cheapest first: taking pictures, under the price
+ * ceiling, one alias for each model it stands for (two families' aliases can lead to one). `drawings`: of the families
+ * tried on datasheets' drawings; the others are for jobs in words. `makers` null: every maker's.
+ */
+export function newestModels<T extends ListedModel>(list: T[], o: { families: string[]; makers: string[] | null; maxIn: number; maxOut: number }): { m: T; drawings: boolean }[] {
+  const born = new Map(list.map((m) => [m.id, m.created ?? 0])), last = Math.max(0, ...born.values()), seen = new Set<string>();
+  const old = (m: T) => { const t = born.get(m.alias_target?.slug ?? ''); return !!t && last - t > STALE_DAYS * 86_400; };
+  return list.filter((m) => LATEST_ALIAS.test(m.id) && !!m.architecture?.input_modalities?.includes('image') && perM(m.pricing?.prompt) <= o.maxIn && perM(m.pricing?.completion) <= o.maxOut)
+    .map((m) => ({ m, drawings: o.families.includes(aliasKey(m.id)) }))
+    .filter((x) => x.drawings || ((!o.makers || o.makers.includes(x.m.id.slice(1).split('/')[0]!)) && !old(x.m)))
+    .sort((a, b) => Number(b.drawings) - Number(a.drawings))
+    .filter((x) => { const k = x.m.alias_target?.slug ?? x.m.id; return !seen.has(k) && !!seen.add(k); })
+    .sort((a, b) => perM(a.m.pricing?.completion) - perM(b.m.pricing?.completion) || perM(a.m.pricing?.prompt) - perM(b.m.pricing?.prompt) || a.m.id.localeCompare(b.m.id));
+}
 
 /**
  * The cheap text model, for plain text work a cheap model does as well as a frontier one (a
@@ -89,7 +114,8 @@ export function followSuccessors<T extends { id: string; created?: number }>(cho
   if (!list.length) return null;
   let out: Record<string, string> | null = null;
   for (const [k, id] of Object.entries(choices)) {
-    if (!k.startsWith(`${mode}:`) || !id || list.some((m) => m.id === id)) continue;
+    // (a job's own choice is looked after where it is made: its list is longer)
+    if (!k.startsWith(`${mode}:`) || /:job-/.test(k) || !id || list.some((m) => m.id === id)) continue;
     const s = successor(id, list);
     if (s) (out ??= { ...choices })[k] = s.id;
     else if (drop) delete (out ??= { ...choices })[k];

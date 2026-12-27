@@ -140,7 +140,7 @@ export function orderRows(x: OrderIn): OrderRow[] {
     const odd = x.lines.filter((l) => new Set(l.parts.map((p) => p.Footprint ?? '')).size > 1);
     if (!x.lines.length) row('parts', 'Bill of materials', 'stop', 'There are no parts to assemble: the bill of materials comes from the schematic.');
     else row('parts', 'Bill of materials', none.length || odd.length ? 'look' : 'pass',
-      none.length ? `${count(none.length, 'line')} of ${x.lines.length} without ${by}: ${theHouse} will ask for ${none.length === 1 ? 'it' : 'them'} or choose by value.` : odd.length ? `${count(odd.length, 'line')} with parts of different footprints.` : `${count(x.lines.length, 'line')}, each with ${by}.`,
+      none.length ? `${count(none.length, 'line')} of ${x.lines.length} without ${by}: ${none.every((l) => lineChoices(l).some((c) => c.mpn)) ? `each has its maker's, by which it is found on ${theHouse}'s page` : `${theHouse} will ask for ${none.length === 1 ? 'it' : 'them'} or choose by value`}.` : odd.length ? `${count(odd.length, 'line')} with parts of different footprints.` : `${count(x.lines.length, 'line')}, each with ${by}.`,
       [...none.map((l) => ({ message: `${nameOf(l)}: ${l.parts[0]?.Comment || 'no comment'}, ${l.parts[0]?.Footprint || 'no footprint'}`, parts: l.designators })), ...odd.map((l) => ({ message: `${nameOf(l)}: ${[...new Set(l.parts.map((p) => p.Footprint ?? ''))].join(' and ')}`, parts: l.designators }))]);
     if (x.lines.length) rows.push(stockRow(x));
     // How the parts are turned

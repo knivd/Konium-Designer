@@ -1,13 +1,15 @@
 /**
  * Konium's AI jobs: what is asked of a model, and how its answer is checked. Shared by the app
  * (own key, local model) and the Konium service's Worker (cloudflare/ai), which builds the same
- * messages itself, so the service only ever runs these jobs — never free chat. No DOM, no
- * imports: the Worker bundles this file as it is.
+ * messages itself, so the service only ever runs these jobs — never free chat. No DOM, and no
+ * import but the Design Builder's job, which is as plain: the Worker bundles this file as it is.
  *
  * Every job's answer is JSON; a job's `check` turns what came back into a clean value or throws
  * with what was wrong (a model may wrap JSON in prose or code fences, give numbers as strings,
  * or leave fields out).
  */
+
+import { DESIGN } from './designJob';
 
 /** One message part, as OpenAI-compatible chat completions take it. */
 export type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
@@ -117,7 +119,7 @@ export interface LocateInput { device: string; variant: Pick<Variant, 'package' 
 export interface Region { page: number; kind: 'land' | 'outline' | 'table'; box: { x0: number; y0: number; x1: number; y1: number } }
 export interface Located { regions: Region[] }
 
-export type JobKind = 'survey' | 'locate' | 'package' | 'review' | 'pins' | 'advise' | 'board' | 'datasheet' | 'part' | 'ask' | 'mpn' | 'reqs' | 'reqadvise' | 'script' | 'layout' | 'routing' | 'ping';
+export type JobKind = 'survey' | 'locate' | 'package' | 'review' | 'pins' | 'advise' | 'board' | 'datasheet' | 'part' | 'ask' | 'mpn' | 'reqs' | 'reqadvise' | 'script' | 'layout' | 'routing' | 'design' | 'ping';
 
 export interface JobSpec<I, O> {
   kind: JobKind;
@@ -1371,7 +1373,7 @@ export const BOARD_EDGES: BoardEdge[] = ['left', 'right', 'top', 'bottom'];
 /** Parts that belong together, and where their middle goes: x and y as fractions of the board's width and height seen from the top (0, 0 the lower left). */
 export interface PlanGroup { name: string; why: string; parts: string[]; main: string; x: number; y: number; side: 'top' | 'bottom' }
 /** A part at the board's edge: how far along it (0 to 1: left to right, bottom to top). */
-export interface PlanEdge { part: string; edge: BoardEdge; along: number; why: string }
+export interface PlanEdge { part: string; edge: BoardEdge; along: number; why: string; /** Its pads must lie inward, whatever its shape: a module whose antenna looks out over the edge (a plan of the program's own says so). */ padsIn?: boolean; /** How far in from the edge it stands, mm (against it, when nothing is said). */ inset?: number; /** Its contacts lie in a row along the edge, whatever its shape. */ row?: boolean; /** How much is kept free on its inner side for what is written there, mm. */ room?: number }
 /** A part within so many millimetres of a pin ("U3-7") or a part ("U3"). */
 export interface PlanNear { part: string; to: string; mm: number; why: string }
 export interface PlanApart { a: string; b: string; mm: number; why: string }
@@ -1707,7 +1709,7 @@ export const PING: JobSpec<Record<string, never>, { ok: true }> = {
 export const JOBS: Record<JobKind, JobSpec<never, unknown>> = {
   survey: SURVEY as JobSpec<never, unknown>, locate: LOCATE as JobSpec<never, unknown>, package: PACKAGE as JobSpec<never, unknown>,
   review: REVIEW as JobSpec<never, unknown>, pins: PINS as JobSpec<never, unknown>, advise: ADVISE as JobSpec<never, unknown>, board: BOARD as JobSpec<never, unknown>,
-  datasheet: FIND as JobSpec<never, unknown>, part: PART as JobSpec<never, unknown>, ask: ASK as JobSpec<never, unknown>, mpn: MPN as JobSpec<never, unknown>, reqs: REQS as JobSpec<never, unknown>, reqadvise: ADVISE_REQS as JobSpec<never, unknown>, script: SCRIPT as JobSpec<never, unknown>, layout: LAYOUT as JobSpec<never, unknown>, routing: ROUTING as JobSpec<never, unknown>, ping: PING as JobSpec<never, unknown>,
+  datasheet: FIND as JobSpec<never, unknown>, part: PART as JobSpec<never, unknown>, ask: ASK as JobSpec<never, unknown>, mpn: MPN as JobSpec<never, unknown>, reqs: REQS as JobSpec<never, unknown>, reqadvise: ADVISE_REQS as JobSpec<never, unknown>, script: SCRIPT as JobSpec<never, unknown>, layout: LAYOUT as JobSpec<never, unknown>, design: DESIGN as JobSpec<never, unknown>, routing: ROUTING as JobSpec<never, unknown>, ping: PING as JobSpec<never, unknown>,
 };
 
 /** The shared cache's key for a variant's package: what tells it from the datasheet's other variants. */

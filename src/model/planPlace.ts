@@ -26,6 +26,7 @@ import { pointInPoly } from '../core/geom';
 import { breathe } from '../core/breathe';
 import type { LayoutPlan } from '../ai/jobs';
 import { NO_NET, type PcbDocument } from './pcb';
+import { L } from './layers';
 import type { RouteJob } from './autoroute';
 import { boxDist, boxGap, edgePoint, partFacts, toPlace, toUnits, type PlanOnBoard, type PlanScope } from './layoutPlan';
 
@@ -44,6 +45,8 @@ export interface PlaceOptions {
   grid?: number;
   /** Room between two parts' areas (0.5 mm), and between a part and the board's edge (0.3 mm). */
   gap?: number; edgeGap?: number;
+  /** Turn headers and square chips where they stand, until the fewest of their connections cross. */
+  untangle?: boolean;
   job?: RouteJob;
   progress?: (done: number, of: number) => void;
 }
@@ -128,7 +131,7 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
       const r = Math.max(p.top.w, p.top.h, p.bot.w, p.bot.h, p.hole) / 2;
       taken.push({ box: { minX: p.at.x - r, minY: p.at.y - r, maxX: p.at.x + r, maxY: p.at.y + r }, top: true, bot: true, margin: 0, comp: -1 });
       if (p.net !== NO_NET) netPads.set(p.net, [...(netPads.get(p.net) ?? []), p.at]);
-    } else if ('keepout' in p && p.keepout && !('component' in p && p.component !== NO_NET)) {
+    } else if ((('keepout' in p && p.keepout) || ('layer' in p && p.layer === L.KEEPOUT)) && !('component' in p && p.component !== NO_NET)) {
       const pts = p.kind === 'fill' || p.kind === 'track' ? [p.a, p.b] : p.kind === 'region' ? p.outline : p.kind === 'arc' ? [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }] : [];
       if (pts.length < 2) continue;
       const box = { minX: Math.min(...pts.map((q) => q.x)), minY: Math.min(...pts.map((q) => q.y)), maxX: Math.max(...pts.map((q) => q.x)), maxY: Math.max(...pts.map((q) => q.y)) };
@@ -224,6 +227,44 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
     moves.push({ index: g.index, d: { x: f.at.x - g.at.x, y: f.at.y - g.at.y }, rot: f.pose.rot, mirror: f.pose.flip, flip: f.pose.flip });
     settle(g.index, f.box, f.pose.pads.map((p) => ({ net: p.net, name: p.name, at: { x: f.at.x + p.x, y: f.at.y + p.y } })), g.through || !g.bottom, g.through || g.bottom, g.margin);
   };
+  type At = { pose: Pose; at: Vec2 };
+  /** Turns parts where they stand, one after the other, as long as that leaves fewer crossings (a crossing counts as 4 mm of track). */
+  const untangle = (list: number[]) => {
+    const own = [...new Set(list)], now = new Map<number, At>(own.map((k) => { const m = moves.find((x) => x.index === k)!, g = geos.get(k)!; return [k, { pose: g.poses.find((p) => p.rot === m.rot)!, at: { x: g.at.x + m.d.x, y: g.at.y + m.d.y } }]; }));
+    const ways = new Map<number, At[]>(own.map((k) => {
+      const { pose, at } = now.get(k)!, c = mid(shift(pose.box, at)), same = (a: number, b: number) => Math.abs(a - b) < 2000, edge = plan.edges.find((e) => find(e.part)?.index === k);
+      // At an edge only what has its contacts in its middle: nothing goes in from the wrong side
+      const even = (p: Pose) => { const m = mid(p.box), n = p.pads.length || 1; return Math.hypot(p.pads.reduce((s, q) => s + q.x, 0) / n - m.x, p.pads.reduce((s, q) => s + q.y, 0) / n - m.y) < toUnits(0.2); };
+      return [k, edge && (edge.padsIn || !even(pose)) ? [] : geos.get(k)!.poses.filter((p) => same(p.box.maxX - p.box.minX, pose.box.maxX - pose.box.minX) && same(p.box.maxY - p.box.minY, pose.box.maxY - pose.box.minY) && (!edge || (p.rot - pose.rot) % 180 === 0))
+        .map((p) => { if (p === pose) return { pose, at }; const m = mid(p.box); return { pose: p, at: { x: c.x - m.x, y: c.y - m.y } }; })];
+    }));
+    const cost = (): number => {
+      // Each signal's pads on different parts, every one to its nearest
+      const of = new Map<number, { x: number; y: number; k: number }[]>(), add = (k: number, net: number, x: number, y: number) => { const n = pins.get(net) ?? 0; if (net !== NO_NET && n > 1 && n <= 4) of.set(net, [...(of.get(net) ?? []), { x, y, k }]); };
+      for (const [k, s] of stand) if (!now.has(k)) for (const p of s.pads) add(k, p.net, p.at.x, p.at.y);
+      for (const [k, w] of now) for (const p of w.pose.pads) add(k, p.net, w.at.x + p.x, w.at.y + p.y);
+      const lines: [Vec2, Vec2, number][] = []; let sum = 0;
+      for (const [net, pads] of of) for (const [i, a] of pads.entries()) {
+        let b: (typeof pads)[number] | undefined, d = Infinity; for (const q of pads) if (q.k !== a.k) { const l = Math.hypot(q.x - a.x, q.y - a.y); if (l < d) { d = l; b = q; } }
+        if (b && (pads.indexOf(b) > i || pads.length > 2)) { lines.push([a, b, net]); sum += d; }
+      }
+      const side = (a: Vec2, b: Vec2, c: Vec2) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+      for (const [i, [a, b, n]] of lines.entries()) for (const [c, d, m] of lines.slice(i + 1)) if (n !== m && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) sum += toUnits(4);
+      return sum;
+    };
+    let least = cost();
+    for (let round = 0, better = true; better && round < 6; round++) {
+      better = false;
+      for (const k of own) for (const w of ways.get(k)!) { const was = now.get(k)!; if (w.pose === was.pose) continue; now.set(k, w); const c = cost(); if (c < least - toUnits(1)) { least = c; better = true; } else now.set(k, was); }
+    }
+    for (const [k, w] of now) {
+      const m = moves.findIndex((x) => x.index === k), g = geos.get(k)!, s = stand.get(k)!; if (moves[m]!.rot === w.pose.rot) continue;
+      moves[m] = { ...moves[m]!, d: { x: w.at.x - g.at.x, y: w.at.y - g.at.y }, rot: w.pose.rot };
+      for (const p of s.pads) if (p.net !== NO_NET) netPads.set(p.net, (netPads.get(p.net) ?? []).filter((q) => q !== p.at));
+      const t = taken.findIndex((x) => x.comp === k); if (t >= 0) taken.splice(t, 1);
+      settle(k, shift(w.pose.box, w.at), w.pose.pads.map((p) => ({ net: p.net, name: p.name, at: { x: w.at.x + p.x, y: w.at.y + p.y } })), g.through || !g.bottom, g.through || g.bottom, g.margin);
+    }
+  };
   const pause = async () => {
     o.progress?.(done, total);
     await breathe();
@@ -253,8 +294,11 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
       // Its long side along the edge (unless it is nearly square), its pads inward (unless they are in its middle)
       return (along < deep * 0.95 ? 1 : 0) + (inward < -0.08 ? 2 : 0);
     };
-    const least = Math.min(...g.poses.map(liking));
-    const poses = g.poses.filter((p) => liking(p) === least);
+    const inwards = (pose: Pose) => { const c = mid(pose.box), n = pose.pads.length || 1; return (pose.pads.reduce((s, p) => s + p.x, 0) / n - c.x) * nx + (pose.pads.reduce((s, p) => s + p.y, 0) / n - c.y) * ny; };
+    // How much longer its contacts' row is along the edge than across it
+    const rowOf = (pose: Pose) => { const span = (k: 'x' | 'y') => Math.max(...pose.pads.map((p) => p[k])) - Math.min(...pose.pads.map((p) => p[k])); return pose.pads.length < 2 ? 0 : upright ? span('y') - span('x') : span('x') - span('y'); };
+    const most = Math.max(...g.poses.map(inwards)), long = Math.max(...g.poses.map(rowOf)), rows = e.row ? g.poses.filter((p) => rowOf(p) >= long - 1000) : g.poses, least = Math.min(...rows.map(liking));
+    const poses = e.padsIn ? g.poses.filter((p) => inwards(p) >= most - 1000) : rows.filter((p) => liking(p) === least);
     const want = edgePoint(frame, e.edge, e.along);
     // Against the edge: slid along it from where the plan put it, and a little inward where the outline is not straight there
     const tol = 2000;
@@ -267,7 +311,7 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
           for (const pose of poses) {
             for (let inn = 0; inn <= 12 && !best; inn++) {
               const c = mid(pose.box), w = pose.box.maxX - pose.box.minX, h = pose.box.maxY - pose.box.minY;
-              const depth = inn * slide + tol;
+              const depth = inn * slide + tol + toUnits(e.inset ?? 0);
               const cx = upright ? (e.edge === 'left' ? frame.minX + w / 2 + depth : frame.maxX - w / 2 - depth) : want.x + sign * k * slide;
               const cy = upright ? want.y + sign * k * slide : (e.edge === 'bottom' ? frame.minY + h / 2 + depth : frame.maxY - h / 2 - depth);
               // (against the edge exactly: its own coordinate is not put on the grid, the other is)
@@ -281,6 +325,11 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
       if (best || !(apartOf.get(g.index)?.length)) break;
     }
     put(g, best);
+    const stood = stand.get(g.index);
+    if (stood && e.room) {
+      const b = stood.box, r = toUnits(e.room), box = e.edge === 'left' ? { ...b, minX: b.maxX, maxX: b.maxX + r } : e.edge === 'right' ? { ...b, minX: b.minX - r, maxX: b.minX } : e.edge === 'bottom' ? { ...b, minY: b.maxY, maxY: b.maxY + r } : { ...b, minY: b.minY - r, maxY: b.minY };
+      taken.push({ box, top: true, bot: false, margin: 0, comp: -1 });
+    }
   }
 
   // 2. Each group's main part, at the middle of its zone
@@ -290,6 +339,10 @@ export async function placeByPlan(doc: PcbDocument, plan: LayoutPlan, on: PlanOn
     if (await pause()) break;
     put(g, seek(g, mid(z.box), (pose, at) => 0.25 * wires(pose, at) + turned(pose)));
   }
+
+  // 2b. A header stands as well one way round as the other, and a square part all four: they are turned where they stand until
+  // the fewest of their connections cross
+  if (!stopped && o.untangle) untangle([...plan.edges.map((e) => find(e.part)?.index), ...plan.groups.map((g) => find(g.main)?.index)].flatMap((k) => (k !== undefined && moves.some((m) => m.index === k) ? [k] : [])));
 
   // 3 to 5. What must be close to a pin or a part goes beside it as soon as its target stands, the tightest first;
   // between those, the rest: the most connected to what stands first, where its connections are shortest (in its

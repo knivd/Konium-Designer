@@ -153,6 +153,9 @@ const P: Record<string, preact.ComponentChildren> = {
   kpBoard: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M5 6.2h3.2l2.6 3.6" stroke-width="1.1" /><circle cx="5" cy="6.2" r="1" fill="currentColor" stroke="none" /><circle cx="10.8" cy="9.8" r="1" fill="currentColor" stroke="none" /></>,
   /* What goes out to the model: a paper dart */
   kpSend: <><path d="M2 7.6l12-5.2-4.6 11.4-2.3-4.5z" /><path d="M7.1 9.3L14 2.4" /></>,
+  /* Design Builder: words to a circuit; the sheet opened */
+  sbBuild: <><path d="M2 3h7M2 5.8h5M2 8.6h3" stroke-width="1.2" /><rect x="7.6" y="8.2" width="5" height="4.6" rx="0.8" /><path d="M5.2 10.5h2.4M12.6 10.5h1.8M10.1 5.6v2.6" stroke-width="1.2" /></>,
+  sbOpen: <><path d="M3.5 1.8h6l3 3v9.4h-9z" /><path d="M9.5 1.8v3h3" stroke-width="1.1" /><path d="M5.4 9.6h1.4M9.2 9.6h1.4" stroke-width="1.1" /><rect x="6.8" y="8.2" width="2.4" height="2.8" /></>,
   /* Plan the layout: zones, and one more */
   kpPlanLayout: <><rect x="2" y="2" width="5.5" height="5.5" rx="1" /><rect x="9.5" y="2" width="4.5" height="7.5" rx="1" /><rect x="2" y="9.5" width="5.5" height="4.5" rx="1" /><path d="M11.8 11.2v3.2M10.2 12.8h3.2" stroke-width="1.1" /></>,
   /* Place by the plan: a part set down in its zone */
@@ -181,6 +184,7 @@ const P: Record<string, preact.ComponentChildren> = {
   kpGo: <path d="M3 8h9.5M8.8 4.3L12.5 8l-3.7 3.7" />,
   // A panel's empty states: AI off, and the way to Preferences
   kvAiOff: <><path d="M8 2.2l1.3 3.1 3.2 1.2-3.2 1.2L8 10.8 6.7 7.7 3.5 6.5l3.2-1.2z" /><path d="M2.5 13.5l11-11" /></>,
+  kvAi: <><path d="M8 2.2l1.5 3.9 3.9 1.5-3.9 1.5L8 13l-1.5-3.9-3.9-1.5 3.9-1.5z" /></>,
   kvPrefs: <><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></>,
   // The analysis panels' tools (their run is kpStart)
   anVias: <><circle cx="4.5" cy="5" r="3" /><circle cx="4.5" cy="5" r="0.8" /><path d="M1.5 12.5h7" /><path d="M12 9v5M9.5 11.5h5" /></>,
@@ -478,6 +482,8 @@ const C: Record<string, preact.ComponentChildren> = {
   dgInsert: <><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill={paper} stroke={ink} /><path d="M8 4.5v7M4.5 8h7" stroke={green} stroke-width="1.8" /></>,
   dgLayers: <><path d="M8 2l6.5 3.2L8 8.4 1.5 5.2z" fill="#cfe0f3" stroke={blue} /><path d="M1.5 8.2L8 11.4l6.5-3.2" fill="none" stroke={blue} /><path d="M1.5 11L8 14.2 14.5 11" fill="none" stroke={ink} /></>,
   dgSheets: <><rect x="1.5" y="2.5" width="6" height="4.5" fill="#dae8fc" stroke="#6c8ebf" /><rect x="8.5" y="9.5" width="6" height="4.5" fill="#dae8fc" stroke="#6c8ebf" /><path d="M4.5 7v4.5h4" fill="none" stroke={ink} /></>,
+  /* The Design Builder: a sheet, and the words it is made of */
+  schBuilder: <><path d="M3 1.5h7l3 3v10H3z" fill="#fdf6e0" stroke="#a07a1c" /><path d="M4.8 4.4h4M4.8 6.2h5.6" stroke="#a07a1c" stroke-width="0.9" /><rect x="6" y="8.6" width="4" height="3.8" fill="#ffe08a" stroke="#2f5fa8" stroke-width="0.9" /><path d="M4.4 10.5H6M10 10.5h1.6" stroke="#2f5fa8" stroke-width="0.9" /></>,
   diagramDoc: <><path d="M3 1.5h7l3 3v10H3z" fill="#fff8ee" stroke="#b85c00" /><rect x="4.5" y="5" width="3.5" height="2.5" fill="#ffd9a8" stroke="#b85c00" stroke-width="0.7" /><rect x="7.5" y="10.5" width="3.5" height="2.5" fill="#ffd9a8" stroke="#b85c00" stroke-width="0.7" /><path d="M6.2 7.5v4.2h1.3" stroke="#b85c00" stroke-width="0.8" /></>,
   /* The requirements document's toolbar (each its own drawing) */
   reqNew: <><path d="M2 3.5h9M2 6.5h9M2 9.5h6" stroke="#4a5a6a" /><path d="M11.5 9v6M8.5 12h6" stroke="#2f8a4a" stroke-width="1.6" /></>,

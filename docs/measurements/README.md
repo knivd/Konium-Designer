@@ -94,6 +94,10 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.271 | 946 | 7 MB | 2.1 ms | 65.3 ms | 7.9 ms | 27.4 ms | 40.1 ms | 5.5 ms | 66.5 ms |
 | 26.272 | 946 | 7 MB | 1.8 ms | 65.5 ms | 5.8 ms | 32.3 ms | 41.5 ms | 5.3 ms | 57.5 ms |
 | 26.273 | 946 | 7 MB | 2.2 ms | 65.3 ms | 6.2 ms | 31.4 ms | 41.9 ms | 4.9 ms | 57.7 ms |
+| 26.274 | 946 | 7 MB | 2.2 ms | 72.0 ms | 10.1 ms | 33.6 ms | 52.7 ms | 5.6 ms | 93.0 ms |
+| 26.275 | 946 | 7 MB | 1.9 ms | 59.3 ms | 5.6 ms | 30.6 ms | 36.9 ms | 4.9 ms | 54.3 ms |
+| 26.276 | 946 | 7 MB | 1.9 ms | 46.8 ms | 5.2 ms | 26.2 ms | 30.1 ms | 4.7 ms | 52.3 ms |
+| 26.278 | 946 | 7 MB | 2.3 ms | 59.4 ms | 6.1 ms | 27.8 ms | 32.5 ms | 5.7 ms | 47.2 ms |
 
 #### A board of about 10,000 objects
 
@@ -155,6 +159,10 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.271 | 10,032 | 62 MB | 13.3 ms | 533 ms | 51.9 ms | 403 ms | 581 ms | 56.4 ms | 996 ms |
 | 26.272 | 10,032 | 62 MB | 10.8 ms | 467 ms | 54.4 ms | 408 ms | 526 ms | 38.7 ms | 922 ms |
 | 26.273 | 10,032 | 62 MB | 12.4 ms | 567 ms | 64.6 ms | 488 ms | 748 ms | 44.4 ms | 1.05 s |
+| 26.274 | 10,032 | 62 MB | 11.4 ms | 639 ms | 63.4 ms | 481 ms | 765 ms | 52.6 ms | 1.18 s |
+| 26.275 | 10,032 | 62 MB | 11.2 ms | 471 ms | 58.3 ms | 462 ms | 654 ms | 39.4 ms | 957 ms |
+| 26.276 | 10,032 | 62 MB | 10.3 ms | 398 ms | 47.1 ms | 349 ms | 440 ms | 34.6 ms | 758 ms |
+| 26.278 | 10,032 | 62 MB | 10.6 ms | 462 ms | 53.2 ms | 393 ms | 703 ms | 34.7 ms | 861 ms |
 
 #### A board of about 50,000 objects
 
@@ -216,6 +224,10 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.271 | 50,978 | 308 MB | 62.4 ms | 2.76 s | 293 ms | 3.87 s | 3.97 s | 176 ms | 6.03 s |
 | 26.272 | 50,978 | 308 MB | 93.5 ms | 3.08 s | 285 ms | 3.95 s | 3.43 s | 248 ms | 6.59 s |
 | 26.273 | 50,978 | 308 MB | 76.4 ms | 3.58 s | 327 ms | 5.44 s | 4.81 s | 244 ms | 7.96 s |
+| 26.274 | 50,978 | 308 MB | 91.7 ms | 3.36 s | 325 ms | 5.56 s | 4.29 s | 299 ms | 8.31 s |
+| 26.275 | 50,978 | 310 MB | 72.6 ms | 3.14 s | 273 ms | 4.40 s | 3.46 s | 204 ms | 6.21 s |
+| 26.276 | 50,978 | 310 MB | 52.9 ms | 2.23 s | 244 ms | 3.54 s | 3.31 s | 164 ms | 6.34 s |
+| 26.278 | 50,978 | 310 MB | 105 ms | 2.85 s | 277 ms | 3.97 s | 3.94 s | 171 ms | 6.81 s |
 
 #### A board of about 200,000 objects
 
@@ -277,6 +289,10 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.271 | 201,074 | 1,219 MB | 697 ms | 14.7 s | 1.14 s | 29.4 s | 22.2 s | 1.38 s | 45.5 s |
 | 26.272 | 201,074 | 1,219 MB | 864 ms | 14.6 s | 1.14 s | 30.1 s | 18.2 s | 911 ms | 40.2 s |
 | 26.273 | 201,074 | 1,219 MB | 768 ms | 17.7 s | 1.33 s | 38.6 s | 22.8 s | 1.32 s | 49.4 s |
+| 26.274 | 201,074 | 1,219 MB | 806 ms | 18.9 s | 1.32 s | 35.7 s | 24.0 s | 1.47 s | 47.0 s |
+| 26.275 | 201,074 | 1,230 MB | 674 ms | 14.1 s | 1.16 s | 31.3 s | 19.4 s | 901 ms | 41.1 s |
+| 26.276 | 201,074 | 1,230 MB | 802 ms | 13.9 s | 1.09 s | 25.9 s | 19.7 s | 1.21 s | 43.0 s |
+| 26.278 | 201,074 | 1,230 MB | 1.05 s | 14.8 s | 1.31 s | 33.6 s | 22.3 s | 1.05 s | 47.9 s |
 
 ### The machines
 
@@ -338,12 +354,16 @@ What the program takes for its heavy steps on boards made for measuring, build b
 | 26.271 | 2026-12-25 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.24.0 | 49.4 ms |
 | 26.272 | 2026-12-26 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 47.5 ms |
 | 26.273 | 2026-12-26 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 48.7 ms |
+| 26.274 | 2026-12-26 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 48.8 ms |
+| 26.275 | 2026-12-27 | Intel(R) Xeon(R) Processor @ 2.80GHz | 2 | v22.24.0 | 47.3 ms |
+| 26.276 | 2026-12-27 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.24.0 | 44.7 ms |
+| 26.278 | 2026-12-27 | Intel(R) Xeon(R) Processor @ 2.10GHz | 2 | v22.24.0 | 36.1 ms |
 
 Pace is the time the machine takes for a fixed piece of arithmetic (sorting 400,000 numbers and four million square roots): it tells machines apart, and a machine that is busy.
 
 ## Round trips
 
-A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.273 on 2026-12-26.
+A design taken through a file format and back, and what comes back set beside what went in, object by object. Measured with build 26.278 on 2026-12-27.
 
 ### How the numbers are made
 
@@ -370,7 +390,7 @@ A design taken through a file format and back, and what comes back set beside wh
 | Design | Objects | The same | Changed | Lost | Added | |
 |---|---|---|---|---|---|---|
 | Demo | 353 | 353 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 4 of 4 |
-| Showcase | 5,899 | 5,899 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 5 of 5 |
+| Showcase | 5,891 | 5,891 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 5 of 5 |
 | Measuring board | 1,102 | 1,102 | 0 | 0 | 0 | files that come out byte for byte the same when written a second time: 1 of 1 |
 
 #### KiCad's files, read and written back
@@ -378,7 +398,7 @@ A design taken through a file format and back, and what comes back set beside wh
 | Design | Objects | The same | Changed | Lost | Added | |
 |---|---|---|---|---|---|---|
 | Demo | 298 | 298 | 0 | 0 | 0 | net names kept: 3 of 3; KiCad's own identifiers (uuids) kept: 301 of 301; the board comes back where it was on its page; 1 warnings on the way |
-| Showcase | 4,042 | 4,042 | 0 | 0 | 0 | net names kept: 139 of 139; KiCad's own identifiers (uuids) kept: 4,620 of 4,620; the board comes back where it was on its page; 1 warnings on the way |
+| Showcase | 4,034 | 4,034 | 0 | 0 | 0 | net names kept: 139 of 139; KiCad's own identifiers (uuids) kept: 4,612 of 4,612; the board comes back where it was on its page; 1 warnings on the way |
 | Measuring board | 784 | 784 | 0 | 0 | 0 | net names kept: 66 of 66; KiCad's own identifiers (uuids) kept: 978 of 978; the board comes back where it was on its page; 1 warnings on the way |
 
 #### To KiCad's files and back into the project
@@ -386,12 +406,12 @@ A design taken through a file format and back, and what comes back set beside wh
 | Design | Objects | The same | Changed | Lost | Added | |
 |---|---|---|---|---|---|---|
 | Demo | 353 | 353 | 0 | 0 | 0 | files that come back byte for byte: 4 of 4 |
-| Showcase | 5,899 | 5,899 | 0 | 0 | 0 | files that come back byte for byte: 5 of 5 |
+| Showcase | 5,891 | 5,891 | 0 | 0 | 0 | files that come back byte for byte: 5 of 5 |
 | Measuring board | 1,102 | 1,102 | 0 | 0 | 0 | files that come back byte for byte: 1 of 1 |
 
 ## The simulator, against ngspice
 
-The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.273 on 2026-12-26.
+The SPICE simulator's answers set beside those of ngspice-45.2 for the same netlists, signal by signal. Measured with build 26.278 on 2026-12-27.
 
 ### How the numbers are made
 

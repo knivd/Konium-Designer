@@ -6,6 +6,7 @@
  * supporting it. Opens by itself when no documents are open (Preferences › System › General).
  */
 import { featureOn } from '../core/release';
+import { promptToGerbers } from './panels/DesignBuilderPanel';
 import { locale } from '../core/locale';
 import { commands } from '../core/commands';
 import { pendingWorkspace } from './sessionMemory';
@@ -71,6 +72,22 @@ function LastWorkspaceCard() {
   );
 }
 
+/** Prompt to Gerbers, from the first page: the words written here are in its panel when it opens. */
+function PromptBox() {
+  const [text, setText] = useState(''), go = () => promptToGerbers({ brief: text });
+  return (
+    <section class="home-prompt" aria-label="Prompt to Gerbers">
+      <h2><ColourIcon name="schBuilder" size={18} /> Prompt to Gerbers</h2>
+      <p>Say what you want to build: you get a schematic, a routed board and the board house's files, each checked before the next is made. Nothing is sent until you say so.</p>
+      <div class="home-prompt-row">
+        <textarea aria-label="What do you want to build?" placeholder="What it does, what powers it and what is joined to it. (e.g. A Wi-Fi watering controller with two 12 V valves of 0.8 A and three soil moisture sensors, from a 12 V adapter)" value={text}
+          onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); }} />
+        <div class="home-prompt-go"><button class="btn default" onClick={go}>Start...</button><button class="btn" title="A Wi-Fi climate sensor, made without a model" onClick={run('ai.designExample')}>Show an Example</button></div>
+      </div>
+    </section>
+  );
+}
+
 export function HomePage() {
   // The switches below show the settings as they are now (changed here or in Preferences)
   const [, redraw] = useState(0);
@@ -94,6 +111,7 @@ export function HomePage() {
           </div>
         )}
       </header>
+      {featureOn('aiDesign') && <PromptBox />}
       <div class="home-cols">
         <section class="home-col" aria-label="Start">
           <h2>Start</h2>

@@ -13,6 +13,7 @@ import { checkCopper } from './drc';
 import { L, isSignal, type LayerId } from './layers';
 import type { ViaFields } from './pcbEdit';
 import { netRouting } from './autoroute';
+import { atBoardEdge } from './boardEdge';
 import { DEFAULT_EMC, emcCheck, type EmcResult } from '../analysis/emc';
 import { referenceOf } from '../analysis/reference';
 
@@ -37,10 +38,11 @@ function keepClear(doc: PcbDocument, cands: ViaFields[]): ViaFields[] {
     const d = Math.hypot(p.at.x - v.at.x, p.at.y - v.at.y);
     return d < reachOf(p) + v.diameter / 2 || (p.hole > 0 && d < p.hole / 2 + v.hole / 2 + holeGap);
   });
+  const atEdge = atBoardEdge(doc);
   // The vias are of one net, so they only need to keep apart by their size (and their holes)
   const out: ViaFields[] = [];
   cands.forEach((v, i) => {
-    if (bad.has(i) || clashes(v)) return;
+    if (bad.has(i) || clashes(v) || atEdge(v)) return;
     if (out.some((o) => { const d = Math.hypot(o.at.x - v.at.x, o.at.y - v.at.y); return d < (o.diameter + v.diameter) / 2 || d < (o.hole + v.hole) / 2 + holeGap; })) return;
     out.push(v);
   });

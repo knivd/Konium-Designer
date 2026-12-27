@@ -1,6 +1,44 @@
 {
  "releases": [
   {
+   "version": "26.278",
+   "title": "Prompt to Gerbers: from a description to a board",
+   "sha256": "ef2a39c1c87181c5afc48a779963e3a314e636cd789d6cc2a736d5841e1f1f86",
+   "items": [
+    {
+     "text": "Prompt to Gerbers makes a board from what you want in your own words: what it does, what powers it, what is joined to it. When something decides the design it asks first, three questions at the most. The schematic comes with the supplies added up, every pin accounted for, and a list of what was assumed, what is missing and what is yours to decide.",
+     "image": "whats-new/26.278-design-builder.webp",
+     "alt": "The Prompt to Gerbers panel beside the sheet it made: seven framed circuits, among them a protected 12 V input, a step-down converter, an STM32 with its capacitors, and a motor driver. In the panel: the description in the user's words, 7 blocks, 40 parts and 20 nets, and the line that every pin is accounted for."
+    },
+    {
+     "text": "Make a project and choose Project, Prompt to Gerbers...: the schematic, its library and the board are made in that project, under its name. An empty project has a link to it in the Projects panel, there is a button beside Live Simulation, and the Home page has a box for the words. With no project open a new one is made."
+    },
+    {
+     "text": "The model you chose picks from thirty-one circuits and says how they are joined. It never draws and never works out a value: the program does both, from the makers' datasheets, and each part says why it is there and, where a datasheet asks for it, in which section. Among the circuits are USB-C and protected DC inputs, converters, a lithium cell's charger, the STM32G431, the ESP32-S3 and the RP2040, CAN and RS-485, sensors on an I2C bus, drivers for motors, valves and lights, and a loudspeaker's amplifier."
+    },
+    {
+     "text": "The same run goes on to the board: placed as the parts' makers ask, routed on two layers or on four where two are not enough, with ground poured on both sides and the contacts labelled. It is checked as Ready to Order does it. When nothing stands in the way, one button writes the board house's files; when something does, it says what, and offers none.",
+     "image": "whats-new/26.278-design-board.webp",
+     "alt": "The Prompt to Gerbers panel beside a board it made for the RP2040: the chip in the middle, a USB-C socket at the left, a row of labelled pins along the top and another along the bottom, and ground poured round the tracks. In the panel: 34 parts on two layers, every connection routed, nothing in the way of an order, and the button Write the Files."
+    },
+    {
+     "text": "Fifteen examples, from a thermometer to a MIDI controller, open and make their boards without a model and with the AI tools switched off: Show an Example in its panel. A design that passes every check can still be the wrong one for you, so read the sheet and its notes before you order."
+    },
+    {
+     "text": "The lists of AI models show each maker's newest by its name, on the Konium service and with a key of OpenRouter, and follow by themselves when a newer one comes out. Prompt to Gerbers has its own choice of model in its panel, with cheaper ones that do well with words; a tool that finds AI switched off can switch the Konium service on where you are."
+    },
+    {
+     "text": "Bills of materials keep parts with different makers' numbers on lines of their own, and the files for JLCPCB have the maker's number in a column where there is one."
+    },
+    {
+     "text": "Fanout finds a way out for a pad that is narrower than its net's track, and goes in under the part where there is none outside. Its vias, and those that join copper areas, keep their distance from the board's edge."
+    },
+    {
+     "text": "Put right: copper poured round the end of a wide track could come 0.005 mm nearer than its clearance; a pour could lose its hold on a long pad; the Layout Planner put parts into areas drawn on the Keep-Out layer; Ready to Order stopped at gaps in the solder mask that were not there; a keep-out round a screw's hole went to KiCad as one that its rules check counts against the hole."
+    }
+   ]
+  },
+  {
    "version": "26.273",
    "title": "Share a design for review, and Ready to Order",
    "sha256": "73db25fbfd26379b5446b476b2e1186224bcabcf2959986768e49d0813b52a49",

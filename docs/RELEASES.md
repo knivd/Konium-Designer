@@ -577,6 +577,16 @@ As built in 26.259: two ways out. GenCAD, the file test and assembly systems rea
 
 Released as 26.260.
 
+## R35 (STAGE = 35): from a description to a board, public from 26.278
+
+Released as 26.278.
+
+In the program it is called Prompt to Gerbers (the Design Builder in 26.274 to 26.277, which were not published).
+
+As built in 26.274: the Design Builder makes a schematic from what somebody says they want to build. The model chosen picks from circuit blocks (17 then, 31 from 26.276) and joins them; the program works out the values, reckons every supply, checks the whole and draws the sheet with its footprints beside it. Its questions are answered in the panel, faults go back to it by themselves, and what the blocks can't do is said. The Konium AI service (`cloudflare/ai`) runs the job once it is deployed; with one's own key or a local model it runs at once.
+
+As built in 26.275: from there to the board house's files in the same run. The program lays out the board by what each block knows of its maker's layout (no model is asked), routes it on two layers, or on four where two are not enough, pours ground on both sides, labels the contacts, and checks it as Ready to Order does; what stops the order is said, and the files are written only when nothing does. A board that is made again is made of the schematic as it stands, with the changes somebody made to it.
+
 ## R34 (STAGE = 34): ready to order, and shared for review, public from 26.273
 
 Released as 26.273.

@@ -6,7 +6,7 @@
 import { signal } from '@preact/signals';
 import type { PcbEditor } from '../editors/pcb/PcbEditor';
 import type { OutputFile } from '../formats/gerber/gerber';
-import { bomLines } from '../model/activeBom';
+import { bomLines, linesByNumber } from '../model/activeBom';
 import { defaultBomSetup } from '../model/bom';
 import { runDrc } from '../model/drc';
 import { drcSettings } from '../model/drcOptions';
@@ -73,7 +73,7 @@ export function runOrder(p: Project | null, board: PcbDocument, setup: OrderSetu
     setup, doc, compiled, plan: compiled ? planPcbUpdate(compiled, board, find) : null,
     drc: runDrc(board, new Set([...drcSettings(board).batch, ...ALWAYS])),
     profile, fit: profile ? checkAgainstProfile(doc, profile) : null,
-    lines: bomLines(items.filter((it) => !notFitted.has(it.Designator ?? '') && placed.has(it.Designator ?? '')), bom ? { ...bom.setup, group: [] } : { ...defaultBomSetup(), group: ['Comment', 'Footprint'] }, bom),
+    lines: linesByNumber(bomLines(items.filter((it) => !notFitted.has(it.Designator ?? '') && placed.has(it.Designator ?? '')), bom ? { ...bom.setup, group: [] } : { ...defaultBomSetup(), group: ['Comment', 'Footprint'] }, bom)),
     stock, turns: footprintTurns(doc, rotations, (d) => !notFitted.has(d)), zero: rotations.zero, read: readBack(doc, files),
   };
   return { setup, board: board.name, from, rows: orderRows(from), files, notes };

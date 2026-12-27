@@ -1,3 +1,4 @@
+import { ModelOptions } from '../panels/aiModels';
 import { locale } from '../../core/locale';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
@@ -561,8 +562,6 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   };
   // The models that take pictures (or might: a local server may not say), with their prices
   const seeing = models.list.filter((m) => m.vision !== false && (m.vision || m.visionGuess || mode === 'local'));
-  const per = (n: number) => (n < 0.1 ? n.toFixed(3) : n < 10 ? n.toFixed(2) : n.toFixed(0));
-  const priced = (m: ModelInfo) => `${m.name}${m.priceIn !== undefined && m.priceOut !== undefined ? ` — $${per(m.priceIn)} / $${per(m.priceOut)} per M tokens` : ''}`;
   // A job under way keeps its model: the choice is locked until every job has finished
   const working = !!busy || [...reads.values(), ...pinReads.values()].some((r) => r.state === 'reading' || r.state === 'queued');
   const canFind = featureOn('partsLibrary') && !working && !!partNumber.trim() && canSearch();
@@ -573,9 +572,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     <>
       <label for="ai-model">Model</label>
       <select id="ai-model" aria-label="Model" value={chosen} disabled={working} title={working ? 'Locked while a job is under way' : undefined} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
-        <option value="">{mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'}</option>
-        {chosen && !seeing.some((m) => m.id === chosen) && <option value={chosen}>{nameOf(chosen)}</option>}
-        {seeing.map((m) => <option key={m.id} value={m.id}>{priced(m)}</option>)}
+        <ModelOptions list={seeing} value={chosen} mode={mode} first={mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'} />
       </select>
     </>
   );

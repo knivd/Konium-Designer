@@ -299,7 +299,7 @@ describe('the Konium AI service: drawings', () => {
     expect(await r.json()).toMatchObject({ answer: { variants: [{ package: 'USB-C receptacle' }] } });
     expect(chats).toHaveLength(1);
     const c = await (await handle(new Request('https://konium.app/api/ai/config', { headers: { 'CF-Connecting-IP': '1.2.3.4' } }), env, store, fetchFn, now)).json() as { jobs: string[] };
-    expect(c.jobs).toEqual(['survey', 'locate', 'package', 'review', 'pins', 'advise', 'board', 'datasheet', 'part', 'ask', 'mpn', 'reqs', 'reqadvise', 'script', 'layout', 'routing', 'ping']);
+    expect(c.jobs).toEqual(['survey', 'locate', 'package', 'review', 'pins', 'advise', 'board', 'datasheet', 'part', 'ask', 'mpn', 'reqs', 'reqadvise', 'script', 'layout', 'routing', 'design', 'ping']);
     expect(serviceRuns(c as never, 'package')).toBe(true);
     expect(serviceRuns({ jobs: ['survey', 'ping'] }, 'package')).toBe(false);
     // A service that doesn't say is tried (an older one answers that it doesn't run the job)
@@ -430,9 +430,9 @@ describe('the Konium AI service: one frontier model for every job', () => {
 
   it('OpenRouter\'s "latest" aliases of the families offered (26.082: Claude Opus, GPT Sol, Gemini Pro, Gemini Flash; FAMILIES for others), taking pictures, under the price ceiling, the cheapest first (26.083), named without the ~; the first does every job', async () => {
     const config = async (e: AiEnv) => { resetModelCache(); return await (await handle(new Request('https://konium.app/api/ai/config', { headers: { 'CF-Connecting-IP': '1.2.3.4' } }), e, store, fetchFn, now)).json() as { models: { id: string; name: string }[]; defaults: { model: string } }; };
-    expect((await config({ ...env, FAMILIES: 'anthropic/claude-fable, deepseek/deepseek-pro' })).models.map((m) => [m.id, m.name])).toEqual([['~anthropic/claude-fable-latest', 'Anthropic: Claude Fable Latest']]);
+    expect((await config({ ...env, FAMILIES: 'anthropic/claude-fable, deepseek/deepseek-pro' })).models.map((m) => [m.id, m.name])).toEqual([['~anthropic/claude-fable-latest', 'Claude Fable Latest']]);
     const c = await config(env);
-    expect(c.models.map((m) => [m.id, m.name])).toEqual([['~google/gemini-pro-latest', 'Google: Gemini Pro Latest'], ['~anthropic/claude-opus-latest', 'Anthropic: Claude Opus Latest']]);
+    expect(c.models.map((m) => [m.id, m.name])).toEqual([['~google/gemini-pro-latest', 'Gemini Pro Latest'], ['~anthropic/claude-opus-latest', 'Claude Opus Latest']]);
     expect(c.defaults.model).toBe('~google/gemini-pro-latest');
     await handle(post({ job: 'survey', input: survey }), env, store, fetchFn, now);
     await handle(post({ job: 'locate', input: { device: 'X', variant: { package: 'SO8', pins: 8 }, pictures: [{ page: 1, url: PNG }] } }), env, store, fetchFn, now);

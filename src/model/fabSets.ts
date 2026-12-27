@@ -27,7 +27,7 @@ import { defaultDrillSetup, drillFiles } from '../formats/gerber/drill';
 import { defaultPnpSetup, pnpFile } from '../formats/gerber/pnp';
 import { xlsx } from '../formats/xlsx';
 import { zip } from '../formats/zip';
-import { bomLines, jlcBomCsv, lineChoices, type BomLine } from './activeBom';
+import { bomLines, jlcBomCsv, lineChoices, linesByNumber, type BomLine } from './activeBom';
 import { defaultBomSetup } from './bom';
 import { L } from './layers';
 import { boardRotations, footprintTurns, rotationsFor } from './partRotations';
@@ -36,7 +36,7 @@ import type { PcbDocument } from './pcb';
 
 export interface FabHouse { id: string; label: string; /** What the set holds, said to the user. */ note: string; /** Where its file rules are published. */ source: string }
 export const FAB_HOUSES: FabHouse[] = [
-  { id: 'jlcpcb', label: 'JLCPCB', note: 'The Gerber and drill files as one zip; the assembly BOM (Comment, Designator, Footprint, LCSC Part #) and the placement list (Designator, Mid X, Mid Y, Layer, Rotation), both as .csv.', source: 'https://jlcpcb.com/help/article/bill-of-materials-for-pcb-assembly' },
+  { id: 'jlcpcb', label: 'JLCPCB', note: 'The Gerber and drill files as one zip; the assembly BOM (Comment, Designator, Footprint, LCSC Part #, and the maker\'s number where there is one) and the placement list (Designator, Mid X, Mid Y, Layer, Rotation), both as .csv.', source: 'https://jlcpcb.com/help/article/bill-of-materials-for-pcb-assembly' },
   { id: 'pcbway', label: 'PCBWay', note: 'The Gerber and drill files as one zip; the BOM as .xlsx with the line, quantity, designators, part numbers, description, package and type; the centroid file of the surface-mount parts as .csv.', source: 'https://www.pcbway.com/assembly-file-requirements.html' },
   { id: 'generic', label: 'Another house', note: 'The Gerber and drill files as one zip; the bill of materials as .csv and the pick and place file as the program writes them.', source: '' },
 ];
@@ -100,7 +100,7 @@ export function fabSet(house: string, doc: PcbDocument, items: Record<string, st
   // bill and the placement list name the same parts (a house checks one against the other)
   const wanted = items.filter((it) => !o.notFitted?.has(it.Designator ?? ''));
   const fitted = wanted.filter((it) => byRef.has(it.Designator ?? ''));
-  const lines = bomLines(fitted, { ...defaultBomSetup(), group: ['Comment', 'Footprint'] }, null);
+  const lines = linesByNumber(bomLines(fitted, { ...defaultBomSetup(), group: ['Comment', 'Footprint'] }, null));
   if (!wanted.length) notes.push(`${h.label}: no schematic to take the bill of materials from; the Gerber zip and the placement list are written`);
   const unplaced = wanted.map((it) => it.Designator ?? '').filter((d) => d && !byRef.has(d));
   if (unplaced.length) notes.push(`${h.label}: ${unplaced.length} part${unplaced.length === 1 ? ' of the schematic is' : 's of the schematic are'} not on the board and left out of the bill (${unplaced.slice(0, 8).join(', ')}${unplaced.length > 8 ? '...' : ''})`);
@@ -113,7 +113,8 @@ export function fabSet(house: string, doc: PcbDocument, items: Record<string, st
     files.push({ name: `${name}-Centroid-PCBWay.csv`, text: csv([['Designator', 'Footprint', 'X (mm)', 'Y (mm)', 'Rotation', 'Side'], ...smd.map((p) => [p.ref, p.footprint, mm(p.x), mm(p.y), String(p.rotation), p.bottom ? 'Bottom' : 'Top'])]) });
     if (smd.length < placed.length) notes.push(`${h.label}: ${placed.length - smd.length} through-hole part${placed.length - smd.length === 1 ? ' is' : 's are'} left out of the centroid file, which lists surface-mount parts only`);
   } else {
-    if (lines.length) files.push({ name: `${name}-BOM.csv`, text: csv([['Comment', 'Description', 'Designator', 'Footprint', 'Quantity'], ...lines.map((l) => [l.parts[0]!.Comment ?? '', l.parts[0]!.Description ?? '', l.designators.join(', '), l.parts[0]!.Footprint ?? '', String(l.designators.length)])]) });
+    const nums = lines.map((l) => lineChoices(l)[0]), some = nums.some((c) => c?.mpn);
+    if (lines.length) files.push({ name: `${name}-BOM.csv`, text: csv([['Comment', 'Description', 'Designator', 'Footprint', 'Quantity', ...(some ? ['Manufacturer', 'Manufacturer Part Number'] : [])], ...lines.map((l, i) => [l.parts[0]!.Comment ?? '', l.parts[0]!.Description ?? '', l.designators.join(', '), l.parts[0]!.Footprint ?? '', String(l.designators.length), ...(some ? [nums[i]?.manufacturer ?? '', nums[i]?.mpn ?? ''] : [])])]) });
     files.push(pnpFile(doc, defaultPnpSetup(), name, o.when ?? new Date(), o.notFitted ? { name: '', notFitted: o.notFitted } : undefined, rotation));
   }
   return { files, notes };

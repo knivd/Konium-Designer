@@ -6,6 +6,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { Icon } from '../icons';
+import { updateSettings } from '../../core/settings';
 
 /** A section's head: its name and, at its right, its tools. */
 export function SectionHead({ title, children }: { title: string; children?: ComponentChildren }) {
@@ -32,8 +33,8 @@ export function EmptyState({ icon, title, children, action }: { icon: string; ti
 /** The same for a panel that needs a model while AI is off: `sends` says when anything is first sent. */
 export function AiOff({ sends, onOpen }: { sends: string; onOpen: () => void }) {
   return (
-    <EmptyState icon="kvAiOff" title="AI is off" action={<button class="btn" onClick={onOpen}><Icon name="kvPrefs" />Open Preferences...</button>}>
-      Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI. {sends}
+    <EmptyState icon="kvAiOff" title="AI is off" action={<><button class="btn default" title="Free within a daily allowance. A job goes to konium.app, and on to the model through OpenRouter" onClick={() => updateSettings({ aiMode: 'konium' })}><Icon name="kvAi" />Use the Konium Service</button><button class="btn" onClick={onOpen}><Icon name="kvPrefs" />Open Preferences...</button></>}>
+      The Konium service is free within a daily allowance. Your own key or a model on your computer do as well: Preferences › System › AI. {sends}
     </EmptyState>
   );
 }

@@ -60,6 +60,20 @@ export function bomLines(items: Record<string, string>[], setup: BomSetup, d: Bo
   });
 }
 
+/**
+ * The lines a house assembles by: one of parts of the same value and footprint that name different numbers is one line for
+ * each, or the house would take the first one's for them all (100 nF of 50 V where one of 100 V stands).
+ */
+export function linesByNumber(lines: BomLine[]): BomLine[] {
+  return lines.flatMap((l) => {
+    if (l.item?.choices.length || l.parts.length < 2) return [l];
+    const by = new Map<string, Record<string, string>[]>();
+    for (const it of l.parts) { const c = lineChoices({ ...l, item: null, parts: [it] })[0], k = c ? (c.spn || c.mpn).toLowerCase() : ''; by.set(k, [...(by.get(k) ?? []), it]); }
+    if ([...by.keys()].filter(Boolean).length < 2) return [l];
+    return [...by.values()].map((parts) => ({ ...l, parts, quantity: parts.length, designators: parts.map((p) => p.Designator ?? '') }));
+  });
+}
+
 /** The catalog item of a design item and its hash (else the design item's only one with no hash). */
 export function itemFor(d: BomDocument, uid: string, hash: string): BomCatalogItem | null {
   const same = d.items.filter((x) => (x.bag.get('UNIQUEID') ?? '').toLowerCase() === uid.toLowerCase());
@@ -339,10 +353,12 @@ export function jlcPart(line: BomLine): string {
   return lcscOf(line.parts[0]!);
 }
 
-/** JLCPCB's assembly BOM: Comment, Designator, Footprint, LCSC Part #. */
+/** JLCPCB's assembly BOM: Comment, Designator, Footprint, LCSC Part #, and the maker's number where a line has one. */
 export function jlcBomCsv(lines: BomLine[]): string {
   const q = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return ['Comment,Designator,Footprint,LCSC Part #', ...lines.map((l) => [l.parts[0]!.Comment ?? '', l.designators.join(','), l.parts[0]!.Footprint ?? '', jlcPart(l)].map(q).join(','))].join('\r\n') + '\r\n';
+  // (the maker's number beside them where there is one: what has no LCSC number is found by it)
+  const mpn = lines.map((l) => lineChoices(l).find((c) => c.mpn)?.mpn ?? ''), by = mpn.some(Boolean);
+  return [`Comment,Designator,Footprint,LCSC Part #${by ? ',Manufacturer Part Number' : ''}`, ...lines.map((l, i) => [l.parts[0]!.Comment ?? '', l.designators.join(','), l.parts[0]!.Footprint ?? '', jlcPart(l), ...(by ? [mpn[i]!] : [])].map(q).join(','))].join('\r\n') + '\r\n';
 }
 
 /** A package name in a footprint (0603, SOT-23, SOIC-8 …), for a search. */

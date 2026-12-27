@@ -30,7 +30,7 @@ describe('the home page\'s headline and its proof (26.222)', () => {
   const altium = Object.entries(SOURCES as Record<string, string>).filter(([k]) => k.startsWith('altium'));
 
   it('the headline, the program\'s name over it, and the page\'s title and description as the author worded them', () => {
-    expect(text(home)).toContain('Your Altium projects, and more than Altium. No licence. No install.');
+    expect(text(home)).toContain('Your Altium projects, and more than Altium. No licence. No subscription.');
     expect(home).toContain('<p class="hero-name">Konium Designer</p>');
     expect(home).toContain(`<title>Konium Designer: ${LINE}</title>`);
     expect(home).toMatch(new RegExp(`<meta name="description" content="${LINE.replace(/[.]/g, '\\.')}: `));

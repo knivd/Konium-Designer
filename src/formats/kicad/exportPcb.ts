@@ -10,7 +10,7 @@
  * Margin, 9/10 → F/B.Adhes, 13/14 → F/B.Fab, 15/16 → F/B.CrtYd, the other mechanical layers
  * User.1 … User.9 in the order they are met.
  */
-import type { Vec2 } from '../../core/geom';
+import { pointInPoly, type Vec2 } from '../../core/geom';
 import { mil } from '../../core/units';
 import { L as LY, isCopper, isMech, mechNumber, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbArc, type PcbBody, type PcbComponent, type PcbDocument, type PcbFill, type PcbPad, type PcbPrim, type PcbRegion, type PcbText, type PcbTrack, type PcbVia, type PolyVertex } from '../../model/pcb';
@@ -797,7 +797,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   /* ── free copper and graphics ── */
 
   const items: WNode[] = [];
-  const keepouts: { layer: string; outline: Vec2[]; pourOnly: boolean; of?: string[] }[] = [];
+  const keepouts: { layer: string; outline: Vec2[]; pourOnly: boolean; /** A part's own: it keeps nothing off that part's pads. */ part?: boolean; of?: string[] }[] = [];
   const keepoutLines: (PcbTrack | PcbArc)[] = [];
   const teardrops: PcbRegion[] = [], areas: PcbRegion[] = [];
   let nTracks = 0, nVias = 0;
@@ -881,8 +881,8 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (!keep && !(p.kind === 'region' && p.regionKind === 1)) continue;
     const layer = 'layer' in p ? (p.layer === LY.KEEPOUT ? '*.Cu' : layerName(p.layer)) : null;
     if (!layer) continue;
-    if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: !keep, of: [primKey(p)] });
-    else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, of: [primKey(p)] });
+    if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: !keep, part: keep, of: [primKey(p)] });
+    else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, part: true, of: [primKey(p)] });
     else if (p.kind === 'track' || p.kind === 'arc') keepoutLines.push(p);
   }
   function viaNode(v: PcbVia, uid: string): WNode {
@@ -1022,9 +1022,11 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
   keepouts.forEach((k, i) => {
     if (k.outline.length < 3) return;
     const na = (b: boolean) => bare(b ? 'allowed' : 'not_allowed');
+    // (one round a screw's hole keeps copper off its head: KiCad would count the hole itself against it)
+    const screw = !k.pourOnly && doc.prims.some((p) => p.kind === 'pad' && p.component === NO_NET && p.hole > 0 && pointInPoly(p.at, k.outline));
     zones.push(L('zone', L('net', 0), L('net_name', ''), k.layer === '*.Cu' ? L('layers', '*.Cu') : L('layer', k.layer), L('uuid', kuuid(`keepout:${i}`)), L('name', k.pourOnly ? 'Polygon cut-out' : 'Keep-out'),
       L('hatch', bare('edge'), 0.5), L('connect_pads', L('clearance', 0)), L('min_thickness', 0.25), L('filled_areas_thickness', bare('no')),
-      L('keepout', L('tracks', na(k.pourOnly)), L('vias', na(k.pourOnly)), L('pads', na(k.pourOnly)), L('copperpour', na(false)), L('footprints', na(true))),
+      L('keepout', L('tracks', na(k.pourOnly)), L('vias', na(k.pourOnly)), L('pads', na(k.pourOnly || screw || !!k.part)), L('copperpour', na(false)), L('footprints', na(true))),
       L('fill', L('thermal_gap', 0.5), L('thermal_bridge_width', 0.5)), L('polygon', pts(k.outline.map(K)))));
     link(zones.slice(-1), k.of ?? []);
   });

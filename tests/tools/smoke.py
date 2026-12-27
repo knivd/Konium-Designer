@@ -2019,7 +2019,7 @@ with sync_playwright() as p:
           hits == 2 and "C60490" in row and "RC0402FR-0710KL" in row and "$0.1200" in tot and "Insufficient stock" in chk1)
     bom.locator(".btn", has_text="Export For JLCPCB").click(); page.wait_for_timeout(500)
     jl = page.evaluate("(window.__saves.find((s) => /_JLCPCB_BOM\\.csv$/.test(s.name)) || {}).text || ''")
-    check(f"…Export For JLCPCB: Comment, Designator, Footprint, LCSC Part # ({jl.splitlines()[0] if jl else ''} / {[l for l in jl.splitlines() if 'C60490' in l][:1]})", jl.startswith("Comment,Designator,Footprint,LCSC Part #") and any(l.split(",")[1] == "R1" and l.endswith(",C60490") for l in jl.splitlines()))
+    check(f"…Export For JLCPCB: Comment, Designator, Footprint, LCSC Part # ({jl.splitlines()[0] if jl else ''} / {[l for l in jl.splitlines() if 'C60490' in l][:1]})", jl.splitlines()[0] == "Comment,Designator,Footprint,LCSC Part #,Manufacturer Part Number" and any(l.split(",")[1] == "R1" and l.endswith(",C60490,RC0402FR-0710KL") for l in jl.splitlines()))
     # 26.093: Fill Part Numbers With AI (the service stubbed): a part for each line with none, each looked up at JLCPCB; the one found there added
     mpn_jobs = []
     def mpn_route(route):
@@ -2646,8 +2646,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.273 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.273" in first and more == "Earlier releases (48)" and rels_all == 51 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 134
+    check(f"Help › What's New: the Home page's feature log — 26.278 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.278" in first and more == "Earlier releases (49)" and rels_all == 52 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 136
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -7271,7 +7271,7 @@ with sync_playwright() as p:
     shot(pg, "199-panels.png")
     check(f"…Konium's own panels in one style: EMC Check's section names {h_emc}, its Check filled with its icon {run_emc}, its fields rounded {box_emc}, its results' tools as icons {tools}; the Layout Planner with AI off: an empty state with its button ({off_btn})",
           h_emc is not None and h_emc[0] == "uppercase" and run_emc is not None and run_emc[1] == "4px" and run_emc[2] == "26px" and run_emc[3] and box_emc is not None and box_emc[1] == "4px" and box_emc[2] == "24px"
-          and tools == ["Report..."] and off_text.startswith("AI is off") and "Preferences › System › AI" in off_text and off_btn == ["Open Preferences..."])
+          and tools == ["Report..."] and off_text.startswith("AI is off") and "Preferences › System › AI" in off_text and off_btn == ["Use the Konium Service", "Open Preferences..."])
     c.close()
 
     # 26.200: the first build whose source is public. Its licence and the notices of what is built in travel in the file;
@@ -9181,7 +9181,7 @@ E1 out 0 in 0 1
     h222 = " ".join(pg.locator("h1").inner_text().split())
     first222 = pg.locator(".hero .actions a").evaluate_all("(l) => l.map((a) => [a.textContent, a.getAttribute('href'), a.classList.contains('primary')])")
     check(f"Website (26.222): the home page's headline ({h222!r}) under the program's name, the title ({pg.title()!r}), and the first button opens the program ({first222[0]})",
-          h222 == "Your Altium projects, and more than Altium. No licence. No install." and pg.locator(".hero-name").inner_text().strip().lower() == "konium designer"
+          h222 == "Your Altium projects, and more than Altium. No licence. No subscription." and pg.locator(".hero-name").inner_text().strip().lower() == "konium designer"
           and pg.title() == "Konium Designer: Open-source multimodal advanced EDA for PCB design. Feels like home" and first222[0] == ["Open Konium Designer", "app/", True]
           and [a[1] for a in first222[1:]] == ["app/?install", "download/#file"])
     more222 = pg.locator("#more .more-item")
@@ -12125,6 +12125,119 @@ E1 out 0 in 0 1
     # (the answer that it is there no more is a 404, which the browser writes in its console)
     errors[:] = [e for e in errors if not ("26.273-reviewer" in e and "404" in e)]
     srv273.terminate(); c2.close(); c.close()
+    # 26.274: the Design Builder (Prompt to Gerbers from 26.278): words to a schematic. The model is a stand-in: it asks a question, sends a list with a fault, puts it right and makes a change
+    import subprocess
+    ex274 = json.loads(subprocess.run(["npx", "vite-node", "tests/tools/design/examples.ts"], capture_output=True, text=True, timeout=120).stdout); garden274 = next(e for e in ex274 if e["name"] == "Garden Watering")
+    sent274 = []
+    def ai274(r):
+        if r.request.url.endswith("/config"):
+            return r.fulfill(status=200, content_type="application/json", body=json.dumps({"models": [{"id": "m/plan", "name": "Stand-in", "roles": ["text", "vision"], "weight": 13}], "words": [{"id": "~m/words-latest", "name": "Stand-in for Words", "vision": True, "roles": ["text"], "weight": 1}], "defaults": {"model": "m/plan"},
+                             "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": True, "jobs": ["design", "ping"]}))
+        q = json.loads(r.request.post_data); sent274.append(q); i = q["input"]
+        a = {"reply": "", "questions": [], "cannot": "", "name": "Garden Watering", "assumed": ["The adapter gives 2 A or more", "The sensors run from 3.3 V"], "missing": [{"what": "A rain sensor", "why": "No block counts its pulses: bring its two wires to a spare pin"}], "uses": []}
+        if i["brief"].startswith("12 V in"): a["name"] = "Two Rails"; a["reply"] = "5 V and 3.3 V from a 12 V adapter, each with a lamp."; a["assumed"] = []; a["missing"] = []; a["uses"] = next(e for e in ex274 if e["name"].startswith("Two Rails"))["asks"]
+        elif i["change"] == "Run it from the mains": a = {"cannot": "Mains voltage has no place on this board. An approved adapter that gives 12 V does the same."}
+        elif "pacemaker" in i["brief"]: a = {"cannot": "A person's life hangs on this board, and that asks for a certified design. A battery monitor for the bench could be made instead."}
+        elif not i["answers"]: a["reply"] = "Two things decide the supply and the terminals."; a["questions"] = [{"ask": "What powers it?", "choices": ["A 12 V adapter", "USB-C"], "why": "The valves need 12 V."}, {"ask": "How are the sensors joined?", "choices": ["Screw terminals", "Plugs"], "why": ""}]
+        else:
+            a["reply"] = "An ESP32-S3 module switches two valves and reads three moisture sensors, all from a 12 V adapter."
+            a["uses"] = json.loads(json.dumps(garden274["asks"]))
+            if i["change"]: a["uses"] = [u for u in a["uses"] if u.get("title") != "Valve 2"]
+            elif not i["faults"]: a["uses"] = [u for u in a["uses"] if u["block"] != "buck-28v"]
+        r.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": a, "usage": {"in": 5200, "out": 2100, "cost": 0.04}, "model": "m/plan", "allowance": {"jobs": 25, "left": 24}}))
+    c, pg = site_page("26.274-builder"); c.route("https://konium.app/api/ai/**", ai274)
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    home274 = pg.locator(".home-prompt textarea").count(); chip278 = pg.locator(".menubar-chip.ptg").inner_text().strip(); shot(pg, "278-home.png"); pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(200); pg.locator(".menu-popup .menu-item", has_text="New").first.hover(); pg.wait_for_timeout(500); new274 = pg.locator(".menu-popup").last.inner_text(); pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
+    pg.evaluate("window.konium.prefs.set({ openHomePage: false })"); pg.evaluate("window.konium.run('ai.designBuilder')"); sb = pg.locator(".dsbuilder"); sb.wait_for(timeout=10000)
+    pg.wait_for_timeout(500); docked278 = pg.locator("button[aria-label='Auto-hide Prompt to Gerbers']").count()
+    off274 = sb.inner_text(); shot(pg, "274-off.png")
+    # The example needs no model
+    sb.locator("button", has_text="Show an Example").click(); pg.locator(".menu-popup .menu-item").first.wait_for(timeout=10000); pg.wait_for_timeout(200); names276 = [x.strip() for x in pg.locator(".menu-popup .menu-item").all_inner_texts()]; shot(pg, "276-examples.png")
+    pg.locator(".menu-popup .menu-item", has_text="Wi-Fi Climate Sensor").click(); sb.locator(".lp-plan").wait_for(timeout=60000); pg.wait_for_timeout(300); shot(pg, "274-example.png"); ex2 = sb.inner_text(); none274 = len(sent274)
+    check(f"26.274: a design from a description is offered on the Home page ({home274}) and in File › New ({'Prompt to Gerbers...' in new274}), a button of the name is beside Live Simulation ({chip278!r}) and the panel stays open ({docked278}); with AI off the panel says so ({'AI is off' in off274}) and shows examples without a model ({len(names276)}: {', '.join(names276[:3])}...; {ex2.split(chr(10))[4:8]}, asked {none274})",
+          home274 == 1 and "Prompt to Gerbers..." in new274 and chip278 == "Prompt to Gerbers" and docked278 == 1 and "AI is off" in off274 and "WI-FI CLIMATE SENSOR" in ex2 and "24 parts, 13 nets" in ex2 and "Checked: every pin accounted for" in ex2 and none274 == 0 and len(names276) == 15 and "RP2040 Board" in names276)
+    sb.locator("button", has_text="Use the Konium Service").click(); pg.wait_for_timeout(900)
+    models278 = [x.strip() for x in pg.locator("#sb-model option").all_inner_texts()]; pg.locator("#sb-model").select_option("~m/words-latest"); pg.wait_for_timeout(200); cost278 = sb.locator(".kp-note").inner_text()
+    sb.locator(".lp-check input").first.uncheck()
+    sb.locator(".sb-brief").fill(garden274["brief"]); say274 = sb.locator(".kp-note").inner_text(); sb.locator("button", has_text="Make the Design").click(); sb.locator(".sb-question").first.wait_for(timeout=20000); pg.wait_for_timeout(300)
+    sb.locator(".sb-choice", has_text="A 12 V adapter").click(); sb.locator(".sb-question input").nth(1).fill("Screw terminals, 3 contacts each"); shot(pg, "274-questions.png"); sb.locator("button", has_text="Go On").click(); sb.locator(".lp-plan").wait_for(timeout=60000); pg.wait_for_timeout(400)
+    got274 = sb.inner_text(); shot(pg, "274-result.png"); two = sent274[-1]["input"]
+    check(f"…what is wanted goes out as it is written, and nothing of the projects ({say274[:70]!r}...); questions are answered by a click or in words ({[x['answer'] for x in sent274[1]['input']['answers']]}); a list with a fault goes back by itself ({two['faults']}) and comes out right ({len(sent274)} asked, {got274.count('Still wrong')} faults left)",
+          "nothing of your projects" in say274 and sent274[0]["input"]["brief"] == garden274["brief"] and [x["answer"] for x in sent274[1]["input"]["answers"]] == ["A 12 V adapter", "Screw terminals, 3 contacts each"] and len(sent274) == 3 and any("3V3 has no source" in f for f in two["faults"]) and json.loads(two["previous"])["name"] == "Garden Watering"
+          and "51 parts, 25 nets" in got274 and "2 rounds" in got274 and "Still wrong" not in got274 and "A rain sensor." in got274 and "Checked: every pin accounted for" in got274)
+    check(f"26.278: the model is chosen in the panel ({models278}), what it costs follows ({'1 job token on Stand-in for Words' in cost278}), the job runs on it ({sent274[0].get('model')}) and the choice for the other AI tools stays as it was",
+          models278 == ["Default (Stand-in)", "Stand-in (13 job tokens)", "Stand-in for Words (1 job token)"] and "1 job token on Stand-in for Words" in cost278 and sent274[0].get("model") == "~m/words-latest" and pg.evaluate("window.konium.prefs.get().aiModels") == {"konium:job-design": "~m/words-latest"})
+    # What each block is made of, with where its values are from
+    sb.locator(".lp-more").nth(1).click(); pg.wait_for_timeout(200); parts274 = sb.locator(".sb-parts").inner_text(); sb.locator(".sb-parts").scroll_into_view_if_needed(); pg.wait_for_timeout(200); shot(pg, "274-parts.png")
+    rails274 = sb.locator(".sb-rails tbody tr").evaluate_all("(l) => l.map((x) => [...x.children].map((y) => y.textContent.trim()))")
+    sb.locator("button", has_text="Open the Schematic").click(); pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Garden Watering.SchDoc'", timeout=30000); pg.wait_for_timeout(1200); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(700); shot(pg, "274-sheet.png")
+    prj274 = pg.evaluate("window.konium.state.projects.value.map((p) => [p.name, p.prj.documents])")
+    check(f"…every part says why it is there and which page of its datasheet says so ({parts274[:110]!r}...); the supplies are reckoned ({rails274}); the sheet opens in a project of its own ({prj274})",
+          "From TPS54202, 7.2.3.1" in parts274 and "µF" in parts274 and [r[0] for r in rails274] == ["12V", "3V3"] and prj274 == [["Garden Watering.PrjPcb", ["Garden Watering.PcbLib", "Garden Watering.SchDoc"]]])
+    # On to a board by hand: Update PCB finds every footprint in the library that came with the sheet
+    pg.evaluate("window.konium.run('file.newPcb')"); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('design.importChanges')"); pg.wait_for_timeout(1500); eco274 = pg.locator(".dlg").last
+    eco274.locator("button", has_text="Execute Changes").click(); pg.wait_for_timeout(2500); eco274.locator("button", has_text="Close").click(); pg.wait_for_timeout(500); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(600); shot(pg, "274-board.png")
+    board274 = pg.evaluate("(() => { const d = window.konium.state.active.value.editor.doc; return [d.components.length, d.nets.length, d.prims.filter((q) => q.kind === 'pad' && q.net >= 0).length]; })()")
+    check(f"…Update PCB brings every part, with its footprint and nets, over from the library that came with the sheet ({board274})", board274[0] == 51 and board274[1] == 25 and board274[2] > 100)
+    # The board made by the panel: placed, routed, checked as Ready to Order does, and the house's files offered
+    sb.locator("button", has_text="Make the Board").click(); sb.locator(".sb-end").wait_for(timeout=180000); pg.wait_for_timeout(1200); pg.evaluate("window.konium.run('view.fitBoard')"); pg.wait_for_timeout(900); shot(pg, "275-board.png")
+    made275 = sb.locator(".lp-card", has=pg.locator("h4", has_text="Board")).inner_text(); on275 = pg.evaluate("(() => { const a = window.konium.state.active.value, d = a.editor.doc; return [a.name, d.components.length, d.nets.length, d.polygons.length]; })()")
+    pg.evaluate("""() => { window.__out275 = []; window.showSaveFilePicker = async (o) => ({ kind: 'file', name: o.suggestedName, createWritable: async () => ({ write: async (b) => { const u = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : new Uint8Array(b.buffer ?? b); window.__out275.push([o.suggestedName, [...u]]); }, close: async () => {} }) }); }""")
+    sb.locator("button", has_text="Write the Files").click(); pg.wait_for_timeout(1800); out275 = pg.evaluate("window.__out275"); import zipfile, io
+    zip275 = zipfile.ZipFile(io.BytesIO(bytes(out275[0][1]))) if out275 else None; in275 = [os.path.basename(n) for n in zip275.namelist()] if zip275 else []; ger275 = [n for n in zipfile.ZipFile(io.BytesIO(zip275.read(next(n for n in zip275.namelist() if n.endswith("Gerber.zip"))))).namelist()] if zip275 else []
+    check(f"26.275: Make the Board places and routes it by itself ({made275.split(chr(10))[2][:170]!r}), opens it ({on275}) and checks it ({sb.locator('.sb-end').inner_text()!r}); Write the Files gives the house's ({in275}, with {len(ger275)} Gerber and drill files)",
+          "Every connection is routed" in made275 and on275 == ["Garden Watering.PcbDoc", 51, 25, 2] and "Nothing in the way" in sb.locator(".sb-end").inner_text() and len(in275) == 4 and any(n.endswith("Gerber.zip") for n in in275) and any("CPL" in n for n in in275) and any("BOM" in n for n in in275) and any(n.endswith("Ready to Order.html") for n in in275) and len(ger275) >= 9)
+    sb.locator("textarea").nth(1).fill("One valve only"); sb.locator("button", has_text="Change It").click(); pg.wait_for_timeout(2500); less274 = sb.locator(".lp-meta").inner_text()
+    check(f"…a change goes out with the list ({sent274[-1]['input']['change']!r}) and gives another sheet ({less274[:40]!r}); the one that is open stays as it is", sent274[-1]["input"]["change"] == "One valve only" and "Garden Watering" in sent274[-1]["input"]["previous"] and "25 nets" not in less274 and "nets" in less274)
+    sb.locator("textarea").nth(1).fill("Run it from the mains"); sb.locator("button", has_text="Change It").click(); sb.locator(".sb-cannot").wait_for(timeout=20000); pg.wait_for_timeout(300); shot(pg, "274-kept.png")
+    check(f"…a change that can't be made is said beside the design as it was ({sb.locator('.lp-meta').inner_text()[:28]!r}), and what was typed stays ({sb.locator('textarea').nth(1).input_value()!r})", "10 blocks, 46 parts" in sb.locator(".lp-meta").inner_text() and sb.locator("textarea").nth(1).input_value() == "Run it from the mains")
+    sb.locator("h4", has_text="Good to know").scroll_into_view_if_needed(); pg.wait_for_timeout(200); shot(pg, "274-know.png")
+    pg.locator("#sb-into").select_option(label="Garden Watering.PrjPcb"); pg.wait_for_timeout(200); said278 = sb.inner_text(); sb.locator("button", has_text="Open the Schematic").click(); pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Garden Watering.SchDoc' && window.konium.state.active.value.editor.doc.objects.filter((o) => o.kind === 'component').length === 46", timeout=30000); pg.wait_for_timeout(900)
+    second = pg.evaluate("(() => { const d = window.konium.state.active.value.editor.doc.objects.filter((o) => o.kind === 'component').map((o) => o.designator); return [window.konium.state.projects.value.length, d.filter((x) => x[0] === 'R').map((x) => Number(x.slice(1))).sort((a, b) => a - b)[0], d.length]; })()"); shot(pg, "274-second.png")
+    check(f"…put into the project it was made in before, it takes the first one's place there ({'takes the place of the design' in said278}: projects {second[0]}, its first resistor R{second[1]}, {second[2]} parts)", second[0] == 1 and second[1] == 1 and second[2] == 46 and "takes the place of the design" in said278)
+    pg.locator("#sb-into").select_option("")
+    # The whole way by one click: from the words to the house's files
+    sb.locator(".lp-check input").first.check(); sb.locator(".sb-brief").fill("12 V in on a screw terminal, 5 V at 1.5 A and 3.3 V at 300 mA out on screw terminals, an LED on each rail."); sb.locator("button", has_text="Start Again").click()
+    sb.locator(".lp-meta", has_text="29 parts").wait_for(timeout=60000); sb.locator(".sb-end").wait_for(timeout=180000); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('view.fitBoard')"); pg.wait_for_timeout(700); shot(pg, "275-oneway.png")
+    way275 = pg.evaluate("window.konium.state.projects.value.map((p) => [p.name, p.prj.documents.length])"); end275 = sb.locator(".sb-end").inner_text(); can275 = sb.locator("button", has_text="Write the Files").is_enabled()
+    check(f"…and the whole way is one click: words to a project of its own ({way275[-1]}), a routed board and {end275!r}, the files ready to write ({can275})", way275[-1] == ["Two Rails.PrjPcb", 3] and "Nothing in the way" in end275 and can275)
+    # Four layers when asked for
+    pg.locator("#sb-layers").select_option("4"); sb.locator("button", has_text="Make It Again").click(); pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Two Rails 2.PcbDoc'", timeout=180000); sb.locator(".lp-card", has_text="four layers").wait_for(timeout=60000); pg.wait_for_timeout(900); shot(pg, "275-four.png")
+    four275 = pg.evaluate("(() => { const d = window.konium.state.active.value.editor.doc; return [d.board.copperStack.length, d.polygons.length]; })()"); pg.locator("#sb-layers").select_option("0")
+    check(f"…made again on four layers when that is asked for, beside the first ({four275}, {sb.locator('.sb-end').inner_text()!r})", four275 == [4, 4] and "Nothing in the way" in sb.locator(".sb-end").inner_text())
+    sb.locator(".sb-brief").fill("A pacemaker"); sb.locator("button", has_text="Start Again").click(); sb.locator(".sb-cannot").wait_for(timeout=20000); shot(pg, "274-cannot.png")
+    check(f"…and what mustn't be built is said with what could be instead ({sb.locator('.sb-cannot').inner_text()[:90]!r}), with nothing drawn ({sb.locator('.lp-plan').count()})", "certified design" in sb.locator(".sb-cannot").inner_text() and sb.locator(".lp-plan").count() == 0)
+    c.close()
+    # 26.278: a new project, then Project › Prompt to Gerbers: everything is made in it, under its name
+    c, pg = site_page("26.278-project"); c.route("https://konium.app/api/ai/**", ai274); c.add_init_script("delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker")
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('file.newProject')"); pg.wait_for_timeout(500); pg.fill("#np-name", "Greenhouse"); pg.locator(".dlg.newproject .btn", has_text="OK").click(); pg.wait_for_timeout(800)
+    line278 = pg.locator(".tree-start").inner_text().strip(); shot(pg, "278-empty.png")
+    pg.locator(".tree-project-row").first.click(button="right"); pg.wait_for_timeout(300); own278 = pg.locator(".menu-popup .menu-item").first.inner_text().strip(); pg.keyboard.press("Escape")
+    pg.locator(".menubar-item", has_text="Project").first.click(); pg.wait_for_timeout(300); menu278 = pg.locator(".menu-popup .menu-item").first.inner_text().strip(); shot(pg, "278-menu.png"); pg.locator(".menu-popup .menu-item").first.click()
+    sb = pg.locator(".dsbuilder"); sb.wait_for(timeout=10000); pg.wait_for_timeout(500); sb.locator("button", has_text="Use the Konium Service").click(); pg.wait_for_timeout(900); goal278 = pg.locator("#sb-into option:checked").inner_text()
+    sb.locator(".sb-brief").fill("12 V in on a screw terminal, 5 V at 1.5 A and 3.3 V at 300 mA out on screw terminals, an LED on each rail."); shot(pg, "278-ready.png"); sb.locator("button", has_text="Make the Design").click(); sb.locator(".sb-end").wait_for(timeout=180000); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('view.fitBoard')"); pg.wait_for_timeout(700); shot(pg, "278-done.png")
+    DOCS = "window.konium.state.projects.value.map((p) => [p.name, [...p.prj.documents].sort()])"; made278 = pg.evaluate(DOCS)
+    check(f"26.278: an empty project says how to start ({line278!r}); its own menu and the Project menu have Prompt to Gerbers first ({own278!r}, {menu278!r}); the design goes into that project ({goal278}): {made278}",
+          line278 == "Start with Prompt to Gerbers..." and own278 == "Prompt to Gerbers..." and menu278 == "Prompt to Gerbers..." and goal278 == "Greenhouse.PrjPcb" and made278 == [["Greenhouse.PrjPcb", ["Greenhouse.PcbDoc", "Greenhouse.PcbLib", "Greenhouse.SchDoc"]]])
+    # Changed by hand meanwhile: a new design asks before it takes the place of that
+    pg.evaluate("(() => { const s = window.konium.state, d = s.docs.value.find((x) => /SchDoc$/.test(x.name)); s.activeId.value = d.id; })()"); pg.wait_for_timeout(500); pg.evaluate("window.konium.run('edit.selectAll')"); pg.wait_for_timeout(200); pg.evaluate("window.konium.run('edit.delete')"); pg.wait_for_timeout(400)
+    pg.evaluate("window.konium.run('ai.designExample')"); sb.locator(".lp-meta", has_text="24 parts").wait_for(timeout=60000); pg.wait_for_timeout(400)
+    room278 = sb.inner_text(); sb.locator("button", has_text="Open the Schematic").click(); pg.wait_for_timeout(900); ask278 = pg.locator(".dlg.confirm").inner_text() if pg.locator(".dlg.confirm").count() else ""; shot(pg, "278-ask.png")
+    if ask278: pg.locator(".dlg.confirm .btn", has_text="New Project").click(); pg.wait_for_timeout(1800)
+    kept278 = pg.evaluate(DOCS)
+    check(f"…a sheet changed by hand since isn't replaced without a word ({ask278[:110]!r}); New Project leaves it where it is ({kept278})",
+          "Greenhouse.SchDoc in Greenhouse.PrjPcb has been changed since" in ask278 and len(kept278) == 2 and kept278[0] == made278[0] and kept278[1][0] == "Wi-Fi Climate Sensor.PrjPcb")
+    c.close()
+    # …and into a project that has sheets of its own, beside them
+    c, pg = site_page("26.278-beside"); c.route("https://konium.app/api/ai/**", ai274)
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600); pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500); before278 = pg.evaluate(DOCS)
+    pg.evaluate("window.konium.run('project.prompt')"); sb = pg.locator(".dsbuilder"); sb.wait_for(timeout=10000); pg.evaluate("window.konium.run('ai.designExample')"); sb.locator(".lp-meta", has_text="24 parts").wait_for(timeout=60000); pg.wait_for_timeout(300)
+    beside278 = sb.inner_text(); board278 = sb.locator("button", has_text="Make the Board").count(); sb.locator("button", has_text="Open the Schematic").click(); pg.wait_for_function("window.konium.state.active.value && window.konium.state.active.value.name === 'Wi-Fi Climate Sensor.SchDoc'", timeout=30000); pg.wait_for_timeout(700); shot(pg, "278-beside.png")
+    from278 = pg.evaluate("Math.min(...window.konium.state.active.value.editor.doc.objects.filter((o) => o.kind === 'component' && /^R\\d/.test(o.designator)).map((o) => Number(o.designator.slice(1))))"); after278 = pg.evaluate(DOCS)
+    check(f"…beside sheets of somebody's own it says so ({'It has sheets of its own' in beside278}), makes no board ({board278}), and is numbered on from them (from R{from278}): {len(before278[0][1])} documents, then {len(after278[0][1])}",
+          "It has sheets of its own" in beside278 and board278 == 0 and from278 > 1 and len(after278) == 1 and len(after278[0][1]) == len(before278[0][1]) + 2)
+    c.close()
     b.close()
 
 print(json.dumps(errors, indent=1))

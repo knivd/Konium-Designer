@@ -23,7 +23,10 @@ import type { ViaFields } from './pcbEdit';
 import { breathe } from '../core/breathe';
 import { mil } from '../core/units';
 import { narrowed, routePair } from './pairRoute';
-import { ReturnCost } from './returnCost';
+import { ReturnCost, type NetCost } from './returnCost';
+import { Contest } from './contest';
+import { boxPts } from './router';
+import { atBoardEdge } from './boardEdge';
 
 export const probeTrack = (net: number, layer: LayerId = L.TOP): PcbTrack => ({ kind: 'track', src: { storage: 'Tracks6', index: -1 }, layer, a: { x: 0, y: 0 }, b: { x: 0, y: 0 }, width: 0, net, component: NO_NET, polygon: NO_NET, locked: false, keepout: false });
 const probeVia = (net: number, at: Vec2 = { x: 0, y: 0 }, diameter = 0, hole = 0): PcbVia => ({ kind: 'via', src: { storage: 'Vias6', index: -1 }, at, diameter, hole, layerStart: L.TOP, layerEnd: L.BOTTOM, net, locked: false });
@@ -84,6 +87,8 @@ const AGAIN = mil(100);
 const BESIDE = mil(118);
 /** Passes over what is still unrouted. */
 const MAX_PASSES = 4;
+/** A run that negotiates ends when it has got no further in so many passes. */
+const STUCK = 20;
 
 /** Where a via of a net fits beside a layer change: as near as it clears everything on every layer, on the net's copper (`on`), its hole clear of every other. */
 function besideVia(doc: PcbDocument, all: LayerId[], net: number, beside: Vec2, diameter: number, fixed: { tracks: VTrack[]; vias: VVia[] }, on: (at: Vec2) => boolean): { at: Vec2; diameter: number; hole: number } | null {
@@ -137,6 +142,8 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
   returns?: boolean;
   /** Pads of a connection's own net that it keeps off where it can (supplyPins.ts: a supply pin is fed by its capacitor, not passed over on the way there). */
   keepOff?: (c: Connection) => PcbPad[];
+  /** This run's own routes are no walls but dear to go through, the dearer the oftener they were ripped up (contest.ts): slower to begin with, and dense boards come out whole. */
+  negotiate?: boolean;
 } = {}): Promise<AutorouteResult> {
   const t0 = Date.now();
   // Only the layers asked for (ActiveRoute's), in stack order
@@ -149,15 +156,22 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
   const returns = o.returns ? ReturnCost.of(doc) : null;
   const fixedNow = () => ({ tracks: [...routed.values()].flatMap((r) => r.tracks), vias: [...routed.values()].flatMap((r) => r.vias) });
   /** The way for connection k, round the board's copper and (unless ignored) what this run has routed. */
+  const maxRips = o.negotiate ? 60 : MAX_RIPS, maxPasses = o.negotiate ? 100 : MAX_PASSES;
+  const field = o.negotiate ? boxPts(doc.board.outline.length > 2 ? doc.board.outline : conns.flatMap((c) => [c.a, c.b])) : null;
+  const contestFor = (k: number): NetCost => {
+    const net = order[k]!.net, w = Math.max(...netWidths(doc, net, layers)), gap = clearanceGap(doc, probeTrack(net), probeTrack(NO_NET)) || 100_000, c = new Contest(field!, layers);
+    for (const [q, r] of routed) if (order[q]!.net !== net) c.lay(r.tracks, r.vias, w, gap, Math.min(400, 4 * 1.4 ** (rips.get(q) ?? 0)));
+    return c;
+  };
   const routeOne = (k: number, ignoreOwn: boolean, ask = 1): Routed | null => {
     const off = o.keepOff?.(order[k]!).filter((p) => ![order[k]!.a, order[k]!.b].some((q) => Math.abs(q.x - p.at.x) < 2 && Math.abs(q.y - p.at.y) < 2)) ?? [];
     return (off.length ? routeWith(k, ignoreOwn, ask, off) : null) ?? routeWith(k, ignoreOwn, ask, []);
   };
   const routeWith = (k: number, ignoreOwn: boolean, ask: number, off: PcbPad[]): Routed | null => {
-    const c = order[k]!, ret = returns && ask > 0 ? returns.for(c.net, ask) : undefined;
+    const c = order[k]!, ret = o.negotiate && ignoreOwn ? contestFor(k) : returns && ask > 0 ? returns.for(c.net, ask) : undefined;
     const how = o.how?.(c);
     const nr = netRouting(doc, c.net), via = nr.via, widths = how?.width ? layers.map(() => how.width!) : netWidths(doc, c.net, layers), widthOn = (l: LayerId) => widths[layers.indexOf(l)] ?? nr.width;
-    const own = ignoreOwn ? { tracks: [], vias: [] } : fixedNow(), shut = off.flatMap((p) => shadowOf(p, layers));
+    const own = ignoreOwn ? (o.negotiate ? { tracks: [], vias: [...routed.values()].flatMap((r) => r.vias).filter((v) => v.net === c.net) } : { tracks: [], vias: [] }) : fixedNow(), shut = off.flatMap((p) => shadowOf(p, layers));
     const worlds = layers.map((l) => new RouteWorld(doc, l, noPending(), { tracks: [...own.tracks, ...shut], vias: own.vias }));
     const pa = padAt(doc, c.a, c.net), pb = padAt(doc, c.b, c.net);
     const guide = o.guideFor?.(c) ?? o.guide;
@@ -217,7 +231,7 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       }
     }
     // A layer change through a via of the net already there (on the board, or routed this run) adds none
-    const there = [...doc.prims.filter((p): p is PcbVia => p.kind === 'via' && p.net === c.net), ...(ignoreOwn ? [] : fixedNow().vias.filter((x) => x.net === c.net))];
+    const there = [...doc.prims.filter((p): p is PcbVia => p.kind === 'via' && p.net === c.net), ...(ignoreOwn && !o.negotiate ? [] : fixedNow().vias.filter((x) => x.net === c.net))];
     for (const v of m.vias) if (!there.some((x) => Math.hypot(x.at.x - v.x, x.at.y - v.y) < x.diameter / 2)) r.vias.push({ at: v, diameter: via.diameter, hole: via.hole, net: c.net });
     return r;
   };
@@ -273,9 +287,10 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
   const never = new Set<number>();
   /** Passes over these connections: each routed, or what is in its way ripped up and queued again. `asks`: how much of its return path each pass looks after. */
   const passes = async (from: number[], asks: number[]): Promise<void> => {
-    let queue = from;
-    for (let pass = 0; pass < MAX_PASSES && queue.length; pass++) {
-      const ask = asks[pass]!;
+    let queue = from, least = Infinity, stuck = 0;
+    for (let pass = 0; pass < maxPasses && queue.length; pass++) {
+      // (two that want the same place hand it back and forth: when prices have long been at their highest, whoever has it keeps it)
+      const ask = asks[pass] ?? 0, final = pass === maxPasses - 1 || stuck >= STUCK;
       out.passes++;
       const next: number[] = [];
       for (let qi = 0; qi < queue.length; qi++) {
@@ -295,15 +310,15 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
             if (both) { returns?.lay([...both[0].tracks, ...both[1].tracks], []); routed.set(k, both[0]); routed.set(kn, both[1]); failed.delete(k); failed.delete(kn); continue; }
           }
         }
-        const r = routeOne(k, false, ask);
+        const r = o.negotiate && (rips.get(k) ?? 0) < 3 ? null : routeOne(k, false, ask);
         if (r) { routed.set(k, r); failed.delete(k); returns?.lay(r.tracks, r.vias); continue; }
         // Rip-up and retry: its way ignoring this run's routes, those in it ripped up and queued again
-        if (o.ripUp === false || pass === MAX_PASSES - 1) { failed.add(k); continue; }
+        if (o.ripUp === false || final) { const last = o.negotiate ? routeOne(k, false, 0) : null; if (last) { routed.set(k, last); failed.delete(k); } else failed.add(k); continue; }
         const free = routeOne(k, true, ask) ?? (ask ? routeOne(k, true, 0) : undefined);
         if (!free) { failed.add(k); never.add(k); continue; }
         const vs = victims(free, order[k]!.net);
         if (!vs.length) { routed.set(k, free); failed.delete(k); returns?.lay(free.tracks, free.vias); continue; }
-        if (vs.some((v) => (rips.get(v) ?? 0) >= MAX_RIPS)) { failed.add(k); next.push(k); continue; }
+        if (vs.some((v) => (rips.get(v) ?? 0) >= maxRips)) { failed.add(k); next.push(k); continue; }
         // One of a pair ripped up takes the other with it: they are routed again one by one
         for (const v of [...vs]) { const m = routed.get(v)?.mate; if (m !== undefined && routed.has(m) && !vs.includes(m)) vs.push(m); }
         for (const v of vs) { routed.delete(v); rips.set(v, (rips.get(v) ?? 0) + 1); out.ripped++; next.push(v); }
@@ -313,6 +328,8 @@ export async function autoroute(doc: PcbDocument, conns: Connection[] = connecti
       }
       if (o.job?.cancelled) break;
       queue = [...new Set(next.filter((k) => !routed.has(k)))];
+      if (final) break;
+      if (queue.length < least) { least = queue.length; stuck = 0; } else if (o.negotiate) stuck++;
     }
     for (const k of queue) if (!routed.has(k)) failed.add(k);
   };
@@ -379,7 +396,7 @@ function hasCopperOn(doc: PcbDocument, p: PcbPad): boolean {
  * another signal layer (inner ones first) to just past the component's pads, on the side nearest
  * the via, where it keeps its clearances [est: AD's escape routing].
  */
-export function fanout(doc: PcbDocument, pads: PcbPad[], o: { withoutNets?: boolean; escape?: boolean } = {}): FanoutResult {
+export function fanout(doc: PcbDocument, pads: PcbPad[], o: { withoutNets?: boolean; escape?: boolean; /** Not the last ways out: a track as wide as the pad, a via under the part. */ plain?: boolean } = {}): FanoutResult {
   const out: FanoutResult = { tracks: [], vias: [], done: 0, failed: [], escaped: 0 };
   // Each component's pads' extent (escapes end past it)
   const boxes = new Map<number, { minX: number; minY: number; maxX: number; maxY: number }>();
@@ -388,7 +405,7 @@ export function fanout(doc: PcbDocument, pads: PcbPad[], o: { withoutNets?: bool
     const r = Math.max(q.top.w, q.top.h) / 2, b = boxes.get(q.component) ?? { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     boxes.set(q.component, { minX: Math.min(b.minX, q.at.x - r), minY: Math.min(b.minY, q.at.y - r), maxX: Math.max(b.maxX, q.at.x + r), maxY: Math.max(b.maxY, q.at.y + r) });
   }
-  const layers = doc.board.copperStack.filter(isSignal);
+  const layers = doc.board.copperStack.filter(isSignal), atEdge = atBoardEdge(doc);
   const added: PcbPrim[] = [];
   // A via's hole keeps the Hole To Hole Clearance rule's distance from every other hole, whatever their nets (and never overlaps one)
   const h2h = doc.rules.filter((r) => ruleEnabled(r) && ruleKind(r) === 'HoleToHoleClearance').map((r) => ruleLength(r, 'GAP', '10mil'));
@@ -398,21 +415,23 @@ export function fanout(doc: PcbDocument, pads: PcbPad[], o: { withoutNets?: bool
     if (p.layer === L.MULTI || (p.net === NO_NET && !o.withoutNets) || hasCopperOn(doc, p)) continue;
     const comp = p.component !== NO_NET ? doc.components[p.component] : undefined;
     const c = comp?.at ?? p.at;
-    const { width, via } = netRouting(doc, p.net);
+    const { width: wide, via } = netRouting(doc, p.net);
+    // Where a track of the net's own width finds no room beside a pad narrower than it, one as wide as the pad (not under what the rule allows)
+    const rule = ruleFor(doc, 'Width', probeTrack(p.net, p.layer)), neck = Math.max(Math.min(p.top.w, p.top.h), rule ? ruleLength(rule, 'MINLIMIT', '10mil') : wide), widths = neck < wide - 1 && !o.plain ? [wide, neck] : [wide];
     const gap = clearanceGap(doc, probeTrack(p.net, p.layer), probeTrack(NO_NET, p.layer)) || 100_000;
-    // Out from the centre: the diagonal first
+    // Out from the centre: the diagonal first; under the part last
     const ox = Math.sign(p.at.x - c.x) || 1, oy = Math.sign(p.at.y - c.y) || 1;
-    const dirs: Vec2[] = [{ x: ox, y: oy }, { x: ox, y: -oy }, { x: -ox, y: oy }, { x: ox, y: 0 }, { x: 0, y: oy }];
+    const dirs: Vec2[] = [{ x: ox, y: oy }, { x: ox, y: -oy }, { x: -ox, y: oy }, { x: ox, y: 0 }, { x: 0, y: oy }, ...(o.plain ? [] : [{ x: -ox, y: 0 }, { x: 0, y: -oy }, { x: -ox, y: -oy }])];
     const half = Math.hypot(p.top.w, p.top.h) / 2;
     let placed = false;
-    for (const k of [1, 1.5, 2.2]) {
+    for (const [k, width] of widths.flatMap((w) => [1, 1.5, 2.2].map((k) => [k, w] as const))) {
       for (const d0 of dirs) {
         const n = Math.hypot(d0.x, d0.y), d = { x: d0.x / n, y: d0.y / n };
         const dist = (half + gap + via.diameter / 2) * k;
         const at = { x: Math.round(p.at.x + d.x * dist), y: Math.round(p.at.y + d.y * dist) };
         const t: PcbTrack = { ...probeTrack(p.net, p.layer), a: p.at, b: at, width };
         const v: PcbVia = probeVia(p.net, at, via.diameter, via.hole);
-        if (holes.some((h) => Math.hypot(h.at.x - at.x, h.at.y - at.y) < h.r + via.hole / 2 + holeGap)) continue;
+        if (holes.some((h) => Math.hypot(h.at.x - at.x, h.at.y - at.y) < h.r + via.hole / 2 + holeGap) || atEdge(v)) continue;
         const view = added.length ? { ...doc, prims: [...doc.prims, ...added] } : doc;
         if (checkCopper(view, [t, v], { ignorePours: true, clearanceOnly: true }).length) continue;
         added.push(t, v);

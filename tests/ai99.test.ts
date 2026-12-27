@@ -52,7 +52,7 @@ describe('the Konium AI service\'s job tokens, weighed by model (26.099; named, 
     expect(a.allowance).toMatchObject({ left: 7, used: 13 });
     const b = await job('~anthropic/claude-opus-latest');
     expect(b.status).toBe(429);
-    expect((await b.json() as { error: string }).error).toMatch(/^A job on Anthropic: Claude Opus Latest takes 13 job tokens and 7 are left today: choose a cheaper model/);
+    expect((await b.json() as { error: string }).error).toMatch(/^A job on Claude Opus Latest takes 13 job tokens and 7 are left today: choose a cheaper model/);
     const c = await (await job('~google/gemini-flash-latest')).json() as { allowance: { left: number; used: number } };
     expect(c.allowance).toMatchObject({ left: 6, used: 1 });
   });

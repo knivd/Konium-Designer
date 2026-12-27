@@ -1,4 +1,5 @@
 import { featureOn } from '../../core/release';
+import { promptToGerbers } from './DesignBuilderPanel';
 import { ensureVcs, isMine, lockWords, remoteWords, repoPath, vcsInfo } from '../vcs';
 import { locale } from '../../core/locale';
 import type { ComponentChildren } from 'preact';
@@ -215,7 +216,8 @@ export function ProjectsPanel() {
                 <ColourIcon name={pkg ? 'libpkg' : /\.(prjmbd|prjhar)$/i.test(p.name) ? docIcon(p.name) : 'prjpcb'} /><span class="tree-name">{p.name}{anyDirty && settings.projShowStatus ? ' *' : ''}</span>
                 {vi?.repo && <VcsBadges p={p} />}
               </div>
-              {!rows.length && <div class="tree-children"><div class="tree-row tree-none">No Documents Added</div></div>}
+              {!rows.length && <div class="tree-children"><div class="tree-row tree-none">No Documents Added</div>
+                {!pkg && featureOn('aiDesign') && /\.prjpcb$/i.test(p.name) && <button class="tree-row tree-start" title="Say what you want to build: its schematic, its board and the board house's files are made in this project" onClick={() => promptToGerbers({ project: p })}><ColourIcon name="schBuilder" /><span class="tree-name">Start with Prompt to Gerbers...</span></button>}</div>}
               {rows.length > 0 && settings.projGroup === 'none' && <div class="tree-children">
                 {tree ? <>{hierRows(tree, src, row, `${p.id}:h`)}{src.filter((r) => !inTree(tree, r.name)).map((r) => row(r))}</> : src.map((r) => row(r))}
                 {libs.map((r) => row(r))}{jobs.map((r) => row(r))}

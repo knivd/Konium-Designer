@@ -90,6 +90,12 @@ export function MenuBar({ scope: own, od }: { scope?: MenuScope; od?: OpenDoc | 
         <button class="menubar-chip offline" title="Network activity is off: Konium Designer makes no connections (Preferences › System › Network Activity)"
           onClick={() => { prefsPage.value = 'sys-network'; showPrefs.value = true; }}>Offline</button>
       )}
+      {featureOn('aiDesign') && (
+        <button class="menubar-chip ptg" aria-label="Prompt to Gerbers" title="Prompt to Gerbers: say what you want to build, and get its schematic, its board and the board house's files"
+          onClick={() => commands.run('project.prompt', scope)}>
+          <ColourIcon name="schBuilder" size={14} /><span>Prompt to Gerbers</span>
+        </button>
+      )}
       {featureOn('live') && (
         <button class={`menubar-chip live${live.value ? ' on' : ''}`} aria-label="Live Simulation" aria-pressed={live.value ? true : undefined}
           title={live.value ? `Live Simulation is running ${live.value.sheet}: bring it in front` : 'Live Simulation: the schematic in front runs as a circuit while you draw it, and nothing on it is changed by running it. With no schematic in front, a new circuit is opened'}

@@ -231,7 +231,7 @@ function home(d) {
       <div class="wrap">
         <div class="hero-text">
           <p class="hero-name">Konium Designer</p>
-          <h1><span>Your Altium projects,</span> <span>and more than Altium.</span> <span class="hero-no">No licence. No install.</span></h1>
+          <h1><span>Your Altium projects,</span> <span>and more than Altium.</span> <span class="hero-no">No licence. No subscription.</span></h1>
           <p class="hero-free"><strong>Free</strong> The whole program, for any use, work included. No account, no licence key, no adverts. <a href="#free">What free covers</a></p>
           <p class="lead">Open-source, multimodal EDA for PCB design: the schematic, the board, 3D, the enclosure, simulation and analysis are modes of one program. It opens, edits and saves your Altium Designer projects, schematics, boards and libraries in their own formats, with the menus, panels, dialogs and shortcut keys you already use. It feels like home.</p>
           <p class="actions"><a class="btn primary" href="app/">Open Konium Designer</a><a class="btn install" href="app/?install">Install it as an app</a><a class="btn" href="download/#file">Download as one file</a></p>
@@ -239,6 +239,25 @@ function home(d) {
           <p class="fine"><a href="download/">More on installing</a>, or see <a href="#more">what the "more" is</a>.</p>
         </div>
         ${shot(rel, 'assets/img/pcb-editor.webp', 'The PCB editor with Konium\'s six-layer showcase board: the Projects panel on the left listing the showcase project\'s four schematic sheets and its board, the routed board in the middle, and the layer tabs along the bottom.', 'Konium\'s showcase board, six layers, in the PCB editor.', d.size, 'hero-shot', true)}
+      </div>
+    </section>
+
+    <section id="prompt">
+      <div class="wrap">
+        <div class="split">
+          <div>
+            <h2>Prompt to Gerbers</h2>
+            <p class="lead">Say what you want to build. Get a schematic, a routed board and the files a board house asks for.</p>
+            <ul class="ticks">
+              <li><strong>The model picks, the program works it out.</strong> The AI model you choose picks from thirty-one circuits drawn from makers' datasheets and says how they are joined. It never draws and never calculates a value.</li>
+              <li><strong>Checked at every step.</strong> Supplies, pins and buses, then the design rules, then the board house's limits, then the files themselves. No files are offered while something is wrong.</li>
+              <li><strong>Yours to change.</strong> What comes out is an ordinary project: a .SchDoc, a .PcbLib and a .PcbDoc, in the formats you already work with.</li>
+            </ul>
+            <p>Fifteen examples run without any AI. It is a first draft for an engineer, for boards those circuits cover: <a href="faq/#ai-design">what it can't do</a>.</p>
+            <p><a href="features/#builder">How it works</a></p>
+          </div>
+          ${shot(rel, 'whats-new/26.278-design-board.webp', 'The Prompt to Gerbers panel beside a board it made for the RP2040: the chip in the middle, a USB-C socket at the left, two rows of labelled pins, and in the panel the button Write the Files.', 'A board for the RP2040 from the built-in examples: 34 parts, two layers, every connection routed by the program.', d.size)}
+        </div>
       </div>
     </section>
 
@@ -302,6 +321,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
             <h2>What is in it</h2>
             <ul class="ticks">
               <li>Interactive routing that walks round obstacles or pushes whole bundles out of the way, differential pairs, length tuning by length or by time, path lengths and xSignals, and ActiveRoute.</li>
+              <li><a href="features/#builder">Prompt to Gerbers</a>: a description in your own words becomes a schematic, a routed board and the board house's files.</li>
               <li>AI layout planning: a model plans placement and routing; a placer, the autorouter and the design rule check carry the plans out and measure them.</li>
               <li>Free-flowing routes: tracks at any angle that curve round what they pass, as well as 45° and 90° corners.</li>
               <li>Polygon pours, rooms, design rules and the design rule check.</li>
@@ -432,6 +452,11 @@ export const FEATURES = [
   { id: 'commandline', h: 'The command-line tool', img: 'whats-new/26.228-cli.webp', alt: 'What the command-line tool printed when it was run on the showcase project: the fabrication files it wrote, a board house\'s set, the rule check\'s result and a panel of the board.',
     p: ['Konium Designer without its window, for a script or a build server: one file, built from the same source as the program and run with Node. It writes a project\'s fabrication and assembly files, its PDFs and its Output Job\'s containers; runs the electrical and design rule checks and ends with a status a build can stop on; converts a design between the formats the program reads and writes; makes a panel of the board; and runs scripts.',
       'It takes a .PrjPcb project, a board or a sheet alone, or another tool\'s files, which are imported first. The file is on the Install page with its checksum.'] },
+  { id: 'builder', h: 'Prompt to Gerbers: from a description to a board', img: 'whats-new/26.278-design-board.webp', alt: 'The Prompt to Gerbers panel beside a board it made for the RP2040: the chip in the middle, a USB-C socket at the left, a row of labelled pins along the top and another along the bottom, and ground poured round the tracks. In the panel: 34 parts on two layers, every connection routed, nothing in the way of an order, and the button Write the Files.',
+    p: ['Prompt to Gerbers takes what you want to build in your own words, asks up to three questions when something decides the design, and makes the schematic, the board and the board house\'s files in one run, in the project you choose. It stops where something is wrong, and says what.',
+      'The model never draws and never reckons. It picks from thirty-one circuits that were each drawn from its makers\' datasheets (supplies, a charger, three microcontrollers, CAN, RS-485, sensors, motor drivers and more) and says how they are joined. The program works out the values, adds up what every supply gives and takes, checks the pins of the microcontroller and draws the sheet. Every part says why it is there and, where a datasheet asks for it, in which section.',
+      'The board is placed as the makers ask, routed on two layers, or on four where two are not enough, and checked as Ready to Order does it. No files are offered while a connection is open or a rule is broken. Fifteen examples work without any AI.',
+      'It is for boards that these circuits cover, and what they can\'t do is listed. It has nothing for mains voltage, and the model is told to refuse anything a life depends on. Read the sheet and the notes before you order: a design that passes every check can still be the wrong one for you.'] },
   { id: 'layout', h: 'AI layout planning and routing', img: 'whats-new/26.195-smart-router.webp', alt: 'The Smart Router panel beside the example board it has routed by a plan: the classes in the order they were routed, each marked routed, and the result of the run.',
     p: ['The Layout Planner has the AI model you chose plan where a board\'s parts go: what belongs together, what sits at an edge, what must be close to which pin, each with its reason. A placer puts every part in its place by that plan and marks what was met.',
       'The Smart Router has the model plan the routing: net classes with their widths, layers, vias and order, the via, pours and differential pairs. The plan becomes the board\'s own classes and design rules, the autorouter carries it out, and the design rule check measures the result. The model is never asked for coordinates, every step can be undone, and Plan, Place and Route runs both with a stop at each stage.',
@@ -650,7 +675,7 @@ export const CONNECTIONS = [
   ['Donation note', 'Only on the rare start that asks for a donation.', 'konium.app', "A request for the day's wording of the ask. konium.app has it written once a day by a small AI model through OpenRouter, from fixed facts: nothing about you or your files goes to either.", 'Offline on (the ask then keeps its own words).'],
   ['Visit count', 'Only at konium.app itself; never in a downloaded copy, nor when a link to a shared design is opened.', "cloud.umami.is (Umami, which counts the website's visits)", 'The page visited, with no cookies and nothing that identifies you.', 'The same switch.'],
   ['Offline files', 'A copy at konium.app, or installed from it: when it is loaded, and about once a day when the browser itself looks for newer offline files.', 'konium.app', "A request for a newer version of Konium Designer's offline files.", "The same switch keeps the version you have. The browser's own daily look cannot be switched off from a page; a downloaded copy has none."],
-  ['AI jobs: Konium service', "Only when you start a job, and when an AI tool's panel or Preferences › System › AI asks the service for its models and today's allowance.", 'konium.app, then OpenRouter (openrouter.ai), then the company OpenRouter has run the chosen model: its maker (Anthropic, Google, OpenAI) or a host of it.', 'What the job needs (a datasheet, or the design as text), shown before it goes. konium.app keeps nothing of your design and counts your IP address only as a salted hash, for the daily allowance; companies that train on what they are sent are left out.', 'Choose Off on Preferences › System › AI (the default).'],
+  ['AI jobs: Konium service', "Only when you start a job, and when an AI tool's panel or Preferences › System › AI asks the service for its models and today's allowance.", 'konium.app, then OpenRouter (openrouter.ai), then the company OpenRouter has run the chosen model: its maker (Anthropic, Google, OpenAI) or a host of it.', 'What the job needs (a datasheet, the design as text, or your description of a board), shown before it goes. konium.app keeps nothing of your design and counts your IP address only as a salted hash, for the daily allowance; companies that train on what they are sent are left out.', 'Choose Off on Preferences › System › AI (the default).'],
   ['AI jobs: your own key', "Only when you start a job, when an AI tool's panel asks for the models and their prices, and when you press Load Models or Test on Preferences › System › AI.", 'Straight from your browser, not through konium.app: OpenRouter (openrouter.ai), which passes the job to the company that runs the model; or the address you gave for another provider (api.openai.com, for one).', 'The same, with your key. The key is kept in this browser only and goes nowhere else.', 'The same.'],
   ['AI jobs: a local model', 'The same.', 'The address you gave: a model server on your computer or your network.', 'The same. Nothing leaves your computer or network.', 'The same.'],
   ['Datasheets for the AI tools', "When an AI tool looks for a part's datasheet on the web, and when it fetches one.", 'Looking for it is an AI job (the rows above) with a web search that OpenRouter makes. Fetching it: konium.app, then the website the datasheet is on.', "To look for it: the part number, its maker and its description. To fetch it: the datasheet's address and the part number.", 'AI Off, or give the datasheet as a file.'],
@@ -688,6 +713,9 @@ export const FAQ = [
     a: ['Yes. The command-line tool is Konium Designer without its window: one file run with Node that writes a project\'s Gerber, drill, placement and BOM files, its PDFs and its Output Job\'s containers, runs the electrical and design rule checks and ends with a status a build can stop on. It reads the same .PrjPcb, .SchDoc and .PcbDoc files, and other tools\' files as the program imports them. It is on the <a href="../download/#cli">Install page</a>.'] },
   { id: 'ai-layout', q: 'Does the AI lay out my board for me?',
     a: ['It plans, and tools you can check carry the plans out. The Layout Planner asks the model you chose where the parts should go and why; a placer then places them and shows what the plan asked against what was met. The Smart Router asks the model how the nets should be routed (widths, layers, order, pours); the plan becomes ordinary net classes and design rules, the autorouter routes by them, and the design rule check measures the result. The model never gives coordinates and every step can be undone. How good a plan is depends on the model, so read it before you carry it out.'] },
+  { id: 'ai-design', q: 'Can it design a whole board from a description?',
+    a: ['Yes, as long as its circuits cover it. Prompt to Gerbers has the model you chose pick from thirty-one circuits drawn from datasheets and say how they are joined; the program works out the values, checks the supplies, the pins and the buses, draws the schematic, places and routes the board, and writes the board house\'s files when every check passes. What the circuits can\'t do is said and left to you.',
+      'What it isn\'t: an engineer. The model can misread what you mean, so read the schematic and the list of what was assumed. The boards are checked by the design rules and by reading the files back, not by building them: order a few, and measure them.'] },
   { id: 'files', q: 'Where are my files kept?',
     a: ['On your computer. Konium Designer opens projects from your disk and saves them back there, in the same formats. Nothing is uploaded unless you send it yourself: a bug report, an AI job, a design you share for review, or a project you share through version control.'] },
   { id: 'connections', q: 'What does it connect to?',

@@ -47,7 +47,7 @@ describe('the release itself (26.273)', () => {
   });
   it('File has both, in every editor and with nothing open; the stage is on', () => {
     for (const [k, bar] of Object.entries(MENUBAR)) { const file = bar.find((s) => Array.isArray(s) && s[0] === '&File') as [string, unknown[]] | undefined; if (!file || !file[1].some((s) => Array.isArray(s) && s[1] === 'file.importWizard')) continue; for (const id of ['share.new', 'share.open']) expect(file[1].some((s) => Array.isArray(s) && s[1] === id), `${id} in ${k}`).toBe(true); }
-    expect(STAGE).toBe(34); expect(featureOn('share') && featureOn('order')).toBe(true);
+    expect(STAGE).toBeGreaterThanOrEqual(34); expect(featureOn('share') && featureOn('order')).toBe(true);
   });
   it('the website and llms.txt tell of them, and docs/RELEASES.md has them', () => {
     for (const t of [site, llms]) { expect(t).toContain('Share for Review'); expect(t).toContain('Ready to Order'); expect(t).toContain('key that is only in the link'); }

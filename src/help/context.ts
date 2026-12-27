@@ -58,6 +58,7 @@ export const CONTEXT: Record<string, string> = {
   'panel:scripts': 'scr-intro',
   'panel:cam': 'out-cam',
   'panel:adviser': 'kd-adviser',
+  'panel:designBuilder': 'design-builder',
   'panel:layoutPlanner': 'pcb-layout-planner',
   'panel:smartRouter': 'pcb-smart-router',
   'panel:boardRun': 'pcb-board-run',
