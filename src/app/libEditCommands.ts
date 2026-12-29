@@ -78,7 +78,7 @@ export function libEditCommands(): Command[] {
     { id: 'ad:CompMake:RunWizard', label: 'Component Wizard...', scopes: PCBLIB, enabled: hasP, run: () => { const e = plib(); if (e) showDialog(ComponentWizardDialog, { ed: e }); } },
     // Edit › Set Reference
     { id: 'ad:PCB:SetComponentReferencePin1', label: 'Pin 1', scopes: PCBLIB, enabled: hasP, run: setRef('pin 1', () => plib()?.pin1() ?? null, 'The footprint has no pads') },
-    { id: 'ad:PCB:SetComponentReferenceCenter', label: 'Centre', scopes: PCBLIB, enabled: hasP, run: setRef('centre', () => plib()?.centre() ?? null, 'The footprint is empty') },
+    { id: 'ad:PCB:SetComponentReferenceCenter', label: 'Centre', scopes: PCBLIB, enabled: hasP, run: setRef('centre', () => plib()?.centre() ?? null, 'The footprint has no copper, and nothing on a mechanical layer, to take the centre of: use Location') },
     { id: 'ad:PCB:SetComponentReferenceLocation', label: 'Location', scopes: PCBLIB, enabled: hasP, run: () => {
       const e = plib();
       if (e) e.setTool(new PickTool(e, 'Set Reference: click the new reference point', (p) => { e.setReference(e.snap(p.raw)); return true; }));

@@ -18,7 +18,7 @@ export interface Why { text: string; from: string }
 export type Passive =
   | { r: number; tol?: string; pkg?: string } | { c: number; volts: number; diel?: string; pkg?: string }
   | { led: string; pkg?: string } | { symbol: string; pkg?: string; value?: string; /** An aluminium can by its size, and its volts. */ can?: string; volts?: number };
-export interface BlockPart { ref: string; /** A part of the library by its number, or one by its value. */ is: string | Passive; why: Why; /** Where it stands: x, y (10 mil), quarter turns, turned over left to right; `pin`: the place is that pin's end. */ at: [number, number, number?, boolean?]; pin?: string; /** The designator's and the value's places, from the part's. */ text?: [number, number, number, number] }
+export interface BlockPart { ref: string; /** A part of the library by its number, or one by its value. */ is: string | Passive; why: Why; /** Where it stands: x, y (10 mil), quarter turns, turned over left to right: a chip's box by its top left corner; `pin`: the place is that pin's end. */ at: [number, number, number?, boolean?]; pin?: string; /** The designator's and the value's places, from the part's. */ text?: [number, number, number, number] }
 export type PortKind = 'supply in' | 'supply out' | 'ground' | 'input' | 'output' | 'both' | 'line';
 /** Amperes on average (what heats a regulator) and at the peak (what it must be able to give). */
 export interface Amps { mean: number; peak: number }

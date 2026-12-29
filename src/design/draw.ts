@@ -54,6 +54,15 @@ export const ends = (s: Sym): Map<string, XY> => new Map(s.bags.filter((b) => re
   return [b.get('DESIGNATOR')!, [[x + l, y], [x, y + l], [x - l, y], [x, y - l]][q] as XY];
 }));
 
+/**
+ * Where a symbol's place in a block is taken from: the top left corner of a chip's box (its reference point is in the box's
+ * middle, 26.280, and the pins are counted from the corner), else its reference point.
+ */
+export const corner = (s: Sym): XY => {
+  const r = s.bags.filter((b) => rec(b) === SR.RECTANGLE), xs = r.flatMap((b) => [b.int('LOCATION.X', 0), b.int('CORNER.X', 0)]), ys = r.flatMap((b) => [b.int('LOCATION.Y', 0), b.int('CORNER.Y', 0)]);
+  return r.length === 1 && Math.max(...xs) - Math.min(...xs) >= 50 ? [Math.min(...xs), Math.max(...ys)] : [0, 0];
+};
+
 export interface Drawn { box: { x0: number; y0: number; x1: number; y1: number }; pins: Map<string, XY> }
 export interface DrawOptions { /** The block's names for nets and parts → the design's. */ net?: (n: string) => string; ref?: (r: string) => string }
 const wide = (t: string, size = 10): number => t.length * size * 0.56;
@@ -68,7 +77,7 @@ export function drawCircuit(b: SchBuilder, c: Circuit, o: XY, opt: DrawOptions =
   function place(p: BlockPart): void {
     const buy = typeof p.is === 'string' ? null : buyOf(p.is), by = typeof p.is === 'string' ? null : passive(p.is), s = by ? starter().get(by.symbol) : librarySymbol(p.is as string);
     if (!s) throw new Error(`${p.ref}: no symbol`);
-    const [px, py, q = 0, over = false] = p.at, e = ends(s), from = p.pin ? turned(e.get(p.pin)!, q, over) : [0, 0], x = px - from[0]!, y = py - from[1]!;
+    const [px, py, q = 0, over = false] = p.at, e = ends(s), head = turned(by ? [0, 0] : corner(s), q, over), from = p.pin ? turned(e.get(p.pin)!, q, over) : head, x = px - from[0]!, y = py - from[1]!;
     for (const [n, v] of e) { const t = turned(v, q, over); pins.set(`${p.ref}.${n}`, [x + t[0], y + t[1]]); reach(x + t[0], y + t[1]); }
     const items = partRecords(s, s.lib).map((i) => ({ ...i, bag: i.bag.clone() }));
     if (by) for (const { bag } of items) {
@@ -86,8 +95,8 @@ export function drawCircuit(b: SchBuilder, c: Circuit, o: XY, opt: DrawOptions =
     const lying = q % 2 === 1, tx = p.text ?? (by || p.at[2] !== undefined ? (lying ? [-18, 8, 4, 8] : [/Capacitor/.test(by?.symbol ?? '') ? 12 : 8, 4, /Capacitor/.test(by?.symbol ?? '') ? 12 : 8, -8]) : null);
     if (tx) for (const bag of b.bags.slice(first)) {
       const d = rec(bag) === SR.DESIGNATOR, v = rec(bag) === SR.PARAMETER && bag.get('NAME') === 'Comment'; if (!d && !v) continue;
-      setSchCoord(bag, 'LOCATION.X', (o[0] + x + tx[d ? 0 : 2]!) * SCH_UNIT); setSchCoord(bag, 'LOCATION.Y', (o[1] + y + tx[d ? 1 : 3]!) * SCH_UNIT); bag.delete('ORIENTATION'); bag.delete('JUSTIFICATION'); bag.delete('ISMIRRORED');
-      const t = d ? ref(p.ref) : by?.value || String(p.is); reach(x + tx[d ? 0 : 2]! + wide(t), y + tx[d ? 1 : 3]!);
+      setSchCoord(bag, 'LOCATION.X', (o[0] + x + head[0] + tx[d ? 0 : 2]!) * SCH_UNIT); setSchCoord(bag, 'LOCATION.Y', (o[1] + y + head[1] + tx[d ? 1 : 3]!) * SCH_UNIT); bag.delete('ORIENTATION'); bag.delete('JUSTIFICATION'); bag.delete('ISMIRRORED');
+      const t = d ? ref(p.ref) : by?.value || String(p.is); reach(x + head[0] + tx[d ? 0 : 2]! + wide(t), y + head[1] + tx[d ? 1 : 3]!);
     }
   }
   const place2 = (t: string): XY => { const m = /^(-?\d+),(-?\d+)$/.exec(t); if (m) return [Number(m[1]), Number(m[2])]; const p = pins.get(t); if (!p) throw new Error(`No pin ${t}`); return p; };

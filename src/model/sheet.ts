@@ -57,7 +57,7 @@ export function extentOf(doc: PcbDocument, on: (p: PcbPrim) => boolean): BBox | 
       case 'track': add(p.a.x, p.a.y, p.width / 2); add(p.b.x, p.b.y, p.width / 2); break;
       case 'arc': add(p.c.x, p.c.y, p.r + p.width / 2); break;
       case 'fill': add(p.a.x, p.a.y); add(p.b.x, p.b.y); break;
-      case 'pad': add(p.at.x, p.at.y, Math.max(p.top.w, p.top.h) / 2); break;
+      case 'pad': { const t = (p.rotation * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)); for (const z of p.stackMode ? [p.top, p.mid, p.bot] : [p.top]) for (const k of [-0.5, 0.5]) add(p.at.x + k * (z.w * c + z.h * s), p.at.y + k * (z.w * s + z.h * c)); break; }
       case 'via': add(p.at.x, p.at.y, p.diameter / 2); break;
       case 'text': add(p.at.x, p.at.y); for (const q of textInk(p, doc)?.box ?? []) add(q.x, q.y); break;
       case 'region': case 'body': for (const v of p.outline) add(v.x, v.y); break;

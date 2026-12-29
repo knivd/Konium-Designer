@@ -1,6 +1,27 @@
 {
  "releases": [
   {
+   "version": "26.280",
+   "title": "The reference point in sight, and in the middle",
+   "sha256": "f75efedb165de61300fda0f88201a4c1b1d26e8b9ef045b2e6d235acdba0fe65",
+   "items": [
+    {
+     "text": "Edit › Set Reference › Centre goes by a footprint's copper alone. The dot at pin 1, or anything else on the overlay, no longer pulls the centre aside.",
+     "image": "whats-new/26.280-reference.webp",
+     "alt": "The footprint editor with a two-pin header: a ring on the overlay stands to the left of pad 1, and the green mark of the reference point lies half-way between the two pads."
+    },
+    {
+     "text": "The reference point has a green mark over everything else, in the footprint editor and in the symbol editor, of one size however far you zoom. In footprints it used to be hidden under the pads."
+    },
+    {
+     "text": "When a symbol in the library has been drawn again about another reference point, Update From Libraries moves the placed part so that its pins stay on their wires."
+    },
+    {
+     "text": "The parts of the world library have their symbols centred on the reference point now, and the circuits of Prompt to Gerbers use the new symbols."
+    }
+   ]
+  },
+  {
    "version": "26.279",
    "title": "The Component Builder does as you ask, and shapes have handles",
    "sha256": "7f1c69437ce313f45b758fc4c9f4dd3cc98b139b9a418d7baf6382691f2f6be7",

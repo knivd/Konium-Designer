@@ -2,8 +2,11 @@ import { PcbEditor, primKey } from './PcbEditor';
 import { commitMove } from './PcbMoveTool';
 import { placement } from '../../formats/altium/pcbTransform';
 import type { Vec2 } from '../../core/geom';
-import type { HitItem, PropSection } from '../Editor';
-import { Scene, rgba } from '../../render/Scene';
+import type { PropSection } from '../Editor';
+import { settings } from '../../core/settings';
+import { L, isCopper, isMech, type LayerId } from '../../model/layers';
+import { extentOf } from '../../model/sheet';
+import type { PcbPrim } from '../../model/pcb';
 import { formatCoord, mil } from '../../core/units';
 import { embeddedModels, linkedModels, type ModelFiles } from '../../render/gl3d/stepBodies';
 import { footprintDoc, uniqueFootprintName, type FootprintEntry, type PcbLibDocument } from '../../model/pcbLib';
@@ -56,14 +59,8 @@ export class PcbLibEditor extends PcbEditor {
   }
   override fit(): void { this.fitObjects(); }
 
-  /** Altium marks the footprint origin with a cross. */
-  protected override build(scene: Scene, emit: (it: HitItem) => void): void {
-    super.build(scene, emit);
-    const g = scene.group('origin', 900);
-    const c = rgba(0xd0d0d0, 0.8), d = mil(25);
-    scene.segment(g, { x: -d, y: 0 }, { x: d, y: 0 }, 0, c, 1);
-    scene.segment(g, { x: 0, y: -d }, { x: 0, y: d }, 0, c, 1);
-  }
+  /** The footprint's reference point, marked over everything that is drawn (Preferences › PCB Editor › Display › Show origin marker). */
+  referencePoint(): Vec2 | null { return settings.pcbShowOriginMarker ? { x: 0, y: 0 } : null; }
 
   /* ── footprint list edits (undoable) ── */
   private structural(label: string, apply: () => void, revert: () => void): void {
@@ -135,10 +132,18 @@ export class PcbLibEditor extends PcbEditor {
     const one = pads.find((p) => p.name === '1') ?? [...pads].sort((a, b) => (parseInt(a.name, 10) || 1e9) - (parseInt(b.name, 10) || 1e9) || a.name.localeCompare(b.name))[0];
     return one ? one.at : null;
   }
-  /** Set Reference › Center: the middle of everything the footprint draws. */
+  /**
+   * Set Reference › Centre: the middle of the footprint's copper, by its outer edges, whatever layers are shown. Nothing else
+   * counts: no overlay (a dot at pin 1 is no part of the part's place), mask, paste, drawing layer or keep-out, and no hole
+   * without copper round it. A footprint without copper: the middle of what its mechanical layers draw, their texts left out.
+   * Null when it has neither.
+   */
   centre(): Vec2 | null {
-    const b = this.boundsOf(this.doc.prims.map(primKey));
-    return b.minX <= b.maxX ? { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 } : null;
+    const bare = (p: PcbPrim) => p.kind === 'pad' && p.hole > 0 && !p.plated && Math.max(p.top.w, p.top.h, p.bot.w, p.bot.h) <= p.hole;
+    const on = (p: PcbPrim, which: (l: LayerId) => boolean) => 'layer' in p && which(p.layer) && !('keepout' in p && p.keepout);
+    const b = extentOf(this.doc, (p) => p.kind === 'via' || (on(p, (l) => l === L.MULTI || isCopper(l)) && !bare(p)))
+      ?? extentOf(this.doc, (p) => p.kind !== 'text' && on(p, isMech));
+    return b && { x: Math.round((b.minX + b.maxX) / 2), y: Math.round((b.minY + b.maxY) / 2) };
   }
 
   override documentProperties(): PropSection[] {

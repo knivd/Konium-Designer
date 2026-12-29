@@ -41,6 +41,8 @@ export interface ViewportClient {
   cursorColour: string;
   /** What Fit Document shows (the sheet, every object …); the drawn scene's extent otherwise. */
   fitBounds?(): BBox;
+  /** A library component's reference point, marked over everything else that is drawn. */
+  referencePoint?(): Vec2 | null;
   /** Auto pan while placing or moving: how the view follows the cursor past the window edge (null: not now). */
   autoPan?(): AutoPan | null;
 }
@@ -326,6 +328,8 @@ export class Viewport {
     this.text.hardText = !!this.client.hardText?.();
     this.text.drawScene(scene, this.cam, this.dpr, this.client.hiddenText);
     if (ov) this.text.drawScene(ov, this.cam, this.dpr);
+    const ref = this.client.referencePoint?.();
+    if (ref) this.text.reference(this.cam.toScreen(ref), this.dpr);
     if (this.drag?.box) this.text.rubberBand(this.drag.start, this.drag.last, this.dpr, this.client.cursorColour, this.client.areaShade?.());
     if (this.cursorScreen) {
       const snapped = this.cam.toScreen(this.snapP(this.cam.toWorld(this.cursorScreen)));

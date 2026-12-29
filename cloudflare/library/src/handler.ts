@@ -229,6 +229,22 @@ function entryOf(ix: Indexed): LibraryEntry {
   return readEntry({ ...plain, ...more }) ?? (plain as unknown as LibraryEntry);
 }
 
+/** What is counted, once a day for each part put into the repository by hand: that its note was read there. */
+const noteOf = (key: string): string => `note:${key}`;
+/**
+ * A part as the index has it. One put into the repository by hand has no commit here, and may be put there anew: its note is
+ * read there again once a day, so that its revision and its date are those of the files that are served.
+ */
+async function fromIndex(env: LibraryEnv, store: Pick<LibraryStoreApi, 'part' | 'keepPart' | 'take'>, fetchFn: typeof fetch, key: string, day: string): Promise<Indexed | null> {
+  const known = await store.part(key);
+  if (!known || known.commit || !(await store.take(day, 'everyone', noteOf(key), 1)).ok) return known;
+  const now = await fromRepo(env, fetchFn, key).catch(() => null);
+  if (!now) return known;
+  const fresh = indexed(now, '', known.uid);
+  await store.keepPart(fresh);
+  return fresh;
+}
+
 /** A part's files (all four, or its note alone) as one commit on the branch; tried again when another commit came between. */
 async function commitPart(env: LibraryEnv, fetchFn: typeof fetch, o: { folder: string; record?: string; entry: string; symbol?: string; footprint?: string; message: string; author: { name: string; email: string; date: string } }): Promise<string> {
   const branch = branchOf(env);
@@ -482,7 +498,7 @@ async function shownPages(req: Request, env: LibraryEnv, store: LibraryStoreApi,
       : missing('No such part', 'That is not a part\'s address in the world parts library.', 404);
   }
   const none = () => missing('No such part', `There is no part ${seg} in the world parts library yet. Type its number in Konium Designer (Tools \u203a Parts): it is made from its datasheet, and can be published for everyone.`, 404);
-  let known = await store.part(seg);
+  let known = await fromIndex(env, store, fetchFn, seg, day);
   if (!known) {
     // (the index may have been lost: the repository is the truth, asked no more often than the whole service may)
     if (!(await store.take(hour, 'everyone', 'page-miss', PAGE_MISSES_PER_HOUR)).ok) return none();
@@ -490,6 +506,7 @@ async function shownPages(req: Request, env: LibraryEnv, store: LibraryStoreApi,
     // (a company's own part is in no public place: should a note ever say it is one, it has no page and is in no list)
     if (!found || found.org) return none();
     known = indexed(found, '', '');
+    await store.take(day, 'everyone', noteOf(seg), 1);
     await store.keepPart(known);
   }
   const entry = entryOf(known);
@@ -542,7 +559,7 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     }
     const client = await clientOf(req, env);
     if (!(await store.take(day, client, 'fetch', lim.fetch)).ok) return reply({ error: `That's today's ${lim.fetch} look-ups in the parts library from here: the count starts again tomorrow (UTC)` }, 429);
-    const known = await store.part(key);
+    const known = await fromIndex(env, store, fetchFn, key, day);
     if (known) return reply({ found: true, entry: entryOf(known), commit: known.commit });
     const entry = await fromRepo(env, fetchFn, key);
     if (!entry) {
@@ -551,6 +568,7 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
       if (!reservedNumber(key) && (await store.take(day, client, `miss:${key}`, 1)).ok) await store.want(key, parseInt((await hmac(env.LIBRARY_SECRET!, `want|${key}|${client}`)).slice(0, 8), 16) % ASKER_BOXES, day);
       return reply({ found: false });
     }
+    await store.take(day, 'everyone', noteOf(key), 1);
     await store.keepPart(indexed(entry, '', ''));
     return reply({ found: true, entry, commit: '' });
   }
@@ -738,7 +756,7 @@ export async function handle(req: Request, env: LibraryEnv, store: LibraryStoreA
     if (body === 'long' || body === 'bad' || !body || typeof body !== 'object') return reply({ error: 'Not a word about a part' }, 400);
     const key = typeof body.key === 'string' ? body.key : '', verdict = VERDICTS.find((v) => v === body.verdict);
     if (!KEY_FORMAT.test(key) || !verdict || !Number.isInteger(body.revision)) return reply({ error: 'Not a word about a part' }, 400);
-    const had = (await store.part(key)) ?? (await fromRepo(env, fetchFn, key).then((e) => (e ? indexed(e, '', '') : null)));
+    const had = (await fromIndex(env, store, fetchFn, key, day)) ?? (await fromRepo(env, fetchFn, key).then((e) => (e ? indexed(e, '', '') : null)));
     if (!had) return reply({ error: 'That part isn\'t in the parts library' }, 404);
     const entry = entryOf(had), me = byOf(uid);
     if (entry.revision !== body.revision) return reply({ error: `${entry.mpn} is at revision ${entry.revision} in the parts library now: look it up again`, entry }, 409);

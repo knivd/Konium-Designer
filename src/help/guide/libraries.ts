@@ -379,9 +379,10 @@ export const LIBRARIES: Chapter = {
         { p: '**Edit › Set Reference** moves the footprint’s origin (everything in the footprint shifts, as one undo step):' },
         { table: [
           ['Pin 1', 'Pad 1 (or the lowest-numbered pad).'],
-          ['Centre', 'The middle of everything the footprint draws.'],
+          ['Centre', 'The middle of the copper, by its outer edges: the pads, and whatever else lies on a copper layer. The overlay, the masks and the drawing layers don’t count, so a dot at pin 1 doesn’t pull it aside. A footprint without copper has the middle of the lines and shapes on its mechanical layers.'],
           ['Location', 'A point you click.'],
         ], head: ['Edit › Set Reference ›', 'The new origin'] },
+        { p: 'A green ring with a cross marks the reference point, over everything that is drawn and at one size at every zoom; a symbol in the schematic library has the same mark. **Preferences › PCB Editor › Board Insight Display › Show origin marker** turns it off in footprints.' },
         { p: 'For a pad of any shape, draw its outline with lines and arcs (closed; a shape inside another makes a hole), or with regions and fills, and select it all. Include a pad in the selection to keep that pad’s designator and hole; without one, a round pad is added where the copper is widest, numbered after the highest. Then choose **Tools › Convert › Create Pad from Selected Primitives**.' },
       ],
     },
@@ -513,7 +514,7 @@ export const LIBRARIES: Chapter = {
         { p: 'In **Update From Library** (from **Tools › Update From Libraries...** on a sheet):' },
         { table: [
           ['Sheets', '**This sheet**, or every sheet of the project.'],
-          ['Symbols (graphics and pins)', 'Takes the library’s drawing and pins. The part’s place, designator, locks and unique ID stay.'],
+          ['Symbols (graphics and pins)', 'Takes the library’s drawing and pins. The part’s place, designator, locks and unique ID stay. When the same symbol has been drawn about another reference point since, the part moves so that its pins stay on their wires.'],
           ['Models (footprints)', 'Takes the library’s footprint models.'],
           ['Parameters', '**Keep the part\'s**, **Add new from library**, **Update values and add new**, or **Full replace**.'],
           ['The list', 'Each part with its Designator, Sheet, Library Reference and the Library it was found in. Untick parts to leave them; a part whose component isn’t found is marked Not found. **All On** and **All Off** tick or untick them all.'],

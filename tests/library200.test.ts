@@ -313,6 +313,14 @@ describe('the world parts library\'s service (26.200)', () => {
     const asked = w.calls.length;
     await handle(at('/part/ABC123'), ENV, store, w.fetchFn, T0);
     expect(w.calls.length).toBe(asked);
+    // (26.280) Put there anew, its note is read again the next day, once: the revision told is that of the files served
+    const anew = { ...entry, status: 'unverified' as const, revision: 5, published: '2026-11-02T00:00:00.000Z' }, DAY = 86_400_000;
+    w.put('parts/AB/ABC123/library.json', JSON.stringify(anew));
+    expect((await (await handle(at('/part/ABC123'), ENV, store, w.fetchFn, T0)).json() as { entry: LibraryEntry }).entry.revision).toBe(4);
+    expect((await (await handle(at('/part/ABC123'), ENV, store, w.fetchFn, T0 + DAY)).json() as { entry: LibraryEntry }).entry).toEqual(anew);
+    const then = w.calls.length;
+    await handle(at('/part/ABC123'), ENV, store, w.fetchFn, T0 + DAY);
+    expect(w.calls.length).toBe(then);
     const record = await handle(at('/part/ABC123/part.json'), ENV, store, w.fetchFn, T0);
     expect(record.headers.get('Cache-Control')).toBe('public, max-age=120');
     expect((await record.json() as { mpn: string }).mpn).toBe('ABC-123');

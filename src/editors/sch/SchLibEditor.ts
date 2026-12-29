@@ -15,6 +15,7 @@ import type { Change } from '../../core/undo';
 import type { Scope } from '../../core/commands';
 import type { PropertyBag } from '../../formats/altium/props';
 import type { PropSection } from '../Editor';
+import type { Vec2 } from '../../core/geom';
 
 export class SchLibEditor extends SchEditor {
   override readonly scope: Scope = 'schlib';
@@ -34,6 +35,9 @@ export class SchLibEditor extends SchEditor {
       fn({ add: (c) => { if (first && sym) { first = false; tx.add(this.showChange(sym)); } tx.add(c); } });
     });
   }
+
+  /** The symbol's reference point, marked over its body (what a part is placed by). */
+  referencePoint(): Vec2 { return { x: 0, y: 0 }; }
 
   private static viewOf(lib: SchLibDocument, sym: LibSymbol | null): SchDocument {
     if (!sym) { const s = newSymbol('Component_1'); lib.symbols.push(s); sym = s; }

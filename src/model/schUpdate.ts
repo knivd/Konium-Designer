@@ -6,7 +6,8 @@
  * library; parameters and models as the options say.
  */
 import { PropertyBag } from '../formats/altium/props';
-import { SR, bagOf, schCoord, type SchDocument, ownedBy } from './sch';
+import { DIR_VECTORS, SR, bagOf, deriveObject, schCoord, setSchCoord, type SchDocument, type SchObject, ownedBy } from './sch';
+import type { Vec2 } from '../core/geom';
 import { partRecords } from './schPlace';
 import { identity, transformBag, type SchXform } from './schTransform';
 import { addRecords, removeObjects } from './schEdit';
@@ -44,6 +45,19 @@ function placement(cb: PropertyBag): SchXform {
     if ((t.int('ORIENTATION') & 3) === want.o && t.bool('ISMIRRORED') === want.m) return x;
   }
   return { ...identity(), d: at };
+}
+
+/**
+ * How far a part has to move for its pins to stay where they are, when the library's symbol has been drawn about another
+ * reference point since: the way that most of its pins, at least half of them, have to go. Nothing where most stay as it is,
+ * or where the pins have been set out anew (then the reference point is what stays).
+ */
+export function pinShift(own: readonly SchObject[], lib: readonly SchObject[]): Vec2 {
+  const tip = (o: SchObject): [string, Vec2][] => { if (o.kind !== 'pin') return []; const d = DIR_VECTORS[o.orient & 3]!; return [[`${o.designator}/${o.ownerPartId}`, { x: o.at.x + d.x * o.length, y: o.at.y + d.y * o.length }]]; };
+  const now = new Map(own.flatMap(tip)), ways = new Map<string, { d: Vec2; n: number }>(); let all = 0;
+  for (const [k, q] of lib.flatMap(tip)) { const p = now.get(k); if (!p) continue; all++; const d = { x: p.x - q.x, y: p.y - q.y }, key = `${d.x},${d.y}`, w = ways.get(key) ?? { d, n: 0 }; w.n++; ways.set(key, w); }
+  const best = [...ways.values()].sort((a, b) => b.n - a.n)[0], still = ways.get('0,0')?.n ?? 0;
+  return best && best.n > still && best.n * 2 >= all ? best.d : { x: 0, y: 0 };
 }
 
 /**
@@ -85,6 +99,11 @@ export function updatedPart(doc: SchDocument, ci: number, symbol: { libRef: stri
   // The component: the library's, with the part's placement and instance settings
   const nc = lib[0]!.bag.clone();
   for (const k of KEEP) { const v = cb.getRaw(k); if (v !== undefined) nc.setRaw(k, v); else nc.delete(k); }
+  // The same symbol, drawn about another point since: the part's place goes with it, and the pins stay on their wires
+  if (opts.graphics && (cb.get('LIBREFERENCE') ?? '').toLowerCase() === symbol.libRef.toLowerCase()) {
+    const d = pinShift(own.graphics.map((i) => doc.objects[i]!), lib.slice(1).filter((it) => libKind(it) === SR.PIN).map((it, k) => deriveObject(transformBag(it.bag, x), k)));
+    if (d.x || d.y) { x.d = { x: x.d.x + d.x, y: x.d.y + d.y }; setSchCoord(nc, 'LOCATION.X', x.d.x); setSchCoord(nc, 'LOCATION.Y', x.d.y); }
+  }
   if (cb.bool('OVERIDECOLORS')) for (const k of ['COLOR', 'AREACOLOR']) { const v = cb.getRaw(k); if (v !== undefined) nc.setRaw(k, v); }
   const parts = Math.max(1, nc.int('PARTCOUNT', 2) - 1), modes = Math.max(1, nc.int('DISPLAYMODECOUNT', 1));
   nc.set('CURRENTPARTID', String(Math.min(parts, Math.max(1, cb.int('CURRENTPARTID', 1)))));

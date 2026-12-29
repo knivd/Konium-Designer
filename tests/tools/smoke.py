@@ -2647,8 +2647,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.279 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.279" in first and more == "Earlier releases (50)" and rels_all == 53 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 138
+    check(f"Help › What's New: the Home page's feature log — 26.280 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.280" in first and more == "Earlier releases (51)" and rels_all == 54 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 139
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -12287,6 +12287,22 @@ E1 out 0 in 0 1
     (gx, gy), step = grips279[2], 2e6 * scale279; pg.mouse.move(gx, gy); pg.mouse.down(); pg.mouse.move(gx + step / 2, gy, steps=3); pg.mouse.move(gx + step, gy - step, steps=4); pg.mouse.up(); pg.wait_for_timeout(300); shot(pg, "279-handles.png")
     big279 = pg.evaluate(SIZE); pg.keyboard.press("Control+z"); pg.wait_for_timeout(200); undone279 = pg.evaluate(SIZE)
     check(f"26.279: a symbol's body has {len(grips279)} green handles; its corner dragged by 200 mil each way makes it {big279} from {was279}, and one Undo puts it back ({undone279})", len(grips279) == 8 and big279 == [was279[0] + 20, was279[1] + 20] and undone279 == was279)
+    c.close()
+    # 26.280: a footprint's reference point is marked over its pads, and its centre is the pads' whatever the overlay has (the header has a dot beside pin 1)
+    c, pg = site_page("26.280-reference"); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.evaluate("window.konium.prefs.set({ openHomePage: false })"); pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    import io; from PIL import Image
+    def mark280(name):
+        pg.evaluate(f"(() => {{ const k = window.konium, s = k.state, p = s.projects.value.find((p) => p.name === 'Demo.PrjPcb'); k.openDocument(p.files.get('{name}'), p.id); }})()"); pg.wait_for_timeout(900)
+        return lambda: (pg.mouse.move(5, 5), pg.wait_for_timeout(250), green280())[2]
+    def green280():
+        x, y = pg.evaluate("(() => { const v = window.konium.state.active.value.editor.viewport, r = v.host.getBoundingClientRect(), s = v.cam.toScreen({ x: 0, y: 0 }); return [s.x + r.left, s.y + r.top]; })()")
+        im = Image.open(io.BytesIO(pg.screenshot(clip={"x": x - 14, "y": y - 14, "width": 28, "height": 28}))).convert("RGB")
+        return sum(1 for q in im.getdata() if abs(q[0] - 75) < 30 and abs(q[1] - 227) < 30 and abs(q[2] - 107) < 30)
+    seen280 = mark280("demo.pcblib"); E280 = "window.konium.state.active.value.editor"; at280 = lambda: pg.evaluate(f"{E280}.doc.prims.filter((p) => p.kind === 'pad').map((p) => [p.at.x, p.at.y])")
+    was280 = at280(); pg.evaluate("window.konium.run('ad:PCB:SetComponentReferencePin1')"); on280 = at280(); pad280 = seen280(); pg.evaluate("window.konium.run('ad:PCB:SetComponentReferenceCenter')"); mid280 = at280()
+    pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: false })"); off280 = seen280(); pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: true })"); sym280 = mark280("demo.schlib")()
+    check(f"26.280: Set Reference › Pin 1 then Centre takes the header's pads {was280} to {on280} and back to {mid280}, the dot beside pin 1 or not; the reference point is marked over pad 1 ({pad280} green pixels), not with the marker off ({off280}), and over a symbol's body ({sym280})",
+          on280[0] == [0, 0] and mid280 == was280 and pad280 > 30 and off280 == 0 and sym280 > 30)
     c.close()
     b.close()
 
