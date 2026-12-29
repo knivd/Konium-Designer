@@ -67,7 +67,7 @@ export function Ipc2581Dialog({ ed }: { ed: PcbEditor }) {
   return (
     <Dialog title="IPC-2581 Configuration" width={560} height={520} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="outputs" footer={footer(ok)}>
       <div class="out-page">
-        <fieldset><legend>Contents</legend>
+        <fieldset class="in-line"><legend>Contents</legend>
           {([['FULL', 'Full (fabrication, assembly and BOM)'], ['FABRICATION', 'Fabrication'], ['ASSEMBLY', 'Assembly']] as const).map(([v, l]) =>
             <label key={v} class="out-check"><input type="radio" name="ipc-mode" checked={mode === v} onChange={() => setMode(v)} />{l}</label>)}
           <p class="muted small">Revision B, millimetres from the board's relative origin; nets, packages, components and the stackup included.</p>

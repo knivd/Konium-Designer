@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings } from '../core/settings';
-import { prefsPage, showPrefs } from './state';
+import { openAiSettings } from './panels/kv';
 import { ADVISE_REQS, type AdviceAdd, type AdviceChange, type AdviceInput } from '../ai/jobs';
 import { AiError, NOT_YET, allowanceNote, destination, listModels, modelFor, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../ai/client';
 import { METHODS, PRIORITIES, REQ_TYPES, STATUSES, labelOf, type Requirement } from '../model/requirements';
@@ -78,7 +78,7 @@ export function ReqAdviser({ doc, input, picked, current, onApply, onPick }: {
   if (mode === 'off') {
     return (
       <div class="rqa" aria-label="Requirements Adviser">
-        <p class="small">AI is off. Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI. <button class="link" onClick={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }}>Open Preferences</button></p>
+        <p class="small">AI is off. Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI. <button class="link" onClick={openAiSettings}>AI Settings</button></p>
       </div>
     );
   }

@@ -2235,10 +2235,11 @@ with sync_playwright() as p:
     page.evaluate("window.konium.run('ai.componentBuilder')"); page.wait_for_timeout(200)
     aib = page.locator(".dlg.ai-builder")
     check("Tools › Component Builder with AI off: where to switch it on", aib.count() == 1 and "Preferences › System › AI" in aib.inner_text())
-    aib.locator(".btn", has_text="Open Preferences").click(); page.wait_for_timeout(400)
+    aib.locator(".btn", has_text="AI Settings...").click(); page.wait_for_timeout(400)
     modes = page.locator(".dlg.prefs .ai-mode").count()
-    check(f"…Open Preferences: System › AI, four ways to connect ({modes}), Off chosen", modes == 4 and page.locator(".dlg.prefs .ai-mode input").first.is_checked())
+    check(f"…AI Settings: System › AI, four ways to connect ({modes}), Off chosen", modes == 4 and page.locator(".dlg.prefs .ai-mode input").first.is_checked())
     page.locator(".dlg.prefs .btn", has_text="Cancel").click(); page.wait_for_timeout(200)
+    aib.locator(".dlg-foot .btn", has_text="Close").click(); page.wait_for_timeout(150)   # (26.279: it stays open under Preferences)
     # 26.075: the builder's whole way, with a stand-in for the service: the datasheet surveyed (its drawing page sent as a
     # picture too), a variant's drawing read, its footprint (IPC-7351B from the dimensions) reviewed and added to the library
     ai_jobs = []
@@ -2349,7 +2350,6 @@ with sync_playwright() as p:
     splan = aib.locator(".ai-package .ai-send").inner_text()
     check(f"…its symbol: what the pin-table job sends ({splan[:80]}…)", "Sends the text of page 1, and pictures of it (the pin table)" in splan)
     n0 = len(ai_jobs)
-    page.evaluate("window.konium.prefs.set({ schPinLength: 200 })")   # 26.084: Default Primitives' pin length
     aib.get_by_role("button", name="Create Symbol", exact=True).click()
     aib.locator(".ai-symbol").wait_for(timeout=10000); page.wait_for_timeout(300)
     pj = ai_jobs[n0:]
@@ -2364,6 +2364,7 @@ with sync_playwright() as p:
     shot(page, "83-ai-builder-symbol.png")
     aib.locator(".ai-symbol input[aria-label=Footprint]").fill("SOIC127P600X175-8N")
     aib.locator(".ai-symbol input[aria-label='Pin 4 name']").fill("VSS"); page.wait_for_timeout(200)
+    aib.locator(".ai-symbol label", has_text="Pin length").locator("input").fill("300"); page.wait_for_timeout(200)   # 26.279: its own pin length
     vss = "VSS" in aib.locator(".ai-symbol-preview").inner_html()
     SCHLIB = "window.konium.state.docs.value.find(x => x.name === 'SchLib1.SchLib').editor"
     syms0 = page.evaluate(SCHLIB + ".lib.symbols.length")
@@ -2371,11 +2372,11 @@ with sync_playwright() as p:
     aib.locator(".ai-add .btn", has_text="Add to Library").click(); page.wait_for_timeout(300)
     added = page.evaluate(SCHLIB + """.lib.symbols.filter((s) => s.libRef === 'AB123D').map((s) => ({ pins: s.bags.filter((b) => b.get('RECORD') === '2').map((b) => b.get('NAME')),
         fp: (s.bags.find((b) => b.get('RECORD') === '45') || { get: () => '' }).get('MODELNAME'), len: [...new Set(s.bags.filter((b) => b.get('RECORD') === '2').map((b) => b.get('PINLENGTH')))] }))""")
-    page.evaluate("window.konium.prefs.set({ schPinLength: 300 })")
+    page.evaluate("window.konium.prefs.set({ aiPinLength: 200 })")
     sstat = aib.locator("table.ai-variants tbody tr").first.locator("td").last.inner_text()
     check(f"…Add to Library: the symbol in SchLib1.SchLib ({added}), the edit drawn ({vss}), its row says so ({sstat})",
           page.evaluate(SCHLIB + ".lib.symbols.length") == syms0 + 1 and len(added) == 1 and len(added[0]["pins"]) == 8 and "VSS" in added[0]["pins"] and "C\\S\\" in added[0]["pins"]
-          and added[0]["fp"] == "SOIC127P600X175-8N" and added[0]["len"] == ["20"] and vss and sstat == "added to SchLib1.SchLib")
+          and added[0]["fp"] == "SOIC127P600X175-8N" and added[0]["len"] == ["30"] and vss and sstat == "added to SchLib1.SchLib")
     # 26.197 (R21): the variant with its footprint and its symbol kept as a part on the shelf (and taken off again: the shelf's libraries are among the installed ones)
     shot(page, "197-keep.png")
     aib.locator(".ai-keep .btn", has_text="Keep as a Part").click(); page.wait_for_timeout(500)
@@ -2646,8 +2647,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.278 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.278" in first and more == "Earlier releases (49)" and rels_all == 52 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 136
+    check(f"Help › What's New: the Home page's feature log — 26.279 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.279" in first and more == "Earlier releases (50)" and rels_all == 53 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 138
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -7271,7 +7272,7 @@ with sync_playwright() as p:
     shot(pg, "199-panels.png")
     check(f"…Konium's own panels in one style: EMC Check's section names {h_emc}, its Check filled with its icon {run_emc}, its fields rounded {box_emc}, its results' tools as icons {tools}; the Layout Planner with AI off: an empty state with its button ({off_btn})",
           h_emc is not None and h_emc[0] == "uppercase" and run_emc is not None and run_emc[1] == "4px" and run_emc[2] == "26px" and run_emc[3] and box_emc is not None and box_emc[1] == "4px" and box_emc[2] == "24px"
-          and tools == ["Report..."] and off_text.startswith("AI is off") and "Preferences › System › AI" in off_text and off_btn == ["Use the Konium Service", "Open Preferences..."])
+          and tools == ["Report..."] and off_text.startswith("AI is off") and "Preferences › System › AI" in off_text and off_btn == ["Use the Konium Service", "AI Settings..."])
     c.close()
 
     # 26.200: the first build whose source is public. Its licence and the notices of what is built in travel in the file;
@@ -9152,8 +9153,8 @@ E1 out 0 in 0 1
     if aib.get_by_role("tab", name="Symbol").count(): aib.get_by_role("tab", name="Symbol").click(); pg.wait_for_timeout(200)
     plan221 = aib.locator(".ai-package .ai-send").inner_text()
     check(f"Component Builder, a package of 484 balls: the pin table is followed past the two pages named for it and read in steps ({plan221[:150]}…)",
-          "pages 2, 3, 4, 5, 6, 7" in plan221 and "A long pin table: read in 2 steps of up to 4 pages" in plan221 and aib.locator("input[aria-label='Instructions to the builder']").count() == 1)
-    aib.locator("input[aria-label='Instructions to the builder']").fill("power pins in parts of their own"); pg.wait_for_timeout(150)
+          "pages 2, 3, 4, 5, 6, 7" in plan221 and "A long pin table: read in 2 steps of up to 4 pages" in plan221 and aib.locator("textarea[aria-label='Instructions for the symbol']").count() == 1)
+    aib.locator("textarea[aria-label='Instructions for the symbol']").fill("power pins in parts of their own"); pg.wait_for_timeout(150)
     aib.get_by_role("button", name="Create Symbol", exact=True).click()
     aib.locator(".ai-symbol").wait_for(timeout=30000); pg.wait_for_timeout(500)
     legend221 = aib.locator(".ai-symbol fieldset legend", has_text="Pins").inner_text()
@@ -12237,6 +12238,55 @@ E1 out 0 in 0 1
     from278 = pg.evaluate("Math.min(...window.konium.state.active.value.editor.doc.objects.filter((o) => o.kind === 'component' && /^R\\d/.test(o.designator)).map((o) => Number(o.designator.slice(1))))"); after278 = pg.evaluate(DOCS)
     check(f"…beside sheets of somebody's own it says so ({'It has sheets of its own' in beside278}), makes no board ({board278}), and is numbered on from them (from R{from278}): {len(before278[0][1])} documents, then {len(after278[0][1])}",
           "It has sheets of its own" in beside278 and board278 == 0 and from278 > 1 and len(after278) == 1 and len(after278[0][1]) == len(before278[0][1]) + 2)
+    c.close()
+    # 26.279: the Component Builder with what the designer asks: both jobs take it, the answer says what was done with it, the pins are as long
+    # as asked and the symbol and the footprint are centred; the way to the AI settings stands beside its model
+    c, pg = site_page("26.279-builder"); jobs279 = []
+    line279 = " ".join(f"{50 + (i % 30) * 15} {100 + (i // 30) * 20} m {60 + (i % 30) * 15} {110 + (i // 30) * 20} l S" for i in range(600))
+    objs279 = ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] + [f"<< /Length {len(t)} >>\nstream\n{t}\nendstream" for t in ("BT /F1 10 Tf 50 760 Td (Ordering information XB17S125 SOT-553-5 5 pins) Tj ET", f"BT /F1 10 Tf 50 760 Td (Package outline SOT-553-5) Tj ET {line279}")]
+    objs279 += [f"<< /Type /Page /Parent 6 0 R /MediaBox [0 0 612 792] /Contents {k + 2} 0 R /Resources << /Font << /F1 1 0 R >> >> >>" for k in range(2)] + ["<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>", "<< /Type /Catalog /Pages 6 0 R >>"]
+    doc279, at279 = "%PDF-1.4\n", []
+    for i, o in enumerate(objs279): at279.append(len(doc279)); doc279 += f"{i + 1} 0 obj\n{o}\nendobj\n"
+    x279 = len(doc279); doc279 += f"xref\n0 {len(objs279) + 1}\n0000000000 65535 f \n" + "".join(f"{a:010d} 00000 n \n" for a in at279) + f"trailer\n<< /Size {len(objs279) + 1} /Root 7 0 R >>\nstartxref\n{x279}\n%%EOF"
+    row279 = lambda f, l, n, d, x, y: {"first": f, "last": l, "count": n, "pitch": .5, "direction": d, "x": x, "y": y, "w": .45, "h": .3, "shape": "rect", "hole": 0}
+    P279 = lambda n, name, t, low=False, **k: {"number": n, "name": name, "activeLow": low, "type": t, "group": "", "description": "", **k}
+    answers279 = {"survey": {"maker": "Example", "device": "XB17S125", "description": "Buffer", "variants": [{"partNumbers": ["XB17S125XV5"], "package": "SOT-553-5", "pins": 5, "leadForm": "gull-wing", "body": {"length": 1.6, "width": 1.2, "height": .6}, "pitch": .5, "thermalPad": None, "pinout": "A", "drawingPages": [2], "landPatternPages": [2], "pinTablePages": [1]}]},
+        "locate": {"regions": []}, "review": {"verdict": "ok", "problems": []},
+        # (the drawing measures from pin 1's corner: the footprint is centred all the same)
+        "package": {"family": "OTHER", "pins": 5, "pitch": .5, "body": {"length": [1.5, 1.7], "width": [1.1, 1.3], "height": [.5, .6]}, "landPattern": {"dimensions": ["0.50: pitch"], "rows": [row279("1", "3", 3, "down", 2, 4), row279("4", "5", 2, "up", 3.55, 3)]}, "footprint": {"padShape": "roundrect"}, "pages": [2],
+            "asked": [{"ask": "Round the pads' corners", "done": True, "how": "Every pad has round corners"}, {"ask": "The maker's 3D model", "done": False, "how": "A datasheet has none"}]},
+        "pins": {"kind": "ic", "prefix": "U", "pins": [P279("1", "OE", "input", True), P279("2", "A", "input"), P279("3", "GND", "ground"), P279("4", "Y", "hiz"), P279("5", "VCC", "power", side="left", row=1)], "symbol": {"pinLength": 100}, "pages": [1], "notes": "", "asked": [{"ask": "Pins 100 mil long, VCC on the left", "done": True, "how": "So"}]}}
+    def ai279(r):
+        if "/config" in r.request.url: return r.fulfill(status=200, content_type="application/json", body=json.dumps({"models": [{"id": "m/v", "name": "Vision", "vision": True, "roles": ["text", "vision"], "weight": 1}], "defaults": {"model": "m/v"}, "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": False, "jobs": list(answers279)}))
+        if "/job" not in r.request.url: return r.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+        b1 = json.loads(r.request.post_data); jobs279.append(b1); r.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": answers279[b1["job"]], "usage": {"in": 3000, "out": 500, "cost": .001}, "model": "m/v", "allowance": {"jobs": 25, "left": 24}}))
+    c.route("https://konium.app/api/ai/**", ai279); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600); pg.evaluate("window.konium.prefs.set({ aiMode: 'konium', aiPinLength: 200 })")
+    pg.evaluate("window.konium.run('file.newPcbLib')"); pg.wait_for_timeout(700); pg.evaluate("window.konium.run('ai.componentBuilder')"); d279 = pg.locator(".dlg.ai-builder"); d279.wait_for()
+    d279.get_by_role("button", name="AI Settings", exact=True).click(); pg.wait_for_timeout(400); prefs279 = pg.locator(".dlg.prefs .prefs-page-title").inner_text(); pg.locator(".dlg.prefs .btn", has_text="Cancel").click(); pg.wait_for_timeout(200)
+    d279.locator("input[type=file]").set_input_files({"name": "x.pdf", "mimeType": "application/pdf", "buffer": doc279.encode("latin-1")}); d279.locator(".ai-send").wait_for(timeout=20000); d279.locator(".btn", has_text="Read the Datasheet").click(); d279.locator("table.ai-variants").first.wait_for()
+    boxes279 = [round(d279.locator(q).bounding_box()["width"]) for q in ("#ai-part", "#ai-model")]
+    d279.locator("table.ai-variants tbody tr").first.locator("a", has_text="create").first.click(); d279.locator("textarea[aria-label='Instructions for the footprint']").fill("Round the pads' corners. Use the maker's 3D model.")
+    d279.get_by_role("button", name="Create Footprint", exact=True).click(); d279.locator(".ai-review").wait_for(timeout=15000); pg.wait_for_timeout(400); said279 = d279.locator(".ai-asked li").evaluate_all("(els) => els.map((e) => [e.className, e.textContent])"); shot(pg, "279-footprint.png")
+    d279.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(500); d279.get_by_role("tab", name="Symbol").click(); d279.locator("textarea[aria-label='Instructions for the symbol']").fill("Pins 100 mil long, VCC on the left")
+    d279.get_by_role("button", name="Create Symbol", exact=True).click(); d279.locator(".ai-symbol").wait_for(timeout=10000); pg.wait_for_timeout(300); long279 = d279.locator("[aria-label='Pin length']").input_value(); shot(pg, "279-symbol.png")
+    d279.locator("textarea[aria-label='Instructions for the symbol']").fill("Pins 100 mil long, VCC on top"); pg.wait_for_timeout(150); later279 = d279.locator(".ai-asked .later").inner_text() if d279.locator(".ai-asked .later").count() else ""
+    d279.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(500); d279.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(300)
+    sent279 = {j["job"]: j["input"].get("instructions") for j in jobs279}
+    check(f"26.279: the Component Builder has the AI settings beside its model ({prefs279!r}), its fields one length ({boxes279}); what is asked of the footprint and of the symbol goes with their jobs ({sent279}), and comes back as done or not ({said279}); changed since, it says so ({later279[:40]!r})",
+          prefs279.endswith("AI") and boxes279[0] == boxes279[1] and sent279.get("package") == "Round the pads' corners. Use the maker's 3D model." and sent279.get("pins") == "Pins 100 mil long, VCC on the left" and [x[0] for x in said279] == ["done", "not"] and "changed since" in later279)
+    made279 = pg.evaluate("""(() => { const ds = window.konium.state.docs.value, f = ds.find((x) => /PcbLib$/.test(x.name)).editor, s = ds.find((x) => /SchLib$/.test(x.name)).editor, r = (v) => Math.round(v / 100) + 0;
+      const pads = f.doc.prims.filter((p) => p.kind === 'pad'), at = (g) => { const v = pads.map((p) => p.at[g]); return r(Math.min(...v) + Math.max(...v)); };
+      const pins = s.doc.objects.filter((o) => o.kind === 'pin'), box = s.doc.objects.find((o) => o.kind === 'rect'); return { pads: [pads.length, at('x'), at('y')], body: [r(box.a.x + box.b.x), r(box.a.y + box.b.y)], len: [...new Set(pins.map((p) => p.length / 1e6))], vcc: pins.find((p) => p.designator === '5').orient }; })()""")
+    check(f"…the pins are 100 mil long with VCC on the left, the symbol's body and the footprint's pads lie evenly about the reference point ({made279})", long279 == "100" and made279 == {"pads": [5, 0, 0], "body": [0, 0], "len": [1], "vcc": 2})
+    # The green handles, in the symbol's editor: a corner dragged with the mouse, one step to undo
+    HANDLES = "(() => { const e = window.konium.state.active.value.editor, v = e.viewport, r = v.host.getBoundingClientRect(); return e.grips().map((q) => [(q.at.x - v.cam.cx) * v.cam.scale + r.width / 2 + r.left, r.height / 2 - (q.at.y - v.cam.cy) * v.cam.scale + r.top]); })()"
+    pg.evaluate("(() => { const s = window.konium.state; s.activeId.value = s.docs.value.find((x) => /SchLib$/.test(x.name)).id; })()"); pg.wait_for_timeout(900)
+    SIZE = "(() => { const o = window.konium.state.active.value.editor.doc.objects.find((o) => o.kind === 'rect'); return [(o.b.x - o.a.x) / 1e5, (o.b.y - o.a.y) / 1e5].map(Math.abs); })()"
+    pg.evaluate("(() => { const e = window.konium.state.active.value.editor, o = e.doc.objects.find((o) => o.kind === 'rect'); e.selection = new Set(['o' + o.index]); e.invalidateOverlay(); })()"); pg.wait_for_timeout(200)
+    grips279 = pg.evaluate(HANDLES); was279 = pg.evaluate(SIZE); scale279 = pg.evaluate("window.konium.state.active.value.editor.viewport.cam.scale")
+    (gx, gy), step = grips279[2], 2e6 * scale279; pg.mouse.move(gx, gy); pg.mouse.down(); pg.mouse.move(gx + step / 2, gy, steps=3); pg.mouse.move(gx + step, gy - step, steps=4); pg.mouse.up(); pg.wait_for_timeout(300); shot(pg, "279-handles.png")
+    big279 = pg.evaluate(SIZE); pg.keyboard.press("Control+z"); pg.wait_for_timeout(200); undone279 = pg.evaluate(SIZE)
+    check(f"26.279: a symbol's body has {len(grips279)} green handles; its corner dragged by 200 mil each way makes it {big279} from {was279}, and one Undo puts it back ({undone279})", len(grips279) == 8 and big279 == [was279[0] + 20, was279[1] + 20] and undone279 == was279)
     c.close()
     b.close()
 

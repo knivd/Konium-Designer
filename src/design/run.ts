@@ -23,12 +23,14 @@ export const listOf = (a: DesignAnswer): string => JSON.stringify({ name: a.name
 export async function buildDesign(input: DesignInput, ask: (i: DesignInput) => Promise<Asked>, say: (what: string) => void = () => undefined): Promise<Built> {
   await loadBlockParts();
   const usage = { in: 0, out: 0, cost: null as number | null }, put: string[][] = [];
-  let next = input, best: Built | null = null;
+  let next = input, best: Built | null = null, first = '';
   for (let round = 1; ; round++) {
     say(round === 1 ? 'Choosing the blocks' : `Putting ${put.at(-1)!.length === 1 ? 'a fault' : `${put.at(-1)!.length} faults`} right (round ${round})`);
     const r = await ask(next);
     usage.in += r.usage.in; usage.out += r.usage.out; if (r.usage.cost !== null) usage.cost = (usage.cost ?? 0) + r.usage.cost;
-    const a = r.value, here = (made: Composed | null): Built => ({ answer: a, made, model: r.model, usage, rounds: round, put });
+    // (what was said of the design stays; what a round of corrections says is about the corrections)
+    first ||= r.value.reply;
+    const a = { ...r.value, reply: r.value.uses.length ? first : r.value.reply }, here = (made: Composed | null): Built => ({ answer: a, made, model: r.model, usage, rounds: round, put });
     if (!a.uses.length) return best && !a.cannot ? best : here(null);
     say('Checking and drawing');
     const made = compose(a.uses), faults = made.faults.length;

@@ -1,10 +1,10 @@
 import { ModelOptions } from './aiModels';
 import { webLink } from '../../core/webLink';
 import { locale } from '../../core/locale';
-import { AiOff } from './kv';
+import { AiOff, AiSettings } from './kv';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { active, activeId, docs, notify, prefsPage, showPrefs, tick } from '../state';
+import { active, activeId, docs, notify, tick } from '../state';
 import { settings, updateSettings } from '../../core/settings';
 import { activeProject, compileOptions, crossProbe, projectSheets, whenMounted } from '../project';
 import { compileProject, natural, type ObjRef, type SheetInput } from '../../model/compile';
@@ -186,7 +186,7 @@ export function AdviserPanel() {
   if (mode === 'off') {
     return (
       <section class="panel docked adviser" aria-label="Design Adviser">
-        <AiOff sends="Nothing is sent anywhere until you start a check, and the panel says what it will send first." onOpen={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }} />
+        <AiOff sends="Nothing is sent anywhere until you start a check, and the panel says what it will send first." />
       </section>
     );
   }
@@ -438,9 +438,9 @@ export function AdviserPanel() {
           {active.value?.doc.kind === 'SchDoc' && <option value="sheet">This sheet: {active.value.name}</option>}
         </select>
         <label for="adv-model">Model</label>
-        <select id="adv-model" aria-label="Model" value={chosen} disabled={checking} title={checking ? 'Locked while a check is under way' : undefined} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
+        <span class="adv-model"><select id="adv-model" aria-label="Model" value={chosen} disabled={checking} title={checking ? 'Locked while a check is under way' : undefined} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
           <ModelOptions list={models.list} value={chosen} mode={mode} first={mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'} />
-        </select>
+        </select><AiSettings disabled={checking} /></span>
         <label for="adv-focus">Look at</label>
         <input id="adv-focus" type="text" placeholder="anything in particular? (optional)" value={focus} disabled={checking} onInput={(e) => setFocus((e.target as HTMLInputElement).value)} />
       </div>

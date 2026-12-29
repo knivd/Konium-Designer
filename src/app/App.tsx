@@ -237,8 +237,9 @@ export function Overlays() {
       <ChainPopup />
       <SelectionPopup />
       <ShortcutSheet />
-      {shownHere('prefs', here) && <Preferences />}
       <Dialogs />
+      {shownHere('prefs', here) && <Preferences />}
+      <Dialogs over />
       <Toast />
     </>
   );

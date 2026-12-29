@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Icon } from '../icons';
-import { AiOff, EmptyState } from './kv';
-import { active, activeId, activeScope, docs, notify, prefsPage, showPrefs, tick } from '../state';
+import { AiLink, AiOff, EmptyState } from './kv';
+import { active, activeId, activeScope, docs, notify, tick } from '../state';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { activeProject, compileOptions, projectSheets, whenMounted } from '../project';
@@ -126,7 +126,7 @@ export function LayoutPlannerPanel() {
   if (mode === 'off') {
     return (
       <section class="panel docked layout-planner" aria-label="Layout Planner">
-        <AiOff sends="Nothing is sent anywhere until you ask for a plan, and the panel says what it will send first." onOpen={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }} />
+        <AiOff sends="Nothing is sent anywhere until you ask for a plan, and the panel says what it will send first." />
       </section>
     );
   }
@@ -222,7 +222,7 @@ export function LayoutPlannerPanel() {
         </select></div>
       <textarea class="lp-brief" aria-label="What the layout must do" placeholder="What must the layout do? (e.g. USB and power at the left edge, the antenna top right, nothing tall near the mounting holes)" value={brief} disabled={!!busy}
         onInput={(e) => setBrief((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => e.stopPropagation()} />
-      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Sends the board's outline, its parts (designators, values, footprints, sizes) and its nets{design ? ', with the schematic\'s descriptions, sheets and pin names,' : ''} and what you write here to {destination()}. No drawing goes, and no positions but the fixed parts'. {cost}</span></p>
+      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Sends the board's outline, its parts (designators, values, footprints, sizes) and its nets{design ? ', with the schematic\'s descriptions, sheets and pin names,' : ''} and what you write here to {destination()}. No drawing goes, and no positions but the fixed parts'. {cost} <AiLink /></span></p>
       {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
       {tooBig && <p class="small ai-error">This board is too large to send in one piece ({Math.round(sent.text.length / 1000)} thousand characters, {Math.round(TEXT_BUDGET[mode] / 1000)} at most{mode === 'local' ? ' for a local model' : ''}).</p>}
       <div class="lp-run">

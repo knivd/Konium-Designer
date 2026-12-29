@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { prefsPage, showPrefs } from '../state';
+import { AiLink, openAiSettings } from '../panels/kv';
 import { settings } from '../../core/settings';
 import { MAX_SPEC, REQS, type DraftReq, type ReqsInput } from '../../ai/jobs';
 import { AiError, NOT_YET, allowanceNote, cheapModelInfo, destination, estimateCost, estimateTokens, listModels, modelFor, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
@@ -98,22 +98,22 @@ export function ReqAiSplitDialog({ doc, existing, onDone }: { doc: ReqDocument; 
 
   if (mode === 'off') {
     return (
-      <Dialog title="Split a Specification With AI" width={520} onClose={closeDialog} footer={<><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); prefsPage.value = 'sys-ai'; showPrefs.value = true; }}>Open Preferences...</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      <Dialog title="Split a Specification With AI" width={520} onClose={closeDialog} footer={<><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); openAiSettings(); }}>AI Settings...</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
         <p>AI is off. Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI.</p>
       </Dialog>
     );
   }
   return (
     <Dialog title="Split a Specification With AI" width={rows ? 1000 : 640} height={rows ? 640 : undefined} onClose={closeDialog} class="rq-ai"
-      footer={<>{rows ? <button class="btn default" disabled={!kept || busy} onClick={() => { setBusy(true); void add().finally(() => setBusy(false)); }}>Add Ticked ({kept})</button>
-        : <button class="btn default" disabled={busy || !text.trim() || !info.runs || (mode !== 'konium' && !modelFor(mode))} onClick={() => void run()}>Split Into Requirements</button>}
-        <span class="small rq-dlg-state">{state}</span><span class="spacer" />{rows && <button class="btn" onClick={() => { setRows(null); setState(''); }}>Back</button>}<button class="btn" onClick={closeDialog}>{rows ? 'Close' : 'Cancel'}</button></>}>
+      footer={<><span class="small rq-dlg-state">{state}</span><span class="spacer" />{rows && <button class="btn" onClick={() => { setRows(null); setState(''); }}>Back</button>}
+        {rows ? <button class="btn default" disabled={!kept || busy} onClick={() => { setBusy(true); void add().finally(() => setBusy(false)); }}>Add Ticked ({kept})</button>
+        : <button class="btn default" disabled={busy || !text.trim() || !info.runs || (mode !== 'konium' && !modelFor(mode))} onClick={() => void run()}>Split Into Requirements</button>}<button class="btn" onClick={closeDialog}>{rows ? 'Close' : 'Cancel'}</button></>}>
       {!rows ? (
         <div class="rq-dlg">
           <label class="rq-file">Open<input type="file" accept={SPEC_ACCEPT} aria-label="Specification file" disabled={busy} onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void open(f); }} /><span class="small muted">text, Markdown, Word (.docx) or PDF</span></label>
           <label class="rq-field">Specification<textarea aria-label="Specification text" rows={14} placeholder="Paste the specification here, or open its file" value={text} onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; setText(v); if (!v.includes('[Picture ')) setPics([]); }} /></label>
           <label class="rq-file">Name<input aria-label="Specification name" value={title} placeholder="e.g. Customer spec rev B (kept as each requirement's source)" onInput={(e) => setTitle((e.target as HTMLInputElement).value)} /></label>
-          <p class="small">{text.length ? `${text.length.toLocaleString()} characters. ` : ''}{text.length > MAX_SPEC ? `The first ${MAX_SPEC.toLocaleString()} go. ` : ''}Sends the specification's text and name, and nothing of the design, to {destination()}. {cost}</p>
+          <p class="small">{text.length ? `${text.length.toLocaleString()} characters. ` : ''}{text.length > MAX_SPEC ? `The first ${MAX_SPEC.toLocaleString()} go. ` : ''}Sends the specification's text and name, and nothing of the design, to {destination()}. {cost} <AiLink /></p>
           {pics.length > 0 && <p class="small">{pics.length} picture{pics.length === 1 ? '' : 's'} in it, marked [Picture 1] and on in the text: each goes with the requirements that refer to it (the pictures themselves are not sent).</p>}
           <p class="small muted">Each requirement keeps the specification's words and figures; the model is told never to add one the text doesn't state. Check them before you rely on them.</p>
           {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}

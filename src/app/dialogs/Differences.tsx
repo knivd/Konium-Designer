@@ -22,7 +22,7 @@ export function ChooseCompareDialog({ project, boards, sheets = [], onOk }: { pr
   const ok = () => { closeDialog(); onOk(board, advanced && sheet ? sheet : undefined); };
   return (
     <Dialog title="Choose Documents To Compare" width={480} onClose={closeDialog} onAccept={() => { ok(); return false; }}
-      footer={<><label class="np-check" title="Compare one schematic with the board"><input type="checkbox" checked={advanced} onChange={() => setAdvanced(!advanced)} /> Advanced Mode</label><span class="spacer" />
+      footer={<><label class="np-check foot" title="Compare one schematic with the board"><input type="checkbox" checked={advanced} onChange={() => setAdvanced(!advanced)} /> Advanced Mode</label><span class="spacer" />
         <button class="btn default" onClick={ok}>OK</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <p class="small">Compare {advanced && sheet ? sheet : `the schematics of ${project.name}`} with:</p>
       {advanced && <div class="vc-list cmp-list" role="listbox" aria-label="Schematic to compare">

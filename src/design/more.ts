@@ -11,10 +11,11 @@ const FET_HOT = 0.06 * 1.5;
 export const DC_IN: Block = {
   id: 'dc-in', title: 'DC input, protected', does: 'Takes 5, 12 or 24 V on a screw terminal, safe against a short on the board, a supply wired the wrong way round, and spikes.',
   sources: { f468: { title: 'Littelfuse, 468 series, 2022', url: '' }, smaj: { title: 'Littelfuse, SMAJ series', url: '' }, mbra340: { title: 'onsemi, MBRA340T3/D, Rev. 12, March 2020', url: 'https://www.onsemi.com/pdf/datasheet/mbra340t3-d.pdf' }, ao3401a: { title: 'Alpha & Omega, AO3401A', url: '' }, tps54202: { title: 'TI, TPS54202, SLVSD26C, February 2026', url: ti('tps54202') } },
-  params: [{ name: 'v', label: 'The supply', unit: 'V', default: 12, choices: [5, 12, 24] }, { name: 'tol', label: 'Either way', unit: '%', default: 10 }, { name: 'amps', label: 'What the board takes', unit: 'A', default: 1, auto: { net: 'OUT', what: 'mean' } }, { name: 'ta', label: 'Air about it, at most', unit: 'C', default: 40 }],
+  params: [{ name: 'v', label: 'The supply', unit: 'V', default: 12, choices: [5, 12, 24] }, { name: 'low', label: 'The least it may be, where it is a range such as 12 to 24 V (v is then the most; 0: no range)', unit: 'V', default: 0, min: 0, max: 24 }, { name: 'tol', label: 'Either way', unit: '%', default: 10 }, { name: 'amps', label: 'What the board takes', unit: 'A', default: 1, auto: { net: 'OUT', what: 'mean' } }, { name: 'ta', label: 'Air about it, at most', unit: 'C', default: 40 }],
   refuse: (v) => {
     const out: Why[] = [], i = num(v, 'amps'), ta = num(v, 'ta'), most = carries(3, ta), fet = Math.sqrt((125 - ta) / 125 / FET_HOT);
     if (!TVS[String(v.v)]) return [w('It is made for 5, 12 or 24 V.', RULE)];
+    const least = num(v, 'low'); if (least && (least > num(v, 'v') || least < (num(v, 'v') === 5 ? 4.5 : 7))) out.push(w(`Where the most is ${volts(num(v, 'v'))}, the least is from ${num(v, 'v') === 5 ? '4.5' : '7'} V up to that, and not ${volts(least)}.`, RULE));
     if (i > most) out.push(w(`Its largest fuse carries ${amps(most)} for good in air of ${ta} degrees, and the board takes ${amps(i)}.`, 'f468, derating'));
     if (num(v, 'v') === 5 && i > fet) out.push(w(`Its transistor would pass 125 degrees above ${amps(fet)}.`, 'ao3401a, RDS(on) at -4.5 V, hot'));
     if (num(v, 'v') * (1 + num(v, 'tol') / 100) > (num(v, 'v') === 5 ? 6 : num(v, 'v') === 12 ? 15.3 : 26.4) + 1e-6) out.push(w('The supply can stand higher than the suppressor lets pass by for good.', 'smaj'));
@@ -22,7 +23,7 @@ export const DC_IN: Block = {
   },
   mind: [w('The suppressor holds a spike to 42 V on a 24 V input and to 24 V on a 12 V one: what follows must stand that.', 'smaj'), w('It is not for a vehicle: a truck\'s supply holds more energy than this suppressor can take.', RULE), w('The fuse is soldered in: a blown one is a repair.', RULE)],
   make: (v) => {
-    const vn = num(v, 'v'), t = num(v, 'tol') / 100, i = num(v, 'amps'), f = FUSES.find(([r]) => carries(r, num(v, 'ta')) >= i) ?? FUSES[2]!, [tvs, clamp] = TVS[String(vn)]!, low = vn < 9, rail = railName(vn), cap = vn === 24 ? 50 : 25;
+    const vn = num(v, 'v'), least = num(v, 'low') || vn, t = num(v, 'tol') / 100, i = num(v, 'amps'), f = FUSES.find(([r]) => carries(r, num(v, 'ta')) >= i) ?? FUSES[2]!, [tvs, clamp] = TVS[String(vn)]!, low = vn < 9, rail = railName(vn), cap = vn === 24 ? 50 : 25;
     return {
       parts: [
         { ref: 'J1', is: { symbol: 'Screw Terminal 2', pkg: 'Screw Terminal 5.08 mm 2' }, why: w('Contact 1 is plus', RULE), at: [0, 0, 0, true], pin: '1', text: [-20, 14, -20, 28] },
@@ -33,9 +34,9 @@ export const DC_IN: Block = {
         { ref: 'C1', is: { symbol: 'Polarised Capacitor', value: '47u', can: vn === 24 ? 'Can 8x10.2' : 'Can 6.3x7.7', volts: cap }, why: w('Damps what a long cable does when it is plugged in, and carries the load over short dips', 'tps54202, 7.3; rule'), at: [290, 0, 0], pin: '1' },
       ],
       nets: { INPUT: ['J1.1', 'F1.1'], FUSED: ['F1.2', low ? 'Q1.3' : 'D1.2'], [rail]: [low ? 'Q1.2' : 'D1.1', 'D2.1', 'C1.1'], GND: ['J1.2', 'D2.2', 'C1.2', ...(low ? ['R1.2'] : [])], ...(low ? { GATE: ['Q1.1', 'R1.1'] } : {}) },
-      open: {}, ports: [{ net: rail, kind: 'supply out', about: `${volts(vn)} from the terminal`, volts: [vn * (1 - t) - (low ? 0.2 : 0.45), vn * (1 + t) - (low ? 0 : 0.25)], amps: load(carries(f[0], num(v, 'ta')), f[0]), surge: clamp }, GND],
+      open: {}, ports: [{ net: rail, kind: 'supply out', about: `${least < vn ? `${volts(least)} to ` : ''}${volts(vn)} from the terminal`, volts: [least * (1 - t) - (low ? 0.2 : 0.45), vn * (1 + t) - (low ? 0 : 0.25)], amps: load(carries(f[0], num(v, 'ta')), f[0]), surge: clamp }, GND],
       wires: ['J1.1 F1.1', low ? 'F1.2 Q1.3' : 'F1.2 D1.2', low ? 'Q1.2 D2.1' : 'D1.1 D2.1', 'D2.1 C1.1', 'C1.1 x360', 'J1.2 R10 y-40'],
-      power: [[rail, '360,0'], ...gnd(['10,-40', 'D2.2', 'C1.2', ...(low ? ['R1.2'] : [])])], labels: [], notes: [`${volts(vn)}, up to ${amps(carries(f[0], num(v, 'ta')))} for good. Contact 1 of J1 is plus. Spikes held to ${clamp} V.`],
+      power: [[rail, '360,0'], ...gnd(['10,-40', 'D2.2', 'C1.2', ...(low ? ['R1.2'] : [])])], labels: [], notes: [`${least < vn ? `${volts(least)} to ` : ''}${volts(vn)}, up to ${amps(carries(f[0], num(v, 'ta')))} for good. Contact 1 of J1 is plus. Spikes held to ${clamp} V.`],
     };
   },
 };

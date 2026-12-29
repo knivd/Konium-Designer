@@ -162,8 +162,9 @@ describe('a symbol in several parts (26.221)', () => {
     const made = buildSymbol({ kind: 'ic', prefix: 'U', pins }, { name: 'One' });
     expect([made.parts, made.bags[0]!.int('PARTCOUNT'), rects(made.bags).length]).toEqual([1, 2, 1]);
     expect(pinsOf(made.bags).every((b) => b.int('OWNERPARTID') === 1)).toBe(true);
-    // (its body stands on y = 0)
-    expect(rects(made.bags)[0]!.int('LOCATION.Y', 0)).toBe(0);
+    // (26.279: its body is centred on the reference point)
+    const r = rects(made.bags)[0]!;
+    expect([r.int('LOCATION.X', 0) + r.int('CORNER.X', 0), r.int('LOCATION.Y', 0) + r.int('CORNER.Y', 0)]).toEqual([0, 0]);
   });
 
   it('a large package is divided when nothing says how: supplies and grounds in parts of their own, the rest by their groups', () => {
@@ -202,8 +203,10 @@ describe('a symbol in several parts (26.221)', () => {
       expect(mine.length, parts.names[k - 1]).toBe(parts.of.filter((x) => x === k - 1).length);
       expect(new Set(mine.map((b) => `${b.get('LOCATION.X')},${b.get('LOCATION.Y')}`)).size).toBe(mine.length);
     }
-    // Every part hangs from y = 0, the designator and comment above
-    expect(rects(made.bags).every((b) => b.int('CORNER.Y', -1) === 0)).toBe(true);
+    // (26.279) Every part is centred on the reference point, the designator and comment above the tallest
+    expect(rects(made.bags).every((b) => b.int('LOCATION.Y', 0) === -b.int('CORNER.Y', 0) && b.int('LOCATION.X', 0) === -b.int('CORNER.X', 0))).toBe(true);
+    const top = Math.max(...rects(made.bags).map((b) => b.int('CORNER.Y', 0)));
+    expect(made.bags.find((b) => b.int('RECORD', -1) === SR.DESIGNATOR)!.int('LOCATION.Y', 0)).toBeGreaterThanOrEqual(top);
     const sides = sidesOf({ kind: 'ic', pins });
     pins.forEach((p, i) => { if (/^Power/.test(p.part!)) expect(sides[i]).toBe(p.type === 'power' ? 'left' : 'right'); });
     // The symbol's own text and its footprint belong to every part

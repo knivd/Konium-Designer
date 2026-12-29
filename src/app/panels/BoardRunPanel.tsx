@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Icon } from '../icons';
-import { AiOff, EmptyState } from './kv';
-import { active, activeScope, prefsPage, showPrefs, tick } from '../state';
+import { AiLink, AiOff, EmptyState } from './kv';
+import { active, activeScope, tick } from '../state';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { activeProject, compileOptions, projectSheets } from '../project';
@@ -100,7 +100,7 @@ export function BoardRunPanel() {
   if (mode === 'off') {
     return (
       <section class="panel docked layout-planner board-run" aria-label="Plan, Place and Route">
-        <AiOff sends="Nothing is sent anywhere until you start a run, and the panel says what it will send first." onOpen={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }} />
+        <AiOff sends="Nothing is sent anywhere until you start a run, and the panel says what it will send first." />
       </section>
     );
   }
@@ -229,7 +229,7 @@ export function BoardRunPanel() {
       <textarea class="lp-brief" aria-label="What the board must do" placeholder="What must the board do? Both plans are given this. (e.g. USB and power at the left edge; the 5 V rail carries 2 A; keep the bottom layer for ground)" value={brief} disabled={!!busy}
         onInput={(e) => setBrief((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => e.stopPropagation()} />
       <label class="lp-check"><input type="checkbox" checked={stops} disabled={!!busy} onChange={(e) => setStops((e.currentTarget as HTMLInputElement).checked)} /> Stop after each stage for my go-ahead</label>
-      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Two plans are asked of the model: the layout's (the board's outline, parts and nets as text) and, once the parts are placed, the routing's (its layers, rules, parts where they stand and nets). Both go with what you write here to {destination()}. No drawing goes. {cost}</span></p>
+      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Two plans are asked of the model: the layout's (the board's outline, parts and nets as text) and, once the parts are placed, the routing's (its layers, rules, parts where they stand and nets). Both go with what you write here to {destination()}. No drawing goes. {cost} <AiLink /></span></p>
       {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
       {tooBig && <p class="small ai-error">This board is too large to send in one piece.</p>}
       <div class="lp-run">

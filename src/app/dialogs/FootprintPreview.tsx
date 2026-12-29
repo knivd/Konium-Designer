@@ -7,7 +7,7 @@ import { crossHatch } from '../../model/bodies';
  * (multi-layer pads grey with their hole), the overlay in yellow, on the board-editor black.
  * Y is up, as in the editor.
  */
-export function FootprintPreview({ prims, size = 220 }: { prims: PcbPrim[]; size?: number }) {
+export function FootprintPreview({ prims, size = 220, origin }: { prims: PcbPrim[]; size?: number; /** Its reference point marked. */ origin?: boolean }) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const grow = (x: number, y: number, r = 0) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
   for (const p of prims) {
@@ -59,6 +59,7 @@ export function FootprintPreview({ prims, size = 220 }: { prims: PcbPrim[]; size
           }
         })}
       </g>
+      {origin && <g class="preview-origin" stroke-width={Math.max(w, h) / 260}><title>The reference point</title><circle cx={0} cy={0} r={Math.max(w, h) / 50} fill="none" /><path d={`M${-Math.max(w, h) / 28},0H${Math.max(w, h) / 28}M0,${-Math.max(w, h) / 28}V${Math.max(w, h) / 28}`} /></g>}
     </svg>
   );
 }

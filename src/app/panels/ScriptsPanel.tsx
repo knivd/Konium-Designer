@@ -7,7 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { active, notify, openHelp, prefsPage, showPrefs, tick } from '../state';
+import { active, notify, openHelp, tick } from '../state';
+import { AiLink, openAiSettings } from './kv';
 import { settings } from '../../core/settings';
 import { SCRIPT } from '../../ai/jobs';
 import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTokens, listModels, modelFor, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
@@ -180,7 +181,7 @@ function AiWriter({ code, mine, onCode }: { code: string; mine: boolean; onCode:
     return (
       <div class="scr-ai">
         <p class="small">AI is off: choose how Konium Designer reaches a model in Preferences › System › AI.</p>
-        <button class="btn" onClick={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }}>Open Preferences...</button>
+        <button class="btn" onClick={openAiSettings}>AI Settings...</button>
       </div>
     );
   }
@@ -202,7 +203,7 @@ function AiWriter({ code, mine, onCode }: { code: string; mine: boolean; onCode:
       <textarea class="scr-ask" aria-label="What the script is to do" placeholder="What is the script to do? (e.g. put a via on every unrouted GND pad)" value={ask}
         onInput={(e) => setAsk((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ask.trim() && !busy) void write(); }} />
       <label class="small"><input type="checkbox" checked={change} onChange={(e) => setChange((e.currentTarget as HTMLInputElement).checked)} /> Change the script shown (else a new one)</label>
-      <p class="small muted">Sends what you ask, {change ? 'the script shown, ' : ''}and {scriptTarget()?.kind === 'sheet' ? 'the names of the sheet\'s nets and parameters' : `the names of the ${scriptTarget()?.kind ?? 'board'}'s layers and nets`}, its designator prefixes, how many objects of each kind it has and what is selected (not the design itself) to {destination()}. {cost}</p>
+      <p class="small muted">Sends what you ask, {change ? 'the script shown, ' : ''}and {scriptTarget()?.kind === 'sheet' ? 'the names of the sheet\'s nets and parameters' : `the names of the ${scriptTarget()?.kind ?? 'board'}'s layers and nets`}, its designator prefixes, how many objects of each kind it has and what is selected (not the design itself) to {destination()}. {cost} <AiLink /></p>
       {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
       <div class="scr-run"><button class="btn" disabled={busy || !ask.trim() || !info.runs} onClick={() => void write()}>{busy ? 'Writing…' : 'Write'}</button></div>
       {state && <p class="small" role="status">{state}</p>}

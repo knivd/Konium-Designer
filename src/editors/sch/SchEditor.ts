@@ -558,11 +558,13 @@ export class SchEditor extends Editor {
     this.undo.transact(label, (tx) => tx.add(replaceBags(this.doc, entries)));
   }
 
+  protected override reshaping(): boolean { return this.tool instanceof SchGripTool; }
   override grips(): Grip[] {
     if (this.selection.size !== 1) return [];
     const key = [...this.selection][0]!;
     const o = this.doc.objects[parseInt(key.slice(1), 10)];
-    if (!o || o.owner >= 0) return [];
+    // (on a sheet a symbol's own drawing is not to be reshaped; in the library it is what is drawn)
+    if (!o || (o.owner >= 0 && !this.libraryMode)) return [];
     return gripsOf(o).map((at, index) => ({ at, key, index }));
   }
 

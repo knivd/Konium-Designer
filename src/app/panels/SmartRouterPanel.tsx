@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { count as plural } from '../../core/words';
 import { signal } from '@preact/signals';
 import { Icon } from '../icons';
-import { AiOff, EmptyState } from './kv';
-import { active, activeId, activeScope, docs, notify, prefsPage, showPrefs, tick } from '../state';
+import { AiLink, AiOff, EmptyState } from './kv';
+import { active, activeId, activeScope, docs, notify, tick } from '../state';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { returnText } from '../../model/returnCost';
@@ -154,7 +154,7 @@ export function SmartRouterPanel() {
   if (mode === 'off') {
     return (
       <section class="panel docked layout-planner smart-router" aria-label="Smart Router">
-        <AiOff sends="Nothing is sent anywhere until you ask for a plan, and the panel says what it will send first." onOpen={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }} />
+        <AiOff sends="Nothing is sent anywhere until you ask for a plan, and the panel says what it will send first." />
       </section>
     );
   }
@@ -252,7 +252,7 @@ export function SmartRouterPanel() {
       {sent.unplaced > 0 && <p class="small ai-error">{plural(sent.unplaced, 'part')} {sent.unplaced === 1 ? 'is' : 'are'} not on the board yet. A board is routed once its parts are placed (Tools › Layout Planner places them by a plan).</p>}
       <textarea class="lp-brief" aria-label="What the routing must do" placeholder="What must the routing do? (e.g. the 5 V rail carries 2 A; keep the bottom layer for ground; the fabricator makes 0.15 mm tracks and gaps)" value={brief} disabled={!!busy}
         onInput={(e) => setBrief((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={(e) => e.stopPropagation()} />
-      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Sends the board's layers and rules, its parts (designators, values, footprints, where each is) and its nets with their pins{design ? ', with the schematic\'s descriptions and pin names,' : ''} and what you write here to {destination()}. No drawing goes. {cost}</span></p>
+      <p class="kp-note"><Icon name="kpSend" size={13} /><span>Sends the board's layers and rules, its parts (designators, values, footprints, where each is) and its nets with their pins{design ? ', with the schematic\'s descriptions and pin names,' : ''} and what you write here to {destination()}. No drawing goes. {cost} <AiLink /></span></p>
       {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
       {tooBig && <p class="small ai-error">This board is too large to send in one piece ({Math.round(sent.text.length / 1000)} thousand characters, {Math.round(TEXT_BUDGET[mode] / 1000)} at most{mode === 'local' ? ' for a local model' : ''}).</p>}
       <div class="lp-run">

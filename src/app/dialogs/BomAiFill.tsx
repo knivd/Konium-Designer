@@ -9,7 +9,7 @@ import { locale } from '../../core/locale';
 import { useEffect, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { prefsPage, showPrefs } from '../state';
+import { AiLink, openAiSettings } from '../panels/kv';
 import { settings } from '../../core/settings';
 import { MPN, type MpnInput, type MpnLine, type MpnSuggestion } from '../../ai/jobs';
 import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTokens, listModels, modelFor, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
@@ -82,16 +82,16 @@ export function BomAiFillDialog({ lines, production, prices, add }: { lines: Bom
 
   if (mode === 'off') {
     return (
-      <Dialog title="Fill Part Numbers With AI" width={520} onClose={closeDialog} footer={<><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); prefsPage.value = 'sys-ai'; showPrefs.value = true; }}>Open Preferences...</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      <Dialog title="Fill Part Numbers With AI" width={520} onClose={closeDialog} footer={<><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); openAiSettings(); }}>AI Settings...</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
         <p>AI is off. Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI.</p>
       </Dialog>
     );
   }
   return (
     <Dialog title="Fill Part Numbers With AI" width={rows ? 960 : 560} height={rows ? 600 : undefined} onClose={closeDialog} class="bom-ai"
-      footer={<>{rows ? <button class="btn default" disabled={!rows.some((r) => r.keep)} onClick={keep}>Add Ticked ({rows.filter((r) => r.keep).length})</button>
-        : <button class="btn default" disabled={!chosen.length || !info.runs || (mode !== 'konium' && !modelFor(mode))} onClick={() => void run()}>Suggest Parts</button>}
-        <span class="bom-ai-state small">{state}</span><span class="spacer" /><button class="btn" onClick={closeDialog}>{rows ? 'Close' : 'Cancel'}</button></>}>
+      footer={<><span class="bom-ai-state small">{state}</span><span class="spacer" />
+        {rows ? <button class="btn default" disabled={!rows.some((r) => r.keep)} onClick={keep}>Add Ticked ({rows.filter((r) => r.keep).length})</button>
+        : <button class="btn default" disabled={!chosen.length || !info.runs || (mode !== 'konium' && !modelFor(mode))} onClick={() => void run()}>Suggest Parts</button>}<button class="btn" onClick={closeDialog}>{rows ? 'Close' : 'Cancel'}</button></>}>
       {!rows ? (
         <div class="bom-ai-setup">
           <fieldset><legend>Lines</legend>
@@ -103,7 +103,7 @@ export function BomAiFillDialog({ lines, production, prices, add }: { lines: Bom
             <label><input type="radio" name="prefer" checked={prefer === 'any'} onChange={() => setPrefer('any')} />Parts from any distributor</label>
           </fieldset>
           <label class="bom-ai-focus">Also<input value={focus} placeholder="e.g. automotive grade, 50 V capacitors, prefer Murata" onInput={(e) => setFocus((e.target as HTMLInputElement).value)} /></label>
-          <p class="small">Sends each line's designators, comment, description, footprint and parameters — no drawings, no nets — to {destination()}. {cost}</p>
+          <p class="small">Sends each line's designators, comment, description, footprint and parameters — no drawings, no nets — to {destination()}. {cost} <AiLink /></p>
           <p class="small muted">Every suggestion is looked up at JLCPCB (jlcsearch.tscircuit.com) before it is offered: part numbers that aren't there are shown as such. Check the parts before ordering.</p>
           {!info.runs && <p class="small ai-error">{NOT_YET}.</p>}
           {lines.length > 200 && which === 'all' && <p class="small">The first 200 lines go.</p>}

@@ -9,9 +9,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Icon } from '../icons';
-import { AiOff, SectionHead } from './kv';
+import { AiOff, AiSettings, SectionHead } from './kv';
 import { openMenuAt } from '../MenuBar';
-import { currentProjectId, prefsPage, projects, showPrefs, tick, type Project } from '../state';
+import { currentProjectId, projects, tick, type Project } from '../state';
 import { dockPanel, showPanel } from '../dock/store';
 import { changedIn, makeTheBoard, openDesign, orderVerdict, roomIn, writeTheFiles, type BoardAsk, type BoardDone, type Opened } from '../designRun';
 import { showDialog } from '../dialogs';
@@ -109,9 +109,9 @@ export function DesignBuilderPanel() {
   };
   // The model for these jobs: its own choice, else the one for every job
   const list0 = info.models, stood = jobModel('design', mode), own = stood && (!list0.length || list0.some((m) => m.id === stood)) ? stood : '', general = modelFor(mode), model = list0.find((m) => m.id === (own || general || info.def));
-  const pick = <div class="lp-row"><label for="sb-model">Model</label><select id="sb-model" value={own} disabled={!!busy} onChange={(e) => updateSettings({ aiModels: withJobModel(settings.aiModels, mode, 'design', (e.currentTarget as HTMLSelectElement).value) })}>
+  const pick = <div class="lp-row with-tool"><label for="sb-model">Model</label><select id="sb-model" value={own} disabled={!!busy} onChange={(e) => updateSettings({ aiModels: withJobModel(settings.aiModels, mode, 'design', (e.currentTarget as HTMLSelectElement).value) })}>
     <ModelOptions list={info.models} value={own} mode={mode} drawings={false} first={general ? `As in Preferences (${modelName(info.models, general)})` : mode === 'konium' ? `Default${info.def ? ` (${modelName(info.models, info.def)})` : ''}` : '(choose one)'} />
-  </select></div>;
+  </select><AiSettings disabled={!!busy} /></div>;
   const ready = info.runs && (mode === 'konium' || !!(own || general));
   const run = async (input: DesignInput, into: Project | null = null, sure = false) => {
     const since = Date.now(); stop.current = new AbortController(); setError(''); setBusy({ since, what: 'Choosing the blocks' });
@@ -154,7 +154,7 @@ export function DesignBuilderPanel() {
   const choices = [...new Set([goal, front])].filter((p): p is Project => !!p);
   const where = choices.length > 0 && <>
     <div class="lp-row"><label for="sb-into">Put it in</label><select id="sb-into" value={goal?.id ?? ''} disabled={!!busy} onChange={(e) => { target.value = (e.currentTarget as HTMLSelectElement).value; }}><option value="">A new project</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-    {room === 'made' && <p class="small muted">It takes the place of the design made there before.</p>}
+    {room === 'made' && !busy && <p class="small muted">It takes the place of the design made there before.</p>}
     {room === 'taken' && <p class="small muted">It has sheets of its own. The new one goes beside them, its parts numbered on from theirs, and joins them by GND, 3V3 and other nets of one name. The board is then yours to update: Design › Update PCB Document.</p>}
   </>;
 
@@ -165,7 +165,7 @@ export function DesignBuilderPanel() {
   return (
     <section ref={top} class="panel docked layout-planner dsbuilder" aria-label="Prompt to Gerbers">
       {mode === 'off' ? <>
-        <AiOff sends="Nothing is sent anywhere until you ask for a schematic, and the panel says what it will send first." onOpen={() => { prefsPage.value = 'sys-ai'; showPrefs.value = true; }} />
+        <AiOff sends="Nothing is sent anywhere until you ask for a schematic, and the panel says what it will send first." />
         {where}
         <div class="lp-run"><button class="btn" title="Designs made from the same blocks without a model: open one, then make its board" onClick={(e) => void examples(e)}><Icon name="partsExample" />Show an Example</button></div>
       </> : <>

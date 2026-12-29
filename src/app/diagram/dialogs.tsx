@@ -14,7 +14,7 @@ export function EditDiagramDialog({ xml, apply }: { xml: string; apply: (x: stri
   const ok = () => { if (apply(text)) { closeDialog(); return true; } setBad(true); return false; };
   return (
     <Dialog title="Edit Diagram" onClose={closeDialog} onAccept={ok} width={640}
-      footer={<><button class="btn" onClick={closeDialog}>Cancel</button><button class="btn default" onClick={ok}>OK</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={ok}>OK</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <p class="small muted">This page as its XML: an mxGraphModel and the cells in its root.</p>
       <textarea class="dg-style-text dg-xml" aria-label="Diagram XML" rows={22} value={text} spellcheck={false} onInput={(e) => { setText((e.target as HTMLTextAreaElement).value); setBad(false); }} />
       {bad && <p class="error-text small">That isn't a page's XML (an mxGraphModel with a root): nothing was changed.</p>}
@@ -32,7 +32,7 @@ export function EditDataDialog({ id, props, placeholders, tooltip, apply }: { id
   const ok = () => { apply({ props: rows, placeholders: ph, tooltip: tip }); closeDialog(); };
   return (
     <Dialog title="Edit Data" onClose={closeDialog} onAccept={ok} width={460}
-      footer={<><button class="btn" onClick={closeDialog}>Cancel</button><button class="btn default" onClick={ok}>Apply</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={ok}>Apply</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="dg-data">
         <label class="dg-num">ID<input aria-label="ID" value={id} readOnly /></label>
         <label class="dg-num">Tooltip<input aria-label="Tooltip" value={tip} onInput={(e) => setTip((e.target as HTMLInputElement).value)} /></label>
@@ -90,7 +90,7 @@ export function ExportDialog({ kind, hasSelection, run }: { kind: ExportKind; ha
   const ok = () => { run({ kind, scale, border, transparent, selection: selection && hasSelection }); closeDialog(); };
   return (
     <Dialog title={`Export as ${kind.toUpperCase()}`} onClose={closeDialog} onAccept={ok} width={380}
-      footer={<><button class="btn" onClick={closeDialog}>Cancel</button><button class="btn default" onClick={ok}>Export</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={ok}>Export</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="dg-data">
         {kind === 'png' && <label class="dg-num">Zoom<select aria-label="Zoom" value={String(scale)} onChange={(e) => setScale(Number((e.target as HTMLSelectElement).value))}>
           {[1, 2, 3, 4].map((k) => <option key={k} value={String(k)}>{k * 100}%</option>)}

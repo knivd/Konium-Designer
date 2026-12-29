@@ -66,7 +66,7 @@ export function PcbPrintoutDialog({ doc, job, onOk, keep = true }: { doc: PcbDoc
   const ok = () => { if (keep) setJob(doc, j); onOk?.(j); closeDialog(); return false; };
   const used = new Set(usedLayers(doc));
   return (
-    <Dialog title="PCB Printout Properties" width={860} height={600} onClose={closeDialog} onAccept={ok} class="pcbprintout"
+    <Dialog title="PCB Printout Properties" width={860} height={620} onClose={closeDialog} onAccept={ok} class="pcbprintout"
       footer={<>
         <button class="btn" onClick={() => { if (keep) setJob(doc, j); onOk?.(j); closeDialog(); showDialog(PrintJobPreviewDialog, { doc, job: j, onOk, keep }); }}>Preview</button>
         <span class="spacer" /><button class="btn default" onClick={ok}>OK</button><button class="btn" onClick={closeDialog}>Cancel</button>

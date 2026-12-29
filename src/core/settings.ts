@@ -72,6 +72,8 @@ export interface Settings {
   schPinDirection: boolean;      // Altium's Pin Direction triangles
   /** Default Primitives › Pin › Length (mil): Place › Pin and the Component Builder's symbols start with it. */
   schPinLength: number;
+  /** Component Builder: how long its symbols' pins are (mils), as last chosen there. */
+  aiPinLength: number;
   schAutoJunctions: boolean;
   schAutoJunctionSize: 'smallest' | 'small' | 'medium' | 'large';
   schWireCorner: '90' | '45' | 'any';
@@ -639,6 +641,7 @@ export const DEFAULTS: Settings = {
   schPinNumberMargin: 80,
   schPinDirection: true,
   schPinLength: 300,
+  aiPinLength: 200,
   schAutoJunctions: true,
   schAutoJunctionSize: 'smallest',
   schWireCorner: '90',
@@ -962,8 +965,9 @@ export function sanitise(input: unknown): Settings {
   if (!['none', 'window', 'margin'].includes(out.textWordWrap as string)) out.textWordWrap = DEFAULTS.textWordWrap;
   if (out.textColours !== 'theme' && out.textColours !== 'custom') out.textColours = DEFAULTS.textColours;
   const clampInt = (k: string, lo: number, hi: number) => { const v = Math.round(Number(out[k])); out[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : (DEFAULTS as unknown as Record<string, unknown>)[k]; };
-  clampInt('autoSaveMinutes', 1, 120); clampInt('autoSaveVersions', 1, 10); clampInt('historyDays', 1, 10); clampInt('aiReviewRounds', 0, 5); clampInt('schPinLength', 0, 2000);
+  clampInt('autoSaveMinutes', 1, 120); clampInt('autoSaveVersions', 1, 10); clampInt('historyDays', 1, 10); clampInt('aiReviewRounds', 0, 5); clampInt('aiPinLength', 10, 2000); clampInt('schPinLength', 0, 2000);
   out.schPinLength = Math.round((out.schPinLength as number) / 10) * 10;
+  out.aiPinLength = Math.round((out.aiPinLength as number) / 10) * 10;
   return out as unknown as Settings;
 }
 

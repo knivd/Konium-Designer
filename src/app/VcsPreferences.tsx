@@ -15,9 +15,9 @@ export function VcsPreferences() {
   const [host, setHost] = useState(''), [user, setUser] = useState(''), [tok, setTok] = useState('');
   const [shown, setShown] = useState<string | null>(null);
   return (
-    <div class="vcd-prefs">
-      <h4>Teams (Konium's store)</h4>
-      <p class="small muted">A team's projects are sealed with its key before they leave this browser; konium.app never has the key. Send it only to people who should have the team's projects (whoever has it can open them), and keep a copy: a key lost can't be got back.</p>
+    <>
+      <fieldset class="pref-section wide vcd-prefs"><legend>Teams (Konium's store)</legend>
+      <p class="pref-help">A team's projects are sealed with its key before they leave this browser; konium.app never has the key. Send it only to people who should have the team's projects (whoever has it can open them), and keep a copy: a key lost can't be got back.</p>
       {list.length ? (
         <table class="sd-table" aria-label="Teams"><thead><tr><th>Team</th><th>Key</th><th /></tr></thead>
           <tbody>{list.map((t) => (
@@ -38,19 +38,20 @@ export function VcsPreferences() {
         <button class="btn" onClick={() => void keepTeam(name || 'Team', key).then(() => { setKey(''); setName(''); setErr(''); }).catch((e) => setErr((e as Error).message))}>Join a Team</button>
       </div>
       {err && <p class="small ai-error">{err}</p>}
-
-      <h4>Sign-ins for teams' own Git servers</h4>
-      <p class="small muted">For GitHub, GitLab and others: your user name and a personal access token (with read and write to the repository's contents), kept in this browser only and sent only to that server (through Konium's relay, which passes it on and keeps nothing, unless the relay is switched off above).</p>
+      </fieldset>
+      <fieldset class="pref-section wide vcd-prefs"><legend>Sign-ins for teams' own Git servers</legend>
+      <p class="pref-help">For GitHub, GitLab and others: your user name and a personal access token (with read and write to the repository's contents), kept in this browser only and sent only to that server (through Konium's relay, which passes it on and keeps nothing, unless the relay is switched off above).</p>
       {signins.length ? (
         <table class="sd-table" aria-label="Git sign-ins"><thead><tr><th>Server</th><th>User</th><th /></tr></thead>
           <tbody>{signins.map(([h, l]) => <tr key={h}><td>{h}</td><td>{l.username}</td><td class="vcd-acts"><button class="btn" onClick={() => setLogin(h, null)}>Forget</button></td></tr>)}</tbody></table>
       ) : <p class="small">None kept.</p>}
-      <div class="vcd-row">
+      <div class="vcd-row three">
         <input aria-label="Server" placeholder="github.com" value={host} onInput={(e) => setHost((e.target as HTMLInputElement).value.trim())} />
         <input aria-label="User name" placeholder="User name" value={user} onInput={(e) => setUser((e.target as HTMLInputElement).value)} />
         <input aria-label="Access token" type="password" placeholder="Access token" value={tok} onInput={(e) => setTok((e.target as HTMLInputElement).value)} />
         <button class="btn" disabled={!host || !user || !tok} onClick={() => { setLogin(host.replace(/^https?:\/\//, '').replace(/\/.*$/, ''), { username: user, password: tok }); setHost(''); setUser(''); setTok(''); }}>Keep</button>
       </div>
-    </div>
+      </fieldset>
+    </>
   );
 }

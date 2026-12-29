@@ -200,7 +200,7 @@ export abstract class Editor implements ViewportClient {
     const toolOv = this.tool.overlay?.();
     // (Comparing: rule violations aren't shown, so the colours are the differences')
     const marks = this.diffMarks ? null : this.marks();
-    const grips = this.tool === this.selectTool ? this.grips() : [];
+    const grips = this.tool === this.selectTool || this.reshaping() ? this.grips() : [];
     const spot = this.cursorMarker();
     const live = this.liveHighlight();
     const graph = this.graphLines();
@@ -254,10 +254,11 @@ export abstract class Editor implements ViewportClient {
     if (grips.length) {
       const gg = s.group('grips', 2);
       const px = 1 / (this.viewport?.cam.scale ?? 1);
-      const c = rgba(hexToRgb(settings.selectionColour), 1);
+      // Small green squares, dark-edged so that they are seen on a sheet, on a body's fill and on copper alike (hollow: adds a vertex)
+      const edge = rgba(0x0b2a10, 1), green = rgba(0x22e02a, 1);
       for (const gr of grips) {
-        s.rect(gg, gr.at, 8 * px, 8 * px, 0, 0, c);
-        s.rect(gg, gr.at, 5 * px, 5 * px, 0, 0, gr.hollow ? rgba(0x10181a, 1) : rgba(0xffffff, 1));
+        s.rect(gg, gr.at, 9 * px, 9 * px, 0, 0, gr.hollow ? green : edge);
+        s.rect(gg, gr.at, 6.5 * px, 6.5 * px, 0, 0, gr.hollow ? edge : green);
       }
     }
     if (toolOv) {
@@ -300,6 +301,8 @@ export abstract class Editor implements ViewportClient {
   protected alignLines(): [Vec2, Vec2][] | null { return null; }
   /** Handles of the selected object; dragging one reshapes it. */
   grips(): Grip[] { return []; }
+  /** A handle is being dragged, the object reshaped as it goes: its handles stay in sight. */
+  protected reshaping(): boolean { return false; }
   gripAt(p: Vec2, tolPx = 6): Grip | null {
     const tol = tolPx / (this.viewport?.cam.scale ?? 1);
     let best: Grip | null = null, bd = Infinity;

@@ -245,17 +245,20 @@ function FieldRow({ field: f, draft, set, context }: { field: Field; draft: Draf
     }
   }
   const radio = f.type.kind === 'radio';
+  // (what a field is for runs under its name and its box, not down the side of the box)
+  const under = f.type.kind !== 'bool' && f.type.kind !== 'multi';
   return (
     <div class={`pref-row${f.type.kind === 'bool' ? ' is-check' : ''}${radio ? ' is-radio' : ''}${f.type.kind === 'multi' ? ' is-multi' : ''}${todo ? ' pref-todo' : ''}`} title={notYet ? 'Not available yet' : later ? 'Not in Konium Designer yet' : off ? 'Not with the switch above as it is' : undefined}>
       {f.type.kind === 'bool' ? control : null}
       <label for={radio ? undefined : id} class="pref-label" title={f.help}>
         {f.label}
         {context && <span class="pref-context">{context}</span>}
-        {f.help && <span class="pref-help">{f.help}</span>}
+        {f.help && !under && <span class="pref-help">{f.help}</span>}
       </label>
       {f.type.kind !== 'bool' ? control : <span />}
       {todo || !f.key ? <span /> : <button class="pref-reset" title="Default" aria-label={`Default for ${f.label}`} disabled={!changed}
         onClick={() => put(structuredClone(DEFAULTS[f.key!]))}>↺</button>}
+      {f.help && under && <span class="pref-help under">{f.help}</span>}
     </div>
   );
 }

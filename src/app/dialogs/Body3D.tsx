@@ -29,7 +29,7 @@ function BodyFields({ ed, spec, set, types = true }: { ed: PcbEditor; spec: Body
   );
   return (
     <>
-      {types && <fieldset><legend>3D Model Type</legend>
+      {types && <fieldset class="in-line"><legend>3D Model Type</legend>
         {(['extruded', 'cylinder', 'sphere'] as BodyType[]).map((t) => (
           <label class="do-check" key={t}><input type="radio" name="body-type" checked={spec.type === t} onChange={() => set({ ...spec, type: t })} />{t[0]!.toUpperCase() + t.slice(1)}</label>
         ))}

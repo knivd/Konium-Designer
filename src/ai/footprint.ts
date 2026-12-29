@@ -6,7 +6,7 @@
  * them, and the checks a designer should see before trusting it (pin count, pitch, overlapping
  * pads, values that look unconverted, dimensions the drawing didn't give).
  */
-import type { LandPad, MmRange, PackageFamily, PackageRead, Variant } from './jobs';
+import type { LandPad, MmRange, PackageFamily, PackageRead, PadLook, Variant } from './jobs';
 import { ipcDefaults, ipcFootprint, ipcRecords, outlineFor, type Box, type Density, type IpcFamily, type IpcFootprint, type IpcPad, type IpcSpec, type Range } from '../model/ipcFootprint';
 import type { PcbRawRecord } from '../formats/altium/framing';
 
@@ -130,8 +130,16 @@ function bodyFor(r: PackageRead, pads: IpcPad[], outline: Box | null): Box {
 
 const COURTYARD: Record<Density, number> = { M: 0.5, N: 0.25, L: 0.1 };
 
-/** The footprint from a package read: its pads from `source`, the rest drawn round them. */
-export function buildFootprint(r: PackageRead, o: { source: PadSource; density?: Density; name: string; description?: string }, padTemplate?: PcbRawRecord): Built {
+/** The footprint about its middle: that of its courtyard, which goes round its pads and its body (26.279; before, the middle of the pads alone). */
+function aboutMiddle(fp: IpcFootprint): IpcFootprint {
+  const cx = fp.courtyard.x ?? 0, cy = fp.courtyard.y ?? 0;
+  if (Math.abs(cx) < 5e-4 && Math.abs(cy) < 5e-4) return fp;
+  const by = <T extends { x?: number; y?: number }>(p: T): T => ({ ...p, x: +((p.x ?? 0) - cx).toFixed(4), y: +((p.y ?? 0) - cy).toFixed(4) });
+  return { ...fp, pads: fp.pads.map(by), body: by(fp.body), courtyard: by(fp.courtyard), silk: fp.silk.map(([a, b]) => [by(a), by(b)] as typeof fp.silk[number]), pin1: by(fp.pin1), ...(fp.pieces ? { pieces: fp.pieces.map((q) => ({ ...q, outline: q.outline.map(by) })) } : {}) };
+}
+
+/** The footprint from a package read: its pads from `source`, the rest drawn round them, its middle the reference point. */
+export function buildFootprint(r: PackageRead, o: { source: PadSource; density?: Density; name: string; description?: string; /** Every surface-mount pad so, whatever the drawing has. */ padShape?: PadLook | null }, padTemplate?: PcbRawRecord): Built {
   const density = o.density ?? 'N';
   const checks: Check[] = [];
   let fp: IpcFootprint, spec: IpcSpec | undefined;
@@ -157,6 +165,8 @@ export function buildFootprint(r: PackageRead, o: { source: PadSource; density?:
     fp = { ...ipc, name: o.name || ipc.name, description: o.description ?? ipc.description };
     if (ipc.land && ipc.land.G <= 0 && ['SOIC', 'SOP', 'SOJ', 'SON', 'SOT23', 'QFP', 'QFN', 'PLCC'].includes(spec.family)) checks.push({ level: 'error', text: 'The rows of pads meet in the middle: check the lead span and foot length' });
   }
+  fp = aboutMiddle(fp);
+  if (o.padShape) fp = { ...fp, pads: fp.pads.map((p) => (p.hole ? p : { ...p, shape: o.padShape! })) };
   checks.push(...checkRead(r, fp.pads));
   const records = ipcRecords(fp, spec ?? { silk: 0.15, courtyardLine: 0.05 }, padTemplate);
   return { fp, records, checks, ...(spec ? { spec } : {}) };

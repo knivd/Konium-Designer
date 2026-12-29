@@ -54,7 +54,7 @@ export const TOOLS: Chapter = {
       blocks: [
         { p: "The Design Adviser has an AI model review your schematic as an experienced engineer would before layout, or your board before it is made. It lists findings, each with how serious it is, why, and what to change, and shows you the parts and nets each one is about." },
         { steps: [
-          "Switch AI on in **Preferences › System › AI** and choose a model (see [Setting up AI](#lib-ai-setup)). With AI off, the panel offers **Open Preferences...**.",
+          "Switch AI on in **Preferences › System › AI** and choose a model (see [Setting up AI](#lib-ai-setup)). With AI off, the panel offers **AI Settings...**.",
           "Open a schematic of the project, or its board, and choose **Tools › Design Adviser...**. The Design Adviser panel opens on the right. It is also under **View › Workspace Panels › SCH › Design Adviser** (**PCB › Design Adviser** with a board in front).",
           "Under **Check**, choose what to review: **The project** (every sheet) or **This sheet**; with a board in front, **This board**.",
           "Choose another **Model** if you like (the choice is kept for later jobs), and type anything it should look at especially in **Look at** (for example `the USB port and the charger`).",

@@ -1,12 +1,13 @@
 import { ModelOptions } from '../panels/aiModels';
+import { AiSettings, AskedList, openAiSettings } from '../panels/kv';
 import { locale } from '../../core/locale';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
-import { active, docs, notify, prefsPage, showPrefs, tick } from '../state';
+import { active, docs, notify, showPrefs, tick } from '../state';
 import { settings, updateSettings } from '../../core/settings';
 import { followSuccessors, shownId } from '../../ai/models';
-import { LARGE_PART, LOCATE, PACKAGE, PINS, REVIEW, SURVEY, packageKey, variantFor, type PackageInput, type PinsInput, type PinsRead, type Region, type PackageRead, type PageText, type Picture, type Survey, type SurveyInput, type Variant } from '../../ai/jobs';
+import { LARGE_PART, LOCATE, MAX_ASK, PACKAGE, PINS, REVIEW, SURVEY, packageKey, variantFor, type PackageInput, type PinsInput, type PinsRead, type Region, type PackageRead, type PageText, type Picture, type Survey, type SurveyInput, type Variant } from '../../ai/jobs';
 import { TEXT_BUDGET, allText, hasText, openDatasheet, packagePages, pickPages, surveyPictures, type Crop, type Datasheet } from '../../ai/datasheet';
 import { measureLand, type Grey, type Measured } from '../../ai/snap';
 import { answerOf, footprintPicture, overlayPicture } from '../../ai/review';
@@ -16,7 +17,7 @@ import { allowanceNote,
   type JobResult, type ModelInfo, type ServiceConfig,
 } from '../../ai/client';
 import { PackageReview, draftFootprint, newDraft, padNames, reviewChecks, usePrims, useDrafts, type Draft, type Review } from './AiPackage';
-import { SymbolReview, draftSymbol, newSymbolDraft, symbolChecks, type SymbolDraft } from './AiSymbol';
+import { SymbolReview, draftSymbol, newSymbolDraft, shapeOf, symbolChecks, type SymbolDraft } from './AiSymbol';
 import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 import { writePcbLib } from '../../formats/altium/pcblib';
 import { SchLibEditor } from '../../editors/sch/SchLibEditor';
@@ -79,6 +80,14 @@ const clip = (t: PageText): PageText => (t.text.length > PER_PAGE ? { ...t, text
  * sides) and added to a schematic library, linked to the footprint. Variants with the same pinout
  * share one reading. A footprint comes with its 3D body (model/packageBody.ts).
  */
+/** Instructions as a part of a shared reading's key: another wish is another reading. */
+const askKey = (ask: string): string => {
+  const t = ask.trim().toLowerCase();
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) >>> 0;
+  return t ? `-j${h.toString(16)}` : '';
+};
+
 export function AiBuilderDialog({ part }: { part?: string }) {
   const mode = settings.aiMode;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -112,10 +121,13 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const pinsRead = useRef(new Map<number, JobResult<PinsRead>>());
   // What the designer asks of the symbol, in their words (the pins job gets it with the pin table)
   const [pinAsk, setPinAsk] = useState('');
+  // …and of the footprint (the package job gets it with the drawings); and what each reading was sent with
+  const [fpAsk, setFpAsk] = useState('');
+  const asked = useRef({ pins: new Map<number, string>(), package: new Map<number, string>() });
   const schLibs = docs.value.filter((d) => d.editor instanceof SchLibEditor);
   const [schTarget, setSchTarget] = useState<string>(() => (active.value?.editor instanceof SchLibEditor ? active.value.id : schLibs[0]?.id ?? 'new'));
   /** Everything read from the datasheet before, gone (another datasheet, or read again). */
-  const forget = () => { setReads(new Map()); setAdded(new Map()); setOpen(null); reset(); setPinReads(new Map()); setSymAdded(new Map()); setSymDrafts(new Map()); pinsRead.current = new Map(); };
+  const forget = () => { setReads(new Map()); setAdded(new Map()); setOpen(null); reset(); setPinReads(new Map()); setSymAdded(new Map()); setSymDrafts(new Map()); pinsRead.current = new Map(); asked.current = { pins: new Map(), package: new Map() }; };
   // The model every job here runs on: Preferences › System › AI's choice, chosen here too
   const [chosen, setChosen] = useState(() => modelFor(mode));
   const choose = (id: string) => { updateSettings({ aiModels: withModel(settings.aiModels, mode, id) }); setChosen(id); };
@@ -136,9 +148,12 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [reads, pinReads, busy]);
+  // The AI settings may have been changed over this window (its own button opens them): the choice there is the choice here
+  const inPrefs = showPrefs.value;
+  useEffect(() => { if (!inPrefs) setChosen(modelFor(mode)); }, [inPrefs, mode]);
   // The models to choose from, with their prices for the estimates (own key: OpenRouter's list; the service: its own; a local server's)
   useEffect(() => {
-    if (mode === 'off') return;
+    if (mode === 'off' || inPrefs) return;
     let live = true;
     (mode === 'konium' ? serviceConfig().then((c) => ({ list: c.models, defaults: c.defaults, jobs: c.jobs, allowance: c.allowance, loaded: true })) : listModels(mode).then((list) => ({ list, defaults: {} })))
       .then((m) => {
@@ -149,7 +164,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
         if (moved) { updateSettings({ aiModels: moved }); setChosen(modelFor(mode)); }
       }).catch(() => { /* no estimate */ });
     return () => { live = false; };
-  }, [mode]);
+  }, [mode, inPrefs]);
   // One model does every job: the one chosen, else the service's default
   // The service's default (a service before 26.078 names one for each of text and drawings)
   const defaultId = models.defaults.model || models.defaults.vision;
@@ -275,12 +290,14 @@ export function AiBuilderDialog({ part }: { part?: string }) {
       if (!pictures.length) for (const n of p.pictures) pictures.push({ page: n, url: await sheet.picture(n, DRAWING_PX, 'image/jpeg') });
       // 2. The drawings read
       step(`${pictures.some((q) => q.label) ? 'Reading the drawings found' : 'Reading the drawings'}${who ? ` with ${who}` : ''}…`, 'reading');
+      const ask = fpAsk.trim().slice(0, MAX_ASK), own = ask ? { instructions: ask } : {};
+      asked.current.package.set(k, ask);
       const job: PackageInput = {
         device: v.device,
         variant: { partNumbers: x.partNumbers, package: x.package, pins: x.pins, leadForm: x.leadForm, body: x.body, pitch: x.pitch, thermalPad: x.thermalPad },
-        pages: [...textPages].sort((a, b) => a - b).map((n) => clip(byPage.get(n)!)), pictures, pageCount: sheet.pageCount,
+        pages: [...textPages].sort((a, b) => a - b).map((n) => clip(byPage.get(n)!)), pictures, pageCount: sheet.pageCount, ...own,
       };
-      const r = await runJob(PACKAGE, job, { cacheKey: `${sheet.fingerprint}:${packageKey(x)}`, fresh: fresh || !!model, ...(model ? { model } : {}) });
+      const r = await runJob(PACKAGE, job, { cacheKey: packageCacheKey(k, ask), fresh: fresh || !!model, ...(model ? { model } : {}) });
       finish(r.cached ? 'Read before, by others (accepted)' : `Read by ${nameOf(r.model) || 'the model'}: ${r.value.land.length ? `${r.value.land.length} pads` : 'the dimensions'}`);
       // 3. Its pads measured in the land pattern's drawing (their places; the AI's reading gives which pads and their sizes)
       let read = r.value, measured: Measured | null = null;
@@ -308,7 +325,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
           try {
             const pics: Picture[] = [{ ...landPic, label: landPic.label === LABEL.land ? 'the datasheet\'s land pattern' : 'the datasheet\'s page' }, { page: landPic.page, url: await footprintPicture(shown), label: 'the footprint as made, drawn to scale' }];
             if (measured && landPic.label === LABEL.land) pics.push({ page: landPic.page, url: await overlayPicture(landPic.url, shown, measured), label: 'the footprint\'s pads (red) over the datasheet\'s drawing' });
-            const rv = await runJob(REVIEW, { device: v.device, variant: { package: x.package, pins: x.pins }, land: answerOf(shown), dimensions: read.dimensions, measured: !!measured, round, pictures: pics }, model ? { model } : {});
+            const rv = await runJob(REVIEW, { device: v.device, variant: { package: x.package, pins: x.pins }, land: answerOf(shown), dimensions: read.dimensions, ...own, measured: !!measured, round, pictures: pics }, model ? { model } : {});
             review = { rounds: round, ok: rv.value.ok, problems: rv.value.problems, fixed, unchecked: false };
             finish(rv.value.ok ? `Check ${round}: it matches the drawing` : `Check ${round}: ${rv.value.land ? 'put right' : 'found'} — ${rv.value.problems.join('; ') || 'no reason given'}`);
             if (rv.value.ok || !rv.value.land) break;
@@ -378,22 +395,22 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const pinsBase = (k: number) => {
     const x = v!.variants[k]!;
     return { device: v!.device, variant: { partNumbers: x.partNumbers, package: x.package, pins: x.pins, pinout: x.pinout, leadForm: x.leadForm }, pageCount: sheet!.pageCount,
-      ...(pinAsk.trim() ? { instructions: pinAsk.trim().slice(0, 600) } : {}), ...(x.pins > LARGE_PART ? { brief: true } : {}) };
+      ...(pinAsk.trim() ? { instructions: pinAsk.trim().slice(0, MAX_ASK) } : {}), ...(x.pins > LARGE_PART ? { brief: true } : {}) };
   };
   const pinsInput = (k: number, list: number[], pictures: Picture[]): PinsInput => ({ ...pinsBase(k), pages: list.map((n) => clip(byPage.get(n)!)), pictures });
   /** The tokens of a variant's pins job: every step's pages, the first step's pictures. */
   const pinTokens = (k: number) => { const p = pinPlan(k); return p.steps.reduce((sum, st) => sum + estimateTokens(PINS.messages(pinsInput(k, st.pages, []))), 0) + p.pictures.length * 1600; };
+  /** The shared reading's key for a variant's package, what is asked of the footprint in it. */
+  const packageCacheKey = (k: number, ask: string) => `${sheet!.fingerprint}:${packageKey(v!.variants[k]!)}${askKey(ask)}`.slice(0, 64 + 1 + 80);
   /** The shared reading's key for a variant's pins: what is asked of the symbol is part of it (another division is another reading). */
   const pinsKey = (k: number) => {
-    const x = v!.variants[k]!, ask = pinAsk.trim().toLowerCase();
-    let h = 0;
-    for (let i = 0; i < ask.length; i++) h = (Math.imul(h, 31) + ask.charCodeAt(i)) >>> 0;
-    return `${sheet!.fingerprint}:${packageKey(x)}-${x.pinout}${ask ? `-i${h.toString(16)}` : ''}`.slice(0, 64 + 1 + 80);
+    const x = v!.variants[k]!;
+    return `${sheet!.fingerprint}:${packageKey(x)}-${x.pinout}${askKey(asked.current.pins.get(k) ?? pinAsk)}`.slice(0, 64 + 1 + 80);
   };
-  /** The variant read already whose pins this one shares (the same pinout, pin count and thermal pad), else −1. */
+  /** The variant read already whose pins this one shares (the same pinout, pin count and thermal pad, and the same instructions), else −1. */
   const twinOf = (k: number) => {
     const x = v!.variants[k]!;
-    return v!.variants.findIndex((o, j) => j !== k && pinsRead.current.has(j) && o.pinout === x.pinout && o.pins === x.pins && o.thermalPad === x.thermalPad);
+    return v!.variants.findIndex((o, j) => j !== k && pinsRead.current.has(j) && (asked.current.pins.get(j) ?? '') === pinAsk.trim().slice(0, MAX_ASK) && o.pinout === x.pinout && o.pins === x.pins && o.thermalPad === x.thermalPad);
   };
   const variantName = (k: number) => v!.variants[k]!.partNumbers[0] || v!.variants[k]!.package;
 
@@ -402,6 +419,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     const x = v.variants[k]!;
     const done: Done[] = [];
     let since = Date.now();
+    asked.current.pins.set(k, pinAsk.trim().slice(0, MAX_ASK));
     const step = (text: string, short: string) => { since = Date.now(); setPinReads((m) => new Map(m).set(k, { state: 'reading', step: text, short, since, done: [...done] })); };
     const finish = (text: string) => { done.push({ text, ms: Date.now() - since }); };
     const who = nameOf(modelFor(mode) || defaultId);
@@ -476,7 +494,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     linkFootprint(open, name);
     // What the designer used, for the next reader of this datasheet (the survey once, with its first footprint)
     if (!surveyShared.current && result) { surveyShared.current = true; share('survey', sheet.fingerprint, result.value); }
-    share('package', `${sheet.fingerprint}:${packageKey(x)}`, draft.read);
+    share('package', packageCacheKey(open, asked.current.package.get(open) ?? ''), draft.read);
     notify(`${name} added to ${libName}`);
   };
 
@@ -488,7 +506,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     const { fp, records } = made.built;
     const fpName = (draft.name ?? fp.name).trim() || fp.name;
     const from = draft.source === 'datasheet' ? `land pattern from the datasheet${draft.read.pages.length ? ` (page ${draft.read.pages.join(', ')})` : ''}` : fp.description || 'pads by IPC-7351B';
-    const symbol = buildSymbol(symDraft.read, { name: partName(mpn), description: symDraft.description, footprint: fpName, sides: symDraft.sides, pinLength: settings.schPinLength / 10 });
+    const symbol = buildSymbol(symDraft.read, shapeOf(symDraft, { name: partName(mpn), footprint: fpName }));
     const pkg = makePart({
       mpn, maker: v.maker, device: v.device, description: symDraft.description || symbolDescription(open), packageName: x.package, from: draft.source === 'datasheet' ? 'datasheet' : 'ipc', symbol,
       footprint: { name: fpName, description: `${[v.maker, v.device, x.package].filter(Boolean).join(' ')}: ${from}`.slice(0, 250), height: `${(fp.height / 0.0254).toFixed(2)}mil`, records },
@@ -500,7 +518,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     setKept((m) => new Map(m).set(open, mpn));
     // What the designer used, for the next reader of this datasheet (as Add to Library and Add Symbol share it)
     if (!surveyShared.current && result) { surveyShared.current = true; share('survey', sheet.fingerprint, result.value); }
-    share('package', `${sheet.fingerprint}:${packageKey(x)}`, draft.read);
+    share('package', packageCacheKey(open, asked.current.package.get(open) ?? ''), draft.read);
     share('pins', pinsKey(open), symDraft.read);
     notify(had ? `${mpn} was on your shelf: replaced (Tools › Parts)` : `${mpn} kept on your shelf (Tools › Parts)`);
   };
@@ -527,7 +545,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   if (mode === 'off') {
     return (
       <Dialog title="Component Builder" width={560} height={260} onClose={closeDialog} class="ai-builder"
-        footer={<><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); prefsPage.value = 'sys-ai'; showPrefs.value = true; }}>Open Preferences…</button><button class="btn" onClick={closeDialog}>Close</button></>}>
+        footer={<><span class="spacer" /><button class="btn default" onClick={openAiSettings}>AI Settings...</button><button class="btn" onClick={closeDialog}>Close</button></>}>
         <p>AI is off. Choose how Konium Designer reaches a model (the Konium service, your own key, or a model on your computer) in Preferences › System › AI.</p>
         <p class="small muted">Nothing is sent anywhere until you start a job, and each job shows what it will send first.</p>
       </Dialog>
@@ -571,9 +589,12 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const picker = (
     <>
       <label for="ai-model">Model</label>
+      <span class="ai-part">
       <select id="ai-model" aria-label="Model" value={chosen} disabled={working} title={working ? 'Locked while a job is under way' : undefined} onChange={(e) => choose((e.target as HTMLSelectElement).value)}>
         <ModelOptions list={seeing} value={chosen} mode={mode} first={mode === 'konium' ? `Default${defaultId ? ` (${nameOf(defaultId)})` : ''}` : '(choose one)'} />
       </select>
+      <AiSettings disabled={working} />
+      </span>
     </>
   );
   // Another go, on the model chosen above (another one there first, if wanted)
@@ -591,13 +612,18 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   const symPlan = open !== null && v && !symState ? pinPlan(open) : null;
   const symTwin = symPlan && open !== null ? twinOf(open) : -1;
   const symChecks = symDraft && open !== null && v ? symbolChecks(symDraft, v.variants[open]!, fpPads) : [];
-  /** What the designer asks of the symbol: goes to the model with the pin table (and again with Read Again). */
-  const askRow = (
-    <label class="ai-ask" title="In your own words, what the symbol should be: how many parts and what goes in each, how pins are grouped or named. A large package is put in several parts without being asked">
-      <span>Instructions</span>
-      <input type="text" aria-label="Instructions to the builder" value={pinAsk} maxLength={600} placeholder="Optional: for example, four parts by bank and two power parts" onInput={(e) => setPinAsk((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} />
-    </label>
-  );
+  /** What the designer asks of the footprint or the symbol: goes to the model with the drawings or the pin table (and again with Read Again). */
+  const askRow = (of: View) => {
+    const [value, put, hint, tip] = of === 'symbol'
+      ? [pinAsk, setPinAsk, 'Optional: for example, inputs on the left, VCC on top, pins 100 mil long', 'In your own words, what the symbol should be: which side pins are on and in what order, their names, groups and types, how long they are, the size of the body, how many parts and what goes in each. A large package is put in several parts without being asked']
+      : [fpAsk, setFpAsk, 'Optional: for example, rounded pads, the density level Most, nine thermal vias of 0.3 mm', 'In your own words, what the footprint should be: the datasheet\'s pads or IPC\'s, the density level, the pads\' shape, sizes and names, pads to add or leave out, its name'] as const;
+    return (
+      <label class="ai-ask" title={tip}>
+        <span>Instructions</span>
+        <textarea rows={2} aria-label={`Instructions for the ${of}`} value={value} maxLength={MAX_ASK} placeholder={hint} disabled={working} onInput={(e) => put((e.target as HTMLTextAreaElement).value)} onKeyDown={(e) => e.stopPropagation()} />
+      </label>
+    );
+  };
   /** How a job went: its steps, under way, failed or done. */
   const progress = (st: ReadState<unknown> | undefined) => (<>
     {st?.state === 'queued' && <p class="ai-busy">Waiting its turn: the variants ticked are made one after another.</p>}
@@ -710,6 +736,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                       {' '}— about {planTokens(open).toLocaleString(locale())} tokens — to {destination()}.</p>
                     {!canSee && openPlan.pages.length > 0 && <p class="small ai-error">No model for reading drawings is chosen (Preferences › System › AI): only the pages' text goes.</p>}
                     <p class="small muted">{cost(planTokens(open), PACKAGE.maxTokens, checks)}</p>
+                    {askRow('footprint')}
                     {drawingsOk ? <button class="btn default" onClick={() => void readDrawing(open)}>Create Footprint</button> : <p class="ai-error">{NOT_YET}.</p>}
                   </div>
                 )}
@@ -717,6 +744,8 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                 {openState?.state === 'error' && retry(() => void readDrawing(open, true), 'Another model may do better: choose it above.')}
                 {openState?.state === 'ready' && draft && (
                   <>
+                    {askRow('footprint')}
+                    <AskedList asked={draft.original.asked} sent={asked.current.package.get(open) ?? ''} now={fpAsk} />
                     {retry(() => void readDrawing(open, true), <span class="muted">{usage(openState.result)} Pages read: {pageLinks(draft.read.pages)}.</span>)}
                     {how(openState)}
                     <PackageReview draft={draft} onChange={(d) => put(open, d)} prims={prims} checks={[...reviewChecks(draft), ...(made?.built?.checks ?? [])]} error={made?.error} name={made?.built?.fp.name ?? ''} />
@@ -744,7 +773,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                         {symPlan.steps.length > 1 && <p>A long pin table: read in {symPlan.steps.length} steps of up to {PAGES_PER_STEP} pages, until the package's {v!.variants[open]!.pins || ''} pins are all there. An answer that is cut off at its length is gone on from, so nothing is lost at the end of one.</p>}
                         <p class="small muted">{cost(pinTokens(open), PINS.maxTokens * symPlan.steps.length)}</p>
                       </>}
-                    {symTwin < 0 && askRow}
+                    {askRow('symbol')}
                     {pinsOk ? <button class="btn default" onClick={() => void readPins(open)}>Create Symbol</button> : <p class="ai-error">{NOT_YET}.</p>}
                   </div>
                 )}
@@ -752,7 +781,8 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                 {symState?.state === 'error' && retry(() => void readPins(open, true), 'Another model may do better: choose it above.')}
                 {symState?.state === 'ready' && symDraft && (
                   <>
-                    {askRow}
+                    {askRow('symbol')}
+                    <AskedList asked={symDraft.read.asked} sent={asked.current.pins.get(open) ?? ''} now={pinAsk} />
                     {retry(() => void readPins(open, true), <span class="muted">{usage(symState.result)} Pages read: {pageLinks(symDraft.read.pages)}.</span>)}
                     {how(symState)}
                     <SymbolReview draft={symDraft} onChange={(d) => putSym(open, d)} checks={symChecks} />

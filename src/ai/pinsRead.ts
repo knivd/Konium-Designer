@@ -105,6 +105,8 @@ export async function readAllPins(
       if (!read) { read = { ...r.value, pins: [...r.value.pins] }; delete read.cut; added = read.pins.length; }
       else {
         added = mergePins(read.pins, r.value.pins);
+        // (what was asked of the symbol as a whole is answered with the first pins)
+        read.look ??= r.value.look; read.asked ??= r.value.asked;
         read.pages = [...new Set([...read.pages, ...r.value.pages])].sort((a, b) => a - b);
         if (r.value.notes && !read.notes.includes(r.value.notes)) read.notes = `${read.notes} ${r.value.notes}`.trim().slice(0, 600);
       }

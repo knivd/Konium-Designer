@@ -1,6 +1,7 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { ownerOf, uiWin, useWin } from '../docWindows';
+import { showPrefs } from '../state';
 
 /**
  * One place that shows the feature dialogs (Compile, Rules, DRC, ECO, outputs …). A command
@@ -18,7 +19,16 @@ export function showDialog<P extends object>(C: ComponentType<P>, props: P = {} 
 export function closeDialog(): void { stack.value = stack.value.slice(0, -1); }
 export const dialogOpen = () => stack.value.length > 0;
 
-export function Dialogs() {
-  const here = useWin();
-  return <>{stack.value.map(({ C, props, win }, i) => (ownerOf(win) === here ? <C key={i} {...props} /> : null))}</>;
+/**
+ * Preferences opened from a dialog comes over it, and what Preferences opens comes over that: how many dialogs were open when
+ * it did (Infinity: Preferences isn't open, nor anything left that it opened).
+ */
+const under = signal(Infinity);
+effect(() => { if (showPrefs.value) under.value = stack.peek().length; });
+effect(() => { if (!showPrefs.value && stack.value.length <= under.peek()) under.value = Infinity; });
+
+/** The dialogs under Preferences, or those over it. */
+export function Dialogs({ over }: { over?: boolean }) {
+  const here = useWin(), n = under.value;
+  return <>{stack.value.map(({ C, props, win }, i) => (ownerOf(win) === here && (i >= n) === !!over ? <C key={i} {...props} /> : null))}</>;
 }

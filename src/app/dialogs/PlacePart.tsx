@@ -288,7 +288,7 @@ export function SchBrowseLibrariesDialog({ current, onOk }: { current?: { libRef
 const hex = (bgr: number) => `#${(bgr & 0xffffff).toString(16).padStart(6, '0')}`;
 
 /** The symbol drawn as SVG (one part, normal display mode): body graphics, pins and their numbers. */
-export function SymbolPreview({ bags, part }: { bags: PropertyBag[]; part: number }) {
+export function SymbolPreview({ bags, part, origin }: { bags: PropertyBag[]; part: number; /** Its reference point marked. */ origin?: boolean }) {
   const objs = bags.map((b, i) => deriveObject(b, i)).filter((o, i) => i > 0 && (o.ownerPartId <= 0 || o.ownerPartId === part) && o.ownerDisplayMode === 0);
   const pts: [number, number][] = [];
   const grow = (x: number, y: number) => pts.push([x, y]);
@@ -351,5 +351,6 @@ export function SymbolPreview({ bags, part }: { bags: PropertyBag[]; part: numbe
   const xs = pts.map((p) => p[0] * S), ys = pts.map((p) => -p[1] * S);
   const pad = 80;
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) - Math.min(...xs) + 2 * pad, h = Math.max(...ys) - Math.min(...ys) + 2 * pad;
-  return <svg class="symbol-preview" style="isolation:isolate" viewBox={`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbol preview">{els}</svg>;
+  return <svg class="symbol-preview" style="isolation:isolate" viewBox={`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbol preview">{els}
+    {origin && <g class="preview-origin" stroke-width={Math.max(w, h) / 260}><title>The reference point</title><circle cx={0} cy={0} r={Math.max(w, h) / 50} fill="none" /><path d={`M${-Math.max(w, h) / 28},0H${Math.max(w, h) / 28}M0,${-Math.max(w, h) / 28}V${Math.max(w, h) / 28}`} /></g>}</svg>;
 }

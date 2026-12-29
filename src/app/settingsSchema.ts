@@ -326,7 +326,7 @@ export const PAGES: Page[] = [
     ] },
   ] },
   { id: 'sch-primitives', group: 'Schematic', title: 'Default Primitives', sections: [
-    { title: 'Pin', fields: [{ key: 'schPinLength', label: 'Length', help: 'Place › Pin and the symbols the Component Builder makes start with this (the usual length is 300mil). The rest of a pin is its default in the list above.', type: N('mil', 0, 2000, 10) }] },
+    { title: 'Pin', fields: [{ key: 'schPinLength', label: 'Length', help: 'Place › Pin starts with this (the usual length is 300mil). The Component Builder has a pin length of its own, in its symbols. The rest of a pin is its default in the list above.', type: N('mil', 0, 2000, 10) }] },
   ], custom: 'schPrimitives' },
   { id: 'sch-orcad', group: 'Schematic', title: 'Orcad (tm)', sections: [
     { title: 'Copy Footprint From/To', fields: [{ key: 'orcadFootprintField', label: 'Part Field', help: 'Importing an OrCAD design, a part\'s footprint comes from this field (when the part has it), else from its PCB Footprint.', type: E('Part Field 1', 'Part Field 2', 'Part Field 3', 'Part Field 4') }] },

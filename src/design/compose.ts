@@ -36,7 +36,7 @@ export interface Composed {
   placed: Placed[];
   nets: number; parts: number;
 }
-interface Made { ask: Ask; block: Block; title: string; values: Values; c: Circuit; ports: (Port & { own: string })[]; net: (n: string) => string }
+interface Made { /** The block's nets that were given a name. */ given: Set<string>; ask: Ask; block: Block; title: string; values: Values; c: Circuit; ports: (Port & { own: string })[]; net: (n: string) => string }
 
 const NET = /^[A-Z][A-Z0-9_+-]{0,23}$|^\d+V\d*(_[A-Z0-9]+)?$/;
 const said = (v: unknown): string => String(v).trim();
@@ -65,6 +65,20 @@ function trimmed(c: Circuit, spare: (p: Port) => boolean): Circuit {
   const ports = c.ports.filter((p) => c.nets[p.net]?.length === 1 && spare(p)), idle = ports.map((p) => p.net); if (!idle.length) return c;
   return { ...c, nets: Object.fromEntries(Object.entries(c.nets).filter(([n]) => !idle.includes(n))), labels: c.labels.filter(([n]) => !idle.includes(n)), ports: c.ports.filter((p) => !idle.includes(p.net)),
     open: { ...c.open, ...Object.fromEntries(ports.map((p) => [c.nets[p.net]![0]!, p.spare ?? { text: 'Not used in this design', from: 'rule' }])) } };
+}
+
+/**
+ * A block's net by its usual name where one of its choices has given it another: the catalogue writes a button's net BUTTON and
+ * a converter's 5V, and with the choice "net: BTN_1" or "vout: 3.3" they are BTN_1 and 3V3. A list that names both means one
+ * net. The net's own name now; '' where nothing is left to rename; null where the block has no such net under any name.
+ */
+function usual(b: Block, c: Circuit, k: string, to: string): string | null {
+  if (k in c.nets) return k;
+  if (to in c.nets) return '';
+  let was: Circuit; try { was = b.make(defaults(b, {})); } catch { return null; }
+  const p = was.ports.find((x) => x.net === k); if (!p) return null;
+  const now = c.ports.filter((x) => x.kind === p.kind && !was.ports.some((y) => y.net === x.net));
+  return now.length === 1 ? now[0]!.net : null;
 }
 
 /** What each rail's loads take; a converter takes what it gives in its turn. */
@@ -107,12 +121,13 @@ export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** 
     made = [];
     for (const u of uses) {
       let c: Circuit; try { c = u.block.make(u.values); } catch { faults.push(...u.block.refuse(u.values).map((r) => `${u.title}: ${r.text}`)); return false; }
-      const fits = (k: string): boolean => k in c.nets; for (const k of Object.keys(u.nets)) if (!fits(k)) { const m = `${u.title}: ${u.block.id} has no net "${k}" (it has ${c.ports.map((p) => p.net).slice(0, 60).join(', ')}).`; if (!faults.includes(m)) faults.push(m); }
-      const net = (n: string): string => u.nets[n] ?? n, t = u.block.functions ? trimmed(c, (p) => p.kind === 'both' && !(p.net in u.nets)) : c; made.push({ ask: u.ask, block: u.block, title: u.title, values: u.values, c: t, net, ports: t.ports.map((p) => ({ ...p, own: p.net, net: net(p.net) })) });
+      const nets: Record<string, string> = {};
+      for (const [k, to] of Object.entries(u.nets)) { const own = usual(u.block, c, k, to); if (own) { nets[own] ??= to; continue; } if (own === '') continue; const m = `${u.title}: ${u.block.id} has no net "${k}" (it has ${c.ports.map((p) => p.net).slice(0, 60).join(', ')}).`; if (!faults.includes(m)) faults.push(m); }
+      const net = (n: string): string => nets[n] ?? n, t = u.block.functions ? trimmed(c, (p) => p.kind === 'both' && !(p.net in nets)) : c; made.push({ given: new Set(Object.keys(nets)), ask: u.ask, block: u.block, title: u.title, values: u.values, c: t, net, ports: t.ports.map((p) => ({ ...p, own: p.net, net: net(p.net) })) });
     }
-    // An input that may stay open, and that nothing else is joined to
+    // An input that may stay open, and that nothing else is joined to (one that was given a name was meant to be used: said below)
     const on = new Map<string, number>(); for (const m of made) for (const p of m.ports) on.set(p.net, (on.get(p.net) ?? 0) + 1);
-    made = made.map((m) => { if (!m.c.ports.some((p) => p.spare)) return m; const t = trimmed(m.c, (p) => !!p.spare && on.get(m.net(p.net)) === 1); return { ...m, c: t, ports: m.ports.filter((p) => t.ports.some((q) => q.net === p.own)) }; });
+    made = made.map((m) => { if (!m.c.ports.some((p) => p.spare)) return m; const t = trimmed(m.c, (p) => !!p.spare && !m.given.has(p.net) && on.get(m.net(p.net)) === 1); return { ...m, c: t, ports: m.ports.filter((p) => t.ports.some((q) => q.net === p.own)) }; });
     return true;
   };
   const sourceOf = (net: string): { volts: [number, number]; amps: Amps; who: string; surge?: number }[] => [...made.flatMap((m) => m.ports.filter((p) => p.kind === 'supply out' && p.net === net).map((p) => ({ volts: p.volts ?? [0, 0] as [number, number], amps: p.amps ?? load(Infinity), who: m.title, surge: p.surge }))), ...feeds.filter((f) => f.net === net)];
@@ -156,7 +171,7 @@ export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** 
     if (isSupply(n)) { faults.push(`${on.map((x) => `${x.m.title}'s ${x.p.own}`).join(', ')}: ${n} is a supply's name, not a signal's.`); continue; }
     if (outs.length > 1) faults.push(`${n} has two outputs on it: ${outs.map((x) => x.m.title).join(' and ')}. Give each its own net.`);
     const twice = on.find((x, i) => on.some((y, k) => k < i && y.m.block === x.m.block && y.p.own === x.p.own && x.p.kind !== 'line' && !x.m.block.i2c)); if (twice) faults.push(`${n} is joined to ${twice.m.block.id} twice: give each block its own nets.`);
-    if (on.length === 1 && !on[0]!.p.loose) { const { m, p } = on[0]!; faults.push(m.block.functions ? `${m.title}: ${p.own} is joined to ${n}, and nothing else is.` : p.kind === 'line' ? `${m.title}: ${n} leads nowhere. It needs a header, a terminal or another block that uses the net ${n}.` : `${m.title}: ${n} is joined to nothing else. Name it in another block's nets${made.some((x) => x.block.functions) ? ', as a pin of the microcontroller' : ''}.`); }
+    if (on.length === 1 && !on[0]!.p.loose) { const { m, p } = on[0]!; faults.push(m.block.functions ? `${m.title}: ${p.own} is joined to ${n}, and nothing else is.` : p.spare ? `${m.title}: its ${p.own} is named ${n}, and nothing else uses ${n}: what is to be measured there has no way in. Lead ${n} out on a header or a terminal, or join a block to it; where the input isn't needed, leave its name out.` : p.kind === 'line' ? `${m.title}: ${n} leads nowhere. It needs a header, a terminal or another block that uses the net ${n}.` : `${m.title}: ${n} is joined to nothing else. Name it in another block's nets${made.some((x) => x.block.functions) ? ', as a pin of the microcontroller' : ''}.`); }
   }
   for (const mcu of made.filter((m) => m.block.functions)) {
     const can = mcu.block.functions!(mcu.values), pinOf = (n: string): string | undefined => mcu.ports.find((p) => p.net === n && p.kind === 'both')?.own, taken: { who: string; home: Set<string>; nets: string }[] = [];

@@ -21,7 +21,7 @@ export function ReqExportDialog({ project, sources, here }: { project: Project |
   const radio = (v: ExportFormat, label: string) => <label><input type="radio" name="rq-format" checked={format === v} onChange={() => setFormat(v)} />{label}</label>;
   return (
     <Dialog title="Export Requirements" width={520} onClose={closeDialog}
-      footer={<><button class="btn default" disabled={!chosen.length} onClick={() => void run()}>Export</button><span class="small rq-dlg-state">{state}</span><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><span class="small rq-dlg-state">{state}</span><span class="spacer" /><button class="btn default" disabled={!chosen.length} onClick={() => void run()}>Export</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="rq-dlg">
         <fieldset><legend>As</legend>
           {radio('xlsx', 'An Excel workbook (.xlsx)')}

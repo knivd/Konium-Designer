@@ -19,7 +19,6 @@ export function ProjectAccess() {
   return (
     <Dialog title={`Open ${p.name}`} class="access" width={520} onClose={close}
       footer={<>
-        <button class="btn default" autoFocus onClick={choose}>{wrk ? 'Choose workspace folder...' : 'Choose project folder...'}</button>
         {!wrk && <button class="btn" onClick={() => {
           // Opened via drop/Open… the project is already in the tree; via File › Open Project it isn't yet.
           // openBatch runs while the dialog is still set, so it doesn't ask again.
@@ -27,6 +26,7 @@ export function ProjectAccess() {
           close();
         }}>Open project file only</button>}
         <span class="spacer" />
+        <button class="btn default" autoFocus onClick={choose}>{wrk ? 'Choose workspace folder...' : 'Choose project folder...'}</button>
         <button class="btn" onClick={close}>Cancel</button>
       </>}>
       {p.error

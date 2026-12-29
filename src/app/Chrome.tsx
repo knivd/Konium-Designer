@@ -409,7 +409,7 @@ export function ShortcutSheet() {
   const close = () => { showShortcuts.value = false; };
   return (
     <Dialog title="Shortcut Keys" onClose={close} width={900} height={640}
-      footer={<button class="btn default" onClick={close}>Close</button>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={close}>Close</button></>}>
       <p class="muted">Letters chain through menus: press P then W to place a wire. Tools take Space, Shift+Space, Tab, Backspace and Esc first.</p>
       <div class="sheet-cols">
         <table class="keys">

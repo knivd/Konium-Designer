@@ -47,6 +47,8 @@ import { componentsIn, editRooms, roomsOf } from '../../model/rooms';
 import { componentUnion, unionMembers, unionOf } from '../../model/unions';
 import { tuningOf, type Tuning } from '../../model/tuning';
 import { TuningGripTool, tuningGrips } from './TuningGripTool';
+import { PcbShapeGripTool, gripsOfShape } from './PcbShapeGripTool';
+import { isShaped, type Shaped } from '../../model/pcbGrips';
 import { padShapeGroup } from '../../model/padShapes';
 import { selects, type SelectionKind } from './selectionFilter';
 import { readGrids, readGuides, snapToGuide, snapToLocalGrid, type Guide, type LocalGrid } from '../../model/gridGuides';
@@ -1556,7 +1558,7 @@ export class PcbEditor extends Editor {
     if (p.ctrl && this.tool === this.selectTool && p.button === 0) {
       const e = this.edgeAt(p.raw);
       const s = this.soleSelection();
-      if (e !== null && s) { this.setTool(new PcbGripTool(this, s, EDGE_GRIP + e, p.world)); return; }
+      if (e !== null && s && 'polygon' in s) { this.setTool(new PcbGripTool(this, s, EDGE_GRIP + e, p.world)); return; }
     }
     if (p.ctrl && this.tool === this.selectTool) { this.highlightNetAt(p.raw); return; }
     if (this.tool === this.selectTool && p.button === 0) {
@@ -1799,8 +1801,8 @@ export class PcbEditor extends Editor {
     return null;
   }
 
-  /* ── grips: a selected pour's vertices and edge midpoints, a selected track's ends ── */
-  private soleSelection(): { polygon: number } | { track: Extract<PcbPrim, { kind: 'track' }> } | null {
+  /* ── grips: a selected pour's vertices and edge midpoints, a selected track's ends, and the handles of a fill, an arc, a region, a 3D body ── */
+  private soleSelection(): { polygon: number } | { track: Extract<PcbPrim, { kind: 'track' }> } | { shape: Shaped } | null {
     const keys = [...this.selection];
     if (!keys.length) return null;
     if (keys.every((k) => k === keys[0])) {
@@ -1808,6 +1810,7 @@ export class PcbEditor extends Editor {
       if (k.startsWith('poly:')) { const i = Number(k.slice(5)); return this.doc.polygons[i] && !this.doc.polygons[i]!.bag.bool('LOCKED') ? { polygon: i } : null; }
       const p = this.primByKey(k);
       if (p?.kind === 'track' && p.component === NO_NET && !p.locked) return { track: p };
+      if (isShaped(p) && p.component === NO_NET && !p.locked && !('polygon' in p && p.polygon !== NO_NET)) return { shape: p };
     }
     return null;
   }
@@ -1858,6 +1861,12 @@ export class PcbEditor extends Editor {
       });
       return g;
     }
+    if ('shape' in s) {
+      const key = primKey(s.shape), scale = this.viewport?.cam.scale, all = gripsOfShape(this, s.shape), n = all.filter((g) => !g.hollow).length;
+      // (the middle of an edge only where the edge is long enough on the screen, as a pour's)
+      return all.filter((g) => { if (!g.hollow || scale === undefined) return true; const a = all[g.index - EDGE_GRIP]!.at, b = all[(g.index - EDGE_GRIP + 1) % n]!.at; return Math.hypot(a.x - b.x, a.y - b.y) * scale >= MID_GRIP_MIN_PX; })
+        .map((g) => ({ ...g, key }));
+    }
     return [{ at: s.track.a, key: primKey(s.track), index: 0 }, { at: s.track.b, key: primKey(s.track), index: 1 }];
   }
   private startGrip(g: Grip, at: Vec2): void {
@@ -1866,7 +1875,8 @@ export class PcbEditor extends Editor {
     const tuning = this.soleTuning();
     if (tuning) { this.setTool(new TuningGripTool(this, tuning, g.index, at)); return; }
     const s = this.soleSelection();
-    if (s) this.setTool(new PcbGripTool(this, s, g.index, at));
+    if (s && 'shape' in s) this.setTool(new PcbShapeGripTool(this, s.shape, g.index, at));
+    else if (s) this.setTool(new PcbGripTool(this, s, g.index, at));
   }
 
   /* ── edits on the selection ── */

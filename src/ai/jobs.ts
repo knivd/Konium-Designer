@@ -101,7 +101,12 @@ export interface PackageRead {
   dimensions: string[];
   pages: number[];
   notes: string;
+  /** What the designer asked of the footprint that its pads don't hold (26.279): absent when nothing was. */
+  want?: { name?: string; pads?: 'datasheet' | 'ipc'; density?: 'M' | 'N' | 'L'; padShape?: PadLook };
+  asked?: Asked[];
 }
+/** How surface-mount pads are drawn when it isn't as the drawing has them. */
+export type PadLook = 'rect' | 'round' | 'roundrect';
 
 export interface PackageInput {
   device: string;
@@ -111,6 +116,8 @@ export interface PackageInput {
   /** Pictures of the pages with its outline drawing and land pattern. */
   pictures: Picture[];
   pageCount: number;
+  /** What the designer asks of the footprint, in their words. */
+  instructions?: string;
 }
 
 /** Finding a variant's drawings on its pages: pictures of the pages. */
@@ -335,6 +342,20 @@ export function distinctPinouts(variants: Variant[]): void {
   }
 }
 
+/* ─── What the designer asks, in their words ─────────────────────────────────────────── */
+
+/** One thing the designer asked for: whether it was done, and how (or why not, and where it is done instead). */
+export interface Asked { ask: string; done: boolean; how: string }
+/** The longest instructions taken (characters). */
+export const MAX_ASK = 1000;
+
+const ASKED_RULE = (what: string) => `- "The designer asks" is what the designer wants of ${what}, in their own words. It comes before every other rule here except this answer's shape. Take it apart into its single requests, do each one that this answer can hold, and give one entry for each in "asked": {"ask": "the request in a few words", "done": true, "how": "what you did, in a few words"}. A request this answer has no place for gets "done": false, and "how" says so. Never leave a request out, and never say done of what isn't in the answer.`;
+
+function askedOf(v: unknown): Asked[] {
+  return (Array.isArray(v) ? v : []).slice(0, 12).map((x) => { const a = obj(x); return { ask: str(a.ask, 160), done: bool(a.done) === true, how: str(a.how, 240) }; }).filter((a) => a.ask);
+}
+const asksOf = (v: unknown) => str(v, MAX_ASK).replace(/\s+/g, ' ').trim();
+
 /* ─── Package: one variant's drawing, read ───────────────────────────────────────────── */
 
 const PACKAGE_SYSTEM = `You read package drawings in electronic component datasheets for a PCB design tool: the outline (mechanical) drawing with its dimension table, and the recommended land pattern (footprint, PCB layout) when the datasheet draws one. You get the variant to read, the text of its pages (each starts "=== Page N ===") and pictures of its drawings: whole pages, or a drawing enlarged (its label says which).
@@ -364,6 +385,20 @@ Rules:
 - standard: true only when the datasheet has no drawing of this package: then give the standard package's dimensions (JEDEC, EIAJ) by its name, and say so in notes.
 - pages: the pages read. notes: what the designer should check (unclear dimensions, values worked out).
 - Never guess a dimension the drawing doesn't give: null.`;
+/** …and, when the designer asks for something, what may be asked for and how it is answered. */
+const PACKAGE_ASKED = `
+${ASKED_RULE('the footprint')} What this answer can hold: the pads of landPattern (their names, sizes, places, shapes, holes; pads added, such as thermal vias: pads with a hole inside the thermal pad and with its name; pads left out), body.height, and "footprint": {"name": "the name asked for", "pads": "datasheet" or "ipc" (which pads to use: the datasheet's land pattern, or worked out by IPC-7351B from the dimensions), "density": "most", "nominal" or "least" (IPC-7351B's levels), "padShape": "rect", "roundrect" or "round" (every surface-mount pad)}, with only what was asked for in it. A change to a pad's size or place is made in landPattern, so give landPattern whole then, worked out if the datasheet draws none. The body's and the pads' real dimensions are never changed to suit a request: say what the drawing gives. The origin is the footprint's middle, always. Silkscreen, courtyard, 3D models from a file, solder mask and paste are not in this answer: they are changed in the library once the footprint is there.`;
+
+/** What was asked of the footprint beside its pads: only what is given, and known. */
+function wantedOf(a: Record<string, unknown>): Pick<PackageRead, 'want'> {
+  const f = obj(a.footprint ?? a.want), want: NonNullable<PackageRead['want']> = {};
+  const name = str(f.name, 60).trim(), from = str(f.pads, 12).toLowerCase(), level = str(f.density, 10).toUpperCase().slice(0, 1), look = str(f.padShape, 12).toLowerCase().replace(/[^a-z]/g, '');
+  if (name) want.name = name;
+  if (from === 'datasheet' || from === 'ipc') want.pads = from;
+  if (level === 'M' || level === 'N' || level === 'L') want.density = level;
+  if (look === 'rect' || look === 'round' || look === 'roundrect') want.padShape = look;
+  return Object.keys(want).length ? { want } : {};
+}
 
 export const PACKAGE: JobSpec<PackageInput, PackageRead> = {
   kind: 'package',
@@ -383,8 +418,8 @@ export const PACKAGE: JobSpec<PackageInput, PackageRead> = {
     ].filter(Boolean).join(', ');
     const parts = (v.partNumbers ?? []).slice(0, 6).map((p) => str(p, 60)).join(', ');
     const head = `Device: ${str(i.device, 80) || 'unknown'}\n${known}${parts ? `\nPart numbers: ${parts}` : ''}`;
-    const text = (i.pages ?? []).length ? `\n\n${pageBlock(i.pages)}` : '\n\n(The datasheet has no drawing of this package.)';
-    return [{ role: 'system', content: PACKAGE_SYSTEM }, { role: 'user', content: withPictures(`${head}${text}`, i.pictures) }];
+    const text = (i.pages ?? []).length ? `\n\n${pageBlock(i.pages)}` : '\n\n(The datasheet has no drawing of this package.)', asks = asksOf(i.instructions);
+    return [{ role: 'system', content: PACKAGE_SYSTEM + (asks ? PACKAGE_ASKED : '') }, { role: 'user', content: withPictures(`${head}${asks ? `\nThe designer asks: ${asks}` : ''}${text}`, i.pictures) }];
   },
   check(answer, i) {
     const a = (answer ?? {}) as Record<string, unknown>;
@@ -400,7 +435,7 @@ export const PACKAGE: JobSpec<PackageInput, PackageRead> = {
     const lp = a.landPattern && typeof a.landPattern === 'object' ? obj(a.landPattern) : Array.isArray(a.land) ? { pads: a.land, outline: a.outline } : null;
     const land = lp ? landPads(lp) : [];
     const o = lp?.outline && typeof lp.outline === 'object' ? obj(lp.outline) : null;
-    const ow = num(o?.w), oh = num(o?.h);
+    const ow = num(o?.w), oh = num(o?.h), asked = askedOf(a.asked);
     const read: PackageRead = {
       family,
       standard: bool(a.standard) === true,
@@ -416,6 +451,7 @@ export const PACKAGE: JobSpec<PackageInput, PackageRead> = {
       dimensions: (Array.isArray(lp?.dimensions) ? lp.dimensions : Array.isArray(a.dimensions) ? a.dimensions : []).map((d) => str(d, 120)).filter(Boolean).slice(0, 40),
       pages: pages(a.pages, i.pageCount || 5000),
       notes: str(a.notes, 600),
+      ...wantedOf(a), ...(asked.length ? { asked } : {}),
     };
     const dims = [read.bodyD, read.bodyE, read.span, read.leadW, read.ball].some(Boolean);
     if (!land.length && !dims) throw new Error('Nothing could be read from the drawing');
@@ -532,6 +568,8 @@ export interface LandAnswer { rows: Record<string, unknown>[]; pads: Record<stri
 export interface ReviewInput {
   device: string; variant: Pick<Variant, 'package' | 'pins'>;
   land: LandAnswer; dimensions: string[]; measured: boolean; round: number; pictures: Picture[];
+  /** What the designer asked of the footprint: a difference from the drawing that was asked for is no fault. */
+  instructions?: string;
 }
 /** The verdict: it matches, or what is wrong and the land pattern put right (null: none given). */
 export interface Reviewed { ok: boolean; problems: string[]; land: LandPad[] | null; dimensions: string[] }
@@ -563,6 +601,7 @@ export const REVIEW: JobSpec<ReviewInput, Reviewed> = {
       `Device: ${str(i.device, 80) || 'unknown'}`,
       `Package: ${str(i.variant?.package, 80)}${i.variant?.pins ? `, ${Math.round(Number(i.variant.pins))} pins` : ''}`,
       `Round ${Math.max(1, Math.min(9, Math.round(Number(i.round)) || 1))} of checking.${i.measured ? " The pads' places were measured in the drawing." : " The pads' places are as worked out from the dimensions (not measured)."}`,
+      asksOf(i.instructions) ? `The designer asked for: ${asksOf(i.instructions)}\nWhat differs from the drawing because of that is as wanted: not a problem, and kept as it is in a land pattern you put right.` : '',
       dims.length ? `Dimensions read:\n${dims.map((d) => `- ${d}`).join('\n')}` : '',
       `The land pattern as made:\n${JSON.stringify(land)}`,
     ].filter(Boolean).join('\n\n');
@@ -587,11 +626,14 @@ export const REVIEW: JobSpec<ReviewInput, Reviewed> = {
 export type PinType = 'input' | 'output' | 'io' | 'passive' | 'power' | 'ground' | 'oc' | 'oe' | 'hiz' | 'nc';
 export const PIN_TYPES: PinType[] = ['input', 'output', 'io', 'passive', 'power', 'ground', 'oc', 'oe', 'hiz', 'nc'];
 /** A pin as read: its number on the package (as the footprint's pads are named), name (active-low marks taken off and said), type, function group, what it does. */
-export interface SymbolPin { number: string; name: string; activeLow: boolean; type: PinType; group: string; description: string; /** The part of the symbol it is drawn in, when the symbol is in several parts (absent or '': it has one). */ part?: string }
+export interface SymbolPin { number: string; name: string; activeLow: boolean; type: PinType; group: string; description: string; /** The part of the symbol it is drawn in, when the symbol is in several parts (absent or '': it has one). */ part?: string;
+  /** Where the designer asked for it (26.279): its side, and its place on that side (1: the first from the top, or from the left; a number left out leaves a gap). */ side?: PinSide; row?: number }
+export type PinSide = 'left' | 'right' | 'top' | 'bottom';
+const PIN_SIDES: PinSide[] = ['left', 'right', 'top', 'bottom'];
 export type PartKind = 'ic' | 'connector' | 'transistor' | 'diode' | 'passive' | 'module' | 'other';
 export const PART_KINDS: PartKind[] = ['ic', 'connector', 'transistor', 'diode', 'passive', 'module', 'other'];
 /** A variant's pins, the kind of part and its designator prefix (U, J, Q …). */
-export interface PinsRead { kind: PartKind; prefix: string; pins: SymbolPin[]; pages: number[]; notes: string; /** The answer stopped part way (its length ran out): there may be more pins than these, to be asked for. */ cut?: boolean }
+export interface PinsRead { kind: PartKind; prefix: string; pins: SymbolPin[]; pages: number[]; notes: string; /** What the designer asked of the symbol as a whole (26.279), lengths in mils: absent when nothing was. */ look?: { name?: string; description?: string; pinLength?: number; width?: number; height?: number }; asked?: Asked[]; /** The answer stopped part way (its length ran out): there may be more pins than these, to be asked for. */ cut?: boolean }
 
 export interface PinsInput {
   device: string;
@@ -632,6 +674,9 @@ Rules:
 - When the message lists pins read already, give only the pins of this variant that are not among them (an empty list when there are none left on these pages), and keep to the part names in use.
 - When the message asks for it, leave every description empty.
 - pages: the pages read. notes: what the designer should check (pins the table leaves unclear, functions shared on a pin).`;
+/** …and, when the designer asks for something, what may be asked for and how it is answered. */
+const PINS_ASKED = `
+${ASKED_RULE('the symbol')} What this answer can hold: every pin's name, activeLow, type, group, description and part; "side": "left", "right", "top" or "bottom", the side of the body a pin is on; "row": its place on that side, 1 the first from the top (from the left on the top and bottom sides), a number left out leaves a gap; give row for every pin of a side whose order is asked for, or for none of them; kind and prefix; and "symbol": {"name": "…", "description": "…", "pinLength": 200, "width": 800, "height": 1000} with only what was asked for in it, lengths in mils (1 mm is 39.37 mil; pins stand 100 mil apart, so a pin length is best a multiple of 100). Pins of the package are never left out, whatever is asked: a pin not wanted in sight can have a part of its own. The symbol's origin is its middle, always. Where nothing was asked of the places, leave side and row out: the program places the pins by itself. Colours, fonts and drawings inside the body are not in this answer: they are changed in the library once the symbol is there.`;
 
 const TYPE_WORDS: [RegExp, PinType][] = [
   [/^(nc|n\/?c|no ?connect(ion)?|not connected|dnc|do not connect|reserved|rsvd)$/, 'nc'],
@@ -666,7 +711,7 @@ export const PINS: JobSpec<PinsInput, PinsRead> = {
     const parts = (v?.partNumbers ?? []).slice(0, 6).map((p) => str(p, 60)).join(', ');
     const head = `Device: ${str(i.device, 80) || 'unknown'}\n${known}${parts ? `\nPart numbers: ${parts}` : ''}`;
     const text = (i.pages ?? []).length ? `\n\n${pageBlock(i.pages)}` : '\n\n(The datasheet has no pin table for this variant: give the pins its package and part type imply, and say so in notes.)';
-    const asks = str(i.instructions, 600);
+    const asks = asksOf(i.instructions);
     const have = (Array.isArray(i.have) ? i.have : []).slice(0, 4000).map((n) => str(n, 12)).filter(Boolean);
     const inUse = (Array.isArray(i.parts) ? i.parts : []).slice(0, 40).map((n) => str(n, 24)).filter(Boolean);
     const more = [
@@ -674,7 +719,7 @@ export const PINS: JobSpec<PinsInput, PinsRead> = {
       i.brief ? 'This is a large part: leave every description empty.' : '',
       have.length ? `Pins read already (${have.length}): ${have.join(' ')}\nGive only the pins not among these.${inUse.length ? ` Symbol parts in use: ${inUse.join(', ')}.` : ''}` : '',
     ].filter(Boolean).join('\n');
-    return [{ role: 'system', content: PINS_SYSTEM }, { role: 'user', content: withPictures(`${head}${more ? `\n${more}` : ''}${text}`, i.pictures) }];
+    return [{ role: 'system', content: PINS_SYSTEM + (asks ? PINS_ASKED : '') }, { role: 'user', content: withPictures(`${head}${more ? `\n${more}` : ''}${text}`, i.pictures) }];
   },
   check(answer, i) {
     const a = obj(answer);
@@ -691,16 +736,25 @@ export const PINS: JobSpec<PinsInput, PinsRead> = {
       // An active-low mark left on the name: taken off and said
       const m = /^[#/~!](.+)$|^(.+?)(#|\/|_N)$/.exec(name);
       if (m && name.length > 1) { name = (m[1] ?? m[2])!; activeLow = true; }
-      const part = str(p.part, 24);
-      pins.push({ number, name: name || number, activeLow, type: pinType(p.type), group: str(p.group, 24), description: str(p.description, 120), ...(part ? { part } : {}) });
+      const part = str(p.part, 24), side = str(p.side, 8).toLowerCase() as PinSide, row = Math.round(Number(p.row));
+      pins.push({ number, name: name || number, activeLow, type: pinType(p.type), group: str(p.group, 24), description: str(p.description, 120), ...(part ? { part } : {}),
+        ...(PIN_SIDES.includes(side) ? { side } : {}), ...(row >= 1 && row <= 2000 ? { row } : {}) });
     }
     // (asked for the pins left after some were read: none left is an answer too)
     if (!pins.length && !(Array.isArray(i.have) && i.have.length)) throw new Error('No pins were read');
     const cut = (answer as { __cut?: boolean } | null)?.__cut === true || a.cut === true;
+    const w = obj(a.symbol ?? a.look), look: NonNullable<PinsRead['look']> = {}, asked = askedOf(a.asked);
+    const mils = (v: unknown, lo: number, hi: number) => { const n = num(v); return n === null || !(n > 0) ? undefined : Math.max(lo, Math.min(hi, Math.round(n / 10) * 10)); };
+    const pinLength = mils(w.pinLength, 10, 2000), width = mils(w.width, 100, 10_000), height = mils(w.height, 100, 40_000), name = str(w.name, 60).trim(), description = str(w.description, 250).trim();
+    if (name) look.name = name;
+    if (description) look.description = description;
+    if (pinLength) look.pinLength = pinLength;
+    if (width) look.width = width;
+    if (height) look.height = height;
     return {
       kind: PART_KINDS.includes(kind) ? kind : 'other',
       prefix: str(a.prefix, 4).toUpperCase().replace(/[^A-Z]/g, '') || 'U',
-      pins, pages: pages(a.pages, i.pageCount || 5000), notes: str(a.notes, 600), ...(cut ? { cut: true } : {}),
+      pins, pages: pages(a.pages, i.pageCount || 5000), notes: str(a.notes, 600), ...(Object.keys(look).length ? { look } : {}), ...(asked.length ? { asked } : {}), ...(cut ? { cut: true } : {}),
     };
   },
 };

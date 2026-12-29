@@ -12,13 +12,18 @@
  * own, the signal pins by their groups). Each part is a rectangle of its own with its pins round
  * it, laid out as a one-part symbol is; a part of supplies and grounds alone has the supplies
  * down its left and the grounds down its right.
+ *
+ * The reference point is the middle of the body (26.279), and every pin still ends on the 100 mil
+ * grid: the body is an even number of steps each way, and an even row of pins on its top or bottom
+ * leaves the step in the middle free. Where the designer asked for a pin's side and place, there
+ * it goes.
  */
-import type { PinsRead, PinType, SymbolPin } from './jobs';
+import type { PinSide, PinsRead, PinType, SymbolPin } from './jobs';
 import { SymbolBuilder } from '../formats/synthetic/demoLib';
 import type { PropertyBag } from '../formats/altium/props';
 import { SR } from '../model/sch';
 
-export type Side = 'left' | 'right' | 'top' | 'bottom';
+export type Side = PinSide;
 export const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
 
 /** AD's electrical types: Input 0, I/O 1, Output 2, Open Collector 3, Passive 4, HiZ 5, Open Emitter 6, Power 7. */
@@ -49,6 +54,11 @@ const CONTROL = /^(B|G|BASE|GATE)\d*$/i, MAIN = /^(C|D|COLLECTOR|DRAIN)\d*$/i, C
  * left, collector or drain right, emitter or source below.
  */
 export function sidesOf(read: Pick<PinsRead, 'kind' | 'pins'>): Side[] {
+  // Where the designer asked for a pin to be, there it is; the others round them
+  if (read.pins.some((p) => p.side)) {
+    const own = sidesOf({ kind: read.kind, pins: read.pins.map(({ side: _asked, ...p }) => p) });
+    return read.pins.map((p, i) => p.side ?? own[i]!);
+  }
   // In several parts: each part by itself
   const parts = partsOf(read.pins);
   if (parts.names.length > 1) {
@@ -93,6 +103,13 @@ export function sidesOf(read: Pick<PinsRead, 'kind' | 'pins'>): Side[] {
 
 /** The pins of one side in their order: by group (as they come), then by number; a gap (null) between groups. */
 function slots(pins: SymbolPin[], idx: number[], grouped: boolean): (number | null)[] {
+  // In the places asked for: by row, a row left out left free (pins given none after them)
+  if (idx.some((i) => pins[i]!.row)) {
+    const list = [...idx].sort((a, b) => (pins[a]!.row ?? Infinity) - (pins[b]!.row ?? Infinity) || byNumber(pins[a]!.number, pins[b]!.number)), out: (number | null)[] = [];
+    let last = 0;
+    for (const i of list) { const r = pins[i]!.row ?? last + 1; if (out.length) for (let k = last + 1; k < r && k < last + 11; k++) out.push(null); out.push(i); last = Math.max(last, r); }
+    return out;
+  }
   if (!grouped) return [...idx].sort((a, b) => byNumber(pins[a]!.number, pins[b]!.number));
   const groups = new Map<string, number[]>();
   for (const i of idx) { const g = pins[i]!.type === 'nc' ? '~nc' : pins[i]!.group || 'Other'; groups.set(g, [...(groups.get(g) ?? []), i]); }
@@ -176,56 +193,66 @@ export function autoParts(pins: SymbolPin[]): SymbolPin[] {
 
 export interface MadeSymbol { libRef: string; description: string; parts: number; bags: PropertyBag[] }
 
-/** The text's width in 10 mil units, about (AD's default pin font). */
+/** The text's width in 10 mil units, about (the default pin font). */
 const wide = (s: string) => Math.ceil(s.replace(/\\/g, '').length * 6.5);
-const up10 = (v: number) => Math.ceil(v / 10) * 10;
 
-/** The symbol: its body, pins (on a 100 mil grid, as long as given in 10 mil units: Preferences' default pin length; AD's 300 mil), designator, comment and footprint. */
-export function buildSymbol(read: Pick<PinsRead, 'kind' | 'prefix' | 'pins'>, o: { name: string; description?: string; comment?: string; footprint?: string | null; sides?: Side[]; pinLength?: number }): MadeSymbol {
+/** A body's side, in 10 mil units: an even number of 100 mil steps, so that its half is on the grid too. */
+const even = (v: number) => Math.ceil(v / 20) * 20;
+/** The pin length the Component Builder starts from (mils). */
+export const PIN_LENGTH = 200;
+
+export interface SymbolShape { name: string; description?: string; comment?: string; footprint?: string | null; sides?: Side[]; /** 10 mil units. */ pinLength?: number; /** The body's size at least, 10 mil units: as asked for. */ width?: number; height?: number }
+
+/** The symbol: its body with its middle at the reference point, pins on a 100 mil grid (as long as given), designator, comment and footprint. */
+export function buildSymbol(read: Pick<PinsRead, 'kind' | 'prefix' | 'pins'>, o: SymbolShape): MadeSymbol {
   const pins = read.pins;
   const sides = o.sides && o.sides.length === pins.length ? o.sides : sidesOf(read);
   const grouped = read.kind !== 'connector' && read.kind !== 'passive';
-  const len = Math.max(0, Math.round(o.pinLength ?? 30));
+  const len = Math.max(0, Math.round(o.pinLength ?? PIN_LENGTH / 10));
   const shown = (p: SymbolPin) => (p.activeLow ? overbar(p.name) : p.name);
   const parts = partsOf(pins), several = parts.names.length > 1;
   const s = new SymbolBuilder(o.name, o.description ?? '', parts.names.length);
-  /** One part: its rectangle with its pins round it. Its top is at `top` (a one-part symbol stands on y = 0, as it always has). */
-  const draw = (k: number, top: number | null): { h: number; hasTop: boolean; hasBottom: boolean } => {
+  /** One part: its rectangle about the reference point, with its pins round it. How far it reaches, and the first pin on its top and bottom. */
+  const draw = (k: number): { w: number; h: number; top: number | null; bottom: number | null } => {
     const at = (side: Side) => slots(pins, pins.map((_, i) => i).filter((i) => parts.of[i] === k && sides[i] === side), grouped);
     const L = at('left'), R = at('right'), T = at('top'), B = at('bottom');
     // Names inside the body: left and right side by side, top and bottom (turned) above each other
     const maxName = (list: (number | null)[]) => Math.max(0, ...list.filter((i): i is number => i !== null).map((i) => wide(shown(pins[i]!))));
     const named = (list: (number | null)[]) => list.some((i) => i !== null && pins[i]!.name !== pins[i]!.number);
-    const w = up10(Math.max(40, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, (Math.max(T.length, B.length) + 1) * 10));
+    // A row of n pins along the top: with its middle on the reference point's grid line (n even: the step in the middle free)
+    const across = (n: number) => (n % 2 ? n + 1 : n + 2) * 10;
+    const w = even(Math.max(40, o.width ?? 0, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, T.length || B.length ? across(Math.max(T.length, B.length)) : 0));
     const rows = Math.max(L.length, R.length, 1);
-    const h = up10(Math.max((rows + 1) * 10, (named(T) ? maxName(T) : 0) + (named(B) ? maxName(B) : 0) + 30));
-    const y0 = top === null ? 0 : top - h;
-    s.rect([0, y0], [w, y0 + h], k + 1);
+    const h = even(Math.max((rows + 1) * 10, o.height ?? 0, (named(T) ? maxName(T) : 0) + (named(B) ? maxName(B) : 0) + 30));
+    s.rect([-w / 2, -h / 2], [w / 2, h / 2], k + 1);
     const pin = (i: number, xy: [number, number], orient: number) => {
       const p = pins[i]!;
       s.pin(p.number, shown(p), xy, orient, len, { part: k + 1, electrical: ELECTRICAL[p.type], showName: p.name !== p.number });
     };
-    // Left and right from the top down; top and bottom from the left, centred
-    L.forEach((i, j) => { if (i !== null) pin(i, [0, y0 + h - (j + 1) * 10], 2); });
-    R.forEach((i, j) => { if (i !== null) pin(i, [w, y0 + h - (j + 1) * 10], 0); });
-    const across = (list: (number | null)[], y: number, orient: number) => {
-      const x0 = Math.round((w - (list.length - 1) * 10) / 20) * 10;
-      list.forEach((i, j) => { if (i !== null) pin(i, [x0 + j * 10, y], orient); });
+    // Left and right from the top down; top and bottom from the left, about the middle
+    L.forEach((i, j) => { if (i !== null) pin(i, [-w / 2, h / 2 - (j + 1) * 10], 2); });
+    R.forEach((i, j) => { if (i !== null) pin(i, [w / 2, h / 2 - (j + 1) * 10], 0); });
+    const row = (list: (number | null)[], y: number, orient: number): number | null => {
+      const n = list.length, x = (j: number) => (n % 2 ? j - (n - 1) / 2 : j < n / 2 ? j - n / 2 : j - n / 2 + 1) * 10;
+      list.forEach((i, j) => { if (i !== null) pin(i, [x(j), y], orient); });
+      return n ? x(0) : null;
     };
-    across(T, y0 + h, 1);
-    across(B, y0, 3);
-    return { h, hasTop: T.length > 0, hasBottom: B.length > 0 };
+    const top = row(T, h / 2, 1), bottom = row(B, -h / 2, 3);
+    return { w, h, top, bottom };
   };
+  const drawn = parts.names.map((_, k) => draw(k));
+  /** Clear of the pins on a side: a text from the body's left edge that ends before the first of them stands by the body, else beyond their ends. */
+  const clear = (text: string, first: (d: (typeof drawn)[number]) => number | null) => (drawn.every((d) => { const x = first(d); return x === null || -d.w / 2 + wide(text) + 4 <= x; }) ? 0 : len);
+  const left = -Math.max(...drawn.map((d) => d.w)) / 2, high = Math.max(...drawn.map((d) => d.h)) / 2;
+  const prefix = `${read.prefix || 'U'}?`, comment = o.comment ?? o.name;
   if (!several) {
-    const one = draw(0, null);
-    s.designator(`${read.prefix || 'U'}?`, [0, one.h + (one.hasTop ? len : 0) + 4]);
-    s.comment(o.comment ?? o.name, [0, -(one.hasBottom ? len : 0) - 12]);
+    s.designator(prefix, [left, high + clear(`${prefix}00`, (d) => d.top) + 4]);
+    s.comment(comment, [left, -high - clear(comment, (d) => d.bottom) - 12]);
   } else {
-    // Every part hangs from one line, so that the designator and the comment stand above each of them alike
-    const drawn = parts.names.map((_, k) => draw(k, 0));
-    const above = drawn.some((d) => d.hasTop) ? len : 0;
-    s.designator(`${read.prefix || 'U'}?`, [0, above + 14]);
-    s.comment(o.comment ?? o.name, [0, above + 4]);
+    // The parts share one designator and one comment: both stand above the tallest
+    const above = high + clear(comment.length > prefix.length + 2 ? comment : `${prefix}00`, (d) => d.top);
+    s.designator(prefix, [left, above + 14]);
+    s.comment(comment, [left, above + 4]);
   }
   if (o.footprint) s.footprint(o.footprint, o.description ?? '');
   else s.add({ RECORD: SR.IMPLEMENTATION_LIST, OWNERPARTID: -1 });

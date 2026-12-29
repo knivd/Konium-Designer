@@ -150,6 +150,18 @@ export function bar(a: V3, b: V3, r: number, colour: RGBA): Mesh {
   return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: null, idx: new Uint32Array(pos.length / 3).map((_, i) => i), colour };
 }
 
+/** The corners of the board and of the box round each body on it (mm, about the board's middle). */
+function cornersOf(m: BoardModel): V3[] {
+  const hw = (m.rect.maxX - m.rect.minX) / 2 / 393700.787, hh = (m.rect.maxY - m.rect.minY) / 2 / 393700.787;
+  const pts: V3[] = [];
+  for (const z of [0, m.thickness]) for (const [x, y] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]] as const) pts.push([x, y, z]);
+  for (const b of m.bodies) {
+    const xs = b.outline.map((v) => v.x), ys = b.outline.map((v) => v.y);
+    for (const z of [b.z0, b.z1]) for (const x of [Math.min(...xs), Math.max(...xs)]) for (const y of [Math.min(...ys), Math.max(...ys)]) pts.push([x, y, z]);
+  }
+  return pts;
+}
+
 /** Models the file links to instead of carrying: their paths by model id, and how to find one's file. */
 export interface LinkedModels { names: () => Map<string, string>; find: (path: string) => Promise<Uint8Array | null> }
 
@@ -596,7 +608,7 @@ export class Viewer3D {
       const hh = this.dist * Math.tan(this.fov / 2);
       return mul(ortho(hh * (this.w / this.h), hh, -size * 4, this.dist + size * 4), view);
     }
-    return mul(perspective(this.fov, this.w / this.h, Math.max(0.05, this.dist / 1000), this.dist + size * 4), view);
+    return mul(perspective(this.fov, this.w / this.h, Math.max(0.05, this.dist / 1000, this.nearest(back) * 0.5), this.dist + size * 4), view);
   }
   /** Projection › Orthographic: no perspective (the same size near and far). */
   private get ortho(): boolean { return settings.pcb3d.projection === 'orthographic'; }
@@ -614,19 +626,24 @@ export class Viewer3D {
     const dir: V3 = add(add(scale(right, nx), scale(up, ny)), scale(back, -1));
     return { o: e, dir: scale(dir, 1 / Math.hypot(...dir)) };
   }
+  /**
+   * How far in front of the eye the nearest corner of the board or a body is (below 0: beside or behind it). The depth
+   * buffer's fineness goes with the nearest thing it has to hold: from far off, a mark 0.01 mm above a body's top is told
+   * from the top only when nothing in front of the board is reckoned with. (A folded board reaches out of its own box.)
+   */
+  private nearest(back: V3): number {
+    const m = this.model; if (!m || this.foldNow > 0) return 0;
+    const pts = this.corners?.of === m ? this.corners.pts : (this.corners = { of: m, pts: cornersOf(m) }).pts;
+    let z = -Infinity; for (const p of pts) z = Math.max(z, dot(sub(p, this.target), back)); return this.dist - z;
+  }
+  private corners: { of: BoardModel; pts: V3[] } | null = null;
   private size(): number { const r = this.model?.rect; return r ? Math.max(r.maxX - r.minX, r.maxY - r.minY) / 393700.787 : 100; }
 
   /** Fit the board (and what stands on it) in the view, keeping the angle. */
   fit(): void {
     const m = this.model;
     if (!m) { this.requestRender(); return; }
-    const hw = (m.rect.maxX - m.rect.minX) / 2 / 393700.787, hh = (m.rect.maxY - m.rect.minY) / 2 / 393700.787;
-    const pts: V3[] = [];
-    for (const z of [0, m.thickness]) for (const [x, y] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]] as const) pts.push([x, y, z]);
-    for (const b of m.bodies) {
-      const xs = b.outline.map((v) => v.x), ys = b.outline.map((v) => v.y);
-      for (const z of [b.z0, b.z1]) for (const x of [Math.min(...xs), Math.max(...xs)]) for (const y of [Math.min(...ys), Math.max(...ys)]) pts.push([x, y, z]);
-    }
+    const pts = cornersOf(m);
     // Centre on the box around everything, then back off until every corner is in view
     const lo = [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]!))), hi = [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i]!)));
     this.target = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];

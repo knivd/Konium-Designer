@@ -7,6 +7,8 @@
 import type { ComponentChildren } from 'preact';
 import { Icon } from '../icons';
 import { updateSettings } from '../../core/settings';
+import { prefsPage, showPrefs } from '../state';
+import type { Asked } from '../../ai/jobs';
 
 /** A section's head: its name and, at its right, its tools. */
 export function SectionHead({ title, children }: { title: string; children?: ComponentChildren }) {
@@ -31,11 +33,40 @@ export function EmptyState({ icon, title, children, action }: { icon: string; ti
 }
 
 /** The same for a panel that needs a model while AI is off: `sends` says when anything is first sent. */
-export function AiOff({ sends, onOpen }: { sends: string; onOpen: () => void }) {
+export function AiOff({ sends }: { sends: string }) {
   return (
-    <EmptyState icon="kvAiOff" title="AI is off" action={<><button class="btn default" title="Free within a daily allowance. A job goes to konium.app, and on to the model through OpenRouter" onClick={() => updateSettings({ aiMode: 'konium' })}><Icon name="kvAi" />Use the Konium Service</button><button class="btn" onClick={onOpen}><Icon name="kvPrefs" />Open Preferences...</button></>}>
+    <EmptyState icon="kvAiOff" title="AI is off" action={<><button class="btn default" title="Free within a daily allowance. A job goes to konium.app, and on to the model through OpenRouter" onClick={() => updateSettings({ aiMode: 'konium' })}><Icon name="kvAi" />Use the Konium Service</button><button class="btn" onClick={openAiSettings}><Icon name="kvPrefs" />AI Settings...</button></>}>
       The Konium service is free within a daily allowance. Your own key or a model on your computer do as well: Preferences › System › AI. {sends}
     </EmptyState>
   );
 }
 
+/** Preferences › System › AI, over whatever is open. */
+export const openAiSettings = () => { prefsPage.value = 'sys-ai'; showPrefs.value = true; };
+
+/** The way to the AI settings from an AI tool itself, beside its choice of model. */
+export function AiSettings({ disabled }: { disabled?: boolean }) {
+  return <button type="button" class="ex-icon-btn" aria-label="AI Settings" title="AI settings: the Konium service, your own key or a model on your computer, and the model (Preferences › System › AI)" disabled={disabled} onClick={openAiSettings}><Icon name="gear" /></button>;
+}
+
+/** The same at the end of a line that says where a job goes, in a tool without a choice of model of its own. */
+export function AiLink() {
+  return <button type="button" class="linkish" title="The Konium service, your own key or a model on your computer, and the model (Preferences › System › AI)" onClick={openAiSettings}>AI settings</button>;
+}
+
+/**
+ * What was done with the designer's instructions: each request with a tick, or a cross and the reason. `sent` is what went
+ * to the model; an answer that says nothing of it is said to say nothing.
+ */
+export function AskedList({ asked, sent, now }: { asked?: Asked[]; sent: string; now: string }) {
+  const later = now.trim() !== sent.trim();
+  if (!sent.trim() && !later) return null;
+  return (
+    <div class="ai-asked">
+      {sent.trim() && (asked?.length
+        ? <ul>{asked.map((a, i) => <li key={i} class={a.done ? 'done' : 'not'}><span>{a.done ? '✓' : '✖'}</span><span><b>{a.ask}</b>{a.how ? <> — {a.how}</> : null}</span></li>)}</ul>
+        : <p>Your instructions were sent, and the model doesn't say what it did with them: look the result over against them.</p>)}
+      {later && <p class="later">{sent.trim() ? 'The instructions have changed since: ' : 'These instructions came after the reading: '}Read Again sends them.</p>}
+    </div>
+  );
+}

@@ -59,8 +59,7 @@ export function ReqImportDialog({ doc, existing, onDone }: { doc: ReqDocument; e
 
   return (
     <Dialog title="Import Requirements" width={t ? 940 : 520} height={t ? 640 : undefined} onClose={closeDialog} class="rq-import"
-      footer={<><button class="btn default" disabled={!madeReqs.length} onClick={run}>Import {madeReqs.length} Requirement{madeReqs.length === 1 ? '' : 's'}</button>
-        <span class="small muted rq-dlg-state">{made && made.renamed ? `${made.renamed} identifier${made.renamed === 1 ? '' : 's'} the project has already: given new ones` : ''}</span><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><span class="small muted rq-dlg-state">{made && made.renamed ? `${made.renamed} identifier${made.renamed === 1 ? '' : 's'} the project has already: given new ones` : ''}</span><span class="spacer" /><button class="btn default" disabled={!madeReqs.length} onClick={run}>Import {madeReqs.length} Requirement{madeReqs.length === 1 ? '' : 's'}</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="rq-dlg">
         <label class="rq-file">From<input type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Table to import" onChange={async (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await load(f.name, new Uint8Array(await f.arrayBuffer())); }} /></label>
         {!t && <p class="small muted">An Excel workbook (.xlsx) or a CSV file, one requirement a row, with a heading over each column: ID, Section, Title, Requirement, Type, Priority, Status, Parent, Method, Verification, Note (any of them; other names are matched too, and you can match them yourself).</p>}

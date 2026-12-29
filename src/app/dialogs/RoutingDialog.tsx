@@ -180,7 +180,7 @@ export function FavouriteWidthsDialog() {
   const ok = () => { updateSettings({ pcbFavouriteWidths: rows.filter((r) => parseLength(r)) }); closeDialog(); };
   const conv = (r: string, to: 'mil' | 'mm') => { const c = parseLength(r); return c ? formatCoord(c, to, to === 'mil' ? 3 : 4) : ''; };
   return (
-    <Dialog title="Favourite Interactive Routing Widths" width={460} height={480} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="favwidths"
+    <Dialog title="Favourite Interactive Routing Widths" width={500} height={480} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="favwidths"
       footer={<><button class="btn" onClick={() => { setRows([...rows, '10mil']); setSel(rows.length); }}>Add</button>
         <button class="btn" disabled={sel === null} onClick={() => { if (sel === null) return; setRows(rows.filter((_, i) => i !== sel)); setSel(null); }}>Delete</button>
         <button class="btn" onClick={() => { setRows([...DEFAULTS.pcbFavouriteWidths]); setSel(null); }}>Restore Defaults</button>

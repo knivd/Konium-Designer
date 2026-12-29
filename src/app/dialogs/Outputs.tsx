@@ -259,7 +259,7 @@ export function DrillSetupDialog({ ed, doc: given, initial, onSave }: SetupProps
         <fieldset><legend>Coordinate Positions</legend>
           <Radio name="dp" value={s.relative ? 'rel' : 'abs'} options={[['abs', 'Reference to absolute origin'], ['rel', 'Reference to relative origin']]} onChange={(v) => set({ relative: v === 'rel' })} />
         </fieldset>
-        <fieldset><legend>Other</legend>
+        <fieldset class="in-rows"><legend>Other</legend>
           <label class="out-check"><input type="checkbox" checked={s.optimise !== false} onChange={() => set({ optimise: s.optimise === false })} />Optimise change location commands</label>
           <label class="out-check"><input type="checkbox" checked={s.separatePlated} onChange={() => set({ separatePlated: !s.separatePlated })} />Generate separate NC Drill files for plated &amp; non-plated holes</label>
           <label class="out-check" title="Off: a slot is routed from one end to the other"><input type="checkbox" checked={!!s.g85} onChange={() => set({ g85: !s.g85 })} />Use drilled slot command (G85)</label>
@@ -299,11 +299,11 @@ export function PickPlaceSetupDialog({ ed, doc: given, initial, onSave }: SetupP
             rows={[...PNP_COLUMNS]} />
         </fieldset>
         <div>
-          <fieldset><legend>Formats</legend>
+          <fieldset class="in-line"><legend>Formats</legend>
             <label class="out-check"><input type="radio" name="pf" checked={s.format === 'csv'} onChange={() => set({ format: 'csv' })} />CSV</label>
             <label class="out-check"><input type="radio" name="pf" checked={s.format === 'txt'} onChange={() => set({ format: 'txt' })} />Text</label>
           </fieldset>
-          <fieldset><legend>Units</legend>
+          <fieldset class="in-line"><legend>Units</legend>
             <label class="out-check"><input type="radio" name="pu" checked={s.units === 'mil'} onChange={() => set({ units: 'mil' })} />Imperial</label>
             <label class="out-check"><input type="radio" name="pu" checked={s.units === 'mm'} onChange={() => set({ units: 'mm' })} />Metric</label>
           </fieldset>
@@ -335,7 +335,7 @@ export function TestPointSetupDialog({ ed, doc: given, initial, onSave }: SetupP
       footer={<><span class="spacer" /><button class="btn default" onClick={ok}>OK</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="out-page">
         <div class="out-cols">
-          <fieldset><legend>Report Formats</legend>
+          <fieldset class="in-rows"><legend>Report Formats</legend>
             <label class="out-check"><input type="checkbox" checked={s.ipc} onChange={() => set({ ipc: !s.ipc })} />IPC-D-356A</label>
             <label class="out-check"><input type="checkbox" checked={s.text} onChange={() => set({ text: !s.text })} />Text</label>
             <label class="out-check"><input type="checkbox" checked={s.csv} onChange={() => set({ csv: !s.csv })} />CSV</label>

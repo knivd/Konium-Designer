@@ -55,7 +55,7 @@ export function NumberSheetsDialog({ project }: { project: Project }) {
     <input type="text" class="cell-edit" value={rows[i]![k]} aria-label={`${rows[i]!.name} ${label}`} onInput={(e) => set(i, k, (e.target as HTMLInputElement).value)} />
   );
   return (
-    <Dialog title={`Sheet Numbering For Project ${project.name}`} width={760} height={460} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="numsheets"
+    <Dialog title={`Sheet Numbering For Project ${project.name}`} width={860} height={460} onClose={closeDialog} onAccept={() => { ok(); return false; }} class="numsheets"
       footer={<>
         <button class="btn" onClick={() => setRows(rows.map((r, i) => ({ ...r, sheetNumber: String(i + 1) })))}>Auto Sheet Number</button>
         <button class="btn" onClick={() => setRows(rows.map((r, i) => ({ ...r, documentNumber: String(i + 1) })))}>Auto Document Number</button>

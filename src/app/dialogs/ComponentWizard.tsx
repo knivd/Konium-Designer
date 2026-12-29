@@ -44,7 +44,7 @@ export function ComponentWizardDialog({ ed }: { ed: PcbLibEditor }) {
     <label class="do-row"><span>{label} ({u})</span><input type="text" value={text[k]} disabled={disabled} onInput={(e) => setLen(k, (e.target as HTMLInputElement).value)} /></label>
   );
   return (
-    <Dialog title="Component Wizard" width={760} height={520} onClose={closeDialog} onAccept={() => { finish(); return false; }} class="compwizard"
+    <Dialog title="Component Wizard" width={760} height={566} onClose={closeDialog} onAccept={() => { finish(); return false; }} class="compwizard"
       footer={<><span class="muted small">{prims.filter((p) => p.kind === 'pad').length} pads</span><span class="spacer" />
         <button class="btn default" disabled={!finalName} onClick={finish}>Finish</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="cw-split">

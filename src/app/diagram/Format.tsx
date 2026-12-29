@@ -107,7 +107,7 @@ export function EditStyleDialog({ style, apply }: { style: string; apply: (s: st
   const ok = () => { apply(text.replace(/\s*\n\s*/g, '').trim()); closeDialog(); };
   return (
     <Dialog title="Edit Style" onClose={closeDialog} onAccept={ok} width={420}
-      footer={<><button class="btn" onClick={closeDialog}>Cancel</button><button class="btn default" onClick={ok}>Apply</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={ok}>Apply</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <p class="small muted">The style as <code>key=value;</code>, one to a line.</p>
       <textarea class="dg-style-text" aria-label="Style" value={text} rows={12} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
     </Dialog>

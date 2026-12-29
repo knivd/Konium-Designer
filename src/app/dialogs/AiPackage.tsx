@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { FootprintPreview } from './FootprintPreview';
-import { PACKAGE_FAMILIES, type LandPad, type MmRange, type PackageFamily, type PackageRead, type Variant } from '../../ai/jobs';
+import { PACKAGE_FAMILIES, type PadLook, type LandPad, type MmRange, type PackageFamily, type PackageRead, type Variant } from '../../ai/jobs';
 import { buildFootprint, calcMissing, footprintName, mirrorLand, rotateLand, type PadSource } from '../../ai/footprint';
 import type { Density } from '../../model/ipcFootprint';
 import { decodePrim } from '../../formats/altium/pcbdoc';
@@ -15,6 +15,8 @@ import type { Measured } from '../../ai/snap';
  */
 export interface Draft {
   read: PackageRead; source: PadSource; density: Density; name: string | null; packageName: string;
+  /** The surface-mount pads' shape, when not as the drawing has them (null). */
+  padShape: PadLook | null;
   /** As the AI read it, and with its pads measured from the drawing (null: not measured), and which is in use. */
   original: PackageRead; measured: Measured | null; useMeasured: boolean;
   /** The model's checking of the footprint against the drawing (null: not checked). */
@@ -42,8 +44,10 @@ export function reviewChecks(d: Draft): { level: 'note' | 'warning'; text: strin
 
 export function newDraft(v: Variant, read: PackageRead, measured: Measured | null = null): Draft {
   // No land pattern read: worked out from the dimensions, unless there's no family to work them out for (pads by hand then)
-  const source: PadSource = read.land.length || read.family === 'OTHER' ? 'datasheet' : 'calc';
-  return { read: measured?.read ?? read, source, density: 'N', name: null, packageName: footprintName(v, read), original: read, measured, useMeasured: !!measured };
+  // …and what the designer asked for, where it can be done
+  const w = read.want ?? {}, can = { datasheet: read.land.length > 0 || read.family === 'OTHER', calc: read.family !== 'OTHER' };
+  const source: PadSource = w.pads === 'ipc' && can.calc ? 'calc' : w.pads === 'datasheet' && can.datasheet ? 'datasheet' : can.datasheet ? 'datasheet' : 'calc';
+  return { read: measured?.read ?? read, source, density: w.density ?? 'N', padShape: w.padShape ?? null, name: w.name ?? null, packageName: footprintName(v, read), original: read, measured, useMeasured: !!measured };
 }
 
 /** The footprint a draft makes (null with the reason when it can't make one yet). */
@@ -51,7 +55,7 @@ export function draftFootprint(d: Draft, template?: PcbRawRecord) {
   if (d.source === 'calc' && calcMissing(d.read).length && d.read.family === 'OTHER') return { error: 'Choose the package family, or give the land pattern\'s pads' };
   if (d.source === 'datasheet' && !d.read.land.length) return { error: 'No land pattern was read: add its pads (Add Pad), or choose the package family to work them out from the dimensions' };
   const name = d.name ?? (d.source === 'calc' && d.read.family !== 'DIP' ? '' : d.packageName);
-  try { return { built: buildFootprint(d.read, { source: d.source, density: d.density, name }, template) }; } catch (e) { return { error: (e as Error).message }; }
+  try { return { built: buildFootprint(d.read, { source: d.source, density: d.density, name, padShape: d.padShape }, template) }; } catch (e) { return { error: (e as Error).message }; }
 }
 
 const RANGES: [keyof PackageRead, string][] = [
@@ -129,8 +133,10 @@ export function PackageReview({ draft, onChange, prims, checks, error, name }: {
             The datasheet's land pattern{r.land.length ? ` (${r.land.length} pads)` : ' (none read: add the pads)'}</label>
           <label class="do-check" title={missing.length ? `Missing: ${missing.join(', ')}` : ''}><input type="radio" name="ai-src" checked={draft.source === 'calc'} disabled={r.family === 'OTHER'} onChange={() => onChange({ ...draft, source: 'calc' })} />
             Worked out from the dimensions ({r.family === 'DIP' ? 'IPC-7251' : 'IPC-7351B'}){missing.length && r.family !== 'OTHER' ? ` — typical values for ${missing.join(', ')}` : ''}</label>
-          <div class="out-radios">{([['M', 'Most'], ['N', 'Nominal'], ['L', 'Least']] as [Density, string][]).map(([v, t]) =>
-            <label key={v}><input type="radio" name="ai-density" checked={draft.density === v} onChange={() => onChange({ ...draft, density: v })} />{t}</label>)}</div>
+          <label class="do-row"><span>Pad shape</span><select aria-label="Pad shape" title="The surface-mount pads' shape" value={draft.padShape ?? ''} onChange={(e) => onChange({ ...draft, padShape: ((e.target as HTMLSelectElement).value || null) as PadLook | null })}>
+            <option value="">{draft.source === 'datasheet' ? 'As drawn' : 'As the standard has them'}</option><option value="rect">Rectangular</option><option value="roundrect">Rounded corners</option><option value="round">Oval</option></select></label>
+          <div class="do-row"><span>Density level</span><div class="out-radios">{([['M', 'Most'], ['N', 'Nominal'], ['L', 'Least']] as [Density, string][]).map(([v, t]) =>
+            <label key={v}><input type="radio" name="ai-density" checked={draft.density === v} onChange={() => onChange({ ...draft, density: v })} />{t}</label>)}</div></div>
           {draft.source === 'datasheet' && <>
             {draft.measured && <label class="do-check" title="The pads' places measured in the drawing itself (the AI reads which pads there are and their sizes well, their places less so); off: as the AI worked them out">
               <input type="checkbox" checked={draft.useMeasured} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; onChange({ ...draft, useMeasured: on, read: on ? draft.measured!.read : draft.original }); }} />
@@ -152,7 +158,7 @@ export function PackageReview({ draft, onChange, prims, checks, error, name }: {
         </fieldset>
       </div>
       <div class="ai-review-side">
-        <FootprintPreview prims={prims} size={330} />
+        <FootprintPreview prims={prims} size={330} origin />
         {error && <p class="ai-error">{error}</p>}
         <ul class="ai-checks">{checks.map((c, i) => <li key={i} class={c.level}>{c.level === 'error' ? '✖ ' : c.level === 'warning' ? '⚠ ' : 'ℹ '}{c.text}</li>)}</ul>
         {r.dimensions.length > 0 && <details class="ai-dims"><summary class="small">Dimensions read ({r.dimensions.length})</summary><ul class="small">{r.dimensions.map((d, i) => <li key={i}>{d}</li>)}</ul></details>}

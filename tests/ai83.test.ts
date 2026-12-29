@@ -78,9 +78,9 @@ describe('AI symbol builder (26.083)', () => {
     expect(pins).toHaveLength(9);
     const at = new Map(pins.map((p) => [p.designator, p]));
     for (const p of pins) {
-      expect(p.at.x % 1_000_000).toBe(0);
-      expect(p.at.y % 1_000_000).toBe(0);
-      expect(p.length).toBe(3_000_000);
+      expect(Math.abs(p.at.x % 1_000_000)).toBe(0);
+      expect(Math.abs(p.at.y % 1_000_000)).toBe(0);
+      expect(p.length).toBe(2_000_000);
     }
     // Inputs out to the left (orientation 2), the output right (0), VCC up (1), the grounds down (3)
     expect(at.get('1')!.orient).toBe(2);

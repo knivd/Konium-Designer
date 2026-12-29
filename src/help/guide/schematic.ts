@@ -353,7 +353,14 @@ export const SCHEMATIC: Chapter = {
             ['Right-click or Esc', 'Put everything back where it was'],
           ],
         },
-        { p: "Locked objects stay put while **Protect Locked Objects** is on (Preferences › Schematic › Graphical Editing). Select a single object to see its handles: drag a handle to reshape it, such as a wire vertex or a rectangle corner." },
+        { p: "Locked objects stay put while **Protect Locked Objects** is on (Preferences › Schematic › Graphical Editing). Select a single object to see its **handles**, small green squares: drag one to reshape the object, and one Undo puts it back. They are the same on a sheet and in a symbol of a library, and they are handy marks to line things up by:" },
+        { table: [
+          ['Rectangle, text frame, picture, compile mask, sheet symbol, harness connector', 'The four corners, and the middle of each side: a corner moves two sides, a middle its own side alone.'],
+          ['Round rectangle', 'The same, and two more by the top left corner for how round the corners are.'],
+          ['Wire, bus, line, polygon, Bezier', 'Every vertex.'],
+          ['Ellipse, arc, pie', 'The ellipse’s radii; an arc’s or a pie’s two ends and its radius.'],
+          ['Port', 'Its two ends, for its length.'],
+        ], head: ['Object', 'Its handles'] },
         {
           keys: [
             ['Ctrl+Shift+L', 'Align left'],
@@ -454,7 +461,7 @@ export const SCHEMATIC: Chapter = {
         { steps: [
           "Switch AI on in **Preferences › System › AI** (see [Setting up AI](#lib-ai-setup)). **Show an Example** has fifteen designs made from the same blocks without a model, with AI off too: open one and make its board.",
           "Make a project (**File › New › Project...**) and choose **Project › Prompt to Gerbers...**, or click **Start with Prompt to Gerbers...** under the empty project in the Projects panel. The button of that name beside the Live Simulation button, the box on the Home page, **File › New › Prompt to Gerbers...** and **Tools › Prompt to Gerbers...** (schematic editor) open the same panel; with no project open a new one is made.",
-          "Write what the board does, what powers it and what is joined to it. For example: `A Wi-Fi watering controller with two 12 V valves of 0.8 A and three soil moisture sensors, from a 12 V adapter`. Figures help: the volts, the amperes, the length of the wires.",
+          "Write what the board does, what powers it and what is joined to it. For example: `A Wi-Fi watering controller with two 12 V valves of 0.8 A and three soil moisture sensors, from a 12 V adapter`. Figures help: the volts (one figure or a range, such as 12 to 24 V), the amperes, the length of the wires.",
           "**Put it in** says which project the design goes into. An empty project in front is chosen by itself: the schematic, the library and the board take its name. In a project that has sheets of its own the new sheet goes beside them, its parts numbered on from theirs, and the board is left to you (**Design › Update PCB Document**).",
           "**Model** is the one that does this job; the note below the lists says what it costs. Left at the first line it is the model chosen in Preferences, or the Konium service's default. A dearer model may understand a hard description better; the circuits, the values and the checks are the same with every model.",
           "Read what will be sent, where to and what it costs, then click **Make the Design**. With **Go on to the board and its files when the circuit is right** ticked the whole way is one run; it stops at the circuit when something is wrong, or missing.",

@@ -122,7 +122,7 @@ export function GuideManagerDialog({ ed }: { ed: PcbEditor }) {
   const o = ed.origin(), cur = ed.cursor;
   const set = (i: number, g: Partial<Guide>) => setGuides(guides.map((x, k) => (k === i ? { ...x, ...g } : x)));
   return (
-    <Dialog title="Guide Manager" width={620} height={420} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
+    <Dialog title="Guide Manager" width={680} height={420} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
       <div class="grid" style={{ '--cols': '120px 1fr 1fr 60px' } as Record<string, string>}>
         <div class="grid-row grid-head"><span>Type</span><span>X</span><span>Y</span><span>Enabled</span></div>
         <div class="grid-body">

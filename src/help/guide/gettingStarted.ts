@@ -388,7 +388,7 @@ export const GETTING_STARTED: Chapter = {
             "The project appears in the Projects panel, and its first schematic and its PCB open.",
           ],
         },
-        { img: 'gs-project-folder', alt: "The Open Demo.PrjPcb dialog: it explains that the browser gave Konium Designer only the project file and asks to confirm its folder once, with the buttons Choose project folder..., Open project file only and Cancel.", caption: 'Confirming a project\'s folder' },
+        { img: 'gs-project-folder', alt: "The Open Demo.PrjPcb dialog: it explains that the browser gave Konium Designer only the project file and asks to confirm its folder once, with the button Open project file only at the left, and Choose project folder... and Cancel at the right.", caption: 'Confirming a project\'s folder' },
         {
           list: [
             "When only the project file arrives (a dropped .PrjPcb, a .PrjPcb chosen with **File › Open...**, or one your computer opened in the installed app), or the browser wants a click before it shows the folder selector, a dialog asks for its folder: **Choose project folder...** loads the documents, **Open project file only** opens the project without them.",

@@ -87,7 +87,7 @@ export function AddToVcDialog({ p, onAdd }: { p: Project; onAdd: (m: { team?: st
   const ok = !!author() && (where === 'konium' ? !!team : /^https:\/\/\S+$/i.test(url.trim()));
   return (
     <Dialog title="Add Project to Version Control" width={600} onClose={closeDialog}
-      footer={<><button class="btn default" disabled={!ok} onClick={() => { closeDialog(); onAdd(where === 'konium' ? { team } : { url: url.trim() }); }}>Add and Push</button><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" disabled={!ok} onClick={() => { closeDialog(); onAdd(where === 'konium' ? { team } : { url: url.trim() }); }}>Add and Push</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="vcd-dlg">
         <p>{p.name} and the files in its folder ({p.folder ?? p.dir?.name}) go into a Git repository there, every version kept on this computer, and are pushed where the team keeps them. History, previews and outputs are left out.</p>
         <Identity />
@@ -114,7 +114,7 @@ export function CommitDialog({ p, rows, unsaved, canPush, mine, onCommit, onSave
   const ok = ticked.size > 0 && msg.trim().length > 0 && !!author();
   return (
     <Dialog title={`Commit: ${p.name}`} width={640} onClose={closeDialog}
-      footer={<>{canPush && <button class="btn default" disabled={!ok} onClick={() => go(true)}>Commit and Push</button>}<button class={`btn${canPush ? '' : ' default'}`} disabled={!ok} onClick={() => go(false)}>Commit{canPush ? ' Only' : ''}</button><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><span class="spacer" /><button class={`btn${canPush ? '' : ' default'}`} disabled={!ok} onClick={() => go(false)}>Commit{canPush ? ' Only' : ''}</button>{canPush && <button class="btn default" disabled={!ok} onClick={() => go(true)}>Commit and Push</button>}<button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="vcd-dlg">
         <Identity />
         {unsaved.length > 0 && <p class="small ai-error">Not saved yet (commit takes the files as saved): {unsaved.join(', ')} <button class="btn" onClick={onSaveAll}>Save All</button></p>}
@@ -143,7 +143,7 @@ export function ConflictDialog({ conflicts, onDone }: { conflicts: Conflict[]; o
   const all = (c: Choice) => setPick(new Map(conflicts.map((x) => [x.path, c])));
   return (
     <Dialog title="Changed on Both Sides" width={640} onClose={() => close(null)}
-      footer={<><button class="btn default" onClick={() => close(pick)}>Update</button><span class="spacer" /><button class="btn" onClick={() => close(null)}>Cancel</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" onClick={() => close(pick)}>Update</button><button class="btn" onClick={() => close(null)}>Cancel</button></>}>
       <div class="vcd-dlg">
         <p>These were changed here and by someone else since you last updated. Design files can't be merged inside: keep one, or both (theirs saved beside yours, to compare).</p>
         <div class="vcd-row"><span class="muted small">All:</span><button class="btn" onClick={() => all('mine')}>Mine</button><button class="btn" onClick={() => all('theirs')}>Theirs</button><button class="btn" onClick={() => all('both')}>Both</button></div>
@@ -165,7 +165,7 @@ export function ConflictDialog({ conflicts, onDone }: { conflicts: Conflict[]; o
 export function BlockedDialog({ files, onCommit, onDiscard }: { files: string[]; onCommit: () => void; onDiscard: () => void }) {
   return (
     <Dialog title="Update" width={520} onClose={closeDialog}
-      footer={<><button class="btn default" onClick={() => { closeDialog(); onCommit(); }}>Commit…</button><button class="btn" onClick={() => { closeDialog(); onDiscard(); }}>Put Them Back</button><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><button class="btn" onClick={() => { closeDialog(); onDiscard(); }}>Put Them Back</button><span class="spacer" /><button class="btn default" onClick={() => { closeDialog(); onCommit(); }}>Commit…</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="vcd-dlg">
         <p>Changed here but not committed, and changed by someone else too:</p>
         <ul>{files.map((f) => <li key={f}>{f}</li>)}</ul>
@@ -226,7 +226,7 @@ export function CloneDialog({ onClone, list }: { onClone: (m: { team?: string; p
   const ok = !!author() && (where === 'konium' ? !!project : /^https:\/\/\S+$/i.test(url.trim()));
   return (
     <Dialog title="Open Project from Version Control" width={600} onClose={closeDialog}
-      footer={<><button class="btn default" disabled={!ok} onClick={() => { closeDialog(); onClone(where === 'konium' ? { team, project } : { url: url.trim() }); }}>Choose an Empty Folder…</button><span class="spacer" /><button class="btn" onClick={closeDialog}>Cancel</button></>}>
+      footer={<><span class="spacer" /><button class="btn default" disabled={!ok} onClick={() => { closeDialog(); onClone(where === 'konium' ? { team, project } : { url: url.trim() }); }}>Choose an Empty Folder…</button><button class="btn" onClick={closeDialog}>Cancel</button></>}>
       <div class="vcd-dlg">
         <Identity />
         <fieldset><legend>From</legend>
@@ -254,7 +254,7 @@ export function RepoSettingsDialog({ p, onMove }: { p: Project; onMove: (m: { te
   const team0 = useMemo(() => (remote?.kind === 'konium' ? teams().find((t) => t.id === remote.team) : undefined), [remote]);
   return (
     <Dialog title={`Repository Settings: ${p.name}`} width={600} onClose={closeDialog}
-      footer={<>{moving && <button class="btn default" disabled={where === 'konium' ? !team : !/^https:\/\/\S+$/i.test(url.trim())} onClick={() => { closeDialog(); onMove(where === 'konium' ? { team } : { url: url.trim() }); }}>Move and Push Everything</button>}<span class="spacer" /><button class="btn" onClick={closeDialog}>Close</button></>}>
+      footer={<><span class="spacer" />{moving && <button class="btn default" disabled={where === 'konium' ? !team : !/^https:\/\/\S+$/i.test(url.trim())} onClick={() => { closeDialog(); onMove(where === 'konium' ? { team } : { url: url.trim() }); }}>Move and Push Everything</button>}<button class="btn" onClick={closeDialog}>Close</button></>}>
       <div class="vcd-dlg">
         <table class="vcd-facts"><tbody>
           <tr><th>Kept</th><td>{remoteWords(remote)}</td></tr>

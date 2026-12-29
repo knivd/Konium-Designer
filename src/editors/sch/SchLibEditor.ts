@@ -98,8 +98,9 @@ export class SchLibEditor extends SchEditor {
       if (!vp || !vp.laidOut) this.fit();
       else if (z === 'remember' && kept) vp.view = kept;
       else if (z === 'centre') {
-        const b = this.fitBounds();
-        vp.centreOn({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
+        // (at the zoom there is, unless the component stands over the window's edges at it or is a speck in it: then it is fitted)
+        const b = this.fitBounds(), of = Math.max((b.maxX - b.minX) / vp.host.clientWidth, (b.maxY - b.minY) / vp.host.clientHeight) * vp.view.scale;
+        if (of > 0.92 || (of > 0 && of < 0.12)) this.fit(); else vp.centreOn({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
       } else if (z === 'remember') this.fit();
       this.changed.emit();
     }

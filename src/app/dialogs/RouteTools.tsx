@@ -220,7 +220,7 @@ export function StitchingDialog({ ed, onOk }: { ed: PcbEditor; onOk: (o: { net: 
   const coord = (label: string, k: 'x1' | 'y1' | 'x2' | 'y2') => <Row label={label}><LenInput ed={ed} label={label} value={(v[k] as number) - (k.startsWith('x') ? org.x : org.y)} disabled={!v.constrain}
     onChange={(c) => setV({ ...v, [k]: c + (k.startsWith('x') ? org.x : org.y) })} /></Row>;
   return (
-    <Dialog title="Add Stitching to Net" width={480} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
+    <Dialog title="Add Stitching to Net" width={500} class="stitching" onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
       <div class="tune-grid">
         <div>
           <fieldset class="pd-group"><legend>Stitching Grid</legend>{len('Grid Spacing', 'grid')}</fieldset>
@@ -246,7 +246,7 @@ export function ShieldingDialog({ ed, shielded, onOk }: { ed: PcbEditor; shielde
   };
   const len = (label: string, k: keyof typeof v) => <Row label={label}><LenInput ed={ed} label={label} value={v[k]} min={1} onChange={(c) => setV({ ...v, [k]: c })} /></Row>;
   return (
-    <Dialog title="Add Shielding to Net" width={420} onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
+    <Dialog title="Add Shielding to Net" width={420} class="shielding" onClose={closeDialog} onAccept={() => { ok(); return false; }} footer={footer(ok)}>
       <fieldset class="pd-group"><legend>Nets</legend>
         <Row label="Net To Shield"><NetSelect ed={ed} value={v.shielded} onChange={(n) => setV({ ...v, shielded: n })} /></Row>
         <Row label="Via Net"><NetSelect ed={ed} value={v.net} onChange={(n) => setV({ ...v, net: n })} /></Row>

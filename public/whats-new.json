@@ -1,6 +1,38 @@
 {
  "releases": [
   {
+   "version": "26.279",
+   "title": "The Component Builder does as you ask, and shapes have handles",
+   "sha256": "7f1c69437ce313f45b758fc4c9f4dd3cc98b139b9a418d7baf6382691f2f6be7",
+   "items": [
+    {
+     "text": "Tell the Component Builder in your own words what the footprint and the symbol should be: rounded pads, pins 100 mil long, the supplies on the left, vias under the thermal pad. What you ask comes before its own rules, and each request comes back under the box as done, or with why it was not.",
+     "image": "whats-new/26.279-instructions.webp",
+     "alt": "The Component Builder with a symbol just made. Under the Instructions box, which asks for 100 mil pins, VCC on the left and a 3D model, two requests have a tick and one a cross with the reason. Below: the symbol's form with its Pin length field, and the symbol drawn round a green mark in its middle."
+    },
+    {
+     "text": "The symbols and the footprints it makes have their reference point in the middle, and pins are 200 mil long unless you set another length in the review, which it keeps for the next symbol."
+    },
+    {
+     "text": "Click a shape and it shows small green handles; drag one to reshape it. Rectangles, frames and sheet symbols have them at the corners and in the middle of each side, where they also show where the centre is; arcs, ellipses, ports, lines, fills and regions have their own. They work alike in symbols, on sheets, in footprints and on boards.",
+     "image": "whats-new/26.279-handles.webp",
+     "alt": "The schematic library editor with a voltage regulator's symbol: its body is selected, with eight small green squares, one at each corner and one in the middle of each side."
+    },
+    {
+     "text": "The AI settings are one click away in every AI tool, beside its choice of model or at the end of the line that says what it sends. They open over the window you are in, and what you were doing waits."
+    },
+    {
+     "text": "The windows were gone through one by one, more than 200 with the pages of Preferences: names and fields in columns, fields of one length, even spaces, buttons as wide as their words and in the same place everywhere. In Preferences the notes run under each setting and no longer down its side."
+    },
+    {
+     "text": "Prompt to Gerbers takes a supply given as a range, such as 12 to 24 V. It asks where a wrong guess would make a board that fails where it is to go, and an input that leads nowhere goes back to the model and no longer onto the sheet."
+    },
+    {
+     "text": "In 3D, the marks on a part's body stand still when the board is turned from far off."
+    }
+   ]
+  },
+  {
    "version": "26.278",
    "title": "Prompt to Gerbers: from a description to a board",
    "sha256": "ef2a39c1c87181c5afc48a779963e3a314e636cd789d6cc2a736d5841e1f1f86",
