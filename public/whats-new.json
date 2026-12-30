@@ -3,7 +3,7 @@
   {
    "version": "26.280",
    "title": "The reference point in sight, and in the middle",
-   "sha256": "f75efedb165de61300fda0f88201a4c1b1d26e8b9ef045b2e6d235acdba0fe65",
+   "sha256": "cdd0192bcedfdc38a2d278d03454c5ce43d9874f29efb528d01c35a4c21b723c",
    "items": [
     {
      "text": "Edit › Set Reference › Centre goes by a footprint's copper alone. The dot at pin 1, or anything else on the overlay, no longer pulls the centre aside.",

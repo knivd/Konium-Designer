@@ -11,7 +11,7 @@ import { binToBytes } from '../formats/text';
 import { amps, defaults, isSupply, load, volts, type Amps, type Block, type Circuit, type Port, type Values, type Why } from './block';
 import { blockOf } from './blocks';
 import { compiled, differences, footprintFaults, wanted } from './check';
-import { drawFramed, framed, padsFor, partValue, sheetHead } from './draw';
+import { drawFramed, framed, padsFor, partValue, say, sheetHead } from './draw';
 
 /** A sheet's bytes. */
 export const schFile = (b: SchBuilder): Uint8Array => { const root = newEntry('Root Entry', 'root'); cfbPut(root, 'FileHeader', b.bytes()); cfbPut(root, 'Storage', binToBytes('\x15\0\0\0|HEADER=Icon storage\0')); return writeCfb(root); };
@@ -102,7 +102,7 @@ function homes(wishes: { want: string; can: string[] }[]): Set<string> | null {
   return left;
 }
 
-export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** The highest number each letter of a designator has where the sheet is to go: its parts are numbered on from there. */ after?: Record<string, number> } = {}): Composed {
+export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** The highest number each letter of a designator has where the sheet is to go: its parts are numbered on from there. */ after?: Record<string, number>; /** A line at the foot of the sheet. */ foot?: string } = {}): Composed {
   const faults: string[] = [], heed: string[] = [], feeds = opt.feeds ?? [], width = opt.width ?? 1700;
   const none = (): Composed => ({ file: null, size: [0, 0], faults, heed, mind: [], rails: [], placed: [], nets: 0, parts: 0 });
 
@@ -214,7 +214,7 @@ export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** 
     else { if (col.used && col.x + col.w + 20 + f.w > width) { y += row + 20; row = 0; x = 20; } else if (col.used) x = col.x + col.w + 20; at[k] = [x, y]; col = { x, w: f.w, used: f.h }; row = Math.max(row, f.h); }
     right = Math.max(right, col.x + col.w + 20);
   });
-  const h = y + row + 40, sheet = new SchBuilder(); sheet.add(sheetHead(right, h));
+  const h = y + row + (opt.foot ? 60 : 40), sheet = new SchBuilder(); sheet.add(sheetHead(right, h)); if (opt.foot) say(sheet, opt.foot, 20, 16, 2);
   try {
     for (const { m, c, k, net, ref, f } of ready) {
       const d = drawFramed(sheet, c, m.title, [at[k]![0], h - 20 - at[k]![1] - f.h], { net, ref }), named = (p: string) => { const [r, ...q] = p.split('.'); return `${ref(r!)}.${q.join('.')}`; };

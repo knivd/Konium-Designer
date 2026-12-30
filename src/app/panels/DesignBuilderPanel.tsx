@@ -28,7 +28,7 @@ import type { Built } from '../../design/run';
 import type { Placed } from '../../design/compose';
 import { readable, sourceOf, type Values } from '../../design/block';
 
-interface State { brief: string; answers: { ask: string; answer: string }[]; /** What was asked last: answers to its questions go with the same. */ asked?: DesignInput; built: Built | null; ms: number; /** Made by hand from a list of the program's own, not by a model. */ example?: string; /** Where the sheet was opened. */ opened?: Opened; board?: BoardDone }
+interface State { brief: string; answers: { ask: string; answer: string }[]; /** What was asked last: answers to its questions go with the same. */ asked?: DesignInput; built: Built | null; ms: number; /** Made by hand from a list of the program's own, not by a model. */ example?: string; /** …and the line at the foot of its sheet. */ foot?: string; /** Where the sheet was opened. */ opened?: Opened; board?: BoardDone }
 const state = signal<State>({ brief: '', answers: [], built: null, ms: 0 });
 /** For tests and scripts of the page. */
 export const designBuilderState = (): State => state.value;
@@ -61,10 +61,10 @@ function chosen(p: Placed): string {
 async function asPreferred(): Promise<void> { (await import('../../design/draw')).drawIn(settings.starterSymbols); }
 
 export async function openBuilderExample(name?: string): Promise<void> {
-  const [{ EXAMPLES }, { compose }, { loadBlockParts }] = await Promise.all([import('../../design/examples'), import('../../design/compose'), import('../../design/parts'), asPreferred()]);
+  const [{ EXAMPLES, EXAMPLE_FOOT }, { compose }, { loadBlockParts }] = await Promise.all([import('../../design/examples'), import('../../design/compose'), import('../../design/parts'), asPreferred()]);
   const e = EXAMPLES.find((x) => x.name === name) ?? EXAMPLES[0]!, since = Date.now(); await loadBlockParts();
-  const made = compose(e.asks);
-  state.value = { brief: e.brief, answers: [], ms: Date.now() - since, example: e.name, built: { answer: { reply: '', questions: [], cannot: '', name: e.name, board: { w: 0, h: 0 }, assumed: [], missing: [], uses: e.asks }, made, model: '', usage: { in: 0, out: 0, cost: null }, rounds: 0, put: [] } };
+  const made = compose(e.asks, { foot: EXAMPLE_FOOT });
+  state.value = { brief: e.brief, answers: [], ms: Date.now() - since, example: e.name, foot: EXAMPLE_FOOT, built: { answer: { reply: '', questions: [], cannot: '', name: e.name, board: { w: 0, h: 0 }, assumed: [], missing: [], uses: e.asks }, made, model: '', usage: { in: 0, out: 0, cost: null }, rounds: 0, put: [] } };
 }
 
 /** What came of the board, what the check says that isn't plainly well, and the files. */
@@ -136,7 +136,7 @@ export function DesignBuilderPanel() {
 
   /** Nothing wrong, nothing missing and nothing to decide first: the run goes on to the board by itself. */
   const whole = (x: Built) => !!x.made?.file && !x.made.faults.length && !x.answer.missing.length;
-  const openIt = async (x: Built, into: Project | null): Promise<Opened | null> => { const at = await openDesign(x.answer, x.made!, into); if (at) state.value = { ...state.value, opened: at, board: undefined }; return at; };
+  const openIt = async (x: Built, into: Project | null): Promise<Opened | null> => { const at = await openDesign(x.answer, x.made!, into, state.value.foot); if (at) state.value = { ...state.value, opened: at, board: undefined }; return at; };
   const makeBoardOf = async (x: Built, at: Opened | null, since = Date.now()): Promise<void> => {
     if (!at?.alone) return;
     const q = asked.value, w = Number(q.w), h = Number(q.h), ask: BoardAsk = { size: w > 0 && h > 0 ? [w, h] : null, holes: q.holes, layers: q.layers, house: q.house }, j: RouteJob = { cancelled: false, paused: false };
@@ -206,6 +206,7 @@ export function DesignBuilderPanel() {
           <p class="lp-meta">{count(m.placed.length, 'block')}, {count(m.parts, 'part')}, {count(m.nets, 'net')}. {s.example ? 'An example, made without a model.' : `Chosen by ${modelName(info.models, b.model) || 'the model'} in ${took(s.ms)}${b.rounds > 1 ? `, ${b.rounds} rounds` : ''}${b.usage.in ? ` (${b.usage.in.toLocaleString('en-GB')} tokens in, ${b.usage.out.toLocaleString('en-GB')} out${b.usage.cost ? `, ${money(b.usage.cost)}` : ''})` : ''}.`}</p>
           {m.faults.length > 0 ? <div class="sb-faults" role="alert"><b>{`Still wrong${b.rounds > 1 ? ` after ${b.rounds} rounds` : ''}: put ${m.faults.length === 1 ? 'it' : 'them'} right on the sheet, or say below what to change.`}</b><ul>{m.faults.map((f) => <li key={f}>{readable(f)}</li>)}</ul></div>
             : <p class="small sb-ok"><Icon name="orderPass" />Checked: every pin accounted for, every supply reckoned, and no errors from the rules check.</p>}
+          {!m.faults.length && <p class="small sb-ok sb-read"><Icon name="sbMind" />{s.example ? 'This is an example to learn from and build on. Please check that it suits your own needs before you have it made.' : 'Please read it through before you have it made: the checks can\'t tell whether it suits your own needs.'}</p>}
           {m.file && <>
             <div class="lp-run"><button class={`btn${m.faults.length || s.opened ? '' : ' default'}`} disabled={!!busy} title="The sheet, with a library of the footprints its parts have" onClick={openSheet}><Icon name="sbOpen" />{s.opened ? 'Open Another Copy' : 'Open the Schematic'}</button></div>
           </>}

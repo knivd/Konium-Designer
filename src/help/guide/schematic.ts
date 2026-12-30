@@ -471,6 +471,7 @@ export const SCHEMATIC: Chapter = {
           "The board is checked at once as [Ready to Order](#out-ready) does it. When nothing stands in the way, **Write the Files** gives the house's Gerber and drill files, the placement file, the bill of materials and the report.",
         ] },
         { img: 'design-builder', alt: 'The Prompt to Gerbers panel beside the sheet it made for the example, a Wi-Fi climate sensor: four framed circuits (a USB-C socket, a 3.3 V converter, an ESP32-S3 module and a temperature and humidity sensor). In the panel: 4 blocks, 24 parts, 13 nets, the line that every pin is accounted for, the Open button, and a table of the supplies with their volts and currents.', caption: 'A description, and the sheet made from it' },
+        { note: 'The examples are there to learn from and build on. Check that one suits your own needs before you have it made: its supply, its loads, the parts and the place it will work in. Each says so at the foot of its sheet; delete the line once the design is yours. A design made from your own description asks for the same reading.' },
         { table: [
           ['To decide', 'What isn\'t wrong and isn\'t safe either, such as a spike on the supply that a part may not stand. It needs your judgement.'],
           ['Not in it', 'What you asked for and no block does. The rest is made; this you add yourself.'],

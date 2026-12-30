@@ -3,6 +3,8 @@ import type { Ask } from './compose';
 const sensor = (n: number): Ask => ({ block: 'analogue-in', title: `Moisture sensor ${n}`, values: { net: `MOISTURE_${n}`, wire: `SENSOR_${n}` } });
 const knob = (n: number, net: string): Ask => ({ block: 'analogue-in', title: `Knob ${n}`, values: { net, wire: `KNOB_${n}` } }), button = (n: number): Ask => ({ block: 'button', title: `Button ${n}`, values: { net: `BUTTON_${n}`, pullup: false } });
 const range = (n: number): number[] => Array.from({ length: n }, (_, k) => k + 1);
+/** What an example says of itself, at the foot of its sheet, so that it goes where the sheet goes. */
+export const EXAMPLE_FOOT = 'An example from Konium Designer. Please check it against your own needs before you have it made.';
 export interface Example { name: string; brief: string; asks: Ask[] }
 export const EXAMPLES: Example[] = [
   { name: 'Wi-Fi Climate Sensor', brief: 'A small board with an ESP32-S3 that measures room temperature and humidity and sends it over Wi-Fi. Power and programming by USB-C.', asks: [

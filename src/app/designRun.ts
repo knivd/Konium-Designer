@@ -46,13 +46,13 @@ async function takeOut(p: Project): Promise<void> {
 
 export interface Opened { project: string; sheet: string; /** The project's sheets hold this design alone, so that its board can be made. */ alone: boolean }
 /** The sheet as a document with a library of its footprints beside it, in a project of its own or in one there is: there it has the project's name, unless other sheets are in it. */
-export async function openDesign(answer: DesignAnswer, made: Composed, into: Project | null): Promise<Opened | null> {
+export async function openDesign(answer: DesignAnswer, made: Composed, into: Project | null, foot?: string): Promise<Opened | null> {
   const [{ blockLibrary }, { compose }] = await Promise.all([import('../design/library'), import('../design/compose')]);
   const room = into ? roomIn(into) : 'empty'; if (into && room === 'made') await takeOut(into);
   const p = into ?? await createProject({ name: freeProject(answer.name), createFolder: false }), name = freeDoc(p, into && room !== 'taken' ? into.name.replace(/\.[^.]+$/, '') : answer.name, 'SchDoc');
   // Beside other sheets its parts go on from their numbers
   const after: Record<string, number> = {}; if (into && room === 'taken') for (const x of projectSheets(p)) for (const o of x.doc.objects) if (o.kind === 'component') { const q = /^([A-Z]+)(\d+)$/i.exec(o.designator); if (q) after[q[1]!.toUpperCase()] = Math.max(after[q[1]!.toUpperCase()] ?? 0, Number(q[2])); }
-  const sheet = (Object.keys(after).length ? compose(answer.uses, { after }).file : null) ?? made.file!;
+  const sheet = (Object.keys(after).length ? compose(answer.uses, { after, foot }).file : null) ?? made.file!;
   addNewDocument(`${name}.PcbLib`, blockLibrary(sheet, `${name}.PcbLib`), p);
   if (!addNewDocument(`${name}.SchDoc`, sheet, p)) return null;
   keep(p, `${name}.PcbLib`); keep(p, `${name}.SchDoc`);

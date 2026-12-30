@@ -136,13 +136,16 @@ export function framed(c: Circuit, title: string, opt: DrawOptions = {}): { x: n
   const { box } = drawCircuit(new SchBuilder(), c, [0, 0], opt), up = (v: number) => Math.ceil(v / 10) * 10, x = -up(-box.x0) - 20, y = -up(-box.y0) - 10 - 14 * c.notes.length - 10;
   return { x, y, w: up(Math.max(box.x1 - x + 20, wide(title, 13) + 30, ...c.notes.map((n) => wide(n, 9) + 30))), h: up(box.y1) + 40 - y };
 }
+/** Words on the sheet, in one of its fonts. */
+export function say(b: SchBuilder, t: string, x: number, y: number, font: number): void {
+  const bag = labelBag(t, { x: x * SCH_UNIT, y: y * SCH_UNIT }); bag.set('FONTID', String(font)); bag.set('COLOR', String(INK)); b.bags.push(bag); b.bags[0]!.setRaw('WEIGHT', String(b.bags.length - 1));
+}
 /** A block in its frame, the frame's lower left corner at `at`. */
 export function drawFramed(b: SchBuilder, c: Circuit, title: string, at: XY, opt: DrawOptions = {}): Drawn {
-  const f = framed(c, title, opt), o: XY = [at[0] - f.x, at[1] - f.y], put = (bag: PropertyBag) => { b.bags.push(bag); b.bags[0]!.setRaw('WEIGHT', String(b.bags.length - 1)); };
+  const f = framed(c, title, opt), o: XY = [at[0] - f.x, at[1] - f.y];
   b.add({ RECORD: SR.RECTANGLE, OWNERPARTID: -1, LINEWIDTH: 1, COLOR: GREY, AREACOLOR: toBgr(0xffffff), TRANSPARENT: true }, { LOCATION: { x: at[0], y: at[1] }, CORNER: { x: at[0] + f.w, y: at[1] + f.h } });
-  const say = (t: string, x: number, y: number, font: number) => { const bag = labelBag(t, { x: x * SCH_UNIT, y: y * SCH_UNIT }); bag.set('FONTID', String(font)); bag.set('COLOR', String(INK)); put(bag); };
-  say(title, at[0] + 10, at[1] + f.h - 22, 3);
-  c.notes.forEach((n, k) => say(n, at[0] + 10, at[1] + 10 + 14 * (c.notes.length - 1 - k), 2));
+  say(b, title, at[0] + 10, at[1] + f.h - 22, 3);
+  c.notes.forEach((n, k) => say(b, n, at[0] + 10, at[1] + 10 + 14 * (c.notes.length - 1 - k), 2));
   return drawCircuit(b, c, o, opt);
 }
 

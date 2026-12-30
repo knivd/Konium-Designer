@@ -3398,6 +3398,7 @@ h4.dg-lib-head { cursor: default; }
 .sb-cannot { border-left: 3px solid var(--err); }
 .sb-ok { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; color: var(--text-dim); }
 .sb-ok .icon { margin-top: 1px; color: var(--ok); }
+.sb-read .icon { color: var(--accent); }
 .sb-faults { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--err); border-radius: 4px; font-size: 11px; line-height: 1.4; }
 .sb-faults ul { margin: 0; padding-left: 16px; }
 .sb-heed li { border-left: 3px solid var(--warn); }
