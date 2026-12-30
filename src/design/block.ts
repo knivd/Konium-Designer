@@ -4,6 +4,7 @@
  * be it a person or a model. Every value says where it comes from: a maker's sheet (which one, which place in it) or a rule of
  * Konium's own, and which of the two.
  */
+import type { BlockLayout } from './layout';
 export type Values = Record<string, number | string | boolean>;
 export interface Param {
   name: string; label: string; unit?: string; default: number | string | boolean; min?: number; max?: number; choices?: (number | string)[];
@@ -17,7 +18,7 @@ export interface Param {
 export interface Why { text: string; from: string }
 export type Passive =
   | { r: number; tol?: string; pkg?: string } | { c: number; volts: number; diel?: string; pkg?: string }
-  | { led: string; pkg?: string } | { symbol: string; pkg?: string; value?: string; /** An aluminium can by its size, and its volts. */ can?: string; volts?: number };
+  | { led: string; pkg?: string } | { /** A ferrite bead by its ohms at 100 MHz. */ bead: number; pkg?: string } | { symbol: string; pkg?: string; value?: string; /** An aluminium can by its size, and its volts. */ can?: string; volts?: number };
 export interface BlockPart { ref: string; /** A part of the library by its number, or one by its value. */ is: string | Passive; why: Why; /** Where it stands: x, y (10 mil), quarter turns, turned over left to right: a chip's box by its top left corner; `pin`: the place is that pin's end. */ at: [number, number, number?, boolean?]; pin?: string; /** The designator's and the value's places, from the part's. */ text?: [number, number, number, number] }
 export type PortKind = 'supply in' | 'supply out' | 'ground' | 'input' | 'output' | 'both' | 'line';
 /** Amperes on average (what heats a regulator) and at the peak (what it must be able to give). */
@@ -58,11 +59,13 @@ export interface Circuit {
   /** Wires: a start and moves ("U1.3 L40 y-10 C1.1"): L R U D by so much, x or y to a place, and pins. */
   wires: string[];
   /** Power symbols: net and place (a pin or "x,y"). A ground points down, a supply up; L: to the left. A supply is never a net label: a label and a power symbol of one name are two nets. */
-  power: [string, string, 'L'?][];
+  power: [string, string, ('L' | 'R')?][];
   /** Net labels: net, place (a pin or "x,y"), and the way its stub goes from there. */
   labels: [string, string, ('L' | 'R')?, number?][];
   /** Junctions need no list: the program sets them. What the sheet says beside the circuit. */
   notes: string[];
+  /** Not drawn yet: only what is joined to what is known (data.ts), and arrange.ts lays it out from the parts' symbols. */
+  free?: boolean;
 }
 export interface Block {
   id: string; title: string; does: string;
@@ -79,6 +82,10 @@ export interface Block {
   /** On an I2C bus: the net of its data line, its address, and whether it brings the bus's pull-ups. */
   i2c?(v: Values): { net: string; address: number; pulls: boolean };
   make(v: Values): Circuit;
+  /** Made from a datasheet by its user, not one of the program's. */
+  own?: boolean;
+  /** How it is laid out on a board, for a block that is kept as data (the others': layout.ts). */
+  layout?(v: Values, refs: Set<string>): BlockLayout;
 }
 
 export const num = (v: Values, k: string): number => Number(v[k]);

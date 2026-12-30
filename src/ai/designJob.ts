@@ -19,6 +19,8 @@ export interface DesignInput {
   faults: string[];
   /** What the user wants changed. */
   change: string;
+  /** The user's own blocks, as the catalogue tells of its own ('' for none). */
+  own?: string;
 }
 export interface DesignAnswer {
   reply: string; questions: Question[];
@@ -29,7 +31,7 @@ export interface DesignAnswer {
 const str = (v: unknown, max = 200): string => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : '');
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
-export const MAX_BRIEF = 6000, MAX_USES = 60;
+export const MAX_BRIEF = 6000, MAX_USES = 60, MAX_OWN = 16000;
 
 const SYSTEM = `You are a senior electronics engineer. Somebody describes a board they want; you make its schematic by choosing from a catalogue of proven circuit blocks and joining them by named nets. The program draws the sheet, works out every value and checks everything: you never draw, never calculate component values and never invent a block, a value's name, a net of a block or a pin that the catalogue does not have.
 
@@ -70,9 +72,9 @@ export const DESIGN: JobSpec<DesignInput, DesignAnswer> = {
   blank: { brief: '', answers: [], previous: '', faults: [], change: '' },
   messages(i) {
     const brief = str(i.brief, MAX_BRIEF); if (!brief) throw new Error('Nothing asked');
-    const answers = list(i.answers, 9).map((a0) => { const a = obj(a0); return `- ${str(a.ask, 400)} ${str(a.answer, 600) || '(left open: assume what is usual)'}`; }), faults = list(i.faults, 60).map((f) => `- ${str(f, 500)}`), previous = str(i.previous, 40000), change = str(i.change, MAX_BRIEF);
+    const answers = list(i.answers, 9).map((a0) => { const a = obj(a0); return `- ${str(a.ask, 400)} ${str(a.answer, 600) || '(left open: assume what is usual)'}`; }), faults = list(i.faults, 60).map((f) => `- ${str(f, 500)}`), previous = str(i.previous, 40000), change = str(i.change, MAX_BRIEF), own = str(i.own, MAX_OWN);
     return [
-      { role: 'system', content: `${SYSTEM}\n\nThe catalogue:\n\n${catalogue()}` },
+      { role: 'system', content: `${SYSTEM}\n\nThe catalogue:\n\n${catalogue()}${own ? `\n\nThe user's own blocks, which are used the same way (made from a datasheet; take one where the catalogue has none for the job, or where the user names its chip):\n\n${own}` : ''}` },
       { role: 'user', content: [`What the user wants:\n${brief}`, answers.length ? `Your questions and the user's answers:\n${answers.join('\n')}` : '', previous ? `Your list so far:\n${previous}` : '', change ? `The user wants this changed:\n${change}` : '', faults.length ? `What the program found wrong with the list:\n${faults.join('\n')}` : ''].filter(Boolean).join('\n\n') },
     ];
   },

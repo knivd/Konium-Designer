@@ -10,7 +10,7 @@ import { writePcbDoc } from '../formats/altium/pcbdoc';
 import { PcbEditor } from '../editors/pcb/PcbEditor';
 import type { Composed } from '../design/compose';
 import type { DesignAnswer } from '../ai/designJob';
-import { docs, notify, projects, type OpenDoc, type Project } from './state';
+import { currentProjectId, docs, notify, projects, type OpenDoc, type Project } from './state';
 import { addNewDocument, cmdClose, createProject } from './actions';
 import { compileOptions, projectSheets } from './project';
 import { footprintFinder } from './eco';
@@ -58,6 +58,14 @@ export async function openDesign(answer: DesignAnswer, made: Composed, into: Pro
   keep(p, `${name}.PcbLib`); keep(p, `${name}.SchDoc`);
   notify(`${name}.SchDoc is open in ${p.name}, with the footprints of its parts in ${name}.PcbLib`);
   return { project: p.id, sheet: `${name}.SchDoc`, alone: room !== 'taken' };
+}
+
+/** One sheet with a library of its footprints, in the project in front or in one of its own. */
+export async function openSheetOf(sheet: Uint8Array, title: string): Promise<boolean> {
+  const { blockLibrary } = await import('../design/library'), stem = title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'Block', front = projects.value.find((x) => x.id === currentProjectId.value);
+  const p = front ?? await createProject({ name: freeProject(stem), createFolder: false }), name = freeDoc(p, stem, 'SchDoc');
+  addNewDocument(`${name}.PcbLib`, blockLibrary(sheet, `${name}.PcbLib`), p); if (!addNewDocument(`${name}.SchDoc`, sheet, p)) return false;
+  notify(`${name}.SchDoc is open in ${p.name}, with the footprints of its parts in ${name}.PcbLib`); return true;
 }
 
 export interface BoardAsk { size: [number, number] | null; holes: boolean; /** 0: two, and four where two are not enough. */ layers: 0 | 2 | 4; house: string }

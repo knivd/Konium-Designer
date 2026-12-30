@@ -87,7 +87,7 @@ const reply = (body: object, status = 200) => new Response(JSON.stringify(body),
 
 /** The jobs the service runs, how many a user gets a day (by kind), and the cacheable ones. */
 const COUNTED: Partial<Record<JobKind, 'jobs' | 'locate' | 'review' | 'detail' | 'ping'>> = {
-  survey: 'jobs', locate: 'locate', package: 'jobs', review: 'review', pins: 'jobs', advise: 'jobs', board: 'jobs', datasheet: 'detail', part: 'detail', ask: 'detail', mpn: 'jobs', reqs: 'jobs', reqadvise: 'jobs', script: 'jobs', layout: 'jobs', routing: 'jobs', design: 'jobs', ping: 'ping',
+  survey: 'jobs', locate: 'locate', package: 'jobs', review: 'review', pins: 'jobs', advise: 'jobs', board: 'jobs', datasheet: 'detail', part: 'detail', ask: 'detail', mpn: 'jobs', reqs: 'jobs', reqadvise: 'jobs', script: 'jobs', layout: 'jobs', routing: 'jobs', design: 'jobs', block: 'jobs', ping: 'ping',
 };
 const CACHEABLE: JobKind[] = ['survey', 'package', 'pins', 'datasheet'];
 /**

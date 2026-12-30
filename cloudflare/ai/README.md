@@ -22,7 +22,7 @@ What keeps the bill in hand:
 | Guard | Where | Default |
 |---|---|---|
 | Only Konium's jobs (the Worker writes the prompts; answers capped in length) | `src/handler.ts`, `src/ai/jobs.ts` | — |
-| Job tokens a day per user (salted hash of the IP address; an IPv6 address by its /64, the subscriber's network): a job — a survey, a footprint, a symbol, a design's or a board's review, a BOM's part numbers — takes one on the cheapest model offered, and a dearer model's job its weight, its typical job's cost over the cheapest's (26.099); finding a drawing's place on its page (a small job before each reading) and checking the footprint made (a round or more after it) three times that each | `JOBS_PER_DAY` | 25 |
+| Job tokens a day per user (salted hash of the IP address; an IPv6 address by its /64, the subscriber's network): a job — a survey, a footprint, a symbol, a design's or a board's review, a BOM's part numbers, a circuit from a description, a block from a datasheet — takes one on the cheapest model offered, and a dearer model's job its weight, its typical job's cost over the cheapest's (26.099); finding a drawing's place on its page (a small job before each reading) and checking the footprint made (a round or more after it) three times that each | `JOBS_PER_DAY` | 25 |
 | A design check's details — finding each part's datasheet, checking each part against it, questions | five times `JOBS_PER_DAY` | 125 |
 | Datasheets fetched for a user a day | `FETCHES_PER_DAY` in `src/handler.ts` | 100 |
 | The service's spend a day: a job's likely cost is set aside before the model is asked and settled to what it did cost after, so jobs started together cannot run past it | `DAILY_BUDGET_USD` | $1.00 |

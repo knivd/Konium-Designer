@@ -55,7 +55,7 @@ describe('what the blocks know of their layout', () => {
     for (const b of BLOCKS) {
       const all = new Set<string>(), nets = new Set<string>(), named = new Set<string>(), said = new Set<string>();
       for (const v of VARIANTS[b.id] ?? [{}]) {
-        const vals = defaults(b, v), c = b.make(vals), own = new Set(c.parts.map((p) => p.ref)), l = layoutOf(b.id, vals, own), of = `${b.id} ${JSON.stringify(v)}`;
+        const vals = defaults(b, v), c = b.make(vals), own = new Set(c.parts.map((p) => p.ref)), l = b.layout?.(vals, own) ?? layoutOf(b.id, vals, own), of = `${b.id} ${JSON.stringify(v)}`;
         for (const r of own) all.add(r); for (const n of Object.keys(c.nets)) nets.add(n);
         for (const r of [l.main, ...(l.edges?.parts ?? []), ...(l.feels ? [l.feels] : []), ...(l.hot ? [l.hot] : [])]) expect(own.has(r), `${of}: ${r}`).toBe(true);
         for (const [r, to, d] of l.near) { named.add(r).add(to.split('.')[0]!); expect(d).toBeGreaterThan(0); } for (const n of [...(l.short ?? []), ...Object.keys(l.carries ?? {})]) said.add(n);

@@ -11,7 +11,7 @@ import { binToBytes } from '../formats/text';
 import { amps, defaults, isSupply, load, volts, type Amps, type Block, type Circuit, type Port, type Values, type Why } from './block';
 import { blockOf } from './blocks';
 import { compiled, differences, footprintFaults, wanted } from './check';
-import { drawFramed, framed, padsFor, partValue, say, sheetHead } from './draw';
+import { drawFramed, framed, padsFor, partValue, say, settled, sheetHead } from './draw';
 
 /** A sheet's bytes. */
 export const schFile = (b: SchBuilder): Uint8Array => { const root = newEntry('Root Entry', 'root'); cfbPut(root, 'FileHeader', b.bytes()); cfbPut(root, 'Storage', binToBytes('\x15\0\0\0|HEADER=Icon storage\0')); return writeCfb(root); };
@@ -145,8 +145,9 @@ export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** 
   }
   if (!build()) return none();
 
-  // What the blocks themselves refuse
+  // What the blocks themselves refuse, and those that nobody but their user has looked at
   for (const m of made) for (const r of m.block.refuse(m.values)) faults.push(`${m.title}: ${r.text}`);
+  for (const m of made) if (m.block.own) heed.push(`${m.title} is a block made from a datasheet, not one of the program's own: compare its circuit with the datasheet before you have it made.`);
 
   // The supplies: one source a rail, its volts inside what every load takes, its amperes enough for them all
   const take = taking(made), rails: Rail[] = [], names = [...new Set(made.flatMap((m) => m.ports.filter((p) => p.kind === 'supply in' || p.kind === 'supply out').map((p) => p.net)))];
@@ -201,9 +202,10 @@ export function compose(asks: Ask[], opt: { feeds?: Feed[]; width?: number; /** 
   // The parts numbered through, the frames packed, the sheet drawn and read again
   const count = new Map(Object.entries(opt.after ?? {})), want = new Map<string, Set<string>>(), open = new Set<string>(), pins: string[] = [], placed: Placed[] = [];
   const ready = made.map((m, k) => {
+    const laid = settled(m.c, m.net);
     const refs = new Map(m.c.parts.map((p) => { const l = /^\D+/.exec(p.ref)![0], n = (count.get(l) ?? 0) + 1; count.set(l, n); return [p.ref, `${l}${n}`]; })), outside = new Set(m.c.ports.map((p) => p.net)), again = made.filter((x) => x.block === m.block).length > 1;
     // A net inside a block that nobody outside knows keeps to itself
-    const net = (n: string): string => (outside.has(n) ? m.net(n) : again && m.c.labels.some(([l]) => l === n) ? `${n}_${k + 1}` : n), ref = (r: string): string => refs.get(r)!, c = { ...m.c, notes: m.c.notes.map((n) => n.replace(/\b([A-Z]+\d+)\b/g, (r) => refs.get(r) ?? r)) };
+    const net = (n: string): string => (outside.has(n) ? m.net(n) : laid.labels.some(([l]) => l === n) && (again || made.some((x) => x !== m && n in x.c.nets && !x.ports.some((p) => p.own === n))) ? `${n}_${k + 1}` : n), ref = (r: string): string => refs.get(r)!, c = { ...laid, notes: m.c.notes.map((n) => n.replace(/\b([A-Z]+\d+)\b/g, (r) => refs.get(r) ?? r)) };
     placed.push({ ask: m.ask, block: m.block, title: m.title, values: m.values, parts: m.c.parts.map((p) => ({ ref: ref(p.ref), own: p.ref, is: typeof p.is === 'string' ? p.is : '', value: typeof p.is === 'string' ? '' : partValue(p.is), why: p.why })) });
     return { m, c, k, net, ref, f: framed(c, m.title, { net, ref }) };
   });

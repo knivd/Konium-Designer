@@ -296,6 +296,14 @@ def _(pg):
     return None
 
 
+@recipe("design-blocks")
+def _(pg):
+    run(pg, "ai.designBuilder", 700)
+    pg.locator(".sb-own .btn", has_text="Block From a Datasheet").click(); d = pg.locator(".dlg.blockbuilder"); d.wait_for()
+    d.locator(".btn", has_text="Show an Example").click(); d.locator(".bb-svg svg").wait_for(timeout=60000); d.locator(".bb-agree input").check(); pg.wait_for_timeout(500)
+    return ".dlg.blockbuilder"
+
+
 @recipe("design-board")
 def _(pg):
     design_service(pg)

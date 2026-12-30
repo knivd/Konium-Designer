@@ -459,7 +459,7 @@ export const SCHEMATIC: Chapter = {
       blocks: [
         { p: "**Prompt to Gerbers** makes a schematic, a board and the files a board house asks for from what you say you want to build. An AI model chooses from a set of ready circuit blocks and joins them; it draws nothing and calculates nothing. Konium Designer works out every value from the design's own currents and voltages, checks the whole and draws the sheet with real parts and their footprints, then places and routes the board and checks it. What comes out is a first draft for an engineer to check before money is spent on it: the blocks follow their makers' datasheets, but no block here has been built and measured." },
         { steps: [
-          "Switch AI on in **Preferences › System › AI** (see [Setting up AI](#lib-ai-setup)). **Show an Example** has fifteen designs made from the same blocks without a model, with AI off too: open one and make its board.",
+          "Switch AI on in **Preferences › System › AI** (see [Setting up AI](#lib-ai-setup)). **Show an Example** has seventeen designs made from the same blocks without a model, with AI off too: open one and make its board.",
           "Make a project (**File › New › Project...**) and choose **Project › Prompt to Gerbers...**, or click **Start with Prompt to Gerbers...** under the empty project in the Projects panel. The button of that name beside the Live Simulation button, the box on the Home page, **File › New › Prompt to Gerbers...** and **Tools › Prompt to Gerbers...** (schematic editor) open the same panel; with no project open a new one is made.",
           "Write what the board does, what powers it and what is joined to it. For example: `A Wi-Fi watering controller with two 12 V valves of 0.8 A and three soil moisture sensors, from a 12 V adapter`. Figures help: the volts (one figure or a range, such as 12 to 24 V), the amperes, the length of the wires.",
           "**Put it in** says which project the design goes into. An empty project in front is chosen by itself: the schematic, the library and the board take its name. In a project that has sheets of its own the new sheet goes beside them, its parts numbered on from theirs, and the board is left to you (**Design › Update PCB Document**).",
@@ -485,17 +485,41 @@ export const SCHEMATIC: Chapter = {
         { img: 'design-board', alt: 'The Prompt to Gerbers panel beside the board it made for the example: the Wi-Fi module looking out over the top edge, the USB-C socket at the left, screw holes in the corners and ground poured round the tracks. In the panel, the Board card: the board\'s size, its layers and parts, that every connection is routed, the verdict of the checks, what is to be looked at, and the button Write the Files.', caption: 'The board of the same example, checked, with its files ready to be written' },
         { p: "**The bill of materials.** Every part has its maker's part number: the chips and connectors the blocks are drawn for, and for resistors, capacitors, lamps and headers one in production that has the value, size and rating asked for (Yageo, Samsung, Würth Elektronik, Panasonic, Vishay, Phoenix Contact). Any part of the same value, size and rating does as well. LCSC numbers aren't among them: JLCPCB finds a part by its maker's number too, on the page where you match the parts." },
         { p: "**Changing it.** Write what should be different under **Change it** (`RS-485 instead of CAN`, `a third valve`) and click **Change It**. In a project you chose, the new design takes the place of the one made there before; if you changed that by hand, you are asked first. With **A new project** chosen, each result opens in a project of its own." },
-        { p: "**The blocks there are.** Thirty-one, each drawn from its makers' datasheets:" },
+        { p: "**The blocks there are.** Forty-one, each drawn from its makers' datasheets:" },
         { table: [
           ['Power in', 'USB-C; a protected DC input of 5, 12 or 24 V; a lithium cell with its charger, and the change between the cell and USB with no gap.'],
           ['Supplies', 'Step-down converters for up to 28 V and up to 40 V, a small one and a linear one from 5 V to 3.3 V, and 5 V from a cell.'],
           ['Microcontrollers', 'STM32G431, the ESP32-S3 module, and the RP2040 with 16 MB of flash.'],
-          ['Connections', 'CAN, RS-485, USB to serial, pin headers and screw terminals.'],
-          ['On an I2C bus', 'Temperature and humidity, a thermometer to a tenth of a degree, a clock that keeps time without power, a memory, four analogue inputs of 16 bits, and a monitor of a supply\'s volts and amperes.'],
+          ['Connections', 'CAN, RS-485, RS-232, USB to serial, pin headers and screw terminals.'],
+          ['Sensors', 'Temperature and humidity; air pressure with both; motion; light; distance by laser; a thermometer to a tenth of a degree, and one on a single wire.'],
+          ['On a bus', 'A clock that keeps time without power, a small memory, a flash memory of 4 megabytes, four analogue inputs of 16 bits, sixteen more digital pins, sixteen outputs with brightness, how full a lithium cell is, and a monitor of a supply\'s volts and amperes.'],
           ['Outputs', 'Valves, relays and lamps of up to 24 V, a DC motor both ways, a stepper motor, a strip of addressable lights, and a loudspeaker.'],
           ['The rest', 'Protected analogue inputs, inputs from switches and sensors of 5, 12 or 24 V, buttons and lamps.'],
         ], head: ['For', 'Blocks'] },
+        { p: "A chip that none of them has can become a block of your own: [Blocks from a datasheet](#design-blocks)." },
         { note: 'There is no circuit for mains voltage, and the model is told to refuse anything a person\'s life depends on: such boards need a qualified engineer from the start.' },
+      ],
+    },
+    {
+      id: 'design-blocks', title: 'Blocks from a datasheet', blocks: [
+        { p: "When a design needs a chip that none of the program's blocks has, you can make a block of it: the chip with the few parts it needs, read from its maker's datasheet, compared by you, and from then on used by [Prompt to Gerbers](#design-builder) like the others. It is for sensors, small linear regulators, memories, converters, expanders and the like. It isn't for switching converters, chargers, radios, processors or anything with a coil or a crystal: the model is told to refuse those and say why." },
+        { steps: [
+          "In the Prompt to Gerbers panel, click **Block From a Datasheet...** under **Your blocks** (or under what a design says is not in it). In a library editor it is in the Tools menu too.",
+          "Type the **Part number** and click **Find**. Its symbol and footprint come from your parts or from the [parts library](#lib-parts). A part that is in neither is made in the [Component Builder](#lib-ai-builder) first: click **Keep as a Part** there and come back.",
+          "Give its datasheet: **Open a PDF...**, or **Find Online**.",
+          "Under **What for**, say what matters if its usual use isn't what you want (`SPI and not I2C`, `only the first channel`). Read what is sent and what it costs, then click **Make the Block**.",
+          "Compare the two sides: the circuit as the program draws it, and what it is made from. Click a page number to see the page in place of the circuit.",
+          "When it is right, tick **I have compared it with the datasheet** and click **Keep the Block**.",
+        ] },
+        { img: 'design-blocks', alt: 'The Block From a Datasheet window with the example: on the left the circuit of a small regulator, its two capacitors and a resistor; on the right a list of what it is made from, each line with a tick, the words of the datasheet and the page they are on. At the foot a box to tick, I have compared it with the datasheet, and the button Keep the Block.', caption: 'The circuit, and the page each part of it is from' },
+        { p: "**What the program checks.** Every pin has to be joined to something, or said to stay open, once and only once. Every supply has its volts and a capacitor. Nothing leads nowhere. The circuit is drawn with each of its choices, read again and held against what was meant, and the rules check runs. What is wrong goes back to the model, up to twice. Then the words the model quotes are looked for on the page it names." },
+        { table: [
+          ['A green tick', 'The quoted words are on that page.'],
+          ['An amber triangle', 'They are on another page, or nowhere: these stand at the top of the list. Look at them first.'],
+          ['A blank mark, a choice', 'No fact of the datasheet: a usual value where it leaves one open, such as 100 nF by a supply pin.'],
+        ], head: ['Beside a line', 'What it means'] },
+        { note: "A tick says that the words are there, not that they were understood. Whether the circuit is right for the chip is yours to say, which is why a block can't be kept before you do. A design that uses one names it under **To decide**, and its sheet says that it isn't one of the program's own." },
+        { p: "**Your blocks** are kept in this browser. Click one to look at it again, to open its circuit as a schematic of its own, or to save it as a file (`.kblock`), which holds the part too. The folder beside **Your blocks** opens such a file from somebody else: it passes the same checks first. **Show an Example** in the window makes a block of a made-up regulator without a model." },
       ],
     },
     {

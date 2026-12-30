@@ -129,13 +129,13 @@ for (const bar of Object.values(MENUBAR)) {
   }
 }
 
-/** Tools › Component Builder… (Konium's) in both library editors: after New Component, and after the Component Wizard. */
+/** Tools › Component Builder… and Block From a Datasheet… (Konium's) in both library editors: after New Component, and after the Component Wizard. */
 for (const [scope, after] of [['schlib', 'schlib.newComponent'], ['pcblib', 'ad:CompMake:RunWizard']] as const) {
   const tools = (MENUBAR[scope] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Tools' && Array.isArray(s[1]));
   if (!tools || tools[1].some((s) => Array.isArray(s) && s[1] === 'ai.componentBuilder')) continue;
   const at = tools[1].findIndex((s) => Array.isArray(s) && s[1] === after);
   // No accelerator: the letters of its name are taken in one menu or the other
-  tools[1].splice(at + 1, 0, ['Component Builder...', 'ai.componentBuilder'] as MenuSpec, ['Parts...', 'parts.panel'] as MenuSpec);
+  tools[1].splice(at + 1, 0, ['Component Builder...', 'ai.componentBuilder'] as MenuSpec, ['Block From a Datasheet...', 'ai.blockBuilder'] as MenuSpec, ['Parts...', 'parts.panel'] as MenuSpec);
 }
 
 /** File › New › Multi-board Schematic and Multi-board Assembly (AD 18 and later), after the Draftsman document, in every editor's File menu. */

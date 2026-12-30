@@ -88,7 +88,7 @@ describe('the release itself (26.222, R24)', () => {
   it('the README opens with a picture and a clip, the problem and six lines, then the note that AI wrote the code; the rest as it was', () => {
     const readme = readFileSync('README.md', 'utf8');
     const at = (s: string) => { const i = readme.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-    const order = [at('# Konium Designer'), at('](website/img/pcb-editor.webp)'), at('](docs/readme/clip.webp)'), at('**The problem:**'), at('> **Yes, AI wrote this code.**'), at('- **Run it:**'), at('for hobby, learning and other non-commercial work'), at('not a replacement for Altium Designer')];
+    const order = [at('# Konium Designer'), at('](website/img/pcb-editor.webp)'), at('](docs/readme/clip.webp)'), at('**The problem:**'), at('> **Yes, AI wrote this code.**'), at('- **Run it:**'), at('**Free for any use, work included.**'), at('open a saved file in Altium Designer before')];
     expect(order).toEqual([...order].sort((a, b) => a - b));
     const pitch = readme.slice(order[3], order[4]);
     expect(pitch.split('\n').filter((l: string) => l.startsWith('- ')).length).toBe(6);

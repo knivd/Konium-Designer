@@ -38,7 +38,7 @@ const board = async (c: Composed, name: string, placeOnly = false): Promise<Boar
 const pad = (doc: PcbDocument, ref: string, name: string) => doc.prims.find((p) => p.kind === 'pad' && p.component !== NO_NET && doc.components[p.component]!.designator === ref && p.name === name)! as Extract<PcbDocument['prims'][number], { kind: 'pad' }>;
 
 describe('the blocks from 18 on', () => {
-  it('there are thirty-one, each named once', () => { expect(BLOCKS.length).toBe(31); expect(new Set(BLOCKS.map((b) => b.id)).size).toBe(31); expect(new Set(BLOCKS.map((b) => b.title)).size).toBe(31); });
+  it('there are forty-one, each named once', () => { expect(BLOCKS.length).toBe(41); expect(new Set(BLOCKS.map((b) => b.id)).size).toBe(41); expect(new Set(BLOCKS.map((b) => b.title)).size).toBe(41); });
   it.each(MORE.map((e) => [e.name, e] as const))('%s holds together', (_, e) => { const c = compose(e.asks); expect(c.faults).toEqual([]); expect(c.parts).toBeGreaterThan(15); });
   it('each is in one of those designs at least', () => {
     const used = new Set(MORE.flatMap((e) => e.asks.map((a) => a.block))); expect(['power-share', 'boost-5v', 'mcu-rp2040', 'usb-serial', 'motor-bridge', 'stepper', 'led-strip', 'speaker-amp', 'i2c-clock', 'i2c-memory', 'i2c-thermometer', 'i2c-analogue', 'supply-meter', 'switch-in'].filter((b) => !used.has(b))).toEqual([]);

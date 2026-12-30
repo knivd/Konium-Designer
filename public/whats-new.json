@@ -1,6 +1,34 @@
 {
  "releases": [
   {
+   "version": "26.281",
+   "title": "The Component Builder in one go, and circuits from a datasheet",
+   "sha256": "5ba699ea390bb24fa342ac0e861076be20d66e4ee833b0d0ae5b95051d7b86cb",
+   "items": [
+    {
+     "text": "The Component Builder asks for your instructions before it makes anything, so nothing has to be made, and paid for, twice. Tick what you want in the Footprint and Symbol columns; what will be sent and what it costs stands below the table. One button, Create Selected, makes all of it, each symbol linked to the footprint made beside it.",
+     "image": "whats-new/26.281-builder.webp",
+     "alt": "The Component Builder after reading a datasheet: at the top the part number, the model and two boxes with instructions, one for the footprint and one for the symbol; under them a table of three variants with tick boxes in the Footprint and Symbol columns, what will be sent and what it costs, and at the foot the button Create Selected (3). At the right the datasheet's page with the pin table."
+    },
+    {
+     "text": "Prompt to Gerbers has a way to a chip that none of its circuits covers. Block From a Datasheet has the AI model read the maker's PDF and say what every pin is joined to, which parts stand about it and on which page it read that. The program checks the circuit, looks for the quoted words on those pages and draws it. You compare the two, and only then can your designs use it.",
+     "image": "whats-new/26.281-block.webp",
+     "alt": "The Block From a Datasheet window with its example: on the left the circuit of a small regulator with two capacitors and a resistor; on the right what it is made from, line by line, each with a tick, the datasheet's words and the page they are on. At the foot a ticked box, I have compared it with the datasheet, and the button Keep the Block."
+    },
+    {
+     "text": "Your blocks stay in your browser. Save one as a file and somebody else can open it, with its part; it passes the same checks there."
+    },
+    {
+     "text": "Ten more circuits come with the program, forty-one in all: sensors for air pressure, motion, light, distance and temperature on a single wire, a flash memory, sixteen more digital pins, sixteen outputs with brightness, a gauge for a lithium cell, and RS-232. Two new examples open without AI: Weather Station, and RS-232 to Wi-Fi.",
+     "image": "whats-new/26.281-weather-station.webp",
+     "alt": "The Prompt to Gerbers panel beside the schematic of the Weather Station example: six framed circuits on one sheet, for the USB-C socket, the 3.3 V supply, the Wi-Fi module, the air pressure sensor, the light sensor and a thermometer on a wire."
+    },
+    {
+     "text": "Symbols that the Component Builder makes are drawn wide enough for the names at the top and the bottom to stay clear of those at the sides."
+    }
+   ]
+  },
+  {
    "version": "26.280",
    "title": "The reference point in sight, and in the middle",
    "sha256": "cdd0192bcedfdc38a2d278d03454c5ce43d9874f29efb528d01c35a4c21b723c",

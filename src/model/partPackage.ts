@@ -205,7 +205,8 @@ export const partIntLib = (p: PartPackage): Promise<Uint8Array> => packIntLib([{
 
 /* ─── The shelf as two libraries ──────────────────────────────────────────────────────── */
 
-function sameRecords(a: PcbRawRecord[], b: PcbRawRecord[]): boolean {
+/** Whether two footprints hold the same records, byte for byte. */
+export function sameRecords(a: PcbRawRecord[], b: PcbRawRecord[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((r, i) => r.tag === b[i]!.tag && r.subs.length === b[i]!.subs.length && r.subs.every((s, k) => { const t = b[i]!.subs[k]!; return s.length === t.length && s.every((v, n) => v === t[n]); }));
 }

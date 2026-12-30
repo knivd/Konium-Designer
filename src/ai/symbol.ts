@@ -221,8 +221,10 @@ export function buildSymbol(read: Pick<PinsRead, 'kind' | 'prefix' | 'pins'>, o:
     const named = (list: (number | null)[]) => list.some((i) => i !== null && pins[i]!.name !== pins[i]!.number);
     // A row of n pins along the top: with its middle on the reference point's grid line (n even: the step in the middle free)
     const across = (n: number) => (n % 2 ? n + 1 : n + 2) * 10;
-    const w = even(Math.max(40, o.width ?? 0, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, T.length || B.length ? across(Math.max(T.length, B.length)) : 0));
+    // The turned names at the top and at the bottom reach down past the first (or last) names at the sides: the body is as wide as keeps them apart
+    const beside = (list: (number | null)[], end: 1 | -1): number => { if (!named(list)) return 0; const n = Math.ceil((maxName(list) + 4) / 10), reached = [L, R].map((side) => (named(side) ? maxName(end > 0 ? side.slice(0, n) : side.slice(Math.max(0, rows - n))) : 0)), m = Math.max(...reached); return m ? 2 * (m + 8) + across(list.length) - 10 : 0; };
     const rows = Math.max(L.length, R.length, 1);
+    const w = even(Math.max(40, beside(T, 1), beside(B, -1), o.width ?? 0, (named(L) ? maxName(L) : 0) + (named(R) ? maxName(R) : 0) + 30, T.length || B.length ? across(Math.max(T.length, B.length)) : 0));
     const h = even(Math.max((rows + 1) * 10, o.height ?? 0, (named(T) ? maxName(T) : 0) + (named(B) ? maxName(B) : 0) + 30));
     s.rect([-w / 2, -h / 2], [w / 2, h / 2], k + 1);
     const pin = (i: number, xy: [number, number], orient: number) => {
@@ -247,7 +249,8 @@ export function buildSymbol(read: Pick<PinsRead, 'kind' | 'prefix' | 'pins'>, o:
   const prefix = `${read.prefix || 'U'}?`, comment = o.comment ?? o.name;
   if (!several) {
     s.designator(prefix, [left, high + clear(`${prefix}00`, (d) => d.top) + 4]);
-    s.comment(comment, [left, -high - clear(comment, (d) => d.bottom) - 12]);
+    // (where a pin at the bottom is in its way: at the body's corner on the right, clear of what hangs on the pins)
+    s.comment(comment, clear(comment, (d) => d.bottom) ? [-left + 6, -high - 12] : [left, -high - 12]);
   } else {
     // The parts share one designator and one comment: both stand above the tallest
     const above = high + clear(comment.length > prefix.length + 2 ? comment : `${prefix}00`, (d) => d.top);

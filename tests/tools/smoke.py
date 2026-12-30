@@ -2304,10 +2304,10 @@ with sync_playwright() as p:
     check(f"…the model chosen in the builder too ({mopts})", mopts[:2] == ["Default (Vision)", "Vision"])
     aib.locator(".btn", has_text="Read the Datasheet").click()
     aib.locator("table.ai-variants").first.wait_for(timeout=10000)
-    aib.locator("table.ai-variants tbody tr").first.locator("a", has_text="create").first.click(); page.wait_for_timeout(200)
-    plan = aib.locator(".ai-package .ai-send").inner_text()
-    check(f"…a variant's footprint job says what it sends ({plan[:80]}…)", "Finds the drawings on page 2" in plan and "text of page 2" in plan)
-    aib.get_by_role("button", name="Create Footprint", exact=True).click()
+    ticks = aib.locator("table.ai-variants tbody input[type=checkbox]"); pre = [ticks.nth(k).is_checked() for k in range(ticks.count())]; ticks.nth(1).uncheck(); page.wait_for_timeout(200)
+    plan = aib.locator(".ai-sum").inner_text()
+    check(f"…a box to tick for the footprint and one for the symbol, both ticked for the only variant ({pre}), and what the ticked ones send ({plan[:80]}…)", pre == [True, True] and "a footprint (the drawings on page 2)" in plan and "symbol" not in plan.split(":")[0] and aib.locator(".dlg-foot .btn", has_text="Create").count() == 1)
+    aib.locator(".dlg-foot .btn", has_text="Create Selected (1)").click()
     aib.locator(".ai-review").wait_for(timeout=10000); page.wait_for_timeout(300)
     kinds = [j["job"] for j in ai_jobs]
     pics = [p.get("label", "") for p in (ai_jobs[-1]["input"]["pictures"] if ai_jobs else []) if p["url"].startswith("data:image/jpeg;base64,")]
@@ -2346,11 +2346,11 @@ with sync_playwright() as p:
     # 26.083: the variant's symbol from its pin table: read (the page's text and a picture of it), laid out round its body,
     # checked against the footprint's pads, edited, and added to the open schematic library linked to a footprint in the PCB library
     fp_now = aib.locator("input[aria-label='Footprint name']").input_value()
-    aib.get_by_role("tab", name="Symbol").click(); page.wait_for_timeout(200)
-    splan = aib.locator(".ai-package .ai-send").inner_text()
-    check(f"…its symbol: what the pin-table job sends ({splan[:80]}…)", "Sends the text of page 1, and pictures of it (the pin table)" in splan)
+    aib.get_by_role("tab", name="Symbol").click(); page.wait_for_timeout(200); before = aib.locator(".ai-package").inner_text()
+    aib.locator("table.ai-variants tbody input[type=checkbox]").check(); page.wait_for_timeout(200); splan = aib.locator(".ai-sum").inner_text()
+    check(f"…its symbol ticked afterwards: what the pin-table job sends ({splan[:80]}…)", "isn't made yet" in before and "a symbol (the pin table on page 1)" in splan)
     n0 = len(ai_jobs)
-    aib.get_by_role("button", name="Create Symbol", exact=True).click()
+    aib.locator(".dlg-foot .btn", has_text="Create Selected (1)").click()
     aib.locator(".ai-symbol").wait_for(timeout=10000); page.wait_for_timeout(300)
     pj = ai_jobs[n0:]
     rows = aib.locator(".ai-symbol .ai-pins tbody tr").count()
@@ -2647,8 +2647,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.280 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.280" in first and more == "Earlier releases (51)" and rels_all == 54 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 139
+    check(f"Help › What's New: the Home page's feature log — 26.281 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.281" in first and more == "Earlier releases (52)" and rels_all == 55 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 142
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -9149,13 +9149,12 @@ E1 out 0 in 0 1
     aib.locator(".ai-send").wait_for(timeout=20000)
     aib.locator(".btn", has_text="Read the Datasheet").click()
     aib.locator("table.ai-variants").first.wait_for(timeout=10000)
-    aib.locator("table.ai-variants tbody tr").first.locator("a", has_text="create").last.click(); pg.wait_for_timeout(300)
-    if aib.get_by_role("tab", name="Symbol").count(): aib.get_by_role("tab", name="Symbol").click(); pg.wait_for_timeout(200)
-    plan221 = aib.locator(".ai-package .ai-send").inner_text()
+    aib.locator("table.ai-variants tbody input[type=checkbox]").first.uncheck(); aib.locator("table.ai-variants tbody input[type=checkbox]").last.check(); pg.wait_for_timeout(300)
+    plan221 = aib.locator(".ai-sum").inner_text()
     check(f"Component Builder, a package of 484 balls: the pin table is followed past the two pages named for it and read in steps ({plan221[:150]}…)",
-          "pages 2, 3, 4, 5, 6, 7" in plan221 and "A long pin table: read in 2 steps of up to 4 pages" in plan221 and aib.locator("textarea[aria-label='Instructions for the symbol']").count() == 1)
-    aib.locator("textarea[aria-label='Instructions for the symbol']").fill("power pins in parts of their own"); pg.wait_for_timeout(150)
-    aib.get_by_role("button", name="Create Symbol", exact=True).click()
+          "pages 2, 3, 4, 5, 6, 7, in 2 steps" in plan221 and aib.locator("#ai-ask-symbol").count() == 1)
+    aib.locator("#ai-ask-symbol").fill("power pins in parts of their own"); pg.wait_for_timeout(150)
+    aib.locator(".dlg-foot .btn", has_text="Create Selected (1)").click()
     aib.locator(".ai-symbol").wait_for(timeout=30000); pg.wait_for_timeout(500)
     legend221 = aib.locator(".ai-symbol fieldset legend", has_text="Pins").inner_text()
     how221 = " ".join(aib.locator(".ai-how").evaluate_all("(els) => els.map((e) => e.textContent)"))
@@ -12156,7 +12155,7 @@ E1 out 0 in 0 1
     sb.locator("button", has_text="Show an Example").click(); pg.locator(".menu-popup .menu-item").first.wait_for(timeout=10000); pg.wait_for_timeout(200); names276 = [x.strip() for x in pg.locator(".menu-popup .menu-item").all_inner_texts()]; shot(pg, "276-examples.png")
     pg.locator(".menu-popup .menu-item", has_text="Wi-Fi Climate Sensor").click(); sb.locator(".lp-plan").wait_for(timeout=60000); pg.wait_for_timeout(300); shot(pg, "274-example.png"); ex2 = sb.inner_text(); none274 = len(sent274)
     check(f"26.274: a design from a description is offered on the Home page ({home274}) and in File › New ({'Prompt to Gerbers...' in new274}), a button of the name is beside Live Simulation ({chip278!r}) and the panel stays open ({docked278}); with AI off the panel says so ({'AI is off' in off274}) and shows examples without a model ({len(names276)}: {', '.join(names276[:3])}...; {ex2.split(chr(10))[4:8]}, asked {none274})",
-          home274 == 1 and "Prompt to Gerbers..." in new274 and chip278 == "Prompt to Gerbers" and docked278 == 1 and "AI is off" in off274 and "WI-FI CLIMATE SENSOR" in ex2 and "24 parts, 13 nets" in ex2 and "Checked: every pin accounted for" in ex2 and "This is an example to learn from and build on" in ex2 and none274 == 0 and len(names276) == 15 and "RP2040 Board" in names276)
+          home274 == 1 and "Prompt to Gerbers..." in new274 and chip278 == "Prompt to Gerbers" and docked278 == 1 and "AI is off" in off274 and "WI-FI CLIMATE SENSOR" in ex2 and "24 parts, 13 nets" in ex2 and "Checked: every pin accounted for" in ex2 and "This is an example to learn from and build on" in ex2 and none274 == 0 and len(names276) == 17 and "RP2040 Board" in names276)
     sb.locator("button", has_text="Use the Konium Service").click(); pg.wait_for_timeout(900)
     models278 = [x.strip() for x in pg.locator("#sb-model option").all_inner_texts()]; pg.locator("#sb-model").select_option("~m/words-latest"); pg.wait_for_timeout(200); cost278 = sb.locator(".kp-note").inner_text()
     sb.locator(".lp-check input").first.uncheck()
@@ -12265,13 +12264,16 @@ E1 out 0 in 0 1
     d279.get_by_role("button", name="AI Settings", exact=True).click(); pg.wait_for_timeout(400); prefs279 = pg.locator(".dlg.prefs .prefs-page-title").inner_text(); pg.locator(".dlg.prefs .btn", has_text="Cancel").click(); pg.wait_for_timeout(200)
     d279.locator("input[type=file]").set_input_files({"name": "x.pdf", "mimeType": "application/pdf", "buffer": doc279.encode("latin-1")}); d279.locator(".ai-send").wait_for(timeout=20000); d279.locator(".btn", has_text="Read the Datasheet").click(); d279.locator("table.ai-variants").first.wait_for()
     boxes279 = [round(d279.locator(q).bounding_box()["width"]) for q in ("#ai-part", "#ai-model")]
-    d279.locator("table.ai-variants tbody tr").first.locator("a", has_text="create").first.click(); d279.locator("textarea[aria-label='Instructions for the footprint']").fill("Round the pads' corners. Use the maker's 3D model.")
-    d279.get_by_role("button", name="Create Footprint", exact=True).click(); d279.locator(".ai-review").wait_for(timeout=15000); pg.wait_for_timeout(400); said279 = d279.locator(".ai-asked li").evaluate_all("(els) => els.map((e) => [e.className, e.textContent])"); shot(pg, "279-footprint.png")
-    d279.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(500); d279.get_by_role("tab", name="Symbol").click(); d279.locator("textarea[aria-label='Instructions for the symbol']").fill("Pins 100 mil long, VCC on the left")
-    d279.get_by_role("button", name="Create Symbol", exact=True).click(); d279.locator(".ai-symbol").wait_for(timeout=10000); pg.wait_for_timeout(300); long279 = d279.locator("[aria-label='Pin length']").input_value(); shot(pg, "279-symbol.png")
-    d279.locator("textarea[aria-label='Instructions for the symbol']").fill("Pins 100 mil long, VCC on top"); pg.wait_for_timeout(150); later279 = d279.locator(".ai-asked .later").inner_text() if d279.locator(".ai-asked .later").count() else ""
+    # 26.281: what is wanted is said beforehand, and one button makes the footprint and the symbol
+    d279.locator("#ai-ask-footprint").fill("Round the pads' corners. Use the maker's 3D model."); d279.locator("#ai-ask-symbol").fill("Pins 100 mil long, VCC on the left"); sum281 = d279.locator(".ai-sum").inner_text(); shot(pg, "281-builder.png")
+    d279.locator(".dlg-foot .btn", has_text="Create Selected (2)").click(); pg.wait_for_function("document.querySelectorAll('.ai-make a').length === 2 && [...document.querySelectorAll('.ai-make a')].every((a) => a.textContent === 'review')", timeout=20000); first281 = [(j["job"], j["input"].get("instructions")) for j in jobs279]
+    d279.get_by_role("tab", name="Footprint").click(); d279.locator(".ai-review").wait_for(timeout=15000); pg.wait_for_timeout(400); said279 = d279.locator(".ai-asked li").evaluate_all("(els) => els.map((e) => [e.className, e.textContent])"); shot(pg, "279-footprint.png")
+    d279.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(500); d279.get_by_role("tab", name="Symbol").click(); d279.locator(".ai-symbol").wait_for(timeout=10000); linked281 = d279.locator(".ai-symbol input[aria-label=Footprint]").input_value(); pg.wait_for_timeout(300); long279 = d279.locator("[aria-label='Pin length']").input_value(); shot(pg, "279-symbol.png")
+    d279.locator("#ai-ask-symbol").fill("Pins 100 mil long, VCC on top"); pg.wait_for_timeout(150); later279 = d279.locator(".ai-asked .later").inner_text() if d279.locator(".ai-asked .later").count() else ""
     d279.locator(".ai-add .btn", has_text="Add to Library").click(); pg.wait_for_timeout(500); d279.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(300)
     sent279 = {j["job"]: j["input"].get("instructions") for j in jobs279}
+    check(f"26.281: the footprint and the symbol are made by one button ({sum281[:120]!r}), each reading done once and with its instructions from the start ({first281}), the symbol linked to the footprint made beside it ({linked281!r})",
+          "a footprint (the drawings on page 2) and a symbol (the pin table on page 1)" in sum281 and sorted(j for j, _ in first281 if j in ("package", "pins")) == ["package", "pins"] and all(w for j, w in first281 if j in ("package", "pins")) and linked281 != "")
     check(f"26.279: the Component Builder has the AI settings beside its model ({prefs279!r}), its fields one length ({boxes279}); what is asked of the footprint and of the symbol goes with their jobs ({sent279}), and comes back as done or not ({said279}); changed since, it says so ({later279[:40]!r})",
           prefs279.endswith("AI") and boxes279[0] == boxes279[1] and sent279.get("package") == "Round the pads' corners. Use the maker's 3D model." and sent279.get("pins") == "Pins 100 mil long, VCC on the left" and [x[0] for x in said279] == ["done", "not"] and "changed since" in later279)
     made279 = pg.evaluate("""(() => { const ds = window.konium.state.docs.value, f = ds.find((x) => /PcbLib$/.test(x.name)).editor, s = ds.find((x) => /SchLib$/.test(x.name)).editor, r = (v) => Math.round(v / 100) + 0;
@@ -12303,6 +12305,42 @@ E1 out 0 in 0 1
     pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: false })"); off280 = seen280(); pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: true })"); sym280 = mark280("demo.schlib")()
     check(f"26.280: Set Reference › Pin 1 then Centre takes the header's pads {was280} to {on280} and back to {mid280}, the dot beside pin 1 or not; the reference point is marked over pad 1 ({pad280} green pixels), not with the marker off ({off280}), and over a symbol's body ({sym280})",
           on280[0] == [0, 0] and mid280 == was280 and pad280 > 30 and off280 == 0 and sym280 > 30)
+    c.close()
+    # 26.281: a block made from a datasheet: a part of the shelf, its PDF, the answer held against the pages; then a design that uses it. The model is a stand-in.
+    c, pg = site_page("26.281-block"); jobs281 = []
+    text281 = ["KD-EX1833 300 mA low-dropout regulator. Input voltage range 3.8 V to 6.0 V. Fixed output 3.3 V, accuracy 2 % over line and load. Dropout 250 mV at 300 mA.", "Pin description. 1 OUT Regulated output: ceramic capacitor of 2.2 uF or more to ground. 2 SENSE connect to OUT. 3 NC leave open. 4 GND. 5 EN tie it to IN if not used. 6 NC leave open. 7 PG open drain, pull-up of 10 k to 100 k to OUT. 8 IN bypass with 1 uF. Typical application circuit."]
+    def pdf281(pages):
+        objs = ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] + [f"<< /Length {len(t)} >>\nstream\n{t}\nendstream" for t in ("BT /F1 9 Tf 40 760 Td 12 TL " + " ".join(f"({x[i:i + 90]}) Tj T*" for i in range(0, len(x), 90)) + " ET" for x in pages)]
+        objs += [f"<< /Type /Page /Parent {2 * len(pages) + 2} 0 R /MediaBox [0 0 612 792] /Contents {k + 2} 0 R /Resources << /Font << /F1 1 0 R >> >> >>" for k in range(len(pages))] + [f"<< /Type /Pages /Kids [{' '.join(f'{len(pages) + 2 + k} 0 R' for k in range(len(pages)))}] /Count {len(pages)} >>", f"<< /Type /Catalog /Pages {2 * len(pages) + 2} 0 R >>"]; out, at = "%PDF-1.4\n", []
+        for i, o in enumerate(objs): at.append(len(out)); out += f"{i + 1} 0 obj\n{o}\nendobj\n"
+        x = len(out); return (out + f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{a:010d} 00000 n \n" for a in at) + f"trailer\n<< /Size {len(objs) + 1} /Root {len(objs)} 0 R >>\nstartxref\n{x}\n%%EOF").encode("latin-1")
+    F281 = lambda page, words, **k: {**k, "page": page, "words": words}
+    good281 = {"cannot": "", "title": "3.3 V from 5 V, quiet", "does": "Makes a quiet 3.3 V of up to 300 mA.", "what": "3.8 to 6 V in", "supplies": [F281(1, "Input voltage range 3.8 V to 6.0 V", net="VIN", pins=["8"], min=3.8, max=6, mean_mA=.04, peak_mA=.09)], "gives": [F281(1, "Fixed output 3.3 V, accuracy 2 %", net="3V3", pins=["1"], volts=3.3, tolerance=2, max_mA=300, of="VIN", drop=.25, c_per_w=120)],
+        "ground": ["4"], "signals": [F281(2, "PG open drain", net="POWER_GOOD", pins=["7"], kind="output", wants="pin", loose=True)], "ties": [F281(2, "SENSE connect to OUT", pin="2", to="3V3", why="It measures the output"), F281(2, "tie it to IN if not used", pin="5", to="VIN", why="Always on")], "choices": [],
+        "parts": [F281(2, "bypass with 1 uF", ref="C1", what="capacitor", value="1uF", a="VIN", b="GND", near="8"), F281(2, "ceramic capacitor of 2.2 uF or more", ref="C2", what="capacitor", value="2.2uF", a="3V3", b="GND", near="1"), F281(2, "a resistor of 47 k is best", ref="R1", what="resistor", value="47k", a="3V3", b="POWER_GOOD", near="7")], "open": [F281(2, "3 NC leave open", pin="3"), F281(2, "6 NC leave open", pin="6")], "heat": "hot", "mind": []}
+    def ai281(r):
+        if "/config" in r.request.url: return r.fulfill(status=200, content_type="application/json", body=json.dumps({"models": [{"id": "m/v", "name": "Vision", "vision": True, "roles": ["text", "vision"], "weight": 1}], "defaults": {"model": "m/v"}, "allowance": {"jobs": 25, "left": 25, "weighed": True}, "shareCache": False, "jobs": ["block", "design"]}))
+        b1 = json.loads(r.request.post_data or "{}"); jobs281.append(b1); i = b1.get("input", {})
+        if b1.get("job") == "block": a = good281 if i.get("faults") else {**good281, "ties": good281["ties"][:1]}
+        else: a = {"reply": "USB power and your regulator.", "name": "Quiet Supply", "uses": [{"block": "usb-c", "values": {"data": False}}, {"block": "own-kdex1833so8", "nets": {"VIN": "VBUS"}}, {"block": "header", "values": {"pins": "3V3 GND", "feeds": "3V3", "amps": 0.1}}]}
+        r.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": a, "usage": {"in": 5000, "out": 2000, "cost": 0.02}, "model": "m/v", "allowance": {"jobs": 25, "left": 23}}))
+    c.route("https://konium.app/api/ai/**", ai281); c.route("https://konium.app/api/library/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"found":false}'))
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(500); pg.evaluate("window.konium.prefs.set({ openHomePage: false, aiMode: 'konium' })"); pg.evaluate("window.konium.run('parts.panel')"); pg.wait_for_timeout(500); pg.locator(".parts-empty-actions .btn, .parts-panel .btn", has_text="xample").first.click(); pg.wait_for_timeout(600)
+    pg.evaluate("window.konium.run('ai.designBuilder')"); sb = pg.locator(".dsbuilder"); sb.wait_for(timeout=10000); pg.wait_for_timeout(300); sb.locator(".sb-own .btn", has_text="Block From a Datasheet").click(); bb = pg.locator(".dlg.blockbuilder"); bb.wait_for(timeout=10000)
+    bb.locator("#bb-mpn").fill("NOT-A-PART-1"); bb.locator(".btn", has_text="Find").first.click(); pg.wait_for_timeout(600); none281 = bb.locator(".bb-said").inner_text()
+    bb.locator("#bb-mpn").fill("KD-EX1833-SO8"); bb.locator(".btn", has_text="Find").first.click(); pg.wait_for_timeout(500); found281 = bb.locator(".bb-said").inner_text()
+    bb.locator("input[type=file]").set_input_files({"name": "ex1833.pdf", "mimeType": "application/pdf", "buffer": pdf281(text281)}); pg.wait_for_timeout(1500); bb.locator("#bb-wish").fill("always on"); note281 = bb.locator(".kp-note").inner_text(); shot(pg, "281-block-form.png")
+    bb.locator(".btn", has_text="Make the Block").click(); bb.locator(".bb-svg svg").wait_for(timeout=60000); pg.wait_for_timeout(500); shot(pg, "281-block.png")
+    asked281 = [j["input"] for j in jobs281 if j["job"] == "block"]; look281 = bb.locator(".bb-facts li").first.inner_text(); keep281 = bb.locator(".btn", has_text="Keep the Block").is_enabled()
+    check(f"26.281: a part that is nowhere is said, with the way to make it ({none281[:60]!r}); one of the shelf is found ({found281[:50]!r}); what goes is said ({note281[:70]!r}); a pin left out goes back to the model ({len(asked281)} times asked: {(asked281[-1].get('faults') or [''])[0][:60]!r})",
+          "Component Builder" in none281 and "8 pins, from your parts" in found281 and "2 pages of the datasheet" in note281 and len(asked281) == 2 and "pin 5 (EN) is not accounted for" in asked281[1]["faults"][0] and asked281[0]["wish"] == "always on" and len(asked281[0]["pins"]) == 8)
+    bb.locator(".bb-facts li .linkish").first.click(); pg.wait_for_timeout(1200); page281 = bb.locator(".bb-tabs button.on").inner_text(); img281 = bb.locator(".bb-pane img").count(); shot(pg, "281-block-page.png")
+    check(f"…each fact with its page, those not found there first ({look281[:80]!r}); the page is shown beside it ({page281!r}); it can't be kept before it is said to have been compared ({keep281})", "R1" in look281 and page281 == "Datasheet, page 2" and img281 == 1 and keep281 is False)
+    bb.locator(".bb-agree input").check(); bb.locator(".btn", has_text="Keep the Block").click(); pg.wait_for_timeout(900); mine281 = sb.locator(".sb-mine li").inner_text().split("\n")
+    sb.locator("textarea").first.fill("A quiet 3.3 V from USB on a header"); sb.locator(".btn", has_text="Make the Design").click(); sb.locator(".sb-end").wait_for(timeout=90000); pg.wait_for_timeout(500); shot(pg, "281-own-design.png"); all281 = sb.inner_text(); own281 = [j["input"].get("own", "") for j in jobs281 if j["job"] == "design"][0]
+    check(f"…kept ({mine281}), it is told to the model that designs ({own281[:70]!r}), used in a design with its board routed, and named as the user's own to be compared", mine281[0] == "3.3 V from 5 V, quiet" and own281.startswith("own-kdex1833so8: Makes a quiet 3.3 V") and "Every connection is routed" in all281 and "is a block made from a datasheet" in all281 and "yours" in all281)
+    pg.reload(); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('ai.designBuilder')"); pg.locator(".sb-mine li").wait_for(timeout=15000); pg.locator(".sb-mine .linkish").click(); bb.locator(".bb-svg svg").wait_for(timeout=60000); bb.locator(".btn", has_text="Open the Schematic").click(); pg.wait_for_timeout(1500); open281 = pg.evaluate("window.konium.state.docs.value.map((d) => d.name)")
+    check(f"…it is there in the next session, and its circuit opens as a schematic with its footprints ({open281})", "3.3 V from 5 V quiet.SchDoc" in open281 and "3.3 V from 5 V quiet.PcbLib" in open281)
     c.close()
     b.close()
 

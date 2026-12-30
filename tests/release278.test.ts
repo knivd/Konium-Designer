@@ -31,9 +31,10 @@ describe('the release itself (26.278)', () => {
     expect(all).not.toMatch(/[–—]|\bAltium\b|\bProtel\b|\bAD\b|\bKD\b/);
   });
   it('how many circuits and examples there are is the same wherever it is said', () => {
-    expect(BLOCKS.length).toBe(31); expect(EXAMPLES.length).toBe(15);
-    expect(all).toContain('thirty-one circuits'); expect(all).toContain('Fifteen examples'); expect(guide).toContain('Thirty-one, each drawn'); expect(guide).toContain('fifteen designs');
-    expect(site.match(/thirty-one circuits/g)!.length).toBe(3); expect(site).toContain('Fifteen examples'); expect(llms).toContain('31 circuit blocks'); expect(llms).toContain('fifteen examples');
+    // (What's New of 26.278 keeps the numbers it was released with: ten more blocks and two examples came with 26.281)
+    expect(BLOCKS.length).toBe(41); expect(EXAMPLES.length).toBe(17);
+    expect(all).toContain('thirty-one circuits'); expect(all).toContain('Fifteen examples'); expect(guide).toContain('Forty-one, each drawn'); expect(guide).toContain('seventeen designs');
+    expect(site.match(/forty-one circuits/g)!.length).toBe(3); expect(site).toContain('Seventeen examples'); expect(site).not.toMatch(/thirty-one|fifteen examples/i); expect(llms).toContain('41 circuit blocks'); expect(llms).toContain('seventeen examples');
   });
   it('the panel, the guide and What\'s New go by one name', () => {
     for (const n of ['Show an Example', 'Make the Design', 'Write the Files']) for (const [where, t] of [['panel', panel], ['guide', guide]] as const) expect(t, `${n} in the ${where}`).toContain(n);

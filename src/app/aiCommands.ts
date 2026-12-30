@@ -1,6 +1,7 @@
 import type { Command } from '../core/commands';
 import { showDialog } from './dialogs';
 import { AiBuilderDialog } from './dialogs/AiBuilder';
+import { blockFromDatasheet } from './dialogs/BlockBuilder';
 import { addExamplePart } from './panels/PartsPanel';
 import { openBuilderExample, promptToGerbers } from './panels/DesignBuilderPanel';
 import { focusedProject } from './workspace';
@@ -25,6 +26,7 @@ export function aiCommands(): Command[] {
     { id: 'ai.designBuilder', label: 'Prompt to Gerbers...', run: () => promptToGerbers() },
     { id: 'file.newFromWords', label: 'Prompt to Gerbers...', run: () => promptToGerbers() },
     // Project, and a project's own menu: the design goes into that project
+    { id: 'ai.blockBuilder', label: 'Block From a Datasheet...', run: () => blockFromDatasheet() },
     { id: 'project.prompt', label: 'Prompt to Gerbers...', run: () => promptToGerbers({ project: focusedProject() }) },
     // …and what it makes, shown without a model
     { id: 'ai.designExample', label: 'Show the Prompt to Gerbers Example', run: () => { showPanel('designBuilder'); void openBuilderExample(); } },

@@ -9,7 +9,9 @@
  * or leave fields out).
  */
 
+import { BLOCK } from './blockJob';
 import { DESIGN } from './designJob';
+import { MAX_PICTURE, MAX_PICTURES, withPictures } from './pictures';
 
 /** One message part, as OpenAI-compatible chat completions take it. */
 export type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
@@ -126,7 +128,7 @@ export interface LocateInput { device: string; variant: Pick<Variant, 'package' 
 export interface Region { page: number; kind: 'land' | 'outline' | 'table'; box: { x0: number; y0: number; x1: number; y1: number } }
 export interface Located { regions: Region[] }
 
-export type JobKind = 'survey' | 'locate' | 'package' | 'review' | 'pins' | 'advise' | 'board' | 'datasheet' | 'part' | 'ask' | 'mpn' | 'reqs' | 'reqadvise' | 'script' | 'layout' | 'routing' | 'design' | 'ping';
+export type JobKind = 'survey' | 'locate' | 'package' | 'review' | 'pins' | 'advise' | 'board' | 'datasheet' | 'part' | 'ask' | 'mpn' | 'reqs' | 'reqadvise' | 'script' | 'layout' | 'routing' | 'design' | 'block' | 'ping';
 
 export interface JobSpec<I, O> {
   kind: JobKind;
@@ -157,24 +159,9 @@ export interface JobSpec<I, O> {
   web?: number;
 }
 
-/** Pictures a job takes at most, and the size of each (data URL characters). */
-export const MAX_PICTURES = 6, MAX_PICTURE = 4_000_000;
-const PICTURE_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
-
-/** The user message: text, then each picture after its page number (pictures checked: data URLs of images only). */
-function withPictures(text: string, pictures: Picture[] | undefined): string | Part[] {
-  const list = (pictures ?? []).slice(0, MAX_PICTURES);
-  if (!list.length) return text;
-  const parts: Part[] = [{ type: 'text', text }];
-  for (const p of list) {
-    if (typeof p?.url !== 'string' || p.url.length > MAX_PICTURE || !PICTURE_URL.test(p.url)) throw new Error('A picture isn\'t an image');
-    const label = str(p.label, 80);
-    parts.push({ type: 'text', text: `Picture of page ${Math.round(Number(p.page)) || '?'}${label ? `: ${label}` : ''}:` }, { type: 'image_url', image_url: { url: p.url } });
-  }
-  return parts;
-}
-
 const pageBlock = (pages: PageText[]) => pages.map((p) => `=== Page ${p.page}${p.drawing ? ' (mostly a drawing)' : ''} ===\n${p.text}`).join('\n\n');
+
+export { MAX_PICTURE, MAX_PICTURES };
 
 /* ─── Reading an answer ──────────────────────────────────────────────────────────────── */
 
@@ -1763,7 +1750,7 @@ export const PING: JobSpec<Record<string, never>, { ok: true }> = {
 export const JOBS: Record<JobKind, JobSpec<never, unknown>> = {
   survey: SURVEY as JobSpec<never, unknown>, locate: LOCATE as JobSpec<never, unknown>, package: PACKAGE as JobSpec<never, unknown>,
   review: REVIEW as JobSpec<never, unknown>, pins: PINS as JobSpec<never, unknown>, advise: ADVISE as JobSpec<never, unknown>, board: BOARD as JobSpec<never, unknown>,
-  datasheet: FIND as JobSpec<never, unknown>, part: PART as JobSpec<never, unknown>, ask: ASK as JobSpec<never, unknown>, mpn: MPN as JobSpec<never, unknown>, reqs: REQS as JobSpec<never, unknown>, reqadvise: ADVISE_REQS as JobSpec<never, unknown>, script: SCRIPT as JobSpec<never, unknown>, layout: LAYOUT as JobSpec<never, unknown>, design: DESIGN as JobSpec<never, unknown>, routing: ROUTING as JobSpec<never, unknown>, ping: PING as JobSpec<never, unknown>,
+  datasheet: FIND as JobSpec<never, unknown>, part: PART as JobSpec<never, unknown>, ask: ASK as JobSpec<never, unknown>, mpn: MPN as JobSpec<never, unknown>, reqs: REQS as JobSpec<never, unknown>, reqadvise: ADVISE_REQS as JobSpec<never, unknown>, script: SCRIPT as JobSpec<never, unknown>, layout: LAYOUT as JobSpec<never, unknown>, design: DESIGN as JobSpec<never, unknown>, block: BLOCK as JobSpec<never, unknown>, routing: ROUTING as JobSpec<never, unknown>, ping: PING as JobSpec<never, unknown>,
 };
 
 /** The shared cache's key for a variant's package: what tells it from the datasheet's other variants. */

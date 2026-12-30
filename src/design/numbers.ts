@@ -40,6 +40,7 @@ export function buyOf(p: Passive): Buy | null {
   if ('r' in p) return !p.tol || p.tol === '1%' ? resistor(p.r, p.pkg ?? '0603') : null;
   if ('c' in p) return capacitor(p.c, p.pkg ?? '0603', p.diel ?? 'X7R', p.volts);
   if ('led' in p) return LAMPS[p.led] && (p.pkg ?? '0603') === '0603' ? { maker: WURTH, mpn: LAMPS[p.led]! } : null;
+  if ('bead' in p) return null;
   if (p.can) { const c = CANS[`${p.value} ${p.can}`]; return c && (p.volts ?? 0) <= c[1] ? { maker: 'Panasonic', mpn: c[0] } : null; }
   const pins = /^HDR1X(\d+)$/.exec(p.pkg ?? ''); if (pins && Number(pins[1]) <= 40) return { maker: WURTH, mpn: `6130${pins[1]!.padStart(2, '0')}11121` };
   return p.pkg === 'Screw Terminal 5.08 mm 2' ? { maker: 'Phoenix Contact', mpn: '1715721' } : null;

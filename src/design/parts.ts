@@ -5,7 +5,7 @@
  */
 import { inflateRawSync } from '../formats/inflate';
 import type { PropertyBag } from '../formats/altium/props';
-import { readPcbLib, type PcbLibrary } from '../formats/altium/pcblib';
+import { readPcbLib, type FootprintDef, type PcbLibrary } from '../formats/altium/pcblib';
 import { readSchLib } from '../formats/altium/schlib';
 
 export const BLOCK_LIB = 'Circuit Blocks';
@@ -19,6 +19,12 @@ export async function loadBlockParts(): Promise<void> {
   pcb = readPcbLib(open(packed.pcblib), `${BLOCK_LIB}.PcbLib`);
   symbols = new Map((readSchLib(open(packed.schlib), `${BLOCK_LIB}.SchLib`).symbols as unknown as LibSymbol[]).map((s) => [s.libRef, s]));
 }
+/** The parts of blocks of one's own (src/design/own.ts), beside those the program carries. */
+export interface OwnPart { mpn: string; symbol: LibSymbol; footprint: FootprintDef }
+let ownParts = new Map<string, OwnPart>();
+export const setOwnParts = (l: OwnPart[]): void => { ownParts = new Map(l.map((p) => [p.mpn, p])); };
+export const ownPartOf = (mpn: string): OwnPart | undefined => ownParts.get(mpn);
+export const ownFootprintOf = (name: string): FootprintDef | undefined => [...ownParts.values()].find((p) => p.footprint.name === name)?.footprint;
 const ready = <T>(v: T | null): T => { if (!v) throw new Error('The blocks\' parts are not unpacked yet'); return v; };
 export const blockSymbol = (mpn: string): LibSymbol | undefined => ready(symbols).get(mpn);
 export const blockFootprints = (): PcbLibrary => ready(pcb);

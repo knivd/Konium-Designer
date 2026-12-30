@@ -43,7 +43,7 @@ export const widthFor = (a: number): number => ((a / (0.048 * 10 ** 0.44)) ** (1
 
 const groupsOf = (c: Composed, there: Set<string>): G[] => c.placed.flatMap((p, k) => {
   // (a part that somebody took off the sheet meanwhile is not on the board either)
-  const map = new Map(p.parts.filter((q) => there.has(q.ref)).map((q) => [q.own, q.ref])), l = layoutOf(p.block.id, p.values, new Set(map.keys())), ref = (own: string) => map.get(own) ?? '';
+  const map = new Map(p.parts.filter((q) => there.has(q.ref)).map((q) => [q.own, q.ref])), l = p.block.layout?.(p.values, new Set(map.keys())) ?? layoutOf(p.block.id, p.values, new Set(map.keys())), ref = (own: string) => map.get(own) ?? '';
   const refs = [...map.values()]; return refs.length ? [{ p, l, name: `${k + 1} ${p.title}`, refs, ref, main: ref(l.main) || refs[0]! }] : [];
 });
 

@@ -21,10 +21,11 @@ browser, with no licence and nothing installed.
 - **What it does:** [features](https://konium.app/features/), [formats and round trips](https://konium.app/formats/), [questions](https://konium.app/faq/).
 - **Something wrong?** Help › Report a Bug in the program, or an issue here.
 
-Konium Designer is an independent project for hobby, learning and other non-commercial work. It
-is not a replacement for Altium Designer; for professional and commercial work we recommend a
-genuine Altium Designer subscription. (That is what it is built and tested for. The licence
-itself puts no limit on what you use it for.)
+**Free for any use, work included.** The licence puts no limit on what you design with it. Konium
+Designer is an independent program, not made by Altium, and younger than the tools it works beside,
+so treat it as you would any new tool: work on a copy of a project that matters, look through the
+Gerber files in a second viewer before you order, and open a saved file in Altium Designer before
+you hand it to somebody who uses it.
 
 ## How it is made
 

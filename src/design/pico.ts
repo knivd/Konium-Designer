@@ -8,7 +8,7 @@ const IO: [number, number, number][] = [[0, 2, -70], [1, 3, -80], [2, 4, -90], [
   [16, 27, -250], [17, 28, -260], [18, 29, -270], [19, 30, -280], [20, 31, -290], [21, 32, -300], [22, 34, -310], [23, 35, -320], [24, 36, -340], [25, 37, -350], [26, 38, -360], [27, 39, -370], [28, 40, -380], [29, 41, -390]];
 /** What each can do (table 2 of the sheet): the two serial ports go round every sixteen, the two I2C ports every four; 26 to 29 are the analogue ones. */
 const uartOf = (n: number): string => { const port = [0, 1, 1, 0][Math.floor(n / 4) % 4]!; return `uart${port}.${['tx', 'rx', 'cts', 'de'][n % 4]}`; };
-export const picoFunctions = (n: number): string[] => [...(n >= 26 ? ['adc'] : []), uartOf(n), `i2c${Math.floor(n / 2) % 2}.${n % 2 ? 'scl' : 'sda'}`, 'i2s.data', 'i2s.bclk', 'i2s.lrclk', 'pin'];
+export const picoFunctions = (n: number): string[] => [...(n >= 26 ? ['adc'] : []), uartOf(n), `i2c${Math.floor(n / 2) % 2}.${n % 2 ? 'scl' : 'sda'}`, ...(n % 4 === 1 ? [] : [`spi${Math.floor(n / 8) % 2}.${['miso', '', 'sck', 'mosi'][n % 4]}`]), 'i2s.data', 'i2s.bclk', 'i2s.lrclk', 'pin'];
 export const RP2040: Block = {
   id: 'mcu-rp2040', title: 'RP2040 with all it needs', does: 'The microcontroller of the Raspberry Pi Pico with 16 MB of flash, its crystal, USB, and the two buttons that reset it and start its loader: 30 pins, 4 of them analogue.',
   sources: { guide: { title: 'Raspberry Pi, Hardware design with RP2040, RP-008279-DS-2', url: 'https://datasheets.raspberrypi.com/rp2040/hardware-design-with-rp2040.pdf' }, rp2040: { title: 'Raspberry Pi, RP2040 datasheet, RP-008371-DS-3', url: 'https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf' }, w25q: { title: 'Winbond, W25Q128JV', url: '' } },

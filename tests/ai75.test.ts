@@ -299,7 +299,7 @@ describe('the Konium AI service: drawings', () => {
     expect(await r.json()).toMatchObject({ answer: { variants: [{ package: 'USB-C receptacle' }] } });
     expect(chats).toHaveLength(1);
     const c = await (await handle(new Request('https://konium.app/api/ai/config', { headers: { 'CF-Connecting-IP': '1.2.3.4' } }), env, store, fetchFn, now)).json() as { jobs: string[] };
-    expect(c.jobs).toEqual(['survey', 'locate', 'package', 'review', 'pins', 'advise', 'board', 'datasheet', 'part', 'ask', 'mpn', 'reqs', 'reqadvise', 'script', 'layout', 'routing', 'design', 'ping']);
+    expect(c.jobs).toEqual(['survey', 'locate', 'package', 'review', 'pins', 'advise', 'board', 'datasheet', 'part', 'ask', 'mpn', 'reqs', 'reqadvise', 'script', 'layout', 'routing', 'design', 'block', 'ping']);
     expect(serviceRuns(c as never, 'package')).toBe(true);
     expect(serviceRuns({ jobs: ['survey', 'ping'] }, 'package')).toBe(false);
     // A service that doesn't say is tried (an older one answers that it doesn't run the job)

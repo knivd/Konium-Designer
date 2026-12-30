@@ -12,10 +12,11 @@ import { footprintName, STARTER_PACKAGES } from '../model/starter/packages';
 import { starterSchLibs } from '../model/starter/library';
 import type { SymbolStyle } from '../formats/synthetic/simLib';
 import { starterFootprints } from '../model/starter/footprints';
-import { padNames } from '../model/partPackage';
+import { SHELF_SCH, padNames } from '../model/partPackage';
 import type { FootprintDef } from '../formats/altium/pcblib';
-import { BLOCK_LIB, blockFootprints, blockSymbol } from './parts';
+import { BLOCK_LIB, blockFootprints, blockSymbol, ownFootprintOf, ownPartOf } from './parts';
 import { buyOf } from './numbers';
+import { arranged, type Shape } from './arrange';
 import { farads, isSupply, ohms, type BlockPart, type Circuit, type Passive } from './block';
 
 type Sym = { libRef: string; bags: PropertyBag[]; lib: string };
@@ -30,7 +31,8 @@ function starter(): Map<string, Sym> {
   return m;
 }
 function librarySymbol(mpn: string): Sym {
-  const s = blockSymbol(mpn); if (!s) throw new Error(`The program does not carry the part ${mpn}`);
+  const s = blockSymbol(mpn), own = s ? undefined : ownPartOf(mpn); if (own) return { ...own.symbol, lib: SHELF_SCH };
+  if (!s) throw new Error(`The program does not carry the part ${mpn}`);
   return { ...s, lib: `${BLOCK_LIB}.SchLib` };
 }
 /** What a part by its value is drawn as: the starter library's symbol, its value, its footprint and what else is to be bought by. */
@@ -39,6 +41,7 @@ export function passive(p: Passive): { symbol: string; value: string; footprint:
   if ('r' in p) return { symbol: 'Resistor', value: ohms(p.r), footprint: kind('resistor', p.pkg ?? '0603'), more: { Tolerance: p.tol ?? '1%' } };
   if ('c' in p) return { symbol: 'Capacitor', value: farads(p.c), footprint: kind('capacitor', p.pkg ?? '0603'), more: { Voltage: `${p.volts} V`, Dielectric: p.diel ?? 'X7R' } };
   if ('led' in p) return { symbol: 'LED', value: p.led, footprint: '', more: {} };
+  if ('bead' in p) return { symbol: 'Ferrite Bead', value: `${p.bead}R`, footprint: kind('inductor', p.pkg ?? '0603'), more: {} };
   if (p.can) return { symbol: p.symbol, value: p.value ?? '', footprint: kind('aluminium', p.can), more: { Voltage: `${p.volts} V` } };
   return { symbol: p.symbol, value: p.value ?? '', footprint: p.pkg ? packageNamed(p.pkg)!.name : '', more: {} };
 }
@@ -63,12 +66,22 @@ export const corner = (s: Sym): XY => {
   return r.length === 1 && Math.max(...xs) - Math.min(...xs) >= 50 ? [Math.min(...xs), Math.max(...ys)] : [0, 0];
 };
 
+/** A part's symbol as arrange.ts asks for it: its pins' ends from its box's corner, the way they look out, and its box. */
+function shapeOf(p: BlockPart): Shape {
+  const s = typeof p.is === 'string' ? librarySymbol(p.is) : starter().get(passive(p.is).symbol)!, c = typeof p.is === 'string' ? corner(s) : [0, 0] as XY, own = new Map(s.bags.filter((b) => rec(b) === SR.PIN).map((b) => [b.get('DESIGNATOR')!, { way: b.int('PINCONGLOMERATE', 0) & 3, asks: b.int('ELECTRICAL', 0) === 0 }]));
+  const r = s.bags.filter((b) => rec(b) === SR.RECTANGLE), xs = r.flatMap((b) => [b.int('LOCATION.X', 0) - c[0], b.int('CORNER.X', 0) - c[0]]), ys = r.flatMap((b) => [b.int('LOCATION.Y', 0) - c[1], b.int('CORNER.Y', 0) - c[1]]), e = [...ends(s)].map(([n, [x, y]]) => [n, { at: [x - c[0], y - c[1]] as XY, ...own.get(n)! }] as const);
+  return { pins: new Map(e), box: { x0: Math.min(...xs, ...e.map(([, q]) => q.at[0])), y0: Math.min(...ys, ...e.map(([, q]) => q.at[1])), x1: Math.max(...xs, ...e.map(([, q]) => q.at[0])), y1: Math.max(...ys, ...e.map(([, q]) => q.at[1])) }, body: r.length === 1 ? { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : { w: 0, h: 0 } };
+}
+/** A circuit ready to be drawn: one kept as data is laid out first. */
+export const settled = (c: Circuit, net: (n: string) => string = (n) => n): Circuit => arranged(c, shapeOf, net);
+
 export interface Drawn { box: { x0: number; y0: number; x1: number; y1: number }; pins: Map<string, XY> }
 export interface DrawOptions { /** The block's names for nets and parts → the design's. */ net?: (n: string) => string; ref?: (r: string) => string }
 const wide = (t: string, size = 10): number => t.length * size * 0.56;
 
 /** Draws a circuit with its origin at `o`. Says what cannot be drawn as an Error: a block that is wrong is not drawn quietly. */
-export function drawCircuit(b: SchBuilder, c: Circuit, o: XY, opt: DrawOptions = {}): Drawn {
+export function drawCircuit(b: SchBuilder, c0: Circuit, o: XY, opt: DrawOptions = {}): Drawn {
+  const c = settled(c0, opt.net);
   const net = opt.net ?? ((n) => n), ref = opt.ref ?? ((r) => r), pins = new Map<string, XY>(), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const reach = (x: number, y: number) => { box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y); };
   const put = (bag: PropertyBag) => { b.bags.push(bag); b.bags[0]!.setRaw('WEIGHT', String(b.bags.length - 1)); };
@@ -112,8 +125,8 @@ export function drawCircuit(b: SchBuilder, c: Circuit, o: XY, opt: DrawOptions =
     b.wire(...pts.map(([x, y]): XY => [o[0] + x, o[1] + y])); for (const p of pts) reach(...p);
   }
   for (const [n, t, way] of c.power) {
-    const ground = /^(GND|0V)$/.test(n), p = place2(t), bag = powerBag(ground ? 4 : 2, net(n), vec(p)), l = wide(net(n)); if (ground) bag.set('SHOWNETNAME', 'F'); if (way === 'L') bag.set('ORIENTATION', '2'); put(bag);
-    if (way === 'L') { reach(p[0] - (ground ? 14 : 14 + l), p[1]); continue; }
+    const ground = /^(GND|0V)$/.test(n), p = place2(t), bag = powerBag(ground ? 4 : 2, net(n), vec(p)), l = wide(net(n)); if (ground) bag.set('SHOWNETNAME', 'F'); if (way) bag.set('ORIENTATION', way === 'L' ? '2' : '0'); put(bag);
+    if (way) { reach(p[0] + (way === 'L' ? -1 : 1) * (ground ? 14 : 14 + l), p[1]); continue; }
     reach(p[0] - (ground ? 8 : l / 2), p[1] + (ground ? -14 : 22)); reach(p[0] + (ground ? 8 : l / 2), p[1]);
   }
   for (const [n, t, way, len] of c.labels) {
@@ -153,7 +166,7 @@ let shapes: Map<string, FootprintDef> | null = null;
 /** A footprint the sheets name: from the blocks' own library, or the starter library's. */
 export function footprintFor(name: string): FootprintDef | undefined {
   shapes ??= new Map([...starterFootprints(), ...(blockFootprints().footprints as FootprintDef[])].map((f) => [f.name, f]));
-  return shapes.get(name);
+  return shapes.get(name) ?? ownFootprintOf(name);
 }
 /** The names of a footprint's pads. */
 export const padsFor = (footprint: string): Set<string> | null => { const f = footprintFor(footprint); return f ? new Set(padNames(f.records)) : null; };

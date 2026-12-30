@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Icon } from '../icons';
-import { AiOff, AiSettings, SectionHead } from './kv';
+import { AiOff, AiSettings, SectionHead, Tool } from './kv';
 import { openMenuAt } from '../MenuBar';
 import { currentProjectId, projects, tick, type Project } from '../state';
 import { dockPanel, showPanel } from '../dock/store';
@@ -21,12 +21,14 @@ import { FAB_HOUSES } from '../../model/fabSets';
 import type { RouteJob } from '../../model/autoroute';
 import { settings, updateSettings } from '../../core/settings';
 import { count } from '../../core/words';
-import { DESIGN, type DesignInput } from '../../ai/designJob';
+import { DESIGN, MAX_OWN, type DesignInput } from '../../ai/designJob';
 import { shownId } from '../../ai/models';
 import { AiError, NOT_YET, allowanceNote, destination, estimateCost, estimateTokens, jobModel, listModels, modelFor, withJobModel, money, runJob, serviceConfig, serviceRuns, type ModelInfo, type ServiceConfig } from '../../ai/client';
 import type { Built } from '../../design/run';
 import type { Placed } from '../../design/compose';
 import { readable, sourceOf, type Values } from '../../design/block';
+import { keepBlock, ownBlocks, readyParts, removeBlock, restoreBlocks } from '../ownBlocks';
+import { blockFromDatasheet, showBlock } from '../dialogs/BlockBuilder';
 
 interface State { brief: string; answers: { ask: string; answer: string }[]; /** What was asked last: answers to its questions go with the same. */ asked?: DesignInput; built: Built | null; ms: number; /** Made by hand from a list of the program's own, not by a model. */ example?: string; /** …and the line at the foot of its sheet. */ foot?: string; /** Where the sheet was opened. */ opened?: Opened; board?: BoardDone }
 const state = signal<State>({ brief: '', answers: [], built: null, ms: 0 });
@@ -86,7 +88,11 @@ export function DesignBuilderPanel() {
   const [busy, setBusy] = useState<{ since: number; what: string } | null>(null), [error, setError] = useState(''), [open, setOpen] = useState<Set<number>>(new Set());
   const [info, setInfo] = useState<{ models: ModelInfo[]; def?: string; runs: boolean; allowance?: ServiceConfig['allowance'] }>({ models: [], runs: true }), [, setBeat] = useState(0);
   const stop = useRef<AbortController | null>(null), job = useRef<RouteJob | null>(null), front = projects.value.find((p) => p.id === currentProjectId.value) ?? null, goal = projects.value.find((p) => p.id === target.value) ?? null, room = goal && roomIn(goal);
+  const filePick = useRef<HTMLInputElement>(null);
+  /** A block's file: looked over as one just made is, and kept. */
+  const openBlock = async (f: File): Promise<void> => { setError(''); try { const own = await import('../../design/own'), o = await own.readBlockFile(new Uint8Array(await f.arrayBuffer())); await readyParts(o.part); const t = own.tryBlock(o.data, own.pinsOf(o.part)); if (t.faults.length) throw new Error(`${f.name} can't be used: ${t.faults[0]}`); await keepBlock(o); showBlock(o); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } };
   const top = useRef<HTMLElement>(null), words = useRef<HTMLTextAreaElement>(null), first = useRef(true);
+  useEffect(() => { void restoreBlocks(); }, []);
   // A project with nothing drawn in it is one a design is meant for
   useEffect(() => { if (!busy && (!goal || room === 'empty') && front && roomIn(front) === 'empty') target.value = front.id; }, [front?.id]);
   useEffect(() => { setBrief(s.brief); }, [s.brief]);
@@ -116,8 +122,8 @@ export function DesignBuilderPanel() {
   const run = async (input: DesignInput, into: Project | null = null, sure = false) => {
     const since = Date.now(); stop.current = new AbortController(); setError(''); setBusy({ since, what: 'Choosing the blocks' });
     try {
-      await asPreferred(); const { buildDesign } = await import('../../design/run'), signal = stop.current.signal;
-      const built = await buildDesign(input, (i) => runJob(DESIGN, i, { signal, ...(own ? { model: own } : {}) }), (what) => setBusy({ since, what }));
+      await asPreferred(); await restoreBlocks(); const [{ buildDesign }, { ownCatalogue }] = await Promise.all([import('../../design/run'), import('../../design/catalogue')]), signal = stop.current.signal, mine = ownCatalogue(MAX_OWN);
+      const built = await buildDesign(mine ? { ...input, own: mine } : input, (i) => runJob(DESIGN, i, { signal, ...(own ? { model: own } : {}) }), (what) => setBusy({ since, what }));
       // A change that can't be made is said beside the design as it was
       const kept = input.change && built.answer.cannot && b?.made ? { ...b, answer: { ...b.answer, cannot: built.answer.cannot } } : null;
       state.value = { ...(kept ? s : {}), brief: input.brief, answers: input.answers, asked: input, built: kept ?? built, ms: kept ? s.ms : Date.now() - since }; if (!kept) setChange('');
@@ -223,7 +229,7 @@ export function DesignBuilderPanel() {
         </div>}
 
         {list('To decide', m.heed, 'sb-heed')}
-        {a.missing.length > 0 && <><h4>Not in it: add it yourself</h4><ul class="lp-list sb-heed">{a.missing.map((x) => <li key={x.what} class="small"><b>{x.what}.</b> {x.why}</li>)}</ul></>}
+        {a.missing.length > 0 && <><h4>Not in it: add it yourself</h4><ul class="lp-list sb-heed">{a.missing.map((x) => <li key={x.what} class="small"><b>{x.what}.</b> {x.why}</li>)}</ul><div class="lp-run"><button class="btn" disabled={!!busy} title="Where a chip does it: its circuit from its datasheet, as a block of your own. Then ask for the design again" onClick={() => blockFromDatasheet()}><Icon name="sbChip" />Block From a Datasheet...</button></div></>}
         {list('Assumed', a.assumed)}
 
         {mode !== 'off' && <><h4>Change it</h4>
@@ -237,7 +243,7 @@ export function DesignBuilderPanel() {
         <h4>Blocks</h4>
         {m.placed.map((p, k) => { const shown = open.has(k), what = chosen(p); return (
           <div class="lp-group" key={k}>
-            <div class="lp-head"><b class="lp-name sb-name">{p.title}</b>
+            <div class="lp-head"><b class="lp-name sb-name">{p.title}{p.block.own && <span class="sb-yours" title="One of your own, made from a datasheet">yours</span>}</b>
               <button type="button" class="lp-more" aria-expanded={shown} aria-label={`${p.title}: its parts`} title={shown ? 'Hide its parts' : 'Show its parts and where their values are from'} onClick={() => { const n = new Set(open); if (shown) n.delete(k); else n.add(k); setOpen(n); }}><Icon name="kpMore" size={14} /></button></div>
             <p class="small muted">{p.block.title === p.title ? p.block.does : `${p.block.title}.`}{what ? ` ${what}.` : ''}</p>
             {p.ask.why && <p class="small">{p.ask.why}</p>}
@@ -246,6 +252,14 @@ export function DesignBuilderPanel() {
           </div>); })}
         {m.mind.length > 0 && <><h4>Good to know</h4><ul class="lp-list">{m.mind.map((x) => <li key={x.who} class="small"><b>{x.who}</b><ul class="sb-mind">{x.what.map((y) => <li key={y.text}>{readable(y.text)}</li>)}</ul></li>)}</ul></>}
       </div>}
+
+      <div class="sb-own">
+        <SectionHead title="Your blocks"><Tool icon="fileOpen" label="Open a Block File" title="A block saved as a file by you or somebody else" disabled={!!busy} onClick={() => filePick.current?.click()} /></SectionHead>
+        {ownBlocks.value.length === 0 ? <p class="small muted">For a chip that none of the program's own blocks has: its circuit, made from its datasheet and compared by you. Designs then use it like the others.</p>
+          : <ul class="sb-mine">{ownBlocks.value.map((o) => <li key={o.data.id}><button type="button" class="linkish" title={`${readable(o.data.does)} Click to look at it`} disabled={!!busy} onClick={() => showBlock(o)}>{o.data.title}</button><span class="small muted">{o.part.record.mpn}</span><Tool icon="partsRemove" label={`Remove ${o.data.title}`} disabled={!!busy} onClick={() => showDialog(ConfirmDialog, { title: 'Remove the Block', message: `Remove ${o.data.title} (${o.part.record.mpn}) from your blocks?`, detail: 'Sheets that were made with it stay as they are. Save it as a file first if you may want it again.', yes: 'Remove', no: 'Keep It', onYes: () => { void removeBlock(o.data.id); } })} /></li>)}</ul>}
+        <input ref={filePick} type="file" accept=".kblock" hidden onChange={(e) => { const i = e.currentTarget as HTMLInputElement, f = i.files?.[0]; i.value = ''; if (f) void openBlock(f); }} />
+        <div class="lp-run"><button class="btn" disabled={!!busy} title="Its part number and its datasheet in, its circuit out" onClick={() => blockFromDatasheet()}><Icon name="sbChip" />Block From a Datasheet...</button></div>
+      </div>
     </section>
   );
 }
