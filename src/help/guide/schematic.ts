@@ -66,6 +66,7 @@ export const SCHEMATIC: Chapter = {
         },
         { p: "**Grids.** The snap grid sets where the cursor and objects land. G steps through 10, 50, 100 and 200 mil (and the sheet's own snap grid when it is another size); Shift+G steps back. **View › Grids › Set Snap Grid...** takes any size. The visible grid is only drawn. The snap and visible grid sizes saved with the sheet are set in [Document Options](#sch-document-options)." },
         { p: "**The electrical grid.** While you place wires, buses, net labels, ports, power ports, junctions and other connecting objects, the cursor jumps to an electrical hot spot (a pin end, a wire end or vertex) within the electrical grid range, marked with a red cross. That makes connections land exactly. Turn it off with Shift+E or **View › Grids › Toggle Electrical Grid** when you need to place something close to, but not on, a hot spot." },
+        { p: "It holds for what you carry, too. While you move, drag, copy or place a part, it goes to where one of its pins meets a pin, the end of a wire or a wire, even off the snap grid, and a small red dot marks each of its pins that touches something. So do ports, sheet symbols by their entries, and a selection of several objects. What a part was joined to when you picked it up doesn't hold it back: small steps away from there are free." },
         { p: "**Net colours.** To follow a net by eye, choose **View › Set Net Colours** and a colour (Blue, Light Green, Light Blue, Red, Fuchsia, Yellow, Dark Green, or **Custom...**), then click a wire of the net; right-click ends. **View › Set Net Colours › Clear Net Colour** (click a wire) and **Clear All Net Colours** take them off, and F5 (**View › Show Net Colour Override**) hides or shows them. Net colours last for the session only." },
       ],
     },
@@ -337,6 +338,7 @@ export const SCHEMATIC: Chapter = {
         {
           list: [
             "Press on an object and drag: it moves (the whole selection, when it was selected). Hold Ctrl as you press to drag it instead, with its wires attached. With **Always Drag** on in **Preferences › Schematic › Graphical Editing**, a plain press-and-drag drags.",
+            "Near a pin or a wire the pins of what you carry snap onto it, and a small red dot marks each one that touches: the [electrical grid](#sch-view), Shift+E.",
             "**Edit › Move › Move** (M, M) and **Edit › Move › Drag** (M, D): click an object; it follows the cursor; click to put it down.",
             "**Edit › Move › Move Selection** (M, S) and **Drag Selection** (M, R): click a reference point, then click where it goes.",
             "**Edit › Move › Move Selection by X, Y...**: type the offsets in Get X/Y Offsets.",

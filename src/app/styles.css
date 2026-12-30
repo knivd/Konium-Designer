@@ -2219,7 +2219,8 @@ input.ir-val { width: 110px; }
 .ai-asked li.not > span:first-child, .ai-asked .later { color: var(--warn, #a5670a); }
 .ai-asked p { margin: 2px 0 0; color: var(--text-dim); }
 /* A preview's reference point */
-.preview-origin { stroke: #1f9d3a; fill: none; }
+.preview-origin { stroke: #1f9d3a; stroke-width: 1px; fill: none; }
+.preview-origin path { vector-effect: non-scaling-stroke; }
 .fp-preview .preview-origin { stroke: #6cf08a; }
 .ai-symbol-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
 .ai-symbol-parts .btn { min-width: 26px; padding: 0 6px; }

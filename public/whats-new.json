@@ -3,7 +3,7 @@
   {
    "version": "26.282",
    "title": "Konium Designer for your own AI agent",
-   "sha256": "b0cc73c633750f72ce7f4bb44165d3c146bee2612c3bb41128bda7f193bb577a",
+   "sha256": "53cd9057a2156b12caca75e7ec6883629ecc5be93ffe0e8b206a68d83a7c3b38",
    "items": [
     {
      "text": "An AI agent on your computer can work with your designs now, through the command-line tool: as a skill, which the tool writes itself, or as an MCP server. The agent is yours, with its own account. The tool makes no connections, reads only the folders you name, and writes nothing unless you give it a folder for that. The User Guide has a section on it."
@@ -17,6 +17,9 @@
      "text": "Prompt to Gerbers from the command line: an agent, or you, names the circuit blocks in a small file, and make does the rest. It works out the values, draws the schematic, places and routes the board, checks everything and writes the board house's files when nothing stands in the way. No model is asked, and a list with a fault in it makes nothing but says what is wrong.",
      "image": "whats-new/26.282-make.webp",
      "alt": "A terminal: the block for a DC input told in full, then the command make with a request for a garden watering controller. The answer: 30 parts, the supplies with what they give and what is taken, a board of 69 by 52 mm on two layers with every connection routed, eight checks, and the files written. The notes on the blocks are left out of the picture."
+    },
+    {
+     "text": "On a schematic, a part you move, drag, copy or place snaps to where its pins meet other pins and wires, even off the snap grid, and a small red dot marks each pin that touches something. It is part of the electrical grid: Shift+E turns it off and on."
     },
     {
      "text": "The schematics Prompt to Gerbers makes no longer name a library for their resistors, capacitors and connectors. Every footprint is found by its name in the project's own library, in whatever program the project is opened."

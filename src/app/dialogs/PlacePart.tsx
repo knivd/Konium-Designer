@@ -352,5 +352,5 @@ export function SymbolPreview({ bags, part, origin }: { bags: PropertyBag[]; par
   const pad = 80;
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) - Math.min(...xs) + 2 * pad, h = Math.max(...ys) - Math.min(...ys) + 2 * pad;
   return <svg class="symbol-preview" style="isolation:isolate" viewBox={`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbol preview">{els}
-    {origin && <g class="preview-origin" stroke-width={Math.max(w, h) / 260}><title>The reference point</title><circle cx={0} cy={0} r={Math.max(w, h) / 50} fill="none" /><path d={`M${-Math.max(w, h) / 28},0H${Math.max(w, h) / 28}M0,${-Math.max(w, h) / 28}V${Math.max(w, h) / 28}`} /></g>}</svg>;
+    {origin && <g class="preview-origin"><title>The reference point</title><path d={`M${-Math.max(w, h) / 45},0H${Math.max(w, h) / 45}M0,${-Math.max(w, h) / 45}V${Math.max(w, h) / 45}`} /></g>}</svg>;
 }

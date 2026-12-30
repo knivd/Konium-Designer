@@ -279,18 +279,14 @@ export class TextLayer {
   }
 
   /**
-   * A reference point: a ring with a cross through it, of one size at every zoom, green with a dark edge so that it shows on
-   * any colour. Inside the ring the lines are thin and have no edge: the number of a pad that lies there can still be read.
+   * A reference point: a small cross of one-pixel lines, of one size at every zoom, in a green that shows on a sheet, on a
+   * symbol's body and on copper.
    */
   reference(s: Vec2, dpr: number): void {
-    const ctx = this.ctx, x = Math.round(s.x) + 0.5, y = Math.round(s.y) + 0.5, r = 9, arm = 15;
+    const ctx = this.ctx, x = Math.round(s.x) + 0.5, y = Math.round(s.y) + 0.5, arm = 6;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2 * Math.PI);
-    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { ctx.moveTo(x + u * r, y + v * r); ctx.lineTo(x + u * arm, y + v * arm); }
-    for (const [style, width] of [['#06310f', 4], ['#4be36b', 1.5]] as const) { ctx.strokeStyle = style; ctx.lineWidth = width; ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
-    ctx.lineWidth = 1; ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.moveTo(x - arm, y); ctx.lineTo(x + arm, y); ctx.moveTo(x, y - arm); ctx.lineTo(x, y + arm);
+    ctx.strokeStyle = '#12b23c'; ctx.lineWidth = 1; ctx.stroke();
   }
 
   rubberBand(a: Vec2, b: Vec2, dpr: number, color: string, shade?: string | null): void {

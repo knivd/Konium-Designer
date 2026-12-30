@@ -215,6 +215,8 @@ export interface Settings {
   pcbShowViaNets: boolean;
   pcbTrackNetNames: 'none' | 'single' | 'repeated';
   pcbShowOriginMarker: boolean;
+  /** View › Show Reference Point, in both library editors: a small cross at a footprint's or a symbol's 0, 0. */
+  libShowReference: boolean;
   /** View Configurations › Show/Hide: object kinds hidden (track, arc, pad, via, fill, region, text, polygon). */
   pcbHiddenKinds: string[];
   /** View Configurations › Transparency (per cent): each kind of layer, and polygons, fills and regions, 3D bodies. */
@@ -689,6 +691,7 @@ export const DEFAULTS: Settings = {
   pcbShowViaNets: true,
   pcbTrackNetNames: 'single',
   pcbShowOriginMarker: true,
+  libShowReference: false,
   pcbHiddenKinds: [],
   pcbTransparency: { ...TRANSPARENCY_STANDARD },
   pcb3d: { ...VIEW3D_DEFAULT },

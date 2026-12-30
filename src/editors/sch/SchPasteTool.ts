@@ -1,4 +1,4 @@
-import type { Tool, ToolPointer } from '../../core/tools';
+import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import type { PropertyBag } from '../../formats/altium/props';
 import { rederive, schPoint, SR } from '../../model/sch';
 import type { Vec2 } from '../../core/geom';
@@ -11,11 +11,13 @@ import { settings } from '../../core/settings';
 import { partsCutWires } from '../../model/wireTidy';
 import { applyFontPlan, clipFontPlan, type FontPlan } from '../../model/schClip';
 import { ensureFont } from '../../model/schProps';
+import { ownSpots, Standing, type Spot } from '../../model/schLanding';
 
 /**
  * Edit › Paste (Ctrl+V) and Rubber Stamp (Ctrl+R): the copied objects follow the cursor by the
  * reference point they were copied with; click places them (one undo step); Space / Shift+Space
- * turn, X / Y flip; right-click or Esc ends. Rubber stamp keeps pasting until then.
+ * turn, X / Y flip; right-click or Esc ends. Rubber stamp keeps pasting until then. Where a pin of the copy
+ * meets a pin or a wire it snaps there (the electrical grid), and a red dot marks it.
  * Components get new unique IDs; ownership is rebuilt for where the records land.
  */
 /** A placement tool built on paste: one new object that follows the cursor (Place › Net Label …). */
@@ -46,6 +48,10 @@ export class SchPasteTool implements Tool {
   private appended = 0;
   /** The copy's fonts as this sheet has them (a copy from another sheet names its fonts by that sheet's numbers). */
   private fonts: FontPlan;
+  /** What is on the sheet for the copy's pins to meet; its connecting points as it is turned, before it goes anywhere; those that touch something. */
+  private standing: Standing;
+  private spots: Spot[] = [];
+  private landed: Vec2[] = [];
 
   /**
    * held: Shift+drag's copies, on the cursor while the button is down; release places them (one
@@ -54,6 +60,7 @@ export class SchPasteTool implements Tool {
   constructor(private ed: SchEditor, private clip: SchClip, private stamp = false, private opts?: SchPlaceOpts, private held = false) {
     this.id = opts?.id ?? (held ? 'sch-copy-drag' : 'sch-paste');
     this.fonts = clipFontPlan(ed.doc, clip);
+    this.standing = new Standing(ed.doc, new Set());
     this.x = identity(clip.ref);
     this.x.d = { x: ed.snap(ed.cursor).x - clip.ref.x, y: ed.snap(ed.cursor).y - clip.ref.y };
     this.show();
@@ -92,6 +99,11 @@ export class SchPasteTool implements Tool {
     for (const bag of bags) doc.records.push({ kind: 0, data: new Uint8Array(0), bag });
     this.appended = bags.length;
     rederive(doc);
+    if (!this.ed.cursorConnects(this.id)) {
+      const first = doc.objects.length - bags.length, d = this.x.d;
+      this.spots = ownSpots(doc, bags.map((_, k) => first + k)).map((s) => ({ ...s, at: { x: s.at.x - d.x, y: s.at.y - d.y } }));
+      this.landed = this.standing.landed(this.spots, d);
+    }
     // Fonts the sheet lacks: drawn already, under the numbers they will have (the sheet's own list is changed when the copy is placed)
     for (const f of this.fonts.missing.values()) doc.sheet.fonts.push({ size: f.size, name: f.name, rotation: f.rotation ?? 0, bold: f.bold, italic: f.italic });
     // AutoFocus On Place: what the object being placed would join
@@ -100,8 +112,9 @@ export class SchPasteTool implements Tool {
   }
 
   pointerMove(p: ToolPointer): void {
-    const t = p.world;
-    const d = { x: t.x - this.clip.ref.x, y: t.y - this.clip.ref.y };
+    const t = p.world, ref = this.clip.ref, grid = { x: t.x - ref.x, y: t.y - ref.y };
+    // Within the electrical grid's range the copy goes to where one of its pins meets something
+    const d = (this.ed.cursorConnects(this.id) ? null : this.standing.snap(this.spots, { x: p.raw.x - ref.x, y: p.raw.y - ref.y }, grid, this.ed.landingRange())) ?? grid;
     if (d.x === this.x.d.x && d.y === this.x.d.y) return;
     this.x = { ...this.x, pivot: this.clip.ref, d };
     this.show();
@@ -133,6 +146,8 @@ export class SchPasteTool implements Tool {
       tx.add(addRecords(doc, bags));
       if (settings.schComponentsCutWires && parts.length) partsCutWires(doc, parts, (c) => tx.add(c));
     });
+    // (what was just placed is there to be met by the next)
+    this.standing = new Standing(doc, new Set());
     if (o && !o.once) {
       // Placing: nothing gets selected; the next object steps on and the orientation stays
       const placed = this.clip.items[0]!.bag;
@@ -194,6 +209,7 @@ export class SchPasteTool implements Tool {
 
   cancel(): boolean { this.drop(); rederive(this.ed.doc); this.ed.endFocus(); this.ed.invalidate(); return false; }
   suspend(): void { this.drop(); rederive(this.ed.doc); }
-  resume(): void { this.show(); }
+  resume(): void { this.standing = new Standing(this.ed.doc, new Set()); this.show(); }
+  overlay(): ToolOverlay | null { return this.ed.landingMarks(this.landed); }
   deactivate(): void { if (this.appended) this.cancel(); this.ed.endFocus(); }
 }

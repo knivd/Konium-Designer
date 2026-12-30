@@ -26,7 +26,6 @@ describe('the release itself (26.280)', () => {
   });
   it('the centre and the mark are told of in the guide as they are', () => {
     expect(guide).toContain('The middle of the copper, by its outer edges'); expect(guide).not.toContain('The middle of everything the footprint draws');
-    const page = PAGES.find((p) => JSON.stringify(p).includes('pcbShowOriginMarker'))!;
-    expect(guide).toContain(`**Preferences › ${page.group} › ${page.title} › Show origin marker**`);
+    expect(guide).toContain('**View › Show Reference Point**'); expect(PAGES.some((p) => JSON.stringify(p).includes('libShowReference'))).toBe(true);
   });
 });

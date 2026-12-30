@@ -439,7 +439,8 @@ export const PAGES: Page[] = [
       { key: 'pcbLiveStrength', label: 'Outline Strength', type: N('%', 0, 100) },
     ] },
     { title: 'Show Locked Texture on Objects', fields: [{ key: 'pcbLockedTexture', label: 'Show', help: 'Dark hatching over locked objects: never, always, or on those live highlighting lights.', type: { kind: 'radio', options: [['never', 'Never'], ['always', 'Always'], ['live', 'Only when Live Highlighting']] } }] },
-    { title: 'Origin', fields: [{ key: 'pcbShowOriginMarker', label: 'Show origin marker', type: B }] },
+    { title: 'Origin', fields: [{ key: 'pcbShowOriginMarker', label: 'Show origin marker', type: B },
+      { key: 'libShowReference', label: 'Show reference point in library editors', help: "A small cross at a footprint's or a symbol's 0, 0, over everything else (View › Show Reference Point in either editor).", type: B }] },
   ] },
   { id: 'pcb-insightmodes', group: 'PCB Editor', title: 'Board Insight Modes', sections: [
     { title: 'Display', fields: [

@@ -20,7 +20,7 @@ const dot = (x: number, y: number) => encodeArc({ layer: L.TOP_OVERLAY, c: { x: 
 const line = (layer: number, x0: number, y0: number, x1: number, y1: number) => encodeTrack({ layer, a: { x: mil(x0), y: mil(y0) }, b: { x: mil(x1), y: mil(y1) }, width: mil(6) });
 const editor = (...records: PcbRawRecord[]) => new PcbLibEditor(openPcbLib(writePcbLib([{ name: 'EX', description: '', height: '0mil', records }]), 'Example.PcbLib'));
 const middle = (e: PcbLibEditor) => { const c = e.centre()!; return [c.x / mil(1), c.y / mil(1)]; };
-afterEach(() => updateSettings({ pcbShowOriginMarker: true }));
+afterEach(() => updateSettings({ libShowReference: false }));
 
 describe('the centre of a footprint (26.280)', () => {
   const four = [pad('1', 0, 0), pad('2', 0, -100), pad('3', 200, -100), pad('4', 200, 0)];
@@ -64,10 +64,10 @@ describe('the centre of a footprint (26.280)', () => {
 });
 
 describe('the mark on the reference point (26.280)', () => {
-  it('is the view\'s to draw, over everything: at 0, 0 in a footprint and in a symbol; the setting is the footprint\'s', () => {
+  it('is the view\'s to draw, over everything: at 0, 0 in a footprint and in a symbol, where it is asked for (26.282: off to begin with)', () => {
     const f = editor(pad('1', 0, 0)), s = new SchLibEditor(openSchLib(demoSchLib(), 'Demo.SchLib'));
+    expect([f.referencePoint(), s.referencePoint()]).toEqual([null, null]);
+    updateSettings({ libShowReference: true });
     expect([f.referencePoint(), s.referencePoint()]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
-    updateSettings({ pcbShowOriginMarker: false });
-    expect([f.referencePoint(), s.referencePoint()]).toEqual([null, { x: 0, y: 0 }]);
   });
 });

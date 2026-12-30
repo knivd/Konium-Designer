@@ -36,8 +36,8 @@ export class SchLibEditor extends SchEditor {
     });
   }
 
-  /** The symbol's reference point, marked over its body (what a part is placed by). */
-  referencePoint(): Vec2 { return { x: 0, y: 0 }; }
+  /** The symbol's reference point (what a part is placed by), marked over its body (View › Show Reference Point). */
+  referencePoint(): Vec2 | null { return settings.libShowReference ? { x: 0, y: 0 } : null; }
 
   private static viewOf(lib: SchLibDocument, sym: LibSymbol | null): SchDocument {
     if (!sym) { const s = newSymbol('Component_1'); lib.symbols.push(s); sym = s; }

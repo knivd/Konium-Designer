@@ -652,7 +652,7 @@ export const GUIDE_REFERENCE: Chapter = {
             ['Differential pair', 'Two nets routed together as a pair for a high-speed signal, such as USB D+ and D-.'],
             ['DRC (design rule check)', 'Checking the board against its design rules. Online DRC checks as you edit. See [Design rule check](#pcb-drc).'],
             ['ECO (Engineering Change Order)', 'The list of changes to make when bringing the board into step with the schematics, or the other way, reviewed before it is executed.'],
-            ['Electrical grid', 'On a schematic, the range within which wires and labels snap to a pin end or wire (Shift+E).'],
+            ['Electrical grid', 'On a schematic, the range within which wires, labels and the pins of a carried part snap to a pin end or wire (Shift+E).'],
             ['ERC (electrical rules check)', 'Checks of the schematic\'s connectivity during a compile: unconnected pins, outputs driving each other and so on. See [Electrical rules check](#sch-erc).'],
             ['Footprint', 'The copper pads, silkscreen and outline a part needs on the board, kept in a PCB library.'],
             ['Free document', 'A document open on its own, outside any project.'],

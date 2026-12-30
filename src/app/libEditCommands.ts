@@ -6,6 +6,7 @@
  */
 import type { Command, Scope } from '../core/commands';
 import { active, notify, tick, units } from './state';
+import { settings, updateSettings } from '../core/settings';
 import { showDialog } from './dialogs';
 import { PromptDialog } from './dialogs/Confirm';
 import { ModelManagerDialog } from './dialogs/ModelManager';
@@ -75,6 +76,7 @@ export function libEditCommands(): Command[] {
     if (!e.setReference(p)) notify(`The reference is already at the ${label}`);
   };
   return [
+    { id: 'lib.showReference', label: 'Show Reference Point', scopes: [...SCHLIB, ...PCBLIB], run: () => { updateSettings({ libShowReference: !settings.libShowReference }); active.value?.editor?.viewport?.requestRender(); }, checked: () => settings.libShowReference },
     { id: 'ad:CompMake:RunWizard', label: 'Component Wizard...', scopes: PCBLIB, enabled: hasP, run: () => { const e = plib(); if (e) showDialog(ComponentWizardDialog, { ed: e }); } },
     // Edit › Set Reference
     { id: 'ad:PCB:SetComponentReferencePin1', label: 'Pin 1', scopes: PCBLIB, enabled: hasP, run: setRef('pin 1', () => plib()?.pin1() ?? null, 'The footprint has no pads') },

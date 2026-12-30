@@ -59,7 +59,7 @@ export function FootprintPreview({ prims, size = 220, origin }: { prims: PcbPrim
           }
         })}
       </g>
-      {origin && <g class="preview-origin" stroke-width={Math.max(w, h) / 260}><title>The reference point</title><circle cx={0} cy={0} r={Math.max(w, h) / 50} fill="none" /><path d={`M${-Math.max(w, h) / 28},0H${Math.max(w, h) / 28}M0,${-Math.max(w, h) / 28}V${Math.max(w, h) / 28}`} /></g>}
+      {origin && <g class="preview-origin"><title>The reference point</title><path d={`M${-Math.max(w, h) / 45},0H${Math.max(w, h) / 45}M0,${-Math.max(w, h) / 45}V${Math.max(w, h) / 45}`} /></g>}
     </svg>
   );
 }

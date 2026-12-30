@@ -138,6 +138,12 @@ for (const [scope, after] of [['schlib', 'schlib.newComponent'], ['pcblib', 'ad:
   tools[1].splice(at + 1, 0, ['Component Builder...', 'ai.componentBuilder'] as MenuSpec, ['Block From a Datasheet...', 'ai.blockBuilder'] as MenuSpec, ['Parts...', 'parts.panel'] as MenuSpec);
 }
 
+/** View › Show Reference Point (Konium's) in both library editors, at the end. */
+for (const scope of ['schlib', 'pcblib']) {
+  const view = (MENUBAR[scope] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&View' && Array.isArray(s[1]));
+  if (view && !view[1].some((s) => Array.isArray(s) && s[1] === 'lib.showReference')) view[1].push(...(scope === 'pcblib' ? [0] as MenuSpec[] : []), ['Show Reference Point', 'lib.showReference'] as MenuSpec);
+}
+
 /** File › New › Multi-board Schematic and Multi-board Assembly (AD 18 and later), after the Draftsman document, in every editor's File menu. */
 for (const bar of Object.values(MENUBAR)) {
   const file = bar.find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&File' && Array.isArray(s[1]));

@@ -12299,12 +12299,13 @@ E1 out 0 in 0 1
     def green280():
         x, y = pg.evaluate("(() => { const v = window.konium.state.active.value.editor.viewport, r = v.host.getBoundingClientRect(), s = v.cam.toScreen({ x: 0, y: 0 }); return [s.x + r.left, s.y + r.top]; })()")
         im = Image.open(io.BytesIO(pg.screenshot(clip={"x": x - 14, "y": y - 14, "width": 28, "height": 28}))).convert("RGB")
-        return sum(1 for q in im.getdata() if abs(q[0] - 75) < 30 and abs(q[1] - 227) < 30 and abs(q[2] - 107) < 30)
+        return sum(1 for q in im.getdata() if abs(q[0] - 18) < 30 and abs(q[1] - 178) < 30 and abs(q[2] - 60) < 30)
     seen280 = mark280("demo.pcblib"); E280 = "window.konium.state.active.value.editor"; at280 = lambda: pg.evaluate(f"{E280}.doc.prims.filter((p) => p.kind === 'pad').map((p) => [p.at.x, p.at.y])")
+    none282 = seen280(); pg.evaluate("window.konium.run('lib.showReference')")
     was280 = at280(); pg.evaluate("window.konium.run('ad:PCB:SetComponentReferencePin1')"); on280 = at280(); pad280 = seen280(); pg.evaluate("window.konium.run('ad:PCB:SetComponentReferenceCenter')"); mid280 = at280()
-    pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: false })"); off280 = seen280(); pg.evaluate("window.konium.prefs.set({ pcbShowOriginMarker: true })"); sym280 = mark280("demo.schlib")()
-    check(f"26.280: Set Reference › Pin 1 then Centre takes the header's pads {was280} to {on280} and back to {mid280}, the dot beside pin 1 or not; the reference point is marked over pad 1 ({pad280} green pixels), not with the marker off ({off280}), and over a symbol's body ({sym280})",
-          on280[0] == [0, 0] and mid280 == was280 and pad280 > 30 and off280 == 0 and sym280 > 30)
+    pg.evaluate("window.konium.run('lib.showReference')"); off280 = seen280(); pg.evaluate("window.konium.run('lib.showReference')"); sym280 = mark280("demo.schlib")()
+    check(f"26.280: Set Reference › Pin 1 then Centre takes the header's pads {was280} to {on280} and back to {mid280}, the dot beside pin 1 or not; the reference point is not marked to begin with ({none282}, 26.282), with View › Show Reference Point by a thin cross over pad 1 ({pad280} green pixels), not once that is off again ({off280}), and over a symbol's body ({sym280})",
+          on280[0] == [0, 0] and mid280 == was280 and none282 == 0 and 15 < pad280 < 40 and off280 == 0 and 15 < sym280 < 40)
     c.close()
     # 26.281: a block made from a datasheet: a part of the shelf, its PDF, the answer held against the pages; then a design that uses it. The model is a stand-in.
     c, pg = site_page("26.281-block"); jobs281 = []
@@ -12343,6 +12344,27 @@ E1 out 0 in 0 1
     check(f"…it is there in the next session, and its circuit opens as a schematic with its footprints ({open281})", "3.3 V from 5 V quiet.SchDoc" in open281 and "3.3 V from 5 V quiet.PcbLib" in open281)
     c.close()
 
+    # 26.282, third build: a part pasted and one pulled with the mouse go to where a pin meets a wire, off the snap grid, and a red dot marks it; Shift+E turns that off
+    c, pg = site_page("26.282-landing"); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.evaluate("window.konium.prefs.set({ openHomePage: false })"); pg.evaluate("window.konium.run('file.openDemo')"); pg.wait_for_timeout(2500)
+    pg.evaluate("(() => { const s = window.konium.state; s.activeId.value = s.docs.value.find((x) => /^Demo.SchDoc$/i.test(x.name)).id; })()"); pg.wait_for_timeout(700)
+    E282 = "window.konium.state.active.value.editor"
+    c282 = pg.evaluate("(() => { const e = " + E282 + ", c = e.doc.objects.find((o) => o.kind === 'component' && o.designator === 'C1'); e.select(['o' + c.index]); e.customGrid = 700000; e.viewport.fitBox({ minX: c.at.x - 8e6, minY: c.at.y - 5e6, maxX: c.at.x + 12e6, maxY: c.at.y + 8e6 }); return c.at; })()"); pg.wait_for_timeout(300)
+    on282 = lambda x, y: pg.evaluate("([x, y]) => { const v = " + E282 + ".viewport, r = v.host.getBoundingClientRect(), s = v.cam.toScreen({ x, y }); return [s.x + r.left, s.y + r.top]; }", [x, y])
+    dots282 = lambda: pg.evaluate("(" + E282 + ".tool.overlay?.()?.circles ?? []).map((c) => [c.c.x, c.c.y])")
+    pg.evaluate("window.konium.run('edit.copy')"); pg.wait_for_timeout(200); pg.mouse.click(*on282(c282["x"], c282["y"])); pg.wait_for_timeout(200); pg.evaluate("window.konium.run('edit.paste')"); pg.wait_for_timeout(200)
+    pg.mouse.move(*on282(c282["x"] + 3e6, c282["y"] + 1.5e5), steps=5); pg.wait_for_timeout(250); near282 = dots282(); tool282 = pg.evaluate(E282 + ".tool.id")
+    import io as io282; from PIL import Image as Im282
+    red282 = 0
+    if near282:
+        rx, ry = on282(*near282[0]); im282 = Im282.open(io282.BytesIO(pg.screenshot(clip={"x": rx - 6, "y": ry - 6, "width": 12, "height": 12}))).convert("RGB"); red282 = sum(1 for q in im282.getdata() if q[0] > 230 and q[1] < 40 and q[2] < 40)
+    shot(pg, "282-landing.png"); pg.keyboard.press("Shift+E"); pg.mouse.move(*on282(c282["x"] + 3.1e6, c282["y"] + 1.2e5), steps=3); pg.wait_for_timeout(200); off282 = dots282(); pg.keyboard.press("Shift+E"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    # C1 pulled away with the mouse by its upper plate (it is held by the pin nearest the cursor), then to the wire beside where it was, and let go
+    pg.mouse.move(*on282(c282["x"] + 1.2e6, c282["y"] + 5e5)); pg.mouse.down(); pg.mouse.move(*on282(c282["x"] + 2e6, c282["y"] - 3e6), steps=5); far282 = dots282(); pg.mouse.move(*on282(c282["x"] + 3e6, near282[0][1] + 2e5), steps=5); pg.wait_for_timeout(200); pull282 = dots282(); pg.mouse.up(); pg.wait_for_timeout(300)
+    end282 = pg.evaluate("(() => { const d = " + E282 + ".doc, c = d.objects.find((o) => o.kind === 'component' && o.designator === 'C1'); return [c.at.x, c.at.y]; })()"); pg.keyboard.press("Control+z"); pg.wait_for_timeout(200)
+    back282 = pg.evaluate("(() => { const d = " + E282 + ".doc, c = d.objects.find((o) => o.kind === 'component' && o.designator === 'C1'); return [c.at.x, c.at.y]; })()")
+    check(f"26.282: a copy of C1 ({tool282}) near a wire meets it with a pin, off a grid of 7 mil: marked at {near282} ({red282} red pixels), not with the electrical grid off ({off282}); C1 pulled away has no mark ({far282}), over the wire one ({pull282}), is let go at the wire's height ({end282} from {[c282['x'], c282['y']]}), and one Undo puts it back ({back282})",
+          len(near282) == 1 and red282 > 30 and off282 == [] and far282 == [] and len(pull282) == 1 and end282[1] == c282["y"] and end282[0] != c282["x"] and back282 == [c282["x"], c282["y"]])
+    c.close()
     # 26.282: the built tool serves an agent over its standard input and output, inside its folders alone, and makes a board that opens in the program with nothing to put right
     import subprocess, tempfile
     cli282 = os.path.abspath(os.path.join("site", "download", "konium-cli.mjs")); root282 = tempfile.mkdtemp(prefix="konium-agents-"); in282 = os.path.join(root282, "designs"); out282 = os.path.join(root282, "made"); os.makedirs(in282); os.makedirs(out282); os.makedirs(os.path.join(root282, "secret"))

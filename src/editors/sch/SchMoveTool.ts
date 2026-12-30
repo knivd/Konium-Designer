@@ -1,4 +1,4 @@
-import type { Tool, ToolPointer } from '../../core/tools';
+import type { Tool, ToolOverlay, ToolPointer } from '../../core/tools';
 import type { Vec2 } from '../../core/geom';
 import { formatCoord } from '../../core/units';
 import type { PropertyBag } from '../../formats/altium/props';
@@ -6,6 +6,7 @@ import { rederive } from '../../model/sch';
 import { addRecords, replaceBags, wireBag } from '../../model/schEdit';
 import { identity, mapPoint, refPoint, transformBag, withChildren, type SchXform } from '../../model/schTransform';
 import { connectionPoints, dragAttached, linkWires } from '../../model/schDrag';
+import { ownSpots, Standing, type Spot } from '../../model/schLanding';
 import { settings } from '../../core/settings';
 import type { SchEditor } from './SchEditor';
 
@@ -22,7 +23,8 @@ const NO_REFERENCE = new Set(['rect', 'ellipse', 'polygon', 'polyline', 'arc', '
  *  - Move › Move Selection / Drag Selection (M, S): click a reference point, then place.
  * While moving: Space turns 90° counter-clockwise, Shift+Space clockwise, X flips left–right,
  * Y flips top–bottom; right-click or Esc puts everything back. The reference point (component
- * or text location, first wire vertex) lands on the grid. Objects move live, as in Altium.
+ * or text location, first wire vertex) lands on the grid, or, within the electrical grid's range,
+ * where a pin of what moves meets a pin or a wire; a red dot marks each that does. Objects move live, as in Altium.
  */
 export class SchMoveTool implements Tool {
   readonly id = 'sch-move';
@@ -36,6 +38,12 @@ export class SchMoveTool implements Tool {
   /** Wires the drag added at T-connections (appended records, replaced on every update). */
   private links: Vec2[][] = [];
   private appended = 0;
+  /** The connecting points of what moves, where they started; what they can meet; and those that do now. */
+  private spots: Spot[] = [];
+  private standing: Standing | null = null;
+  private landed: Vec2[] = [];
+  /** It has been further from where it was than the electrical grid reaches. */
+  private away = false;
 
   constructor(private ed: SchEditor, private mode: MoveMode, indices: number[] | null, grab: Vec2 | null, private release = false) {
     this.picking = !indices || !grab;
@@ -70,6 +78,10 @@ export class SchMoveTool implements Tool {
     }
     this.x = identity(this.grab);
     this.picking = false;
+    const moving = new Set(this.set);
+    this.spots = ownSpots(doc, this.set); this.landed = []; this.away = false;
+    // (the wires a drag pulls along are not there to be met)
+    this.standing = this.spots.length ? new Standing(doc, moving, new Set(this.mode === 'drag' ? dragAttached(doc, moving, { ...this.x, d: { x: 1, y: 1 } }, (k) => this.orig.get(k)).keys() : []), this.spots) : null;
     this.ed.startFocus(this.set, 'Move');
   }
 
@@ -106,14 +118,19 @@ export class SchMoveTool implements Tool {
     for (const l of this.links) doc.records.push({ kind: 0, data: new Uint8Array(0), bag: wireBag(l) });
     this.appended = this.links.length;
     rederive(doc);
+    this.landed = this.standing?.landed(this.turned(), this.x.d) ?? [];
     this.ed.invalidate();
   }
+  /** The connecting points as what moves is turned now, before it goes anywhere. */
+  private turned(): Spot[] { const x0 = { ...this.x, d: { x: 0, y: 0 } }; return this.spots.map((s) => ({ ...s, at: mapPoint(x0, s.at) })); }
 
   private follow(p: Vec2): void {
     const x0 = { ...this.x, d: { x: 0, y: 0 } };
     const r = mapPoint(x0, this.ref);
     const target = this.ed.snap({ x: r.x + p.x - this.grab.x, y: r.y + p.y - this.grab.y });
-    const d = { x: target.x - r.x, y: target.y - r.y };
+    const raw = { x: p.x - this.grab.x, y: p.y - this.grab.y }, range = this.ed.landingRange();
+    if (Math.hypot(raw.x, raw.y) > range) this.away = true;
+    const grid = { x: target.x - r.x, y: target.y - r.y }, d = this.standing?.snap(this.turned(), raw, grid, range, this.away) ?? grid;
     if (d.x === this.x.d.x && d.y === this.x.d.y) return;
     this.x = { ...this.x, d };
     this.update();
@@ -155,6 +172,8 @@ export class SchMoveTool implements Tool {
     }
     return false;
   }
+
+  overlay(): ToolOverlay | null { return this.picking ? null : this.ed.landingMarks(this.landed); }
 
   /** Turn about the cursor: compose a quarter turn about the current grab point. */
   private turn(q: number): void {

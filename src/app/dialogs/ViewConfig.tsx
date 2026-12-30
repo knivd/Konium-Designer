@@ -10,6 +10,7 @@ import { L, defaultLayerColour, isMech, isPlane, isSignal, layerName, mechLayer,
 import { MECH_KINDS, PAIR_KINDS, mechEnabled, mechKinds, mechPairs, setLayerNames, setMechEnabled, setMechLayout } from '../../model/pcbBoard';
 import { setSheetLinked, sheetOf } from '../../model/sheet';
 import type { PcbEditor, SingleLayerMode } from '../../editors/pcb/PcbEditor';
+import { PcbLibEditor } from '../../editors/pcb/PcbLibEditor';
 
 /**
  * Design › Board Layers & Colors (L) and View Configurations (Ctrl+D), as Altium Designer 17
@@ -36,7 +37,7 @@ const sameTransparency = (a: Record<string, number>, b: Record<string, number>) 
 const name2d = (t: Record<string, number>) => CONFIGS.find(([, v]) => sameTransparency(t, v))?.[0] ?? 'Custom';
 
 const VIEW_KEYS = ['layerColours', 'pcbShowConnections', 'pcbShowHoles', 'pcbConnectionColour', 'pcbHoleColour', 'pcbViaColour', 'pcbBoardColour', 'pcbBackground',
-  'pcbGridColour', 'selectionColour', 'pcbHiddenKinds', 'pcbShowPadNets', 'pcbShowPadNumbers', 'pcbShowViaNets', 'pcbTrackNetNames', 'pcbShowOriginMarker', 'pcbShowHiddenText', 'pcbShowPours', 'pcbTransparency',
+  'pcbGridColour', 'selectionColour', 'pcbHiddenKinds', 'pcbShowPadNets', 'pcbShowPadNumbers', 'pcbShowViaNets', 'pcbTrackNetNames', 'pcbShowOriginMarker', 'libShowReference', 'pcbShowHiddenText', 'pcbShowPours', 'pcbTransparency',
   'pcbMechSingleLayer', 'pcbDrcMarkerColour', 'pcbDrcDetailColour', 'pcbGridColourLarge', 'pcbHighlightColour', 'pcbBoardLineColour', 'pcbSheetLineColour', 'pcbSheetAreaColour',
   'pcbWorkspaceEnd', 'pcbDimLine1', 'pcbDimLine2', 'pcbViolationOverlay', 'pcbViolationDetails', 'pcbDraftKinds', 'pcbConvertSpecial', 'pcbConnectionLayerColours', 'pcbShowRefPoint',
   'pcbShowTestPoints', 'pcbShowStatusInfo', 'pcbAllConnectionsSingle', 'pcbPlaneDrawing', 'pcbNewNetColour'] as const satisfies readonly (keyof Settings)[];
@@ -376,7 +377,7 @@ export function ViewConfigDialog({ ed, tab: first = 'layers' }: { ed: PcbEditor;
                 <label><input type="checkbox" checked={d.pcbShowPadNumbers} onChange={() => set({ pcbShowPadNumbers: !d.pcbShowPadNumbers })} />Show Pad Numbers</label>
                 <label><input type="checkbox" checked={d.pcbShowViaNets} onChange={() => set({ pcbShowViaNets: !d.pcbShowViaNets })} />Show Via Nets</label>
                 {check('pcbShowTestPoints', 'Show Test Points')}
-                <label><input type="checkbox" checked={d.pcbShowOriginMarker} onChange={() => set({ pcbShowOriginMarker: !d.pcbShowOriginMarker })} />Show Origin Marker</label>
+                {ed instanceof PcbLibEditor ? check('libShowReference', 'Show Reference Point') : check('pcbShowOriginMarker', 'Show Origin Marker')}
                 {check('pcbShowStatusInfo', 'Show Status Info')}
                 <label class="vc-line">Net Names on Tracks
                   <select value={d.pcbTrackNetNames} onChange={(e) => set({ pcbTrackNetNames: (e.target as HTMLSelectElement).value as Draft['pcbTrackNetNames'] })}>

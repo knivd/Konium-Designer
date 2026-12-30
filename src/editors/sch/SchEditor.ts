@@ -41,7 +41,7 @@ const MANUAL_RING: Record<string, number> = { smallest: 30, small: 45, medium: 6
 
 const ALIGN_LABEL: Record<AlignKind, string> = { left: 'left', right: 'right', top: 'top', bottom: 'bottom', hCentre: 'horizontal centres', vCentre: 'vertical centres', distributeH: '(distribute horizontally)', distributeV: '(distribute vertically)' };
 import type { PropertyBag } from '../../formats/altium/props';
-import type { ToolPointer } from '../../core/tools';
+import type { ToolOverlay, ToolPointer } from '../../core/tools';
 import type { Scope } from '../../core/commands';
 import { hexToRgb, settings, updateSettings } from '../../core/settings';
 import { Emitter } from '../../core/events';
@@ -244,10 +244,19 @@ export class SchEditor extends Editor {
   /** The hot spot the cursor snapped to, marked as Altium marks it. */
   private hotSpot: Vec2 | null = null;
   /** Tools whose cursor is an electrical point: wires, buses, wire ends, net labels, power ports, ports … */
-  private electricalTool(): boolean {
-    const id = this.tool.id;
+  private electricalTool(id: string = this.tool.id): boolean {
     return id === 'place-wire' || id === 'place-bus' || id === 'sch-grip' || id === 'place-sheet-entry'
       || /^place\.(netLabel|power|gnd|vcc|port|junction|noErc)$/.test(id) || /^ad:Sch:Place(PowerPort_|OffsheetConnector|BusEntry)/.test(id);
+  }
+  /** The cursor of the tool with this id is itself the point that connects (else what it carries has points of its own). */
+  cursorConnects(id: string): boolean { return this.electricalTool(id); }
+  /** How near a carried part's pins are taken to what they can connect to; 0: not at all. */
+  landingRange(): number { return this.electricalGrid && !this.libraryMode ? this.electricalRange : 0; }
+  /** The small red dots at the points of a carried part that touch something. */
+  landingMarks(at: Vec2[]): ToolOverlay | null {
+    if (!at.length || !this.landingRange()) return null;
+    const px = 1 / (this.viewport?.cam.scale ?? 1);
+    return { circles: at.map((c) => ({ c, r: Math.max(4 * px, 130_000), color: 0xff0000 })) };
   }
   snapPointer(raw: Vec2): Vec2 {
     const s = this.snap(raw);

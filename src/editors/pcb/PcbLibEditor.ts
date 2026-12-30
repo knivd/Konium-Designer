@@ -59,8 +59,8 @@ export class PcbLibEditor extends PcbEditor {
   }
   override fit(): void { this.fitObjects(); }
 
-  /** The footprint's reference point, marked over everything that is drawn (Preferences › PCB Editor › Display › Show origin marker). */
-  referencePoint(): Vec2 | null { return settings.pcbShowOriginMarker ? { x: 0, y: 0 } : null; }
+  /** The footprint's reference point, marked over everything that is drawn (View › Show Reference Point). */
+  referencePoint(): Vec2 | null { return settings.libShowReference ? { x: 0, y: 0 } : null; }
 
   /* ── footprint list edits (undoable) ── */
   private structural(label: string, apply: () => void, revert: () => void): void {

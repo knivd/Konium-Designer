@@ -382,7 +382,7 @@ export const LIBRARIES: Chapter = {
           ['Centre', 'The middle of the copper, by its outer edges: the pads, and whatever else lies on a copper layer. The overlay, the masks and the drawing layers don’t count, so a dot at pin 1 doesn’t pull it aside. A footprint without copper has the middle of the lines and shapes on its mechanical layers.'],
           ['Location', 'A point you click.'],
         ], head: ['Edit › Set Reference ›', 'The new origin'] },
-        { p: 'A green ring with a cross marks the reference point, over everything that is drawn and at one size at every zoom; a symbol in the schematic library has the same mark. **Preferences › PCB Editor › Board Insight Display › Show origin marker** turns it off in footprints.' },
+        { p: 'The reference point is at 0, 0. **View › Show Reference Point** marks it with a small green cross, over everything that is drawn and at one size at every zoom, in footprints and in the symbols of a schematic library. It is off to begin with.' },
         { p: 'For a pad of any shape, draw its outline with lines and arcs (closed; a shape inside another makes a hole), or with regions and fills, and select it all. Include a pad in the selection to keep that pad’s designator and hole; without one, a round pad is added where the copper is widest, numbered after the highest. Then choose **Tools › Convert › Create Pad from Selected Primitives**.' },
       ],
     },
@@ -609,7 +609,7 @@ export const LIBRARIES: Chapter = {
           ['Pad shape', 'As the datasheet draws them, or every surface-mount pad a rectangle, a rounded rectangle or round.'],
           ['Footprint name', 'The IPC-7351 name for worked-out pads (a DIP keeps the package’s), otherwise the package’s; change it as you like.'],
         ], head: ['Part of the form', 'What it does'] },
-        { p: 'The footprint’s reference point is in its middle (the green mark in the drawing), wherever the datasheet measures from. It has what the IPC Compliant Footprint Wizard draws: pads, silkscreen with a pin-1 mark, the body outline and the package in 3D on Mechanical 13 and the courtyard on Mechanical 15. Under **Into**, pick an open PCB library or **New PCB library**, and click **Add to Library**. If the checks show an error, the builder says to look at them first.' },
+        { p: 'The footprint’s reference point is in its middle (the small green cross in the drawing), wherever the datasheet measures from. It has what the IPC Compliant Footprint Wizard draws: pads, silkscreen with a pin-1 mark, the body outline and the package in 3D on Mechanical 13 and the courtyard on Mechanical 15. Under **Into**, pick an open PCB library or **New PCB library**, and click **Add to Library**. If the checks show an error, the builder says to look at them first.' },
         { p: 'The symbol review has the symbol drawn as it will be, its checks, and:' },
         { table: [
           ['Symbol name, Description', 'The component’s name (your part number when it is this variant’s) and description.'],
@@ -622,7 +622,7 @@ export const LIBRARIES: Chapter = {
           ['Parts by Function, One Part', 'A symbol in several parts: supplies and grounds in parts of their own, the other pins by their groups; or all of it in one part again. A package of more than 150 pins is divided so when it is read, unless the model was asked for parts and gave them. With several parts the letters A, B, C above the drawing choose the part shown, and each pin has a **Part**.'],
           ['Add Pin, the cross', 'A row for a pin the reading missed, to fill in; the cross at the end of a row removes that pin.'],
         ], head: ['Part of the form', 'What it does'] },
-        { p: 'The checks flag pin numbers used twice, a pin count that doesn’t match the package (fewer pins than the package has is said in numbers: so many of so many read, so many missing), pins with no pad in the footprint and pads with no pin. Pins are laid out on a 100 mil grid round a body whose middle is the symbol’s reference point (the green mark in the drawing). Under **Into**, pick an open schematic library or **New schematic library**, and click **Add to Library**; a name already in the library is renamed with a number (the message says so).' },
+        { p: 'The checks flag pin numbers used twice, a pin count that doesn’t match the package (fewer pins than the package has is said in numbers: so many of so many read, so many missing), pins with no pad in the footprint and pads with no pin. Pins are laid out on a 100 mil grid round a body whose middle is the symbol’s reference point (the small green cross in the drawing). Under **Into**, pick an open schematic library or **New schematic library**, and click **Add to Library**; a name already in the library is renamed with a number (the message says so).' },
       ],
     },
     {

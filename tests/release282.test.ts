@@ -19,9 +19,9 @@ describe('the release itself (26.282)', () => {
   const entry = news.releases.find((r) => r.version === '26.282')! as { version: string; title: string; items: { text: string; image?: string; alt?: string }[] };
   const all = `${entry.title} ${entry.items.map((i) => `${i.text} ${i.alt ?? ''}`).join(' ')}`, section = GUIDE.flatMap((c) => c.sections).find((s) => s.id === 'out-agents')!, guide = JSON.stringify(section), page = JSON.stringify((PAGES as { slug: string }[]).find((p) => p.slug === 'ai-agent-altium'));
 
-  it('What\'s New has it straight after 26.281: six items, two pictures of the size the log shows', () => {
+  it('What\'s New has it straight after 26.281: seven items, two pictures of the size the log shows', () => {
     const at = news.releases.findIndex((r) => r.version === '26.282');
-    expect(news.releases[at + 1]!.version).toBe('26.281'); expect(entry.items.length).toBe(6);
+    expect(news.releases[at + 1]!.version).toBe('26.281'); expect(entry.items.length).toBe(7);
     const pictures = entry.items.filter((i) => i.image);
     expect(pictures.map((i) => i.image)).toEqual(['agents', 'make'].map((n) => `whats-new/26.282-${n}.webp`));
     for (const i of pictures) { expect(existsSync(`public/${i.image}`), i.image).toBe(true); expect(webpSize(readFileSync(`public/${i.image}`)), i.image).toEqual({ w: 1180, h: 760 }); expect((i.alt ?? '').length).toBeGreaterThan(80); }
