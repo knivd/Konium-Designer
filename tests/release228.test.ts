@@ -54,7 +54,7 @@ describe('the release itself (26.228, R25)', () => {
     expect(text(part)).toContain('Node 22 or later');
     // The lines it gives are lines the tool takes
     const lines = [...part.matchAll(/<code>node konium-cli\.mjs ([^<]+)<\/code>/g)].map((m) => m[1]!.split(' ')[0]!);
-    expect(lines).toEqual(['outputs', 'outputs', 'drc', 'panel', '--help']);
+    expect(lines).toEqual(['outputs', 'outputs', 'drc', 'panel', 'trace', 'compare', 'skill', '--help']);
     for (const c of lines.filter((l) => !l.startsWith('-'))) expect(HELP, c).toMatch(new RegExp(`^  ${c} `, 'm'));
     expect(pageOf(renderSite(given) as [string, string][], 'download/index.html')).not.toContain('id="cli"');
   });

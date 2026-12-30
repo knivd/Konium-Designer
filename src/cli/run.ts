@@ -47,7 +47,10 @@ import { drcSettings } from '../model/drcOptions';
 import { isCopper } from '../model/layers';
 import { UNITS_PER_MM } from '../core/units';
 import { boardOfTarget, openTarget, UsageError, type Target } from './host';
-import { baseOf, joinPath, stemOf, type Io } from './io';
+import { compareLooks, comparedBoards, comparedText, compiled, lookAt, nothingChanged, partsLike, trace, traceText } from './look';
+import { blocksText, madeText, makeDesign } from './make';
+import { SKILL_NAME, skillText } from './skill';
+import { baseOf, dirOf, joinPath, stemOf, type Io } from './io';
 
 declare const __APP_VERSION__: string;
 export const CLI_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -116,6 +119,21 @@ Commands
                               a sheet: what it prints is said, the files it makes are written, and its changes are
                               saved to the document only with --save.
   info <design>               Say what a project or a document holds.
+  parts <design> [words]      List the parts: designator, value, part, footprint. With words, those that have every
+                              one of them in what they are called; a word with a * is held against designators (R*).
+  trace <design> <what> ...   Say what a net (SDA), a part (U1) or a pin of one (U1.5, U1.PA3) is joined to, over all
+                              sheets, and what is reached from there through a resistor, a ferrite, a fuse or a jumper.
+  compare <older> <newer>     Say what differs between two versions: parts, values, footprints, nets, and the pins that
+                              are on another net now. Exit status 1 when something does.
+  blocks [words]              The circuit blocks a design can be made of; "blocks how" tells how they are joined.
+  make <request.json>         Make a design from blocks chosen in the request, as Prompt to Gerbers does once a model has
+                              chosen them: a project with its sheet, its board placed and routed, and the board house's
+                              files when nothing stands in the way. No model is asked. Exit status 1 with a fault.
+  mcp [folder ...]            Serve these to an AI agent over the Model Context Protocol, on standard input and output.
+                              It reads in the folders named (without one: the folder it is started in), and writes
+                              nothing without --write.
+  skill <folder>              Write a skill for AI agents into the folder: ${SKILL_NAME}/SKILL.md with a copy of this
+                              file beside it.
   licences                    The notices of the software built into this file.
 
 A design is a .PrjPcb project, a folder with one in it, a .PcbDoc or a .SchDoc, or another
@@ -142,7 +160,12 @@ Options
   --on <document>         run: the document the script runs on (a .PcbDoc or .SchDoc of the project by its name).
   --save                  run: write the documents the script changed back to their files.
   --warnings-as-errors    erc: a warning fails the check too; order: so does a thing to look at.
-  --json                  erc, drc, order, info: the result as JSON on standard output.
+  --board                 parts, trace, compare: ask the board and not the schematic.
+  --through <n>           trace: how many parts of two pins to go on through (1 without it, 0 for none).
+  --sheet-only            make: the schematic and its footprints, without a board.
+  --replace               make, skill: write over what is there.
+  --write <folder>        mcp: offer the tools that write files as well, into this folder and nowhere else.
+  --json                  erc, drc, order, info, parts, trace, compare, make: the result as JSON on standard output.
   -q, --quiet             Say nothing but errors.
   -h, --help              This text.
   -V, --version           The version.
@@ -164,11 +187,20 @@ interface Options {
   panel: Partial<PanelSetup>;
   /** run: the document to run on, and whether its changes are saved. */
   on?: string; saveChanges: boolean;
+  /** parts, trace, compare: the board asked; trace: how far on. */
+  board: boolean; through: number;
+  /** make. */
+  sheetOnly: boolean; replace: boolean;
+  /** mcp: the folder files may be written to. */
+  write?: string;
 }
+
+/** The commands that work on a design. */
+const COMMANDS = ['outputs', 'outjob', 'erc', 'drc', 'order', 'convert', 'panel', 'run', 'info', 'parts', 'trace', 'compare', 'make', 'skill'];
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, bare: false, panel: {}, saveChanges: false };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, bare: false, panel: {}, saveChanges: false, board: false, through: 1, sheetOnly: false, replace: false };
   const number = (flag: string, text: string, least: number): number => { const v = Number(text); if (!Number.isFinite(v) || v < least) throw new UsageError(`${flag}: ${text} is not a number of ${least} or more`); return v; };
   const words: string[] = [];
   let help = false, version = false;
@@ -200,6 +232,11 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--no-bites': opts.panel.bites = false; break;
       case '--on': opts.on = take(); break;
       case '--save': opts.saveChanges = true; break;
+      case '--board': opts.board = true; break;
+      case '--through': opts.through = Math.min(4, Math.floor(number(flag, take(), 0))); break;
+      case '--sheet-only': opts.sheetOnly = true; break;
+      case '--replace': opts.replace = true; break;
+      case '--write': opts.write = take(); break;
       case '--bare': opts.bare = true; break;
       case '--json': opts.json = true; break;
       case '-q': case '--quiet': opts.quiet = true; break;
@@ -238,12 +275,6 @@ const variantOf = (t: Target, name: string | undefined): Variant | null => {
   if (!v) throw new UsageError(`${t.project.name} has no variant called ${name}`);
   return v;
 };
-
-/** The project compiled as Project › Compile does. */
-function compiled(t: Target) {
-  const sheets = projectSheets(t.project);
-  return sheets.length ? compileProject(sheets, compileOptions(t.project)) : null;
-}
 
 /** A BOM in a format other than the Output Job's .xlsx: the same lines, written as asked. */
 function bomIn(t: Target, format: Options['bomFormat'], variant: Variant | null, notes: string[]): OutputFile[] {
@@ -515,11 +546,57 @@ function cmdInfo(io: Io, t: Target, o: Options): number {
   return 0;
 }
 
+/** parts: the parts, or those like the words given. */
+function cmdParts(io: Io, t: Target, words: string[], o: Options): number {
+  const l = lookAt(t, o.board), hit = partsLike(l, words);
+  if (o.json) { io.out(JSON.stringify({ project: t.project.name, from: l.from, all: l.parts.size, parts: hit.map(({ uid: _u, pins, ...p }) => ({ ...p, pins: pins.length })) }, null, 1)); return 0; }
+  for (const p of hit) io.out(`${p.ref}: ${[p.value, p.part && p.part !== p.value ? p.part : '', p.footprint].filter(Boolean).join(', ') || '(nothing said of it)'}${p.sheet ? ` [${p.sheet}]` : ''}`);
+  if (!o.quiet) io.out(words.length ? `${hit.length} of ${plural(l.parts.size, 'part')}` : plural(l.parts.size, 'part'));
+  return 0;
+}
+
+/** trace: what each thing named is joined to. Status 1 when one of them is not there. */
+function cmdTrace(io: Io, t: Target, words: string[], o: Options): number {
+  if (!words.length) throw new UsageError('trace: name a net, a part (U1) or a pin of one (U1.5, U1.PA3) after the design');
+  const l = lookAt(t, o.board), r = words.flatMap((w) => trace(l, w, o.through)), missing = r.some((x) => x.is === 'nothing');
+  if (o.json) io.out(JSON.stringify({ project: t.project.name, from: l.from, traced: r }, null, 1)); else for (const x of r) for (const line of traceText(x)) io.out(line);
+  return missing ? 1 : 0;
+}
+
+/** compare: what differs between two versions of a design. Status 1 when something does. */
+async function cmdCompare(io: Io, a: Target, path: string | undefined, o: Options): Promise<number> {
+  if (!path) throw new UsageError('compare: name both versions, the older one first');
+  const b = await openTarget(io, path), bare = o.board || !compiled(a) || !compiled(b), c = compareLooks(lookAt(a, bare), lookAt(b, bare)), pa = boardOfTarget(a), pb = boardOfTarget(b), boards = pa && pb ? comparedBoards(pa, pb) : null, same = nothingChanged(c) && !(boards && boards.added + boards.removed + boards.changed);
+  if (o.json) { const slim = (l: typeof c.added) => l.map(({ uid: _u, pins, ...p }) => ({ ...p, pins: pins.length })); io.out(JSON.stringify({ older: a.project.name, newer: b.project.name, same, ...c, added: slim(c.added), removed: slim(c.removed), board: boards }, null, 1)); return same ? 0 : 1; }
+  for (const line of comparedText(c)) io.out(line);
+  if (boards) { io.out(boards.added + boards.removed + boards.changed ? `On the board: ${boards.added} added, ${boards.removed} removed, ${boards.changed} changed` : 'The boards are the same.'); for (const x of boards.list.slice(0, o.board ? 1000 : 40)) io.out(`  ${x}`); if (!o.board && boards.list.length > 40) io.out(`  and ${boards.list.length - 40} more (--board lists them)`); }
+  return same ? 0 : 1;
+}
+
+/** make: a design from a request that names its blocks. */
+async function cmdMake(io: Io, path: string, o: Options, say: (s: string) => void): Promise<number> {
+  if (!io.exists(path) || io.isDir(path)) throw new UsageError(`${path}: no such request (a .json file; "blocks how" tells what it looks like)`);
+  let request: unknown; try { request = JSON.parse(new TextDecoder().decode(io.read(path)).replace(/^\uFEFF/, '')); } catch (e) { throw new UsageError(`${path}: not JSON (${(e as Error).message})`); }
+  let at = '';
+  const m = await makeDesign(io, request, o.out ?? joinPath(dirOf(path), stemOf(String((request as { name?: unknown } | null)?.name ?? '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim() || path)), { sheetOnly: o.sheetOnly, replace: o.replace }, (s) => { const stage = s.replace(/:.*$/, ''); if (!o.quiet && stage !== at) io.err(`${stage}...`); at = stage; });
+  if (o.json) io.out(JSON.stringify(m, null, 1)); else for (const l of madeText(m)) (m.faults.length ? io.err : say)(l);
+  return m.faults.length || (m.board && !m.ready) ? 1 : 0;
+}
+
+/** skill: the folder an agent's skill is, with this very file in it. */
+function cmdSkill(io: Io, dir: string, o: Options, self: () => Uint8Array | null, say: (s: string) => void): number {
+  const at = joinPath(dir, SKILL_NAME), me = self();
+  if (io.exists(at) && !o.replace) throw new UsageError(`${at} is there already: --replace writes over it`);
+  if (!me) throw new UsageError('skill: the built file (konium-cli.mjs) writes it');
+  io.write(joinPath(at, 'SKILL.md'), skillText(CLI_VERSION)); io.write(joinPath(at, 'konium-cli.mjs'), me);
+  say(`2 files written to ${at}`); return 0;
+}
+
 /**
  * Run the tool on its arguments (those after the script's name). Gives the exit status. `notices`
  * is the text `licences` prints (the built file carries it; main.ts reads it there).
  */
-export async function cli(args: string[], io: Io, notices: () => string = () => ''): Promise<number> {
+export async function cli(args: string[], io: Io, notices: () => string = () => '', self: () => Uint8Array | null = () => null): Promise<number> {
   // What the program would show as a toast or put into Messages is said on standard error
   const seen = new Set<unknown>();
   const stop = [
@@ -533,7 +610,11 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (version) { io.out(`Konium Designer ${CLI_VERSION}`); return 0; }
     if (help || !command || command === 'help') { io.out(HELP); return command || help ? 0 : 2; }
     if (command === 'licences' || command === 'licenses') { io.out(notices() || 'The notices are in the built file (konium-cli.mjs), at its end.'); return 0; }
-    if (!['outputs', 'outjob', 'erc', 'drc', 'order', 'convert', 'panel', 'run', 'info'].includes(command)) throw new UsageError(`${command}: no such command (outputs, outjob, erc, drc, order, convert, panel, run, info, licences; --help says more)`);
+    if (command === 'blocks') { for (const l of blocksText(words.slice(1))) io.out(l); return 0; }
+    if (command === 'mcp') throw new UsageError('mcp: the built file (konium-cli.mjs) serves it');
+    if (!COMMANDS.includes(command)) throw new UsageError(`${command}: no such command (${COMMANDS.join(', ')}, blocks, mcp, licences; --help says more)`);
+    if (command === 'skill') { if (!design) throw new UsageError('skill: name the folder your agent keeps its skills in'); return cmdSkill(io, design, opts, self, say); }
+    if (command === 'make') { if (!design) throw new UsageError('make: name the request (a .json file; "blocks how" tells what it looks like)'); return await cmdMake(io, design, opts, say); }
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
     // The paper and colours PDFs are written on (the program's Page Setup)
     Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });
@@ -549,6 +630,9 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
       case 'convert': return await cmdConvert(io, t, rest[0], opts, say);
       case 'panel': return cmdPanel(io, t, rest[0], opts, say);
       case 'run': return await cmdRun(io, t, rest[0], opts, say);
+      case 'parts': return cmdParts(io, t, rest, opts);
+      case 'trace': return cmdTrace(io, t, rest, opts);
+      case 'compare': return await cmdCompare(io, t, rest[0], opts);
       default: return cmdInfo(io, t, opts);
     }
   } catch (e) {

@@ -254,3 +254,4 @@ form.contact .trap { position: absolute; left: -10000px; width: 1px; height: 1px
   .hero { padding: 44px 0 36px; }
   ul.ticks.cols { columns: 1; }
 }
+.guide code.whole { white-space: nowrap; }

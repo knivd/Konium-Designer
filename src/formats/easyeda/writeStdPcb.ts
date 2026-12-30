@@ -11,6 +11,7 @@
  * is 10 mil, Y down; AD's origin is its origin.
  */
 import type { Vec2 } from '../../core/geom';
+import { oneRing } from '../features';
 import { mil } from '../../core/units';
 import { L, isMech, isPlane, mechNumber, type LayerId } from '../../model/layers';
 import { NO_NET, slotEnds, type PcbComponent, type PcbDocument, type PcbPad, type PcbPrim, type PcbText, type PolyVertex } from '../../model/pcb';
@@ -183,7 +184,7 @@ export function exportEasyedaPcb(doc: PcbDocument, name: string, ids?: Map<strin
       case 'region': {
         if (q.polygon !== NO_NET && q.polygon >= 0 && q.polygon !== 0xffff) return null;
         if (q.boardCutout) return ['SOLIDREGION', 11, '', regionPath(q.outline), 'npth', id(), '', '', '', '0'].join('~');
-        if (q.layer === L.KEEPOUT || q.keepout) return keepout(q.outline, q.layer);
+        if (q.layer === L.KEEPOUT || q.keepout) return keepout(oneRing(q), q.layer);
         if (isPlane(q.layer)) { note('Shapes on internal planes left out (the planes are written as their copper)'); return null; }
         const layer = layerOf(q.layer);
         if (layer === null) { note('Regions on layers EasyEDA has none of'); return null; }

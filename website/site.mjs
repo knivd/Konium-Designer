@@ -451,7 +451,8 @@ export const FEATURES = [
       'Nobody checks an add-on but its author, and the program says so where it is installed. The first eight, five scripts and three colour themes, are Konium Designer\'s own.'] },
   { id: 'commandline', h: 'The command-line tool', img: 'whats-new/26.228-cli.webp', alt: 'What the command-line tool printed when it was run on the showcase project: the fabrication files it wrote, a board house\'s set, the rule check\'s result and a panel of the board.',
     p: ['Konium Designer without its window, for a script or a build server: one file, built from the same source as the program and run with Node. It writes a project\'s fabrication and assembly files, its PDFs and its Output Job\'s containers; runs the electrical and design rule checks and ends with a status a build can stop on; converts a design between the formats the program reads and writes; makes a panel of the board; and runs scripts.',
-      'It takes a .PrjPcb project, a board or a sheet alone, or another tool\'s files, which are imported first. The file is on the Install page with its checksum.'] },
+      'It takes a .PrjPcb project, a board or a sheet alone, or another tool\'s files, which are imported first. The file is on the Install page with its checksum.',
+      'An AI agent of your own can use it as a skill or as an MCP server. It follows a pin over all sheets to what it is joined to, tells what changed between two versions, runs the checks, and makes a board from the circuit blocks of Prompt to Gerbers. The tool makes no connections and reads only the folders you name. A <a href="../guides/ai-agent-altium/">guide</a> has the steps.'] },
   { id: 'builder', h: 'Prompt to Gerbers: from a description to a board', img: 'whats-new/26.278-design-board.webp', alt: 'The Prompt to Gerbers panel beside a board it made for the RP2040: the chip in the middle, a USB-C socket at the left, a row of labelled pins along the top and another along the bottom, and ground poured round the tracks. In the panel: 34 parts on two layers, every connection routed, nothing in the way of an order, and the button Write the Files.',
     p: ['Prompt to Gerbers takes what you want to build in your own words, asks up to three questions when something decides the design, and makes the schematic, the board and the board house\'s files in one run, in the project you choose. It stops where something is wrong, and says what.',
       'The model never draws and never reckons. It picks from forty-one circuits that were each drawn from its makers\' datasheets (supplies, a charger, three microcontrollers, CAN, RS-485, RS-232, sensors, motor drivers, memories and more) and says how they are joined. The program works out the values, adds up what every supply gives and takes, checks the pins of the microcontroller and draws the sheet. Every part says why it is there and, where a datasheet asks for it, in which section.',
@@ -621,6 +622,9 @@ ${d.cli ? `
           <tr><th scope="row">A board house's files</th><td><code>node konium-cli.mjs outputs Board.PrjPcb jlcpcb</code></td></tr>
           <tr><th scope="row">The design rule check</th><td><code>node konium-cli.mjs drc Board.PrjPcb</code></td></tr>
           <tr><th scope="row">A panel of the board</th><td><code>node konium-cli.mjs panel Board.PrjPcb jlcpcb</code></td></tr>
+          <tr><th scope="row">What a pin is joined to</th><td><code>node konium-cli.mjs trace Board.PrjPcb U3.PA9</code></td></tr>
+          <tr><th scope="row">What changed since the last version</th><td><code>node konium-cli.mjs compare Old.PrjPcb New.PrjPcb</code></td></tr>
+          <tr><th scope="row">A skill for your AI agent</th><td><code>node konium-cli.mjs skill &lt;folder&gt;</code></td></tr>
           <tr><th scope="row">Everything it does</th><td><code>node konium-cli.mjs --help</code></td></tr>
         </tbody>
       </table></div>
@@ -712,6 +716,8 @@ export const FAQ = [
     a: ['No. It runs in your browser, on your computer, and works without a connection. Opened at <a href="../app/">konium.app/app</a> once, it opens offline afterwards; installed as an app, it works offline; downloaded as one HTML file, it never needs the internet. konium.app is where it comes from, and where its optional services are (the AI tools, part searches, bug reports).'] },
   { id: 'build-server', q: 'Can it make my fabrication files on a build server?',
     a: ['Yes. The command-line tool is Konium Designer without its window: one file run with Node that writes a project\'s Gerber, drill, placement and BOM files, its PDFs and its Output Job\'s containers, runs the electrical and design rule checks and ends with a status a build can stop on. It reads the same .PrjPcb, .SchDoc and .PcbDoc files, and other tools\' files as the program imports them. It is on the <a href="../download/#cli">Install page</a>.'] },
+  { id: 'agents', q: 'Can my own AI agent work with my designs?',
+    a: ['Yes, through the command-line tool, as a skill or as an MCP server. The agent can follow nets, list parts, compare two versions, run the checks and make a board from the circuit blocks of Prompt to Gerbers. It is your agent with its own account: the tool makes no connections, reads only the folders you name, and writes only into a folder you give it for that. What the agent reads of a design goes to whoever runs its model, so choose the agent accordingly.', 'It can be wrong. The tool says what is drawn, and the agent says what it makes of that. The <a href="../guides/ai-agent-altium/">guide</a> has the steps.'] },
   { id: 'ai-layout', q: 'Does the AI lay out my board for me?',
     a: ['It plans, and tools you can check carry the plans out. The Layout Planner asks the model you chose where the parts should go and why; a placer then places them and shows what the plan asked against what was met. The Smart Router asks the model how the nets should be routed (widths, layers, order, pours); the plan becomes ordinary net classes and design rules, the autorouter routes by them, and the design rule check measures the result. The model never gives coordinates and every step can be undone. How good a plan is depends on the model, so read it before you carry it out.'] },
   { id: 'ai-design', q: 'Can it design a whole board from a description?',
@@ -993,7 +999,7 @@ npm run measure</code></pre>
   return layout({ page: PAGES.find((p) => p.path === 'measured/index.html'), depth: 1, body, title: 'Measured: speed, round trips and the simulator beside ngspice, in numbers | Konium Designer', description: `Konium Designer measured: boards of up to ${count(Math.max(...done.map((b) => b.size)))} objects timed step by step, round trips through its own and KiCad's files scored object by object, and its SPICE simulator set beside ngspice on ${sim.circuits.length} circuits. Made by one command from the published source.` });
 }
 
-const guideText = (t, rel) => esc(t).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, path) => `<a href="${rel}${path}">${label}</a>`);
+const guideText = (t, rel) => esc(t).replace(/`([^`]+)`/g, (_, t) => `<code${t.length < 30 ? ' class="whole"' : ''}>${t}</code>`).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, path) => (/^https:/.test(path) ? out(path, label) : `<a href="${rel}${path}">${label}</a>`));
 
 const guideBlock = (b, rel, d) => {
   if (b.h2) return `<h2>${esc(b.h2)}</h2>`;

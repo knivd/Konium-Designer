@@ -63,6 +63,8 @@ export interface Shape extends BBox {
    * nets' copper keeps the rule's hole clearance from (rules with AD's object table only).
    */
   role?: 'removed' | 'hole' | 'keepout';
+  /** The hole of a pad that is a hole and no copper (a screw's, a connector's peg): a pad to every rule and keep-out. */
+  bare?: true;
   /** A keep-out's restrictions (what it keeps out: 0x01 vias, 0x02 tracks, 0x04 copper, 0x08 SMD pads, 0x10 through pads). */
   ko?: number;
 }
@@ -359,7 +361,7 @@ export function copperShapes(doc: PcbDocument, prims: readonly PcbPrim[] = doc.p
           // No copper where the shape is no bigger than the hole, or was removed: the bare hole clears
           if (gone || (p.hole > 0 && st.w <= p.hole + 1 && st.h <= p.hole + 1)) {
             if (gone) add(i, l, p.net, padGeom(p, st), ot, 0, 'removed');
-            if (p.hole > 0) hole(i, l, p);
+            if (p.hole > 0) { hole(i, l, p); if (!gone) out[out.length - 1]!.bare = true; }
             continue;
           }
           add(i, l, p.net, padGeom(p, st), ot);
@@ -633,6 +635,9 @@ export function ruleGap(r: PcbRule, a: ObjType, b: ObjType): number {
   return t.table.get(`${a}-${b}`) ?? t.generic;
 }
 
+/** A rule's gap between two shapes: from a pad that is a hole and no copper, the larger of what it asks from a through pad and from a hole. */
+const shapeGap = (r: PcbRule, a: Shape, b: Shape): number => Math.max(ruleGap(r, a.ot, b.ot), a.bare ? ruleGap(r, 'THPad', b.ot) : 0, b.bare ? ruleGap(r, a.ot, 'THPad') : 0);
+
 /** Net ties: a component of kind Net Tie joins its nets in its own copper, which isn't a short or a clash. */
 function netTieOf(doc: PcbDocument, p: PcbPrim): number {
   if (!('component' in p) || p.component === NO_NET) return -1;
@@ -664,19 +669,22 @@ const KEEPOUT_BIT: Partial<Record<ObjType, number>> = { Via: 0x01, Track: 0x02, 
 function keepoutPair(doc: PcbDocument, a: Shape, b: Shape, clearances: Scoped[], out: DrcViolation[], held: Held): boolean {
   if (a.role === 'keepout' && b.role === 'keepout') return false;
   const [k, o] = a.role === 'keepout' ? [a, b] : [b, a];
-  if (o.role) return false;
-  const bit = KEEPOUT_BIT[o.ot];
-  if (!bit || !((k.ko ?? 0x1f) & bit)) return false;
   const pk = doc.prims[k.prim]!, po = doc.prims[o.prim]!;
-  // A footprint's own keep-out doesn't keep out its own copper
-  if ('component' in pk && pk.component !== NO_NET && 'component' in po && po.component === pk.component) return false;
+  // A pad that is a hole and no copper is a pad to it as any other
+  if (o.role && !o.bare) return false;
+  const bit = o.bare ? KEEPOUT_BIT.THPad : KEEPOUT_BIT[o.ot];
+  if (!bit || !((k.ko ?? 0x1f) & bit)) return false;
+  // (a footprint's own keep-out keeps out its own pads too: AD 17 reports them, seen on 30 Dec 2026, and Altium's
+  // knowledge base says so of every version: "Keepout Region Error Within the Same Footprint Primitives")
   // A keep-out is on no net: rules for one net, or between differential pairs, don't take it
   const pick = pairRule(clearances, pk, po, (r) => /^(samenet|differentpairs|samediffpairs)/i.test(r.rule.bag.get('NETSCOPE') ?? ''));
   if (pick === HELD) { held.n++; return false; }
   if (!pick) return false;
-  // No Net copper is one net with the keep-out under a Different Nets rule (AD reports nothing there)
-  if (o.net === NO_NET && (pick.rule.bag.get('NETSCOPE') ?? 'DifferentNets') === 'DifferentNets') return false;
-  const gap = ruleGap(pick.rule, k.ot, o.ot), slack = k.tol + o.tol;
+  // No Net copper is one net with the keep-out under a Different Nets rule (AD reports nothing there); but a pad on no
+  // net that lies in one, a screw's hole, is a collision (AD 17, 30 Dec 2026)
+  const none = o.net === NO_NET && (pick.rule.bag.get('NETSCOPE') ?? 'DifferentNets') === 'DifferentNets';
+  if (none && po.kind !== 'pad') return false;
+  const gap = shapeGap(pick.rule, k, o), slack = k.tol + o.tol;
   // A pour is poured round the keep-outs (AD pours it so, by its own engine and arc approximation): its pieces
   // nearer than the gap are no violation, and AD reports none. Only its copper over a keep-out is (a pour not
   // repoured since the keep-out came), as a collision.
@@ -685,7 +693,7 @@ function keepoutPair(doc: PcbDocument, a: Shape, b: Shape, clearances: Scoped[],
     if (!overlapsBy(k.g, o.g, slack)) return false;
   } else {
     d = distance(k.g, o.g, Math.max(gap, 2 * T) + slack) + slack;
-    if (d >= gap - T) return false;
+    if (d >= gap - T || (none && d > T)) return false;
   }
   out.push({ kind: 'Clearance', rule: ruleName(pick.rule), error: true, prims: [k.prim, o.prim], at: contact(k.g, o.g),
     message: `Clearance Constraint: (${d <= T ? 'Collision' : boardLength(doc, d)} < ${boardLength(doc, gap)}) Between ${describe(doc, k.prim)} And ${describe(doc, o.prim)}` });
@@ -735,12 +743,13 @@ function clearancePairs(doc: PcbDocument, subject: Shape[], tree: RBush<Shape>, 
       // The top rule for objects of two nets: a Same Net Only rule above it doesn't hide it
       const pick = otherNetRule(doc, clearances, pa, pb, a.net, b.net);
       let rule = pick === HELD ? undefined : pick;
-      // A hole is measured only by rules with AD's object table (AD 18 and later); it never shorts
+      // A hole is measured only by rules with AD's object table (AD 18 and later), but for a pad that is a hole and no
+      // copper, a pad to every rule (AD 17, 30 Dec 2026); it never shorts
       const isHole = a.role === 'hole' || b.role === 'hole';
-      if (isHole && rule && !rule.rule.bag.has('OBJECTCLEARANCES')) rule = undefined;
+      if (isHole && !a.bare && !b.bare && rule && !rule.rule.bag.has('OBJECTCLEARANCES')) rule = undefined;
       const shortable = !isHole && shorts.length > 0 && a.net !== NO_NET && b.net !== NO_NET;
       if (!rule && !shortable) { if (pick === HELD) held.n++; continue; }
-      const gap = rule ? ruleGap(rule.rule, a.ot, b.ot) : 0;
+      const gap = rule ? shapeGap(rule.rule, a, b) : 0;
       // Measured only as near as either rule looks; arcs' chords may sit inside the arc by up to their sagitta
       const slack = a.tol + b.tol;
       const d = distance(a.g, b.g, Math.max(gap, 2 * T) + slack) + slack;

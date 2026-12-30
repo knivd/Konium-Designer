@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { fileURLToPath, URL } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 // @ts-expect-error a build tool in plain JavaScript, shared with the app's build and the tests
 import { builtInByHand, noticeFor, ownLicence, packageOf } from './tests/tools/notices.mjs';
 // @ts-expect-error a build tool in plain JavaScript, shared with the app's build
@@ -17,8 +18,8 @@ const bundled = new Set<string>();
  * for Node, dist/download/konium-cli.mjs, written beside the app's build (which empties dist
  * first, so this runs after it). Nothing is left outside the file but Node's own modules.
  *
- * Three things the app packs in for its window are left out, with a stand-in in their place: pdf.js
- * (datasheets for the AI tools), the enclosure designer's solid kernel and the parts of the Schematic Builder's blocks.
+ * Two things the app packs in for its window are left out, with a stand-in in their place: pdf.js
+ * (datasheets for the AI tools) and the enclosure designer's solid kernel. The parts of the circuit blocks are in it: "make" draws with them.
  */
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
@@ -28,7 +29,7 @@ export default defineConfig({
     resolveId(id) { return id === 'virtual:pdfjs' || id === 'virtual:manifold' || id === 'virtual:blockparts' ? `\0${id}` : null; },
     load(id) {
       if (id === '\0virtual:pdfjs') return 'export const main = ""; export const worker = "";';
-      if (id === '\0virtual:blockparts') return 'export const schlib = ""; export const pcblib = "";';
+      if (id === '\0virtual:blockparts') { const pack = (f: string) => JSON.stringify(deflateRawSync(readFileSync(new URL(`./src/design/parts/Circuit Blocks.${f}`, import.meta.url)), { level: 9 }).toString('base64')); return `export const schlib = ${pack('SchLib')};\nexport const pcblib = ${pack('PcbLib')};\n`; }
       if (id === '\0virtual:manifold') return 'export default function () { throw new Error("The enclosure designer\'s solids are not part of the command-line tool"); }\nexport const wasmGz = "";';
       return null;
     },

@@ -96,6 +96,8 @@ export function drawCircuit(b: SchBuilder, c0: Circuit, o: XY, opt: DrawOptions 
     if (by) for (const { bag } of items) {
       if (rec(bag) === SR.PARAMETER && bag.get('NAME') === 'Value' && by.value) bag.set('TEXT', by.value);
       if (rec(bag) === SR.PARAMETER && bag.get('NAME') === 'Comment' && by.value && bag.get('TEXT') !== '=Value') bag.set('TEXT', by.value);
+      // (its footprint goes with the sheet, in the project's own library: it is looked for by its name in any)
+      if (rec(bag) === SR.IMPLEMENTATION) bag.delete('MODELDATAFILE0');
       if (rec(bag) === SR.IMPLEMENTATION && by.footprint) { if (bag.get('MODELNAME') === by.footprint) bag.set('ISCURRENT', 'T'); else bag.delete('ISCURRENT'); }
     }
     if (by?.footprint && !items.some((i) => rec(i.bag) === SR.IMPLEMENTATION && i.bag.get('MODELNAME') === by.footprint)) throw new Error(`${p.ref}: ${by.symbol} has no footprint ${by.footprint}`);

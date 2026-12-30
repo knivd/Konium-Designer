@@ -51,10 +51,10 @@ export function AboutDialog({ at }: { at?: 'connections' }) {
           unlock anything, and Konium Designer works the same either way.</p>
 
         <h3>Konium Designer and Altium Designer</h3>
-        <p>Konium Designer is an independent project for hobbyists, students and makers. It is not a replacement for Altium
-          Designer: for professional and commercial work, a genuine Altium Designer subscription, with the complete tool, support
-          and updates, is the right choice. Konium Designer is made with hobby, learning and other small projects in mind; its
-          licence sets no limit on what it is used for.</p>
+        <p>Konium Designer is an independent program, not made by Altium, and it is free for any use, work included. It is younger
+          than the tools it works beside, so treat it as any new tool: work on a copy of a project that matters, look through the
+          Gerber files in a second viewer before you order, and open a saved file in Altium Designer before you hand it to
+          somebody who uses it.</p>
 
         <h3 ref={net}>Your files and connections</h3>
         <p>Your files stay on your computer: Konium Designer never sends them anywhere by itself. It connects only for the things

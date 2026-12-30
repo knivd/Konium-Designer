@@ -13,6 +13,7 @@
  * reflects a bottom part across its X axis, then turns it: the same part turned half round more.
  */
 import type { Vec2 } from '../../core/geom';
+import { oneRing } from '../features';
 import { UNITS_PER_MM } from '../../core/units';
 import { L, isPlane, layerName, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbDocument, type PcbPad, type PcbPrim, type PolyVertex } from '../../model/pcb';
@@ -194,11 +195,11 @@ export function exportSpecctraDsn(doc: PcbDocument, name: string, host = 'Konium
   };
   for (const q of doc.prims) {
     if (q.kind === 'region' && q.boardCutout) { keepout(q.outline, L.KEEPOUT); continue; }
-    if ((q.kind === 'region' || q.kind === 'fill') && (q.layer === L.KEEPOUT || q.keepout)) { keepout(q.kind === 'region' ? q.outline : fillCorners(q), q.layer); note('Keep-outs written as keep-outs'); continue; }
+    if ((q.kind === 'region' || q.kind === 'fill') && (q.layer === L.KEEPOUT || q.keepout)) { keepout(q.kind === 'region' ? oneRing(q) : fillCorners(q), q.layer); note('Keep-outs written as keep-outs'); continue; }
     if ((q.kind === 'track' || q.kind === 'arc') && (q.layer === L.KEEPOUT || q.keepout)) note('Keep-out lines left out (Specctra keeps out by areas)');
     // Copper on no net (logos, text drawn in copper): kept out
     if ((q.kind === 'region' || q.kind === 'fill') && copperName(q.layer) && (q.net === NO_NET || q.net < 0) && !(q.kind === 'region' && (q.regionKind !== 0 || (q.polygon >= 0 && q.polygon !== NO_NET && q.polygon !== 0xffff) || q.padShape))) {
-      keepout(q.kind === 'region' ? q.outline : fillCorners(q), q.layer);
+      keepout(q.kind === 'region' ? oneRing(q) : fillCorners(q), q.layer);
       note('Copper on no net written as keep-outs');
     }
   }

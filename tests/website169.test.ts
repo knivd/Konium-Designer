@@ -143,8 +143,8 @@ describe('the guides: the pages for what people search for (26.169)', () => {
   const guides = GUIDES as Guide[];
   const guide = (g: Guide) => page(`guides/${g.slug}/index.html`);
 
-  it('seventeen guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
-    expect(guides.length).toBe(17);
+  it('eighteen guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
+    expect(guides.length).toBe(18);
     for (const [f, html] of site) {
       const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
       expect([...nav.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]), f).toEqual(['Features', 'Formats', 'Install', "What's New", 'FAQ', 'Support']);

@@ -1036,7 +1036,7 @@ with sync_playwright() as p:
     page.keyboard.press("Control+z")
     page.keyboard.press("Alt+h")
     page.locator(".menu-popup .menu-item", has_text="About").click()
-    check("About says what Konium Designer is for", "not a replacement for Altium Designer" in page.locator(".about-body").inner_text())
+    check("About says what Konium Designer is for", "free for any use, work included" in page.locator(".about-body").inner_text())
     page.keyboard.press("Escape")
     show_panel(page, "projects")
 
@@ -2647,8 +2647,8 @@ with sync_playwright() as p:
     more = wn.locator(".news-more").inner_text() if wn.locator(".news-more").count() else ""
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
-    check(f"Help › What's New: the Home page's feature log — 26.281 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.281" in first and more == "Earlier releases (52)" and rels_all == 55 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 142
+    check(f"Help › What's New: the Home page's feature log — 26.282 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
+          wn.count() == 1 and rels == 3 and "26.282" in first and more == "Earlier releases (53)" and rels_all == 56 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 144
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -5129,7 +5129,7 @@ with sync_playwright() as p:
         seen[u or "/"].append(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     pg.set_viewport_size({"width": 1366, "height": 860})
     check(f"the website's {len(pages)} pages (26.169; Measured from 26.217), the seven, Measured and the guides: each titled, one heading, the trademark line, no sideways scroll on a phone ({[k for k, v in seen.items() if v != [True, 1, 1, True]] or 'all'})",
-          len(pages) == 26 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
+          len(pages) == 27 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
     # A guide: reached from the footer, through the guides' index; its steps numbered; Install going to the app's install window
     pg.goto(SITE); pg.locator("footer a", has_text="Guides").click(); pg.wait_for_url(SITE + "guides/")
     pg.locator("main a", has_text="Convert Altium to KiCad").click(); pg.wait_for_url(SITE + "guides/altium-to-kicad/")
@@ -12341,6 +12341,34 @@ E1 out 0 in 0 1
     check(f"…kept ({mine281}), it is told to the model that designs ({own281[:70]!r}), used in a design with its board routed, and named as the user's own to be compared", mine281[0] == "3.3 V from 5 V, quiet" and own281.startswith("own-kdex1833so8: Makes a quiet 3.3 V") and "Every connection is routed" in all281 and "is a block made from a datasheet" in all281 and "yours" in all281)
     pg.reload(); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(900); pg.evaluate("window.konium.run('ai.designBuilder')"); pg.locator(".sb-mine li").wait_for(timeout=15000); pg.locator(".sb-mine .linkish").click(); bb.locator(".bb-svg svg").wait_for(timeout=60000); bb.locator(".btn", has_text="Open the Schematic").click(); pg.wait_for_timeout(1500); open281 = pg.evaluate("window.konium.state.docs.value.map((d) => d.name)")
     check(f"…it is there in the next session, and its circuit opens as a schematic with its footprints ({open281})", "3.3 V from 5 V quiet.SchDoc" in open281 and "3.3 V from 5 V quiet.PcbLib" in open281)
+    c.close()
+
+    # 26.282: the built tool serves an agent over its standard input and output, inside its folders alone, and makes a board that opens in the program with nothing to put right
+    import subprocess, tempfile
+    cli282 = os.path.abspath(os.path.join("site", "download", "konium-cli.mjs")); root282 = tempfile.mkdtemp(prefix="konium-agents-"); in282 = os.path.join(root282, "designs"); out282 = os.path.join(root282, "made"); os.makedirs(in282); os.makedirs(out282); os.makedirs(os.path.join(root282, "secret"))
+    c, pg = site_page("26.282-agents"); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        for d in ("designs", "secret"):
+            with open(os.path.join(root282, d, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    os.symlink(os.path.join(root282, "secret"), os.path.join(in282, "link")); how282 = subprocess.run(["node", cli282, "blocks", "how"], capture_output=True, text=True, timeout=60).stdout; ask282 = json.loads(how282[how282.index('{"name"'):how282.index("]}\n") + 2])
+    meta282 = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+    call282 = lambda i, n, a: {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": n, "arguments": a, "_meta": meta282}}
+    said282 = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "1"}}}, {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+               call282(3, "konium_trace", {"design": "Demo.PrjPcb", "what": ["U1.VOUT", "D1.A"]}), call282(4, "konium_info", {"design": "link"}), call282(5, "konium_info", {"design": os.path.join(root282, "secret", "Demo.PrjPcb")}), call282(6, "konium_convert", {"design": "Demo.PrjPcb", "format": "kicad", "folder": "../designs"}), call282(7, "konium_make", {"request": ask282}), {"jsonrpc": "2.0", "id": 8, "method": "server/discover", "params": {"_meta": meta282}}]
+    r282 = subprocess.run(["node", cli282, "mcp", in282, "--write", out282], input="".join(json.dumps(m) + "\n" for m in said282), capture_output=True, text=True, timeout=240); got282 = {m["id"]: m for m in map(json.loads, r282.stdout.strip().splitlines())}
+    text282 = lambda i: got282[i]["result"]["content"][0]["text"]
+    check(f"26.282: the tool as an MCP server: nothing but messages on its output ({len(got282)} answers to 8 requests), status {r282.returncode}; the older handshake ({got282[1]['result']['protocolVersion']}) and the present protocol ({got282[8]['result']['supportedVersions'][0]}) in one session; {len(got282[2]['result']['tools'])} tools; a pin traced ({text282(3).splitlines()[0]!r}) and one through its resistor",
+          len(got282) == 8 and r282.returncode == 0 and got282[1]["result"]["protocolVersion"] == "2025-11-25" and got282[8]["result"]["supportedVersions"][0] == "2026-07-28" and len(got282[2]["result"]["tools"]) == 9 and "net +3V3" in text282(3) and "through R1 1k" in text282(3))
+    check(f"\u2026a link that leads out of its folder ({text282(4)[-90:]!r}), a path outside and a folder to write into outside are refused, and nothing is written there", all(got282[i]["result"]["isError"] for i in (4, 5, 6)) and "outside the folders" in text282(4) and "outside the folders" in text282(5) and "outside the folder" in text282(6) and not [n for n in os.listdir(in282) if "kicad" in n])
+    dir282 = os.path.join(out282, "Garden Watering"); made282 = [n for n in sorted(os.listdir(dir282)) if os.path.isfile(os.path.join(dir282, n))]; zip282 = os.path.join(dir282, "Project Outputs for Garden Watering", "Garden Watering-Gerber.zip")
+    pg.evaluate("(l) => window.konium.openBatch(l.map((f) => ({ name: f.name, bytes: Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0)) })))", [{"name": n, "b64": base64.b64encode(open(os.path.join(dir282, n), "rb").read()).decode()} for n in made282]); pg.wait_for_timeout(2500)
+    pg.evaluate("window.konium.state.activate?.('Garden Watering.SchDoc')"); tab282 = pg.locator(".doc-tab, .tab", has_text="Garden Watering.S").first
+    if tab282.count(): tab282.click()
+    pg.wait_for_timeout(600); pg.evaluate("window.konium.run('design.updatePcb')"); pg.wait_for_timeout(1800); eco282 = " ".join(pg.locator(".dlg, .toast, .notice").all_inner_texts()).replace("\n", " "); pg.screenshot(path=os.path.join(OUT, "282-made.png"))
+    check(f"\u2026a board made from the request the tool itself shows ({text282(7).splitlines()[0]!r}): its documents ({made282}) and the house's files ({os.path.exists(zip282)}); opened in the program, the board has nothing to take over from the sheet ({eco282[:120]!r})",
+          "every pin accounted for" in text282(7) and made282 == ["Garden Watering.PcbDoc", "Garden Watering.PcbLib", "Garden Watering.PrjPcb", "Garden Watering.SchDoc"] and os.path.exists(zip282) and "No changes. The documents already agree." in eco282)
+    s282 = subprocess.run(["node", cli282, "skill", root282], capture_output=True, text=True, timeout=60); again282 = subprocess.run(["node", os.path.join(root282, "konium-designer", "konium-cli.mjs"), "parts", in282, "U1"], capture_output=True, text=True, timeout=60).stdout
+    check(f"\u2026skill writes a folder with SKILL.md and the tool, and that copy works ({again282.strip()!r})", s282.returncode == 0 and open(os.path.join(root282, "konium-designer", "SKILL.md")).read().startswith("---\nname: konium-designer\n") and again282.startswith("U1: LDO 3V3"))
     c.close()
     b.close()
 

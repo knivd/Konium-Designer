@@ -435,4 +435,51 @@ const sisters = importer({
   related: ['open-pcbdoc', 'open-schdoc', 'altium-viewer'],
 });
 
-export const GUIDES = [openPcbDoc, openSchDoc, viewer, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace, proteus, ltspice, geda, pcad, cadstar, sisters];
+/* ─── An agent of one's own ─────────────────────────────────────────────────────────── */
+
+const agent = {
+  slug: 'ai-agent-altium',
+  h1: 'Let an AI agent read Altium Designer files',
+  short: 'Let an AI agent read Altium files',
+  title: 'Let an AI agent read Altium files',
+  description: 'Give your AI agent a tool for .PrjPcb, .SchDoc and .PcbDoc files: trace pins and nets, compare versions, run the checks. Free, on your own computer.',
+  lead: 'A .SchDoc is a binary file, and an AI agent can make little of it by itself. Konium Designer\'s command-line tool answers its questions: what a pin is joined to, which parts there are, what changed since the last version. It can make a board as well.',
+  img: ['whats-new/26.282-agents.webp', 'A terminal with four commands and their answers: a microcontroller\'s pin followed through a resistor to a connector, chips found by their package, and two versions of a board compared.', 'What the tool answers. An agent gets the same.'],
+  blocks: [
+    { h2: 'What it is for' },
+    { list: [
+      'Firmware: does the pin setup in the code agree with the schematic? The agent traces each pin and lays the two side by side.',
+      'Bring-up and repair: where does pin 7 of this connector go? A net is followed over all sheets, and on through a series resistor, a ferrite, a fuse or a jumper.',
+      'Review: what changed between two versions? Parts, values, nets, and every pin that is on another net now.',
+      'A first draft: a board from a description, out of circuit blocks drawn from makers\' datasheets.',
+    ] },
+    { h2: 'What you need' },
+    { p: 'An AI agent that runs on your computer, Node 22 or later, and one file: [konium-cli.mjs](download/#cli). It opens Altium Designer projects, sheets and boards, and imports the files of KiCad, EAGLE, OrCAD, Allegro and others. No licence and no account.' },
+    { h2: 'As a skill' },
+    { p: 'A skill is a folder with instructions that the agent reads when a task calls for them. The tool writes it, with a copy of itself inside. Name the folder your agent keeps its skills in:' },
+    { table: { head: ['Agent', 'Command'], rows: [
+      ['Claude Code', '`node konium-cli.mjs skill ~/.claude/skills` ([where its skills are kept](https://code.claude.com/docs/en/skills))'],
+      ['Codex', '`node konium-cli.mjs skill ~/.agents/skills` ([where its skills are kept](https://learn.chatgpt.com/docs/build-skills?surface=cli))'],
+      ['Others', 'The folder is in the agent\'s own documentation.'],
+    ] } },
+    { p: 'Then ask in your own words: "Which pins of the microcontroller does this board use, and does board.h agree?"' },
+    { h2: 'As an MCP server' },
+    { p: 'Agents that take tools over the Model Context Protocol start the server themselves. Most have a settings file with an entry like this, with your own paths:' },
+    { p: '`{"mcpServers": {"konium": {"command": "node", "args": ["C:/Tools/konium-cli.mjs", "mcp", "C:/Projects"]}}}`' },
+    { p: 'In Claude Code it is one command ([its documentation](https://code.claude.com/docs/en/mcp)): `claude mcp add konium -- node /tools/konium-cli.mjs mcp /projects`' },
+    { h2: 'A board from a description' },
+    { p: 'The agent picks from forty-one circuit blocks and names them in a list. The program works out the values, draws the schematic, places and routes the board, checks it and writes the board house\'s files. A list with a fault in it makes nothing: the agent is told what is wrong. Over MCP this needs a folder to write into: `--write C:/Boards` at the end.' },
+    { shot: ['whats-new/26.282-make.webp', 'A terminal: a request for a garden watering controller becomes a board of 30 parts on two layers, with every connection routed, eight checks and the files for the board house.', 'A request in, a checked board out. The notes on the blocks are left out of the picture.'] },
+    { h2: 'What stays where it is' },
+    { p: 'The tool makes no connections. As a server it reads only the folders you name, and writes nothing without a folder for that. What the agent reads of your design goes to whoever runs its model, as everything else it reads does.' },
+    { h2: 'What it can\'t do' },
+    { list: [
+      'Judge a design. It says what is drawn, and the agent says what it makes of that. Either can be wrong.',
+      'Build what the blocks don\'t cover. There is nothing for mains voltage, and nothing a person\'s life may depend on.',
+      'Replace a look before you order: read the schematic, and open the Gerber files in a second viewer.',
+    ] },
+  ],
+  related: ['open-schdoc', 'altium-viewer', 'altium-to-kicad'],
+};
+
+export const GUIDES = [openPcbDoc, openSchDoc, viewer, agent, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace, proteus, ltspice, geda, pcad, cadstar, sisters];

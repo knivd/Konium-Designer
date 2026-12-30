@@ -26,6 +26,7 @@
 import * as ClipperNS from 'clipper-lib';
 import type { Vec2 } from '../../core/geom';
 import { arcPoints, pointInPoly } from '../../core/geom';
+import { oneRing } from '../features';
 import { mil } from '../../core/units';
 import { L, isCopper, isMech, isPlane, layerName, type LayerId } from '../../model/layers';
 import { NO_NET, type PcbArc, type PcbComponent, type PcbDocument, type PcbPad, type PcbPrim, type PcbRegion, type PcbText, type PcbTrack, type PcbVia, type PolyVertex, type PadStackLayer } from '../../model/pcb';
@@ -353,12 +354,12 @@ export function exportPadsLayout(doc: PcbDocument, name: string, opts: { org?: V
       else if ('keepout' in p && p.keepout) {
         const kl = f.lay(p.layer), lv = kl === L.KEEPOUT ? 0 : levelOf(kl);
         if (lv === null) continue;
-        if (p.kind === 'region' && p.outline.length >= 3) pieces.push(piece('KPTCLS', ringCorners(p.outline, f), 0, lv, 'TVC'));
+        if (p.kind === 'region' && p.outline.length >= 3) pieces.push(piece('KPTCLS', ringCorners(oneRing(p), f), 0, lv, 'TVC'));
         else if (p.kind === 'fill') pieces.push(piece('KPTCLS', ringCorners(fillCorners(p), f), 0, lv, 'TVC'));
         else tally.add('Keep-out lines in footprints left out (PADS\'s keep-outs are areas)');
       } else if (p.kind === 'region' && p.boardCutout) tally.add('Board cut-outs in footprints left out');
       else if ('layer' in p && p.layer === L.KEEPOUT) {
-        if (p.kind === 'region' && p.outline.length >= 3) pieces.push(piece('KPTCLS', ringCorners(p.outline, f), 0, 0, 'TVC'));
+        if (p.kind === 'region' && p.outline.length >= 3) pieces.push(piece('KPTCLS', ringCorners(oneRing(p), f), 0, 0, 'TVC'));
         else tally.add('Keep-out lines in footprints left out (PADS\'s keep-outs are areas)');
       } else {
         const net = 'net' in p ? p.net : NO_NET;
@@ -845,7 +846,7 @@ export function exportPadsLayout(doc: PcbDocument, name: string, opts: { org?: V
     if (keep) {
       const lv = p.layer === L.KEEPOUT ? 0 : levelOf(p.layer);
       if (lv === null) continue;
-      if (p.kind === 'region' && p.outline.length >= 3) item(lineItems, [itemHead(`KO${++lineN}`, 'KEEPOUT', 1), ...piece('KPTCLS', ringCorners(p.outline, boardFrame), 0, lv, 'TVC')], [p]);
+      if (p.kind === 'region' && p.outline.length >= 3) item(lineItems, [itemHead(`KO${++lineN}`, 'KEEPOUT', 1), ...piece('KPTCLS', ringCorners(oneRing(p), boardFrame), 0, lv, 'TVC')], [p]);
       else if (p.kind === 'fill') item(lineItems, [itemHead(`KO${++lineN}`, 'KEEPOUT', 1), ...piece('KPTCLS', ringCorners(fillCorners(p), boardFrame), 0, lv, 'TVC')], [p]);
       else if (p.kind === 'arc' && sweepOf(p) >= 360) item(lineItems, [itemHead(`KO${++lineN}`, 'KEEPOUT', 1), ...circle('KPTCIR', p.c, p.r, 0, lv, boardFrame)], [p]);
       else if (p.layer === L.KEEPOUT) tally.add('Keep-out lines left out (PADS\'s keep-outs are areas)');

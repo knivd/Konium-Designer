@@ -1,6 +1,35 @@
 {
  "releases": [
   {
+   "version": "26.282",
+   "title": "Konium Designer for your own AI agent",
+   "sha256": "b0cc73c633750f72ce7f4bb44165d3c146bee2612c3bb41128bda7f193bb577a",
+   "items": [
+    {
+     "text": "An AI agent on your computer can work with your designs now, through the command-line tool: as a skill, which the tool writes itself, or as an MCP server. The agent is yours, with its own account. The tool makes no connections, reads only the folders you name, and writes nothing unless you give it a folder for that. The User Guide has a section on it."
+    },
+    {
+     "text": "New on the command line, for you as for an agent: trace says what a pin, a part or a net is joined to over all sheets, and what is reached through a series resistor; parts finds parts by any word; compare tells what changed between two versions, down to the pins that are on another net now.",
+     "image": "whats-new/26.282-agents.webp",
+     "alt": "A terminal with four commands and their answers: a microcontroller's pin followed through a resistor to a connector, three memory and bus chips found by their package, two versions of a board compared with one resistor's value and one signal's pin changed, and the moved signal traced."
+    },
+    {
+     "text": "Prompt to Gerbers from the command line: an agent, or you, names the circuit blocks in a small file, and make does the rest. It works out the values, draws the schematic, places and routes the board, checks everything and writes the board house's files when nothing stands in the way. No model is asked, and a list with a fault in it makes nothing but says what is wrong.",
+     "image": "whats-new/26.282-make.webp",
+     "alt": "A terminal: the block for a DC input told in full, then the command make with a request for a garden watering controller. The answer: 30 parts, the supplies with what they give and what is taken, a board of 69 by 52 mm on two layers with every connection routed, eight checks, and the files written. The notes on the blocks are left out of the picture."
+    },
+    {
+     "text": "The schematics Prompt to Gerbers makes no longer name a library for their resistors, capacitors and connectors. Every footprint is found by its name in the project's own library, in whatever program the project is opened."
+    },
+    {
+     "text": "Design Rule Check holds a keep-out against pads as well, the pads of its own part included, and a hole without copper round it counts as a pad. The boards Prompt to Gerbers makes keep copper away from screw holes and connector pegs by a rule of their own. A keep-out with a hole in it stays a ring in the files written for KiCad, PADS, EasyEDA and Specctra."
+    },
+    {
+     "text": "Help › About and the User Guide say what the website says: Konium Designer is free for any use, work included."
+    }
+   ]
+  },
+  {
    "version": "26.281",
    "title": "The Component Builder in one go, and circuits from a datasheet",
    "sha256": "5ba699ea390bb24fa342ac0e861076be20d66e4ee833b0d0ae5b95051d7b86cb",

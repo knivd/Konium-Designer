@@ -23,7 +23,7 @@ import { footprintPrims, type PcbLibDocument } from '../../model/pcbLib';
 import { BINARY_KINDS, connectLength, connectValue, ruleEnabled, ruleKind, ruleLength, rulePriority, ruleScope1, ruleScope2, type PcbRule } from '../altium/rules';
 import { boardThickness } from '../../render/gl3d/boardModel';
 import { embeddedModels, type ModelFiles } from '../../render/gl3d/stepBodies';
-import { signedArea } from '../features';
+import { oneRing } from '../features';
 import { padOutline, pasteMask, solderMask } from '../gerber/gerber';
 import { prismsStep } from '../step/write';
 import { L, bare, isList, kid, kids, writeSexpr, written as writtenAt, type SList, type WNode, type Written } from './sexpr';
@@ -74,49 +74,6 @@ function libraryFrame(at: Vec2, rot: number, bottom: boolean): Frame {
   };
 }
 const libDocFrame: Frame = { pt: (p) => [mm(p.x), mm(-p.y)], ang: (a) => norm(a), lay: (l) => l, mir: (m) => m };
-
-/* ── polygons with holes as KiCad's one outline (holes joined to it by hairline bridges) ── */
-
-/**
- * An outline and its holes as one ring: each hole joined by a slit to the edge to its right. The
- * edges are looked up by strips across the shape: a ground pour has thousands of holes.
- */
-export function fracture(outline: Vec2[], holes: Vec2[][]): Vec2[] {
-  const hs = holes.filter((h) => h.length >= 3).map((h) => (signedArea(h) < 0 ? h : [...h].reverse()));
-  const maxX = new Map(hs.map((h) => [h, h.reduce((m, p) => Math.max(m, p.x), -Infinity)]));
-  hs.sort((a, b) => maxX.get(b)! - maxX.get(a)!);
-  // The ring as a list of points, each naming the next: point i and the one after it are an edge
-  const at: Vec2[] = signedArea(outline) >= 0 ? [...outline] : [...outline].reverse(), next = at.map((_, i) => (i + 1) % at.length);
-  let y0 = Infinity, y1 = -Infinity;
-  for (const p of at) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-  const count = Math.max(1, Math.min(4096, Math.ceil(hs.length / 2))), size = (y1 - y0) / count || 1;
-  const strips: number[][] = Array.from({ length: count }, () => []);
-  const strip = (y: number) => Math.max(0, Math.min(count - 1, Math.floor((y - y0) / size)));
-  const enter = (i: number) => { const a = at[i]!.y, b = at[next[i]!]!.y; if (a === b) return; for (let k = strip(Math.min(a, b)), n = strip(Math.max(a, b)); k <= n; k++) strips[k]!.push(i); };
-  for (let i = 0; i < next.length; i++) enter(i);
-  for (const h of hs) {
-    let j = 0;
-    for (let i = 1; i < h.length; i++) if (h[i]!.x > h[j]!.x) j = i;
-    const hv = h[j]!;
-    let best = -1, bx = Infinity;
-    for (const i of strips[strip(hv.y)]!) {
-      const a = at[i]!, b = at[next[i]!]!;
-      if ((a.y > hv.y) === (b.y > hv.y)) continue;
-      const x = a.x + ((hv.y - a.y) * (b.x - a.x)) / (b.y - a.y);
-      if (x >= hv.x && x < bx) { bx = x; best = i; }
-    }
-    if (best < 0) continue;
-    // Out along the slit, round the hole and back: the edge cut there runs on from its first half
-    const I = { x: bx, y: hv.y }, after = next[best]!, first = at.length;
-    at.push(I, ...h.slice(j), ...h.slice(0, j), hv, I);
-    for (let i = first; i < at.length; i++) next.push(i + 1 < at.length ? i + 1 : after);
-    next[best] = first;
-    for (let i = first; i < at.length; i++) enter(i);
-  }
-  const ring: Vec2[] = [];
-  for (let i = 0, n = 0; at.length && n < at.length; i = next[i]!, n++) ring.push(at[i]!);
-  return ring;
-}
 
 /* ── rules ── */
 
@@ -304,7 +261,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
         return [L(`${prefix}_poly`, pts(c), L('stroke', L('width', 0), L('type', bare('solid'))), L('fill', bare('solid')), ...tail())];
       }
       case 'region': {
-        const ring = p.holes.length ? fracture(p.outline, p.holes) : p.outline;
+        const ring = oneRing(p);
         if (ring.length < 3) return [];
         return [L(`${prefix}_poly`, pts(ring.map(f.pt)), L('stroke', L('width', 0), L('type', bare('solid'))), L('fill', bare('solid')), ...tail())];
       }
@@ -374,7 +331,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
       if (r.kicadPrim) clearance = r.kicadPrim.clearance || clearance;
       const drawn = kept ? primShapes(kept, to) : [];
       if (kept && exact && drawn.length === 1 && sameShape(drawn[0]!.outline, r.outline) && drawn[0]!.holes.length === r.holes.length) { prims.push(primNode(kept)); continue; }
-      const ring = r.holes.length ? fracture(r.outline, r.holes) : r.outline;
+      const ring = oneRing(r);
       if (ring.length >= 3) prims.push(primNode({ k: 'poly', pts: ring.map(local), w: 0, fill: true }));
     }
     // One primitive drawn as several regions (a stroke): written once
@@ -845,14 +802,14 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (keep) {
       const layer = p.layer === LY.KEEPOUT ? '*.Cu' : layerName(p.layer);
       if (!layer) return;
-      if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: false, of: [primKey(p)] });
+      if (p.kind === 'region') keepouts.push({ layer, outline: oneRing(p), pourOnly: false, of: [primKey(p)] });
       else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, of: [primKey(p)] });
       else if (p.kind === 'track' || p.kind === 'arc') keepoutLines.push(p);
       return;
     }
     if (p.kind === 'region' && p.kicadTeardrop && p.regionKind === 0 && cuName(p.layer)) { teardrops.push(p); return; }   // back as KiCad's teardrop zone
     if (p.kind === 'region' && p.boardCutout) return;   // Edge.Cuts
-    if (p.kind === 'region' && p.regionKind === 1) { const l = layerName(p.layer); if (l) keepouts.push({ layer: l, outline: p.outline, pourOnly: true, of: [primKey(p)] }); return; }
+    if (p.kind === 'region' && p.regionKind === 1) { const l = layerName(p.layer); if (l) keepouts.push({ layer: l, outline: oneRing(p), pourOnly: true, of: [primKey(p)] }); return; }
     if (p.kind === 'region' && p.regionKind !== 0) return;
     if ((p.kind === 'track' || p.kind === 'arc') && isCopper(p.layer)) {
       const l = cuName(p.layer);
@@ -881,7 +838,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     if (!keep && !(p.kind === 'region' && p.regionKind === 1)) continue;
     const layer = 'layer' in p ? (p.layer === LY.KEEPOUT ? '*.Cu' : layerName(p.layer)) : null;
     if (!layer) continue;
-    if (p.kind === 'region') keepouts.push({ layer, outline: p.outline, pourOnly: !keep, part: keep, of: [primKey(p)] });
+    if (p.kind === 'region') keepouts.push({ layer, outline: oneRing(p), pourOnly: !keep, part: keep, of: [primKey(p)] });
     else if (p.kind === 'fill') keepouts.push({ layer, outline: fillCorners(p), pourOnly: false, part: true, of: [primKey(p)] });
     else if (p.kind === 'track' || p.kind === 'arc') keepoutLines.push(p);
   }
@@ -967,7 +924,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     const hatch = hatchStyle === 'solid' || hatchStyle === 'none' ? undefined : { w: tw, gap: r6(Math.max(0.01, grid - tw)), deg: /45/.test(hatchStyle) ? 45 : 0 };
     // (its copper as regions: a hatched pour's too where it has them, KiCad's hatched fill read as one; the desktop software's hatching is tracks)
     const fillOf = (q: typeof pg) => doc.prims.filter((p): p is PcbRegion => p.kind === 'region' && p.polygon === q.index && p.layer === q.layer && p.regionKind === 0)
-      .map((r) => (r.holes.length ? fracture(r.outline, r.holes) : r.outline)).filter((r) => r.length >= 3);
+      .map(oneRing).filter((r) => r.length >= 3);
     const filled = fillOf(pg);
     const rank = pours.length - pours.indexOf(pg);
     const multi = kz ? { layers: pg.bag.get('KICADZONELAYERS')!.split(' ').filter(Boolean), outlines: group.filter((q) => q.layer === pg.layer).map((q) => q.outline),
@@ -992,7 +949,7 @@ export function exportBoard(o: PcbExportOptions): PcbExport {
     const cl = mm(planeClear ? ruleLength(planeClear, 'CLEARANCE', '20mil') : mil(20));
     // The plane's copper as AD makes it, as the zones' fill
     const areas = planeCopper(doc, pl);
-    const fillOf = (i: number) => (areas[i]?.regions ?? []).map((r) => (r.holes.length ? fracture(r.outline, r.holes) : r.outline)).filter((r) => r.length >= 3);
+    const fillOf = (i: number) => (areas[i]?.regions ?? []).map(oneRing).filter((r) => r.length >= 3);
     const splits = doc.polygons.filter((p) => p.layer === pl && /split/i.test(p.type) && p.outline.length >= 3);
     // (none of the layer's own when a split covers the board, as AD keeps a plane's net)
     if (pulled.length >= 3 && (fillOf(0).length || !splits.length)) zones.push(zone({ net: net >= 0 ? net : NO_NET, layer, name: `${layer} plane`, priority: 0, outline: pulled, clearance: cl, th, minWidth: 0.1524, islands: true, filled: fillOf(0), seed: `plane:${pl}` }));

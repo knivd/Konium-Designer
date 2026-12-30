@@ -274,6 +274,8 @@ const FNS: Record<string, Fn> = {
   // (IsSMTPin and IsThruPin are the desktop software's own words for the same two: a pad without a hole, a pad with one)
   issmtpin: (_a, p) => p.kind === 'pad' && p.hole === 0, isthrupin: (_a, p) => p.kind === 'pad' && p.hole > 0,
   isplated: (_a, p) => (p.kind === 'pad' ? p.hole > 0 && p.plated : p.kind === 'via'),
+  // (a field, asked as PadIsPlated = 'False'; what isn't a pad is neither)
+  padisplated: (_a, p) => (p.kind === 'pad' ? (p.plated ? 'True' : 'False') : ''),
   iskeepout: (_a, p) => 'keepout' in p && !!p.keepout,
   isboardcutout: (_a, p) => p.kind === 'region' && !!p.boardCutout,
   iscutout: (_a, p) => p.kind === 'region' && (!!p.boardCutout || p.regionKind === 1),

@@ -12,6 +12,8 @@ const PAGE = import.meta.glob(['../index.html', '../public/*.{js,webmanifest,jso
 const ALLOWED: [file: RegExp, text: RegExp][] = [
   [/About\.tsx$/, /./],
   [/Home\.tsx$/, /Altium Designer|Altium projects|Altium Ltd/],
+  // (what an agent is told the tool is for, as llms.txt tells it: somebody asks it about "my Altium project")
+  [/cli\/(skill|mcp)\.ts$/, /Altium Designer/],
   // File format signatures and type names, written into or read from files
   [/./, /Protel for Windows - Sch|Protel_Advanced_PCB|PcbType=ProtelPcb|DefaultPcbProtel/],
   [/(outjob\.ts|outjobRun\.ts|OutJobView\.tsx)$/, /'Protel'|\bProtel\|/],

@@ -13,7 +13,7 @@ import { UndoStack } from '../core/undo';
 import { mil } from '../core/units';
 import { encodeFill, encodeRegion, readPcbDoc, type TrackFields } from '../formats/altium/pcbdoc';
 import { newPcbDocBytes } from '../formats/altium/newBoard';
-import { newRule, ruleKind, type PcbRule } from '../formats/altium/rules';
+import { newRule, ruleKind, rulePriority, type PcbRule } from '../formats/altium/rules';
 import type { CompiledProject } from '../model/compile';
 import { FLAG, VIA, get, put } from '../formats/altium/pcbLayouts';
 import { addPads, repourMany, setComponentProps, addPrimRecords, addTracks, addVias, moveComponentsEach, removePrims, replaceRecords, replaceRules, type ViaFields } from '../model/pcbEdit';
@@ -172,12 +172,17 @@ export function boardRules(doc: PcbDocument): PcbRule[] {
     for (const [k, v] of Object.entries(kv)) r.bag.set(k, v);
     if (kind === 'DiffPairsRouting' || kind === 'Width') for (const k of r.bag.keys()) { if (/_MINWIDTH$/i.test(k)) r.bag.set(k, len(0.1525)); if (/_MAXWIDTH$/i.test(k)) r.bag.set(k, len(5)); if (/_PREFWIDTH$/i.test(k)) r.bag.set(k, len(0.2)); }
   }
+  // Tracks, vias and pours keep further from a hole without copper in it (a connector's pegs, screws) than from other copper: a drill wanders. A part's own pads are where its maker has them
+  const general = rules.filter((r) => ruleKind(r) === 'Clearance'); for (const r of general) r.bag.set('PRIORITY', String(rulePriority(r) + 1));
+  const bare = newRule('Clearance', 'Clearance_BareHoles', 1); for (const [k, v] of Object.entries({ GAP: len(PEG), GENERICCLEARANCE: len(PEG), SCOPE1EXPRESSION: "IsThruPin And (PadIsPlated = 'False')", SCOPE2EXPRESSION: 'Not IsPad' })) bare.bag.set(k, v); rules.push(bare);
   if (!rules.some((r) => ruleKind(r) === 'BoardOutlineClearance')) { const r = newRule('BoardOutlineClearance', 'BoardOutlineClearance', 1); r.bag.set('GAP', len(0.4)); rules.push(r); }
   return rules;
 }
 
 export interface BoardMade { doc: PcbDocument; plan: BoardPlan; layers: 2 | 4; /** Parts that found no room. */ left: string[]; /** Parts whose names found none on the silkscreen, and are not on it. */ unnamed: string[]; run: RouteRun | null; open: number; faults: DrcViolation[]; tries: number; ms: number }
 export interface BoardOptions { size?: [number, number]; holes?: boolean; /** 0: two, and four where two are not enough. */ layers?: 0 | 2 | 4; say?: (what: string) => void; job?: RouteJob; tries?: number }
+/** What copper keeps from a hole without copper in it, mm. */
+const PEG = 0.25;
 const ORIGIN: Vec2 = { x: mil(1000), y: mil(1000) };
 
 /** The parts of the compiled design on a board of their own, placed and routed. */
@@ -269,8 +274,8 @@ async function once(c: Composed, project: CompiledProject, find: FootprintFinder
     if (layers === 4) t.add(setStack(doc, fourLayers(readStack(doc.board.bag!, doc.board.copperStack))));
     t.add(replaceRules(doc, boardRules(doc))); t.add(setBoardShape(doc, [at(0, 0), at(w, 0), at(w, h), at(0, h)].map((p) => ({ p }))));
     if (plan.holes.length) t.add(addPads(doc, plan.holes.map((q, k) => ({ name: String(k + 1), layer: L.MULTI, at: at(q.at.x, q.at.y), w: toUnits(q.drill), h: toUnits(q.drill), shape: 'round' as const, hole: toUnits(q.drill), plated: false }))));
-    // Under a screw's head neither copper nor parts
-    if (plan.holes.length) t.add(addPrimRecords(doc, plan.holes.map((q) => ({ storage: 'Regions6', rec: encodeRegion({ layer: L.KEEPOUT, outline: ring(at(q.at.x, q.at.y), toUnits(q.clear / 2)) }) }))));
+    // Under a screw's head neither copper nor parts: a ring that stays clear of the hole itself, as the desktop software holds a keep-out against every pad, one with no net or of its own part too
+    if (plan.holes.length) t.add(addPrimRecords(doc, plan.holes.map((q) => ({ storage: 'Regions6', rec: encodeRegion({ layer: L.KEEPOUT, outline: ring(at(q.at.x, q.at.y), toUnits(q.clear / 2)), holes: [ring(at(q.at.x, q.at.y), toUnits(q.drill / 2 + PEG + 0.03)).reverse()] }) }))));
   });
   say('Placing the parts'); await breathe();
   const fences = plan.antenna ? besideAntenna(doc, plan, at) : [];
@@ -281,8 +286,6 @@ async function once(c: Composed, project: CompiledProject, find: FootprintFinder
   if (taken) u.undo();
   u.transact('place', (t) => { t.add(moveComponentsEach(doc, placed.moves)); });
   if (plan.antenna) { const f = underAntenna(doc, plan.antenna, at(w, h)); if (f) u.transact('antenna', (t) => t.add(keep([f]))); }
-  // Copper keeps 0.25 mm from a connector's bare peg holes, a drill's wander more than from other copper (a keep-out of the part's own: its pads are where its maker has them)
-  const pegs = doc.prims.flatMap((q) => (q.kind === 'pad' && q.component !== NO_NET && q.hole > 0 && !q.plated ? [{ storage: 'Regions6', rec: encodeRegion({ layer: L.KEEPOUT, component: q.component, outline: ring(q.at, q.hole / 2 + toUnits(0.094)) }) }] : [])); if (pegs.length) u.transact('pegs', (t) => t.add(addPrimRecords(doc, pegs)));
   const cool = coolingVias(doc); if (cool.length) u.transact('cooling', (t) => t.add(addVias(doc, cool)));
   const spokes = [...groundSpokes(doc), ...toCapacitors(doc, plan)]; if (spokes.length) u.transact('spokes', (t) => t.add(addTracks(doc, spokes)));
   u.transact('labels', (t) => t.add(addLabels(doc, [...plan.marks].sort((a, b) => (a.pin ? 0 : 1) - (b.pin ? 0 : 1)).flatMap((m) => {

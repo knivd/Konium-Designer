@@ -11,7 +11,7 @@ export const GETTING_STARTED: Chapter = {
       blocks: [
         { p: "Konium Designer is a schematic capture and PCB design program that runs on your own computer. You draw schematics, build libraries of symbols and footprints, lay out the board, check it against its design rules and generate the files a manufacturer needs: Gerber, NC drill, bill of materials, pick and place and more." },
         { p: "It works on .PrjPcb projects and their documents, reading and writing the files themselves, so you can open an existing project, change it and save it back in the same formats, or start a new one. It also has tools of its own: an AI component builder, an AI design adviser, requirements, diagrams, an enclosure designer, version control and scripting." },
-        { p: "Konium Designer is made for hobbyists, students and makers, for hobby, learning and other non-commercial projects. It is free to use, with no adverts, no accounts and nothing locked away, and your files stay on your computer." },
+        { p: "Konium Designer is free for any use, work included, with no adverts, no accounts and nothing locked away, and your files stay on your computer." },
         {
           head: ['File', 'What it is'],
           table: [

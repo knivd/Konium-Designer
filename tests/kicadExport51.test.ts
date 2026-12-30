@@ -3,7 +3,7 @@ import { demoFiles } from '../src/formats/synthetic/demo';
 import { load } from '../src/formats/registry';
 import { exportKicad } from '../src/formats/kicad/export';
 import { kicadTransform } from '../src/formats/kicad/exportSch';
-import { fracture } from '../src/formats/kicad/exportPcb';
+import { fracture } from '../src/formats/features';
 import { adOrientation, symbolTransform } from '../src/formats/kicad/schematic';
 import { kicadMarkup, kuuid } from '../src/formats/kicad/write';
 import { importKicad } from '../src/formats/kicad/project';

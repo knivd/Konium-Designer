@@ -25,6 +25,7 @@
  * EasyEDA's schematic unit is AD's (0.01 inch), its board's the mil; both Y up as AD has it.
  */
 import type { Vec2 } from '../../core/geom';
+import { oneRing } from '../features';
 import { mil } from '../../core/units';
 import { compileProject, type CompiledComponent, type CompiledNet } from '../../model/compile';
 import { DIR_VECTORS, bagOf, componentKind, deriveObject, isShown, ownedBy, type SchDocument, type SchObject } from '../../model/sch';
@@ -682,7 +683,7 @@ export function exportEasyedaPro(p: ExportProject): ExportResult {
           if (q.polygon !== NO_NET && q.polygon >= 0 && q.polygon !== 0xffff) return [];
           if (q.padShape) return [];
           if (q.boardCutout) return [['FILL', ids.next(), 0, '', 12, 0, 0, [ringPath(q.outline)], lk]];
-          if (q.layer === L.KEEPOUT || q.keepout) return keepout(q.outline, q.layer, ids);
+          if (q.layer === L.KEEPOUT || q.keepout) return keepout(oneRing(q), q.layer, ids);
           if (isPlane(q.layer)) { note('Shapes on internal planes left out (the planes are written as pours of their copper)'); return []; }
           const layer = layerFor(q.layer, 'Regions');
           if (layer === null || layer < 0) return [];
