@@ -23,10 +23,20 @@ async function gunzipText(b64: string): Promise<string> {
   return await new Response(stream).text();
 }
 
+const bytesB64 = (b: Uint8Array): string => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+
 /** pdf.js: unpacked from Konium itself in a browser; the package's own build under Node (tests). */
 export function pdfjs(): Promise<PdfJs> {
   lib ??= (async () => {
     if (typeof document === 'undefined') {
+      // The command-line tool carries it: its two modules as they are, from memory
+      const inside = await import('virtual:pdfjs').catch(() => null);
+      if (inside?.legacy) {
+        const load = async (b64: string) => { const text = await gunzipText(b64), src = `data:text/javascript;base64,${bytesB64(new TextEncoder().encode(text))}`; return await import(/* @vite-ignore */ src); };
+        // (it says on loading that it can't draw pages here, which nobody asks of it)
+        const { log, warn } = console; console.log = console.warn = () => undefined;
+        try { const m = await load(inside.main); (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await load(inside.worker); return m; } finally { console.log = log; console.warn = warn; }
+      }
       const spec = 'pdfjs-dist/legacy/build/pdf.mjs';
       return await import(/* @vite-ignore */ spec);
     }

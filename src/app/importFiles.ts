@@ -12,24 +12,26 @@ import { log, markProjectDirty, notify, projects } from './state';
 
 export interface ImportRun { only?: Set<string>; outDir?: FileSystemDirectoryHandle | null; progress?: (s: string) => void }
 
+/** A project just made: into its own folder under the one chosen and opened from there, as any project is, or kept here until it is saved. */
+export async function openProject(p: { name: string; prj: { name: string; bytes: Uint8Array }; documents: { name: string; bytes: Uint8Array }[] }, outDir: FileSystemDirectoryHandle | null, progress?: (s: string) => void): Promise<void> {
+  const docs = [p.prj, ...p.documents];
+  if (outDir) {
+    progress?.(`${p.name}: saving`);
+    const dir = await outDir.getDirectoryHandle(p.name, { create: true });
+    const picked: PickedFile[] = [];
+    for (const d of docs) picked.push({ name: d.name, bytes: d.bytes, handle: await writeInto(dir, d.name, d.bytes), path: d.name });
+    openBatch(picked, dir.name, dir);
+  } else {
+    openBatch(docs.map((d) => ({ name: d.name, bytes: d.bytes })));
+    const opened = [...projects.value].reverse().find((x) => x.name === p.prj.name && !x.handle);
+    if (opened) markProjectDirty(opened);
+  }
+}
+
 export async function importAndOpen(importer: Importer, files: PickedFile[], run: ImportRun = {}): Promise<ImportResult> {
   const r = await importer.run(files.map((f) => ({ path: f.path ?? f.name, bytes: f.bytes })), { only: run.only, progress: run.progress, orcadFootprintField: settings.orcadFootprintField });
   for (const m of r.messages) log(m.source, [{ level: m.level, message: m.message, shown: m.shown }], 'Import Wizard');
-  for (const p of r.projects) {
-    const docs = [p.prj, ...p.documents];
-    if (run.outDir) {
-      // Into its own folder under the output folder, then opened from there (as any project is)
-      run.progress?.(`${p.name}: saving`);
-      const dir = await run.outDir.getDirectoryHandle(p.name, { create: true });
-      const picked: PickedFile[] = [];
-      for (const d of docs) picked.push({ name: d.name, bytes: d.bytes, handle: await writeInto(dir, d.name, d.bytes), path: d.name });
-      openBatch(picked, dir.name, dir);
-    } else {
-      openBatch(docs.map((d) => ({ name: d.name, bytes: d.bytes })));
-      const opened = [...projects.value].reverse().find((x) => x.name === p.prj.name && !x.handle);
-      if (opened) markProjectDirty(opened);
-    }
-  }
+  for (const p of r.projects) await openProject(p, run.outDir ?? null, run.progress);
   if (r.libraries.length) {
     if (run.outDir) {
       const picked: PickedFile[] = [];

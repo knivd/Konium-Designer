@@ -61,17 +61,17 @@ function drawGlyphs(s: Scene, g: DrawGroup, parts: Glyph[], P: (p: Pt) => Vec2, 
 export interface FontSpec { size: number; family?: string; bold: boolean; italic: boolean }
 
 /**
- * Altium sheet font → drawn text. KiCad's importer (tuned against Altium) maps SIZE n to a
- * capital height of n × 5 mil; we convert cap height to em with the typeface's cap ratio.
+ * A sheet's font → drawn text: SIZE n is an em of n × 9 mil, whatever the typeface (measured on the desktop software's own PDFs:
+ * 0.899 sheet units of 10 mil a point in Times New Roman, Arial and others; its letters' cell is then n × 10 mil high).
  */
+export const FONT_EM = 9;
 export function schFont(sheet: SchDocument['sheet'], id: number): FontSpec {
   const f = sheet.fonts[id - 1] ?? sheet.fonts[0] ?? { size: 10, name: 'Arial', bold: false, italic: false, rotation: 0 };
   const serif = /times|serif|garamond|georgia|cambria/i.test(f.name) && !/sans/i.test(f.name);
   const mono = /courier|mono|consol/i.test(f.name);
-  const capRatio = serif ? 0.662 : mono ? 0.571 : 0.716;
   const generic = serif ? 'serif' : mono ? 'monospace' : 'Arial, Helvetica, sans-serif';
   return {
-    size: ((f.size * mil(5)) / capRatio) * settings.schTextScale,
+    size: f.size * mil(FONT_EM) * settings.schTextScale,
     // (the Symbol font always: its letters stand for Greek and math characters)
     family: settings.schDocumentFonts || /^symbol$/i.test(f.name.trim()) ? `"${f.name}", ${generic}` : undefined,
     bold: f.bold, italic: f.italic,
@@ -795,7 +795,10 @@ export class SchEditor extends Editor {
     const T = (rgb: number) => css(useDoc ? rgb : SCH_DEFAULTS.text);
     // Single '\' Negation: "\RESET" bars the whole name, as "R\E\S\E\T\" does
     const single = settings.schSingleNegation;
+    // A text on the sheet is itself: its backslashes are no bars (as the desktop software's own prints have them); names have bars
+    const plain = o.kind === 'text' && o.role === 'label';
     const shown = (t: string) => {
+      if (plain) return t;
       if (!settings.schOverlines) return t.replace(/\\/g, '');
       if (single && t.length > 1 && t.startsWith('\\') && !t.slice(1).includes('\\')) return [...t.slice(1)].map((c) => `${c}\\`).join('');
       return t;
@@ -826,7 +829,7 @@ export class SchEditor extends Editor {
       add(bbox, (p) => p.x >= bbox.minX && p.x <= bbox.maxX && p.y >= bbox.minY && p.y <= bbox.maxY,
         (s, g, c) => {
           if (c !== undefined) s.rect(g, { x: (bbox.minX + bbox.maxX) / 2, y: (bbox.minY + bbox.maxY) / 2 }, bw, bh, 0, 0, (c & 0x00ffffff) | 0x40000000);
-          else s.text(g, at, { text: shown(text), size, rot: vert ? 90 : 0, color: T(color), h, v, bold: fs.bold, italic: fs.italic, family: fs.family, anchor, overline });
+          else s.text(g, at, { text: shown(text), size, rot: vert ? 90 : 0, color: T(color), h, v, bold: fs.bold, italic: fs.italic, family: fs.family, anchor, overline: overline && !plain });
         });
     };
 
@@ -914,20 +917,21 @@ export class SchEditor extends Editor {
           if (c !== undefined) return;
           drawGlyphs(s, g, gl.parts, P, col);
           const sys = font(this.doc.sheet.systemFont);
-          const size = sys.size;
           const rot = o.orient % 2 ? 90 : 0;
           // Name inside the body, designator along the pin (Altium's Pin Margin › Name / Designator)
           if (o.showName && o.name) {
-            const m = mil(settings.schPinNameMargin);
+            const own = o.nameOwn, f = own?.font ? font(own.font) : sys;
+            const m = own?.margin ?? mil(settings.schPinNameMargin);
             const at = { x: o.at.x - d.x * m, y: o.at.y - d.y * m };
             const h: 0 | 2 = (o.orient === 0 || o.orient === 1) ? 2 : 0;
-            s.text(g, at, { text: shown(o.name), size, rot, color: T(0x1d3557), h, v: 1, family: sys.family, anchor, overline });
+            s.text(g, at, { text: shown(o.name), size: f.size, rot, color: T(own?.color ?? 0x1d3557), h, v: 1, family: f.family, bold: f.bold, italic: f.italic, anchor, overline });
           }
           if (o.showDesignator && o.designator) {
-            const m = mil(settings.schPinNumberMargin);
+            const own = o.designatorOwn, f = own?.font ? font(own.font) : sys;
+            const m = own?.margin ?? mil(settings.schPinNumberMargin);
             const at = { x: o.at.x + d.x * m, y: o.at.y + d.y * m };
             const h: 0 | 2 = (o.orient === 0 || o.orient === 1) ? 0 : 2;
-            s.text(g, at, { text: o.designator, size, rot, color: T(0x22252a), h, v: 0, family: sys.family, anchor });
+            s.text(g, at, { text: o.designator, size: f.size, rot, color: T(own?.color ?? 0x22252a), h, v: 0, family: f.family, bold: f.bold, italic: f.italic, anchor });
           }
         });
         break;

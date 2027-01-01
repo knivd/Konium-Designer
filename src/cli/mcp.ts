@@ -10,9 +10,11 @@
  * to write into. Scripts are not offered. Each tool is a command of the tool (run.ts): an agent is told what a person is.
  */
 import type { Io } from './io';
-import { joinPath } from './io';
+import { joinPath, stemOf } from './io';
 import { clean } from './look';
 import { blocksText, madeText, makeDesign } from './make';
+import { readPdf, readText } from './schematic';
+import { SIZES } from '../model/findFootprints';
 import { cli, CLI_VERSION, OUTPUT_KINDS } from './run';
 import { EXPORTERS } from '../formats/exporters';
 import { FAB_HOUSES } from '../model/fabSets';
@@ -94,6 +96,12 @@ export const TOOLS: Tool[] = [
     run: async (a, io, f) => {
       const request = a.any('request'), name = String((request as Json | null)?.name ?? '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/^[ .]+|[ .]+$/g, '') || 'New Design', m = await makeDesign(io, request, target(a.maybe('folder') ?? name, f), { sheetOnly: a.flag('sheet_only'), replace: a.flag('replace') });
       for (const l of madeText(m)) io.out(l); return m.faults.length ? 1 : 0;
+    } },
+  { name: 'konium_schematic', title: 'Redraw a published schematic', description: 'Reads a published schematic (a PDF, or a PNG or JPEG of a page; a scan is read less surely than a page drawn in lines) and writes it as a project: a sheet for each page, drawn as published, and a library of its symbols. Answers with the parts, pins and nets, and with what it was unsure of: show the user that list, and look at it beside the PDF. The project can be asked with the other tools then. "list" says what the pages are and writes nothing.', writes: true,
+    props: { pdf: { type: 'string', description: 'Path of the PDF or the picture.' }, folder: OUT(' (a folder named after the file without it)'), pages: { type: 'string', description: 'The pages to read, "1,3-5" (every schematic among them without it).' }, list: { type: 'boolean', description: 'Only say what the pages are.' }, names: { type: 'string', enum: ['project', 'sheet'], description: 'Whether a net\'s name joins over all sheets or on its own sheet only (without it: as the program that made the PDF has it).' }, footprints: { type: 'string', enum: [...SIZES, 'none'], description: 'Give the parts footprints, those that are sure: by part number, by the package written beside them, and this size for chip parts that say none ("none" leaves those). Without it the parts have none.' }, replace: { type: 'boolean', description: 'Write over what an earlier call made.' }, limit: LIMIT }, required: ['pdf'],
+    run: async (a, io, f) => {
+      const pdf = place(a, 'pdf', io, f), names = a.maybe('names'); if (names !== undefined && names !== 'project' && names !== 'sheet') throw new UsageError('"names" is "project" or "sheet"');
+      const r = await readPdf(io, pdf, target(a.maybe('folder') ?? stemOf(pdf), f), { pages: a.maybe('pages'), list: a.flag('list'), replace: a.flag('replace'), names, footprints: a.maybe('footprints') }); for (const l of readText(r, 1000)) io.out(l); return 0;
     } },
   { name: 'konium_outputs', title: 'Write fabrication files', description: 'Writes a design\'s files for making it: Gerber, drill, placement and bill of materials, a board house\'s set, PDFs, STEP and more. "ready" runs every check first and writes the house\'s files with a report (Ready to Order).', writes: true,
     props: { design: DESIGN_ARG, kinds: { type: 'array', items: { type: 'string', enum: ['ready', ...Object.keys(OUTPUT_KINDS)] }, description: 'What to write; gerber, drill, placement and bom without it.' }, house: { type: 'string', enum: FAB_HOUSES.map((h) => h.id), description: 'The board house for "ready" (jlcpcb without it).' }, folder: OUT(''), limit: LIMIT }, required: ['design', 'folder'],

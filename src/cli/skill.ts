@@ -2,7 +2,7 @@
 export const SKILL_NAME = 'konium-designer';
 export const skillText = (version: string): string => `---
 name: ${SKILL_NAME}
-description: Reads, checks, compares and makes circuit boards from the command line with Konium Designer. Use it when a task touches Altium Designer files (.PrjPcb, .SchDoc, .PcbDoc) or those of KiCad, EAGLE, OrCAD, Allegro, PADS, EasyEDA and other PCB tools - to find what a microcontroller's pin is wired to, check firmware pin settings against the schematic, list parts, see what changed between two board revisions, run the electrical or design rule check, write Gerber files - or when somebody asks for a new board from a description.
+description: Reads, checks, compares and makes circuit boards from the command line with Konium Designer. Use it when a task touches Altium Designer files (.PrjPcb, .SchDoc, .PcbDoc) or those of KiCad, EAGLE, OrCAD, Allegro, PADS, EasyEDA and other PCB tools - to find what a microcontroller's pin is wired to, check firmware pin settings against the schematic, list parts, see what changed between two board revisions, run the electrical or design rule check, write Gerber files - when somebody wants a schematic they have only as a PDF as a project they can edit, or when somebody asks for a new board from a description.
 ---
 
 # Konium Designer from the command line
@@ -30,6 +30,14 @@ A design is a .PrjPcb project, a folder with one in it, a .SchDoc or a .PcbDoc a
 - "not connected" is an open end in the drawing; "marked as not connected" is one the designer meant. "joined to nothing else" is a net with one pin: often a mistake, or a test point still to come.
 - The answers say what is drawn, not whether it is right. To check firmware against a schematic, trace every pin that the firmware sets up, and lay the two side by side for the user: the pin, its net, what is at the other end, and the setting.
 - To see that a board follows its schematic, trace the same thing with and without \`--board\`.
+
+## A schematic that is only there as a PDF
+
+\`schematic <file.pdf> -o <folder>\` redraws it as a project: a sheet for each page, drawn as published, and a library of its symbols. It takes PDFs that a schematic editor printed, and, less surely, scans and pictures of a page (.pdf, .png, .jpg): expect wrong letters in a poor one. \`--list\` says what the pages are, \`--pages 2,4-6\` picks some.
+
+- It ends with a list of what it was unsure of. Give the user that list, and look each entry up in the PDF: a doubtful pin or net is a wrong board later.
+- \`--footprints 0603\` gives the parts footprints, those that are sure: by part number, by the package written beside them, and that size for chip parts that say none. Ask the user which size first. Parts left without are listed; without the option none has one. The maker's part numbers are the values, where the PDF shows them.
+- The project answers \`parts\`, \`trace\` and \`erc\` like any other.
 
 ## Making a board
 

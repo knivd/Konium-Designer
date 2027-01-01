@@ -49,6 +49,7 @@ import { UNITS_PER_MM } from '../core/units';
 import { boardOfTarget, openTarget, UsageError, type Target } from './host';
 import { compareLooks, comparedBoards, comparedText, compiled, lookAt, nothingChanged, partsLike, trace, traceText } from './look';
 import { blocksText, madeText, makeDesign } from './make';
+import { readPdf, readText } from './schematic';
 import { SKILL_NAME, skillText } from './skill';
 import { baseOf, dirOf, joinPath, stemOf, type Io } from './io';
 
@@ -129,6 +130,9 @@ Commands
   make <request.json>         Make a design from blocks chosen in the request, as Prompt to Gerbers does once a model has
                               chosen them: a project with its sheet, its board placed and routed, and the board house's
                               files when nothing stands in the way. No model is asked. Exit status 1 with a fault.
+  schematic <file>            Redraw a published schematic: a project with a sheet for each page, drawn as published, and a
+                              library of its symbols, from a PDF, a scan or a picture (.pdf, .png, .jpg). Says what it
+                              was unsure of. It is read here: no AI service is asked.
   mcp [folder ...]            Serve these to an AI agent over the Model Context Protocol, on standard input and output.
                               It reads in the folders named (without one: the folder it is started in), and writes
                               nothing without --write.
@@ -163,9 +167,15 @@ Options
   --board                 parts, trace, compare: ask the board and not the schematic.
   --through <n>           trace: how many parts of two pins to go on through (1 without it, 0 for none).
   --sheet-only            make: the schematic and its footprints, without a board.
-  --replace               make, skill: write over what is there.
+  --pages <list>          schematic: the pages to read, 1,3-5 (every schematic among them without it); --list: only say
+                          what the pages are.
+  --names project|sheet   schematic: a net's name joins over all sheets, or on its own sheet only (as the program that
+                          made the PDF has it, without this).
+  --footprints <size>     schematic: give the parts footprints, those that are sure: by part number, by the package written
+                          beside them, and this size (0603) for chip parts that say none; none leaves those.
+  --replace               make, schematic, skill: write over what is there.
   --write <folder>        mcp: offer the tools that write files as well, into this folder and nowhere else.
-  --json                  erc, drc, order, info, parts, trace, compare, make: the result as JSON on standard output.
+  --json                  erc, drc, order, info, parts, trace, compare, make, schematic: the result as JSON on standard output.
   -q, --quiet             Say nothing but errors.
   -h, --help              This text.
   -V, --version           The version.
@@ -191,16 +201,18 @@ interface Options {
   board: boolean; through: number;
   /** make. */
   sheetOnly: boolean; replace: boolean;
+  /** schematic. */
+  pages?: string; list: boolean; names?: 'project' | 'sheet'; footprints?: string;
   /** mcp: the folder files may be written to. */
   write?: string;
 }
 
 /** The commands that work on a design. */
-const COMMANDS = ['outputs', 'outjob', 'erc', 'drc', 'order', 'convert', 'panel', 'run', 'info', 'parts', 'trace', 'compare', 'make', 'skill'];
+const COMMANDS = ['outputs', 'outjob', 'erc', 'drc', 'order', 'convert', 'panel', 'run', 'info', 'parts', 'trace', 'compare', 'make', 'schematic', 'skill'];
 
 /** The words after the command, and the options among them. */
 export function parseArgs(args: string[]): { words: string[]; opts: Options; help: boolean; version: boolean } {
-  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, bare: false, panel: {}, saveChanges: false, board: false, through: 1, sheetOnly: false, replace: false };
+  const opts: Options = { zip: false, bomFormat: 'xlsx', portrait: false, warningsAsErrors: false, json: false, quiet: false, bare: false, panel: {}, saveChanges: false, board: false, through: 1, sheetOnly: false, list: false, replace: false };
   const number = (flag: string, text: string, least: number): number => { const v = Number(text); if (!Number.isFinite(v) || v < least) throw new UsageError(`${flag}: ${text} is not a number of ${least} or more`); return v; };
   const words: string[] = [];
   let help = false, version = false;
@@ -236,6 +248,10 @@ export function parseArgs(args: string[]): { words: string[]; opts: Options; hel
       case '--through': opts.through = Math.min(4, Math.floor(number(flag, take(), 0))); break;
       case '--sheet-only': opts.sheetOnly = true; break;
       case '--replace': opts.replace = true; break;
+      case '--pages': opts.pages = take(); break;
+      case '--list': opts.list = true; break;
+      case '--footprints': opts.footprints = take().toLowerCase(); break;
+      case '--names': { const n = take().toLowerCase(); if (n !== 'project' && n !== 'sheet') throw new UsageError(`--names: ${n} is not one of project, sheet`); opts.names = n; break; }
       case '--write': opts.write = take(); break;
       case '--bare': opts.bare = true; break;
       case '--json': opts.json = true; break;
@@ -583,6 +599,13 @@ async function cmdMake(io: Io, path: string, o: Options, say: (s: string) => voi
   return m.faults.length || (m.board && !m.ready) ? 1 : 0;
 }
 
+/** schematic: a published schematic redrawn. */
+async function cmdSchematic(io: Io, path: string, o: Options, say: (s: string) => void): Promise<number> {
+  const r = await readPdf(io, path, o.out, { pages: o.pages, list: o.list, replace: o.replace, names: o.names, footprints: o.footprints }, (s) => { if (!o.quiet) io.err(`${s}...`); });
+  if (o.json) io.out(JSON.stringify(r, null, 1)); else for (const l of readText(r)) say(l);
+  return 0;
+}
+
 /** skill: the folder an agent's skill is, with this very file in it. */
 function cmdSkill(io: Io, dir: string, o: Options, self: () => Uint8Array | null, say: (s: string) => void): number {
   const at = joinPath(dir, SKILL_NAME), me = self();
@@ -615,6 +638,7 @@ export async function cli(args: string[], io: Io, notices: () => string = () => 
     if (!COMMANDS.includes(command)) throw new UsageError(`${command}: no such command (${COMMANDS.join(', ')}, blocks, mcp, licences; --help says more)`);
     if (command === 'skill') { if (!design) throw new UsageError('skill: name the folder your agent keeps its skills in'); return cmdSkill(io, design, opts, self, say); }
     if (command === 'make') { if (!design) throw new UsageError('make: name the request (a .json file; "blocks how" tells what it looks like)'); return await cmdMake(io, design, opts, say); }
+    if (command === 'schematic') { if (!design) throw new UsageError('schematic: name the PDF or the picture'); return await cmdSchematic(io, design, opts, say); }
     if (!design) throw new UsageError(`${command}: name the project, document or folder`);
     // The paper and colours PDFs are written on (the program's Page Setup)
     Object.assign(pageSetup, { paper: opts.paper ?? 'A4', orientation: opts.portrait ? 'portrait' : 'landscape', fit: true, scale: 1, colours: opts.colours ?? 'colour', margin: 10 });

@@ -26,7 +26,7 @@ export const toolbarShown = (id: string): boolean => (OFF_BY_DEFAULT.has(id) ? s
 
 /** Command → icon (also drawn in the menus' icon gutter, as Altium does). */
 const ICONS: Record<string, string> = {
-  'file.new': 'newDoc', 'file.open': 'open', 'file.openProject': 'openProject', 'file.importWizard': 'importWizard', 'file.exportWizard': 'exportWizard', 'file.save': 'save', 'file.saveAll': 'saveAll', 'file.saveAs': 'saveAs', 'file.close': 'file',
+  'file.new': 'newDoc', 'file.open': 'open', 'file.openProject': 'openProject', 'file.importWizard': 'importWizard', 'file.schematicFromPdf': 'schPdf', 'view.original': 'original', 'tools.findFootprints': 'findFootprints', 'file.exportWizard': 'exportWizard', 'file.save': 'save', 'file.saveAll': 'saveAll', 'file.saveAs': 'saveAs', 'file.close': 'file',
   'ad:PCB:PlaceSplitLine': 'splitLine', 'ad:PCB:DeleteSplitLine': 'deleteSplitLine', 'ad:PCB:PlaceBendingLine': 'bendingLine', 'ad:PCB:FoldUnfold': 'foldUnfold',
   'view.panel.storage': 'storageManager', 'ad:PCB:PlaceBoardRegion': 'boardRegion', 'ad:PCB:SliceBoardRegion': 'sliceRegion', 'ad:PCB:PlaceCoverlayPolygon': 'coverlayPolygon', 'ad:PCB:PlaceCoverlayCutout': 'coverlayCutout',
   'file.openDemo': 'demo', 'file.openSimDemo': 'simDemo', 'file.newStepModel': 'stepDoc',

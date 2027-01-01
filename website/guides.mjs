@@ -482,4 +482,44 @@ const agent = {
   related: ['open-schdoc', 'altium-viewer', 'altium-to-kicad'],
 };
 
-export const GUIDES = [openPcbDoc, openSchDoc, viewer, agent, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace, proteus, ltspice, geda, pcad, cadstar, sisters];
+/* ─── A schematic that is only there as a PDF ────────────────────────────────────────── */
+
+const published = {
+  slug: 'pdf-schematic-to-altium',
+  h1: 'Turn a PDF schematic into an Altium Designer project',
+  short: 'PDF schematic to Altium',
+  title: 'PDF schematic to Altium Designer',
+  description: 'Redraw a published schematic (a PDF, a scan or a picture) as .SchDoc sheets with real parts, wires and nets. Free, in the browser, on your own computer.',
+  lead: 'A reference design comes as a PDF, and the usual way to use it is to draw it again by hand. Konium Designer does the drawing: every page becomes a .SchDoc sheet in a .PrjPcb project, with a .SchLib of its symbols. You do the checking.',
+  img: ['whats-new/27.004-page.webp', 'A published schematic and the sheet made of it, side by side: on the left the sheet of a motor controller in the schematic editor, its parts, wires and names as real ones, on the right the Original panel with the same part of the PDF\'s page.', 'The sheet, and the page it was made from beside it.'],
+  blocks: [
+    { h2: 'Redraw it' },
+    { steps: [
+      'Open [Konium Designer](app/) and click PDF to Schematic at the top of the window, or drop the file on the window. It takes a .pdf, a .png or a .jpg.',
+      'Tick the pages you want. The schematics among them are ticked already.',
+      'Click Redraw. The project opens with its first sheet. Nothing is sent anywhere, and no AI service is asked.',
+    ] },
+    { h2: 'Check it' },
+    { p: 'The Messages panel lists what the reader was unsure of. Double-click an entry: the sheet goes to the place, and the Original panel shows the same place on the page. Look above all at pin numbers, at where wires join or only cross, and at net names, as one wrong letter makes two nets of one.' },
+    { table: { head: ['The page', 'What to expect'], rows: [
+      ['A PDF that a schematic editor printed', 'The best case: lines are lines, and text is text.'],
+      ['A PDF whose letters were turned into lines', 'The drawing is exact, and the words are read letter by letter.'],
+      ['A scan, or a picture of a page', 'Most of it, with words to correct. Colour and 300 dots to the inch or more help.'],
+      ['A drawing made by hand', 'Not read.'],
+    ] } },
+    { h2: 'Give the parts footprints' },
+    { p: 'A drawing seldom says which footprint a part has. Tools › Find Footprints lists the parts that have none, with what each may take and why: its number, the package written beside it, or the size you choose for chip parts. What is a guess is never ticked for you. Then Design › Update PCB Document takes the parts to a board.' },
+    { shot: ['whats-new/27.004-footprints.webp', 'The Find Footprints window over a schematic: kinds of part with their value, pins, footprint and the reason for it, the sure ones ticked. At the right the footprint of the line chosen is drawn, with its library and the words Every pin has a pad.', 'Find Footprints: the sure ones are ticked, the rest waits for a look.'] },
+    { h2: 'What comes out' },
+    { p: 'An ordinary project in Altium Designer\'s formats: .SchDoc sheets with real components, wires, net labels, power ports and sheet symbols, and a .SchLib. Save it, go on in Konium Designer, or open it in Altium Designer. From a command line it is `node konium-cli.mjs schematic Board.pdf --footprints 0603`.' },
+    { h2: 'What it can\'t do' },
+    { list: [
+      'Know more than the page shows. Hidden supply pins, parameters and footprints are not in a print unless it says them.',
+      'Be taken on trust. It is a reading: compare every sheet with its page before you order a board.',
+      'Give you the right to the design. Mind the licence of what you redraw.',
+    ] },
+  ],
+  related: ['open-schdoc', 'ai-agent-altium', 'altium-alternative'],
+};
+
+export const GUIDES = [openPcbDoc, openSchDoc, published, viewer, agent, alternative, macLinux, kicad, eagle, easyeda, orcad, pads, diptrace, proteus, ltspice, geda, pcad, cadstar, sisters];

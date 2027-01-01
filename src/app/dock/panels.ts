@@ -58,6 +58,8 @@ export const PANELS: PanelMeta[] = [
   { id: 'navigator', title: () => 'Navigator', category: () => 'Design Compiler', place: left, key: 'N' },
   // Konium's: the AI design review of the project or sheet in front (Tools › Design Adviser)
   { id: 'adviser', title: () => 'Design Adviser', category: (s) => (s === 'sch' ? 'SCH' : s === 'pcb' ? 'PCB' : null), when: (s) => s === 'sch' || s === 'pcb', place: tool, key: 'D' },
+  // Konium's: the page of the PDF that a sheet was redrawn from, beside it (File › PDF to Schematic)
+  { id: 'original', title: () => 'Original', category: (s) => (s === 'sch' ? 'SCH' : null), when: (s) => s === 'sch', place: { side: 'right', group: 'original' }, key: 'O' },
   // Konium's (R20): the board's layout planned by the model chosen (Tools › Layout Planner)
   { id: 'layoutPlanner', title: () => 'Layout Planner', category: (s) => (s === 'pcb' ? 'PCB' : null), when: (s) => s === 'pcb', place: tool, key: 'Y' },
   // …and its routing planned the same way, carried out by the autorouter (Tools › Smart Router)

@@ -13,6 +13,7 @@ browser, with no licence and nothing installed.
 - Simulation: SPICE analyses whose answers are measured beside ngspice's, and Live Simulation, which runs the sheet as a circuit while you draw it.
 - Analysis of the board: power, thermal, EMC, signal integrity, impedance and delay from the layer stack, a printed antenna.
 - 3D with STEP models, an enclosure designer for the board, import and export of KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE and DipTrace designs, and import of Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker and SOLIDWORKS PCB designs.
+- PDF to Schematic: a published schematic, as a PDF, a scan or a picture, redrawn as a project with real parts, wires and nets, on your own computer.
 - For your own AI agent: the command-line tool as a skill or an MCP server, to trace nets, compare versions, run the checks and make boards from circuit blocks.
 - One self-contained HTML file: it runs in Chrome or Edge on Windows, macOS and Linux, on your own computer, offline, and no file of yours is uploaded.
 

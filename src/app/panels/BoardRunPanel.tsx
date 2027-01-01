@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import { Icon } from '../icons';
 import { AiLink, AiOff, EmptyState } from './kv';
 import { active, activeScope, tick } from '../state';
+import { remindToCheck } from '../dialogs/CheckResult';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { activeProject, compileOptions, projectSheets } from '../project';
@@ -214,7 +215,7 @@ export function BoardRunPanel() {
       if (st === 'failed' || (r.stops && st === 'done' && k + 1 < STAGES.length)) break;
     }
     setBusy(null);
-    tick.value++;
+    tick.value++; if (r.next >= STAGES.length && (['place', 'route'] as const).some((id) => r.stages[id].state === 'done' || r.stages[id].state === 'failed')) remindToCheck('board');
   };
   const begin = () => void go({ stages: fresh(), next: 0, brief: brief.trim(), stops });
   const carryOn = () => { if (run) void go({ ...run, stops }); };

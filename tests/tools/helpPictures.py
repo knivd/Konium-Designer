@@ -85,6 +85,8 @@ def fresh(browser):
     ctx = browser.new_context(viewport={"width": W, "height": H}, locale="en-GB", device_scale_factor=1)
     # (never the live service: a recipe stands in for what it needs of it)
     ctx.route("https://konium.app/**", lambda r: r.abort())
+    # (the reminder to check what an AI tool has made would stand before its picture)
+    ctx.add_init_script("(() => { try { if (!Object.keys(localStorage).some((k) => /\\.settings\\.v\\d$/.test(k))) localStorage.setItem('konium.settings.v2', '{\"checkReminder\":false}'); } catch { /* no storage */ } })()")
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: print("  page error:", e))
     pg.route("https://cloud.umami.is/**", lambda r: r.fulfill(status=200, content_type="text/javascript", body=""))

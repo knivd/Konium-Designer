@@ -25,6 +25,18 @@ const bundled = new Set<string>();
  * from a server, from any sub-folder, or opened straight from disk (file://).
  * sw.js, manifest and icon are copied alongside for the installable PWA when served over http(s).
  */
+/** The character tables of the Chinese and Japanese fonts that PDFs name without carrying them (EasyEDA's sheets among them), for pdf.js to turn their codes into letters (src/schread/cmaps.ts). */
+export const CMAPS = ['UniGB-UCS2-H', 'UniGB-UTF16-H', 'GBK-EUC-H', 'GBKp-EUC-H', 'GB-EUC-H', 'Adobe-GB1-UCS2', 'UniJIS-UCS2-H', 'UniJIS-UTF16-H', '90ms-RKSJ-H', 'Adobe-Japan1-UCS2'];
+export const cmapsPlugin = () => ({
+  name: 'konium-pdfcmaps',
+  resolveId(id: string) { return id === 'virtual:pdfcmaps' ? '\0virtual:pdfcmaps' : null; },
+  load(id: string) {
+    if (id !== '\0virtual:pdfcmaps') return null;
+    const one = (f: string) => readFileSync(new URL(`./node_modules/pdfjs-dist/cmaps/${f}.bcmap`, import.meta.url)).toString('base64');
+    return `export const maps = ${JSON.stringify(Object.fromEntries(CMAPS.map((f) => [f, one(f)])))};\n`;
+  },
+});
+
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
@@ -35,9 +47,9 @@ export default defineConfig({
     load(id) {
       if (id !== '\0virtual:pdfjs') return null;
       const pack = (f: string) => gzipSync(readFileSync(new URL(`./node_modules/pdfjs-dist/build/${f}`, import.meta.url)), { level: 9 }).toString('base64');
-      return `export const main = ${JSON.stringify(pack('pdf.min.mjs'))};\nexport const worker = ${JSON.stringify(pack('pdf.worker.min.mjs'))};\n`;
+      return `export const main = ${JSON.stringify(pack('pdf.min.mjs'))};\nexport const worker = ${JSON.stringify(pack('pdf.worker.min.mjs'))};\nexport const legacy = false;\n`;
     },
-  }, {
+  }, cmapsPlugin(), {
     // manifold-3d (the enclosure designer's solids): its loader as it is, its WebAssembly compressed into Konium and handed to it (src/platform/manifold.ts).
     // The tests use the package itself (tests/shims/manifold.ts).
     name: 'konium-manifold',

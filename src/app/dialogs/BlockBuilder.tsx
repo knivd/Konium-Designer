@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog, showDialog } from './index';
+import { remindToCheck } from './CheckResult';
 import { Icon } from '../icons';
 import { AiSettings, openAiSettings } from '../panels/kv';
 import { ModelOptions, modelName } from '../panels/aiModels';
@@ -84,13 +85,13 @@ export function BlockBuilderDialog({ mpn: first = '', kept }: { mpn?: string; /*
   const stood = jobModel('block', mode), own = stood && (!info.models.length || info.models.some((m) => m.id === stood)) ? stood : '', general = modelFor(mode), model = info.models.find((m) => m.id === (own || general || info.def)), sees = mode === 'konium' || model?.vision !== false;
   const picked = useMemo(() => (sheet && mode !== 'off' ? pagesForCheck(sheet.pages, Math.min(TEXT_BUDGET[mode], 90_000)) : null), [sheet, mode]);
   const inputOf = async (p: PartPackage, s: Sheet, pages: PageText[], pictures?: Picture[]): Promise<BlockInput> => ({ mpn: p.record.mpn, maker: p.record.maker, description: p.record.description, pins: (await import('../../design/own')).pinsOf(p), wish: wish.trim(), title: s.title, pageCount: s.sheet?.pageCount ?? s.pages.length, pages, ...(pictures?.length ? { pictures } : {}), previous: '', faults: [] });
-  const show = async (m: MadeBlock) => { setAgreed(false); setView(null); setMade(m); setSvg(m.tried.file ? await pictureOf(m.tried.file) : ''); };
+  const show = async (m: MadeBlock) => { setAgreed(false); setView(null); setMade(m); setSvg(m.tried.file ? await pictureOf(m.tried.file) : ''); return m; };
   const idFor = async (p: PartPackage) => (await import('../../design/own')).blockId(p.record.mpn, ownBlocks.value.map((b) => b.data.id));
   const run = () => work('Reading the datasheet', async () => {
     const p = part ?? await getPart(); if (!p || !sheet || !picked) return;
     stop.current = new AbortController(); const signal = stop.current.signal, { makeBlock } = await import('../../design/own'); await readyParts(p);
     const pictures: Picture[] = []; if (sees && sheet.sheet) for (const n of picked.circuit) pictures.push({ page: n, url: await sheet.sheet.picture(n, PICTURE_PX, 'image/jpeg'), label: 'the application circuit' });
-    await show(await makeBlock(await inputOf(p, sheet, picked.pages, pictures), { id: await idFor(p), url: sheet.url, all: sheet.pages, say: step, ask: (i) => runJob(BLOCK, i, { signal, ...(own ? { model: own } : {}) }) })); setExample(false); stop.current = null;
+    const m = await show(await makeBlock(await inputOf(p, sheet, picked.pages, pictures), { id: await idFor(p), url: sheet.url, all: sheet.pages, say: step, ask: (i) => runJob(BLOCK, i, { signal, ...(own ? { model: own } : {}) }) })); setExample(false); stop.current = null; if (m.data) remindToCheck('block');
   });
   const tryExample = () => work('Making the example', async () => {
     const [{ examplePart }, { EXAMPLE_ANSWER, EXAMPLE_PAGES }, { makeBlock }] = await Promise.all([import('../../model/partExample'), import('../../design/ownExample'), import('../../design/own')]), p = examplePart(APP_VERSION), s: Sheet = { title: 'KD-EX1833, a made-up datasheet', url: '', pages: EXAMPLE_PAGES, sheet: null };

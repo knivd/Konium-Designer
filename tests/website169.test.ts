@@ -143,8 +143,8 @@ describe('the guides: the pages for what people search for (26.169)', () => {
   const guides = GUIDES as Guide[];
   const guide = (g: Guide) => page(`guides/${g.slug}/index.html`);
 
-  it('eighteen guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
-    expect(guides.length).toBe(18);
+  it('nineteen guides and their index: each with Altium in its title, one heading, its address in its structured data; reached from the footer, the header as it was', () => {
+    expect(guides.length).toBe(19);
     for (const [f, html] of site) {
       const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
       expect([...nav.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]), f).toEqual(['Features', 'Formats', 'Install', "What's New", 'FAQ', 'Support']);
@@ -272,8 +272,8 @@ describe('the website, after its review (26.169)', () => {
 
   it("each page's first picture is fetched at once, the others when they come near", () => {
     const home = page('index.html'), imgs = [...home.matchAll(/<img [^>]+>/g)].map((m) => m[0]);
-    // (26.278) with the board made by Prompt to Gerbers
-    expect(imgs.length).toBe(4);
+    // (26.278) with the board made by Prompt to Gerbers, (27.004) and the sheet made by PDF to Schematic
+    expect(imgs.length).toBe(5);
     expect(imgs[0]).toContain('fetchpriority="high"');
     expect(imgs[0]).not.toContain('loading="lazy"');
     for (const i of imgs.slice(1)) expect(i).toContain('loading="lazy"');
@@ -346,8 +346,8 @@ describe('the app at app/ (26.169)', () => {
   });
 
   it('two workers, each with its own caches: the website\'s moves the app\'s earlier ones out of the way, and keeps a copy kept on its version', () => {
-    expect(appSw).toMatch(/const CACHE = 'konium-app-v26\.\d{3}';/);
-    expect(siteSw).toMatch(/const CACHE = 'konium-site-v26\.\d{3}';/);
+    expect(appSw).toMatch(/const CACHE = 'konium-app-v\d{2}\.\d{3}';/);
+    expect(siteSw).toMatch(/const CACHE = 'konium-site-v\d{2}\.\d{3}';/);
     expect(appSw).not.toMatch(/k !== CACHE && k !== FLAGS/);
     expect(siteSw).toMatch(/k\.startsWith\('konium-site-'\) && k !== CACHE\) \|\| \/\^konium-v\\d\/\.test\(k\)/);
     expect(siteSw).toMatch(/if \(page && await pinned\(\)\) await c\.put\(KEPT, page\);/);
@@ -369,7 +369,7 @@ describe('free, said first and said exactly (26.205)', () => {
     expect(text(hero)).toMatch(/Konium Designer\s+Your Altium projects,\s+and more than Altium\.\s+No licence\. No subscription\.\s+Free\s+The whole program, for any use, work included\. No account, no licence key, no adverts\./);
     expect(hero).toContain('<a href="#free">');
     const sections = [...home.matchAll(/<section[^>]*>[\s\S]*?<h[12][^>]*>([\s\S]*?)<\/h[12]>/g)].map((m) => text(m[1]!).replace(/\s+/g, ' ').trim());
-    expect(sections.slice(0, 5)).toEqual(['Your Altium projects, and more than Altium. No licence. No subscription.', 'Prompt to Gerbers', 'More than Altium, item by item', 'Free', 'It runs on your computer']);
+    expect(sections.slice(0, 6)).toEqual(['Your Altium projects, and more than Altium. No licence. No subscription.', 'Prompt to Gerbers', 'PDF to Schematic', 'More than Altium, item by item', 'Free', 'It runs on your computer']);
     expect(home).toContain('<section class="band" id="free">');
   });
   it('what free does not cover is said: the AI service\'s allowance, as the service is set, and what is ordered from others', () => {

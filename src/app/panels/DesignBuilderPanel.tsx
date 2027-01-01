@@ -15,6 +15,7 @@ import { currentProjectId, projects, tick, type Project } from '../state';
 import { dockPanel, showPanel } from '../dock/store';
 import { changedIn, makeTheBoard, openDesign, orderVerdict, roomIn, writeTheFiles, type BoardAsk, type BoardDone, type Opened } from '../designRun';
 import { showDialog } from '../dialogs';
+import { remindToCheck } from '../dialogs/CheckResult';
 import { ConfirmDialog } from '../dialogs/Confirm';
 import { ModelOptions, modelName } from './aiModels';
 import { FAB_HOUSES } from '../../model/fabSets';
@@ -129,6 +130,7 @@ export function DesignBuilderPanel() {
       state.value = { ...(kept ? s : {}), brief: input.brief, answers: input.answers, asked: input, built: kept ?? built, ms: kept ? s.ms : Date.now() - since }; if (!kept) setChange('');
       const size = built.answer.board; if (size.w) asked.value = { ...asked.value, w: String(size.w), h: String(size.h) };
       if (asked.value.on && !kept && whole(built)) { stop.current = null; await makeBoardOf(built, await openIt(built, into && !sure && changedIn(into).length ? null : into), since); }
+      if (!kept && built.made?.file) remindToCheck('design');
       if (mode === 'konium') void serviceConfig().then((c) => setInfo((i) => ({ ...i, allowance: c.allowance }))).catch(() => undefined);
     } catch (e) { if (!stop.current?.signal.aborted) setError(e instanceof AiError || e instanceof Error ? e.message : String(e)); }
     stop.current = null; setBusy(null);

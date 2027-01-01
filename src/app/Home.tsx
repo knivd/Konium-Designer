@@ -88,6 +88,20 @@ function PromptBox() {
   );
 }
 
+/** PDF to Schematic, from the first page: a published schematic given here is open in its window. */
+function PublishedBox() {
+  const [over, setOver] = useState(false);
+  return (
+    <section class="home-prompt" aria-label="PDF to Schematic">
+      <h2><ColourIcon name="schPdf" size={18} /> PDF to Schematic</h2>
+      <p>A published schematic redrawn as a project of yours, with its parts, pins, wires and names. Read on this computer; nothing is sent.</p>
+      <button class={`home-drop${over ? ' over' : ''}`} onClick={run('file.schematicFromPdf')} onDragOver={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}>
+        <b>Choose a File...</b><span>or drop it here: a PDF, a scan or a picture of a page</span>
+      </button>
+    </section>
+  );
+}
+
 export function HomePage() {
   // The switches below show the settings as they are now (changed here or in Preferences)
   const [, redraw] = useState(0);
@@ -111,7 +125,7 @@ export function HomePage() {
           </div>
         )}
       </header>
-      {featureOn('aiDesign') && <PromptBox />}
+      <div class="home-starts">{featureOn('aiDesign') && <PromptBox />}<PublishedBox /></div>
       <div class="home-cols">
         <section class="home-col" aria-label="Start">
           <h2>Start</h2>
@@ -123,6 +137,7 @@ export function HomePage() {
             {featureOn('live') && <Item icon="liveSim" label="Live Simulation examples..." onClick={run('live.examples')} hint="Circuits that run as they open, to watch and to change: a divider, filters, rectifiers, amplifiers, oscillators and more" />}
             {featureOn('calculators') && <Item icon="calculator" label="Calculators..." onClick={run('tools.calculators')} hint="A divider, an LED's resistor, RC and LC, a regulator's feedback pair, a track's current and width, a via, spacing for a voltage, impedance: Tools › Calculators" />}
             <Item icon="importWizard" label="Import from another tool..." onClick={run('file.importWizard')} hint="KiCad, PADS, EasyEDA, Proteus, LTspice, gEDA, P-CAD, CADSTAR, CircuitStudio, CircuitMaker, SOLIDWORKS PCB, OrCAD, Allegro, Fabmaster, EAGLE, DipTrace, IPC-2581: File › Import Wizard" />
+            <Item icon="schPdf" label="PDF to Schematic..." onClick={run('file.schematicFromPdf')} hint="A schematic that somebody published, as a PDF, a scan or a picture, redrawn as a project: a sheet for each page and a library of its symbols" />
             <Item icon="exportWizard" label="Export to another tool..." onClick={run('file.exportWizard')} hint="The open project as KiCad, PADS, EasyEDA, OrCAD, Allegro, EAGLE or DipTrace files: File › Export Wizard" />
           </ul>
           <h2>New</h2>
@@ -171,13 +186,13 @@ export function HomePage() {
           {canGet() && (
             <div class="home-box home-get">
               <h2><ColourIcon name="download" size={16} /> Install Konium Designer</h2>
-              <p>As an app in a window of its own, without the browser's address bar and buttons, or as one downloaded file. Either way it runs without a connection.</p>
+              <p>As an app in its own window, or as one file. Either way it runs without a connection.</p>
               <button class="btn default" onClick={() => showDialog(GetKoniumDialog)}>Install or download...</button>
             </div>
           )}
           <div class="home-box home-support">
             <h2><ColourIcon name="tipJar" size={16} /> Support Konium Designer</h2>
-            <p>Konium Designer is free, with no adverts or accounts. If it helps with your projects, you can chip in.</p>
+            <p>Free, with no adverts or accounts. If it helps with your projects, you can chip in.</p>
             <button class="btn" onClick={() => showDialog(SupportDialog)}>Chip in...</button>
           </div>
           <div class="home-box home-bug">

@@ -32,6 +32,8 @@ import { ConfirmDialog } from './dialogs/Confirm';
 import { ChooseSheetDialog, ReportDialog } from './dialogs/Hierarchy';
 import { openSheet, sheetPorts } from './hierarchy';
 import { FootprintManagerDialog, MoreWindowsDialog, NoErcManagerDialog, NumberSheetsDialog, ParameterManagerDialog, ProjectDocumentsDialog } from './dialogs/ProjectDialogs';
+import { FindFootprintsDialog } from './dialogs/FindFootprints';
+import { loadBlockParts } from '../design/parts';
 import { ProjectOptionsDialog } from './dialogs/ProjectOptions';
 import { SmartPasteDialog } from './dialogs/SmartPaste';
 import { SchPasteTool } from '../editors/sch/SchPasteTool';
@@ -271,6 +273,11 @@ export function projectCommands(): Command[] {
       const p = project(), s = sheetsFor(p);
       if (!s.length) { notify('No schematics to edit', 'error'); return; }
       showDialog(FootprintManagerDialog, { project: p, sheets: s });
+    }, enabled: () => !!project() || !!sheet() },
+    { id: 'tools.findFootprints', label: 'Find Footprints...', scopes: SCH, run: () => {
+      const p = project(), s = sheetsFor(p);
+      if (!s.length) { notify('No schematics to look through', 'error'); return; }
+      void loadBlockParts().then(() => showDialog(FindFootprintsDialog, { project: p, sheets: s }));
     }, enabled: () => !!project() || !!sheet() },
     { id: 'ad:WorkspaceManager:ConfigureNoERCManager', label: 'NoERC Manager...', run: () => showDialog(NoErcManagerDialog, { project: project(), sheets: sheetsFor(project()) }), enabled: () => !!project() || !!sheet() },
     { id: 'ad:PLResetAllUniqueIds', label: 'Reset Component Unique IDs...', run: () => resetUniqueIds(project()), enabled: () => !!project() || !!sheet() },

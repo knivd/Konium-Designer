@@ -2,7 +2,8 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { fileURLToPath, URL } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { deflateRawSync } from 'node:zlib';
+import { deflateRawSync, gzipSync } from 'node:zlib';
+import { cmapsPlugin } from './vite.config';
 // @ts-expect-error a build tool in plain JavaScript, shared with the app's build and the tests
 import { builtInByHand, noticeFor, ownLicence, packageOf } from './tests/tools/notices.mjs';
 // @ts-expect-error a build tool in plain JavaScript, shared with the app's build
@@ -18,17 +19,23 @@ const bundled = new Set<string>();
  * for Node, dist/download/konium-cli.mjs, written beside the app's build (which empties dist
  * first, so this runs after it). Nothing is left outside the file but Node's own modules.
  *
- * Two things the app packs in for its window are left out, with a stand-in in their place: pdf.js
- * (datasheets for the AI tools) and the enclosure designer's solid kernel. The parts of the circuit blocks are in it: "make" draws with them.
+ * One thing the app packs in for its window is left out, with a stand-in in its place: the enclosure designer's solid kernel. The parts
+ * of the circuit blocks are in it ("make" draws with them), and pdf.js in its build for Node ("schematic" reads PDFs with it).
  */
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   publicDir: false,
-  plugins: [preact(), pdfFontsPlugin(import.meta.url), {
+  plugins: [preact(), pdfFontsPlugin(import.meta.url), cmapsPlugin(), {
+    // (a window's workers each bring a second copy of what they run; Node has no Worker of that kind, and the work is done without one)
+    name: 'konium-cli-no-workers', enforce: 'pre',
+    resolveId(id) { return id.endsWith('?worker&inline') ? '\0virtual:no-worker' : null; },
+    load(id) { return id === '\0virtual:no-worker' ? 'export default function () { throw new Error("No workers in the command-line tool"); }' : null; },
+  }, {
     name: 'konium-cli-left-out',
     resolveId(id) { return id === 'virtual:pdfjs' || id === 'virtual:manifold' || id === 'virtual:blockparts' ? `\0${id}` : null; },
     load(id) {
-      if (id === '\0virtual:pdfjs') return 'export const main = ""; export const worker = "";';
+      // (the build of pdf.js for Node: published schematics are read here too)
+      if (id === '\0virtual:pdfjs') { const pack = (f: string) => JSON.stringify(gzipSync(readFileSync(new URL(`./node_modules/pdfjs-dist/legacy/build/${f}`, import.meta.url)), { level: 9 }).toString('base64')); return `export const main = ${pack('pdf.min.mjs')};\nexport const worker = ${pack('pdf.worker.min.mjs')};\nexport const legacy = true;\n`; }
       if (id === '\0virtual:blockparts') { const pack = (f: string) => JSON.stringify(deflateRawSync(readFileSync(new URL(`./src/design/parts/Circuit Blocks.${f}`, import.meta.url)), { level: 9 }).toString('base64')); return `export const schlib = ${pack('SchLib')};\nexport const pcblib = ${pack('PcbLib')};\n`; }
       if (id === '\0virtual:manifold') return 'export default function () { throw new Error("The enclosure designer\'s solids are not part of the command-line tool"); }\nexport const wasmGz = "";';
       return null;

@@ -31,6 +31,8 @@ import { importerFor, type Importer } from '../formats/importers';
 import { olderFile } from '../formats/protel/older';
 import { importAndOpen } from './importFiles';
 import { ImportWizardDialog } from './dialogs/ImportWizard';
+import { SchematicFromPdfDialog } from './dialogs/SchematicFromPdf';
+import { PICTURES } from '../schread/picture';
 import { importSessionInto } from './specctraSession';
 import {
   collectFromDirectory, ensurePermission, fileFromHandle, hasFile, hasFolderAccess, hasFsAccess, openFiles, pickFolderFallback, pickProjectFile,
@@ -333,6 +335,9 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
   const present = presentBoards(files);
   files = present.files;
   for (const m of present.made) log(m.to, [{ level: m.unknown ? 'warn' : 'info', message: madeNote(m) }]);
+  // A PDF, or a picture, on its own is a published schematic to redraw; one beside a project belongs to it, or is only near it
+  const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || PICTURES.test(f.name));
+  if (pdfs.length && !files.some((f) => PROJECT_FILE.test(f.name))) { showDialog(SchematicFromPdfDialog, { file: pdfs[0] }); files = files.filter((f) => !pdfs.includes(f)); }
   // Other tools' files are imported (as File › Import Wizard does), the rest opened
   const byImporter = new Map<Importer, PickedFile[]>();
   for (const f of files) { const im = importerFor(f.name, f.bytes); if (im) byImporter.set(im, [...(byImporter.get(im) ?? []), f]); }
@@ -409,7 +414,7 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
       const toOpen = restored.length ? restored
         : settings.openProjectDocs === 'none' ? []
         // Every document of the project (a multi-board project's child projects open as projects of their own)
-        : settings.openProjectDocs === 'all' ? avail.filter((f) => !PROJECT_FILE.test(f.name))
+        : settings.openProjectDocs === 'all' ? avail.filter((f) => !PROJECT_FILE.test(f.name) && !/\.pdf$/i.test(f.name))
         : [editable.find((f) => /\.(schdoc|mbsdoc|wirdoc)$/i.test(f.name)), editable.find((f) => /\.pcbdoc$/i.test(f.name))].filter((f): f is PickedFile => !!f);
       for (const f of toOpen) openDocument(f, p.id, false);
       const focus = docs.value.find((d) => d.projectId === p.id);
@@ -425,7 +430,7 @@ export function openBatch(files: PickedFile[], folder?: string, dir?: FileSystem
       else if (!projectAccess.value) projectAccess.value = { name: f.name, handle: f.handle, file: f, missing: readDsnWrk(bytesToBin(f.bytes)).length };
       continue;
     }
-    if (projectsOnly) continue;
+    if (projectsOnly || /\.pdf$/i.test(f.name)) continue;
     // A folder's .lib, .inc, .sub or .mod that is not SPICE text (a compiler's library, another tool's) is not this program's to open
     if (folder !== undefined && SIM_LIB_EXT.test(f.name) && !looksLikeSpice(bytesToBin(f.bytes.subarray(0, 262144)))) continue;
     // Another file with the name of a document that is open (two revisions' Board.PcbDoc): the open one is not this file,
@@ -453,6 +458,8 @@ export function openProjectDocument(p: Project, path: string): void {
   }
   const f = p.files.get(docBaseName(path).toLowerCase());
   if (!f) { notify(`${docBaseName(path)} wasn't included — open the project folder instead`, 'error'); return; }
+  // (a PDF is the browser's to show)
+  if (/\.pdf$/i.test(f.name)) { const url = URL.createObjectURL(new Blob([f.bytes as BlobPart], { type: 'application/pdf' })); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60_000); return; }
   openDocument(f, p.id);
 }
 

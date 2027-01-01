@@ -4,6 +4,7 @@ import { signal } from '@preact/signals';
 import { Icon } from '../icons';
 import { AiLink, AiOff, EmptyState } from './kv';
 import { active, activeId, activeScope, docs, notify, tick } from '../state';
+import { remindToCheck } from '../dialogs/CheckResult';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { returnText } from '../../model/returnCost';
@@ -234,7 +235,7 @@ export function SmartRouterPanel() {
       if (!done) notify('Smart Router: the board changed meanwhile, so the run ended there', 'error');
       else {
         keep(board, { ...kept, prior: undefined, routed: done });
-        e.status?.(`Smart Router: ${plural(done.run.routed, 'connection')} routed${done.run.left ? `, ${done.run.left} left` : ''}`);
+        e.status?.(`Smart Router: ${plural(done.run.routed, 'connection')} routed${done.run.left ? `, ${done.run.left} left` : ''}`); if (done.run.routed) remindToCheck('routing');
       }
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     job.current = null; setBusy(null);

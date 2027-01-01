@@ -1,6 +1,40 @@
 {
  "releases": [
   {
+   "version": "27.004",
+   "title": "A published schematic, redrawn as a project",
+   "sha256": "9af903aaf55aba901d191823f69226464a6935083d9fe90745ad582610da032b",
+   "items": [
+    {
+     "text": "PDF to Schematic: a schematic that somebody published comes in as a project. Give it the PDF, and every page becomes a sheet, drawn as the page is, with its parts, pins, wires, net names and supplies as real ones, and a library of its symbols. It is at the top of the window, on the Home page and in the File menu. It runs on your computer: nothing is sent, and no AI service is asked.",
+     "image": "whats-new/27.004-page.webp",
+     "alt": "A published schematic and the sheet made of it, side by side: on the left the sheet of a motor controller in the schematic editor, its parts, wires and names as real ones, on the right the Original panel with the same part of the PDF's page."
+    },
+    {
+     "text": "Scans and pictures of a page work too. The page is put straight, its lines are followed, and its words are read letter by letter. The poorer the picture, the more there is to correct: the words that were hard to read are in Messages, with what else they may be. Drawings made by hand are not what it is for.",
+     "image": "whats-new/27.004-scan.webp",
+     "alt": "A scanned page, grey and a little askew, in the Original panel at the right, and the sheet redrawn from it at the left: the same parts, values and wires, straight and in the usual colours. The status bar counts the places to look at."
+    },
+    {
+     "text": "It is a reading, so check it. Double-click a message, and the sheet goes to the place while the Original panel shows the same place on the page. Compare every sheet with its page before you make a board from it."
+    },
+    {
+     "text": "Tools › Find Footprints, for the parts of any schematic that have none: each kind of part with what it may take and why (its number, the package written beside it, the size you choose for chip parts) and the pins that would have no pad. What is sure is ticked; a guess never is.",
+     "image": "whats-new/27.004-footprints.webp",
+     "alt": "The Find Footprints window over a schematic: kinds of part with their value, pins, footprint and the reason for it, the sure ones ticked. At the right the footprint of the line chosen is drawn, with its library and the words Every pin has a pad."
+    },
+    {
+     "text": "When an AI tool or PDF to Schematic has made something, a short message says what to check in a result of that kind. Its own box turns it off, as does Preferences › System › General."
+    },
+    {
+     "text": "On the command line, schematic redraws a published schematic, and --footprints gives its parts the footprints that are sure. The server for AI agents has the same as konium_schematic."
+    },
+    {
+     "text": "Text on schematics is drawn at its true size, as the desktop software prints it. It was 16 to 22% too small, so every sheet looks a little different."
+    }
+   ]
+  },
+  {
    "version": "26.282",
    "title": "Konium Designer for your own AI agent",
    "sha256": "53cd9057a2156b12caca75e7ec6883629ecc5be93ffe0e8b206a68d83a7c3b38",

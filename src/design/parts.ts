@@ -27,4 +27,6 @@ export const ownPartOf = (mpn: string): OwnPart | undefined => ownParts.get(mpn)
 export const ownFootprintOf = (name: string): FootprintDef | undefined => [...ownParts.values()].find((p) => p.footprint.name === name)?.footprint;
 const ready = <T>(v: T | null): T => { if (!v) throw new Error('The blocks\' parts are not unpacked yet'); return v; };
 export const blockSymbol = (mpn: string): LibSymbol | undefined => ready(symbols).get(mpn);
+/** The symbols of all of them, each naming its footprint. */
+export const blockSymbols = (): LibSymbol[] => [...ready(symbols).values()];
 export const blockFootprints = (): PcbLibrary => ready(pcb);

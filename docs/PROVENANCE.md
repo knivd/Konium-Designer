@@ -22,6 +22,7 @@ included; the main ones:
 | RBush | Finding what is near a point on a large board | MIT |
 | IBM Plex Sans Condensed | The interface's typeface | SIL Open Font License 1.1 |
 | Hershey Simplex Roman and Complex Roman | The Sans Serif and Serif stroke fonts of a board's text | Public domain glyphs, taken from the hersheytext package (MIT) |
+| The letter reader of PDF to Schematic (`src/schread/letters.data.ts`) | The words of a scan, a picture, or a page whose letters are lines | This project's own: a small network whose numbers were learnt from words that `tests/tools/letters/gen.py` makes up and spoils, drawn with free typefaces (Liberation, DejaVu, GNU FreeFont, a few under the SIL Open Font License, Hershey's strokes) and with lettering drawn for it there. No typeface is in it, and no published drawing was learnt from |
 | The Default stroke font | A board's text | A table of this project's own (`src/formats/gerber/strokeGrid.ts`): the letters' lines on a grid of small whole numbers, read from the Gerber files beside public boards; the letters not met there, the accents and the Cyrillic are drawn here. None of those boards or files is in this repository |
 
 The tools the build and the tests use (Vite, TypeScript, Vitest, Playwright and the rest of

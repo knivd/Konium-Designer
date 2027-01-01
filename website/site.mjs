@@ -261,6 +261,25 @@ function home(d) {
       </div>
     </section>
 
+    <section class="band" id="published">
+      <div class="wrap">
+        <div class="split reverse">
+          <div>
+            <h2>PDF to Schematic</h2>
+            <p class="lead">A schematic somebody published, as a project you can work on. No redrawing by hand.</p>
+            <ul class="ticks">
+              <li><strong>Every page becomes a sheet.</strong> Drawn as the page is, with its parts, pins, wires, net names and supplies as real ones, and a library of its symbols.</li>
+              <li><strong>PDFs, scans and pictures.</strong> A PDF that a schematic editor printed reads best. A scan is straightened and read letter by letter, and leaves more to correct.</li>
+              <li><strong>It says where it was unsure.</strong> Each doubtful place is listed, and the page is shown beside the sheet at the same spot.</li>
+            </ul>
+            <p>The work is done on your own machine: nothing is sent, and no AI service is asked. Then Find Footprints offers a footprint for each part, and the sheets go on to a board. It is a reading, and has to be checked: <a href="faq/#pdf-schematic">how far to trust it</a>.</p>
+            <p><a href="features/#published">How it works</a></p>
+          </div>
+          ${shot(rel, 'whats-new/27.004-page.webp', 'A published schematic and the sheet made of it, side by side: on the left the sheet of a motor controller in the schematic editor, its parts, wires and names as real ones, on the right the Original panel with the same part of the PDF\'s page.', 'A sheet redrawn from a PDF, beside the page it came from. Konium\'s own design.', d.size)}
+        </div>
+      </div>
+    </section>
+
     <section id="more">
       <div class="wrap">
         <h2>More than Altium, item by item</h2>
@@ -322,6 +341,7 @@ ${MORE.map((m) => `          <article class="more-item"><h3>${m.h}</h3><p>${m.k}
             <ul class="ticks">
               <li>Interactive routing that walks round obstacles or pushes whole bundles out of the way, differential pairs, length tuning by length or by time, path lengths and xSignals, and ActiveRoute.</li>
               <li><a href="features/#builder">Prompt to Gerbers</a>: a description in your own words becomes a schematic, a routed board and the board house's files.</li>
+              <li><a href="features/#published">PDF to Schematic</a>: a published schematic, as a PDF, a scan or a picture, becomes a project.</li>
               <li>AI layout planning: a model plans placement and routing; a placer, the autorouter and the design rule check carry the plans out and measure them.</li>
               <li>Free-flowing routes: tracks at any angle that curve round what they pass, as well as 45° and 90° corners.</li>
               <li>Polygon pours, rooms, design rules and the design rule check.</li>
@@ -452,13 +472,19 @@ export const FEATURES = [
   { id: 'commandline', h: 'The command-line tool', img: 'whats-new/26.228-cli.webp', alt: 'What the command-line tool printed when it was run on the showcase project: the fabrication files it wrote, a board house\'s set, the rule check\'s result and a panel of the board.',
     p: ['Konium Designer without its window, for a script or a build server: one file, built from the same source as the program and run with Node. It writes a project\'s fabrication and assembly files, its PDFs and its Output Job\'s containers; runs the electrical and design rule checks and ends with a status a build can stop on; converts a design between the formats the program reads and writes; makes a panel of the board; and runs scripts.',
       'It takes a .PrjPcb project, a board or a sheet alone, or another tool\'s files, which are imported first. The file is on the Install page with its checksum.',
-      'An AI agent of your own can use it as a skill or as an MCP server. It follows a pin over all sheets to what it is joined to, tells what changed between two versions, runs the checks, and makes a board from the circuit blocks of Prompt to Gerbers. The tool makes no connections and reads only the folders you name. A <a href="../guides/ai-agent-altium/">guide</a> has the steps.'] },
+      'An AI agent of your own can use it as a skill or as an MCP server. It follows a pin over all sheets to what it is joined to, tells what changed between two versions, runs the checks, redraws a published schematic, and makes a board from the circuit blocks of Prompt to Gerbers. The tool makes no connections and reads only the folders you name. A <a href="../guides/ai-agent-altium/">guide</a> has the steps.'] },
   { id: 'builder', h: 'Prompt to Gerbers: from a description to a board', img: 'whats-new/26.278-design-board.webp', alt: 'The Prompt to Gerbers panel beside a board it made for the RP2040: the chip in the middle, a USB-C socket at the left, a row of labelled pins along the top and another along the bottom, and ground poured round the tracks. In the panel: 34 parts on two layers, every connection routed, nothing in the way of an order, and the button Write the Files.',
     p: ['Prompt to Gerbers takes what you want to build in your own words, asks up to three questions when something decides the design, and makes the schematic, the board and the board house\'s files in one run, in the project you choose. It stops where something is wrong, and says what.',
       'The model never draws and never reckons. It picks from forty-one circuits that were each drawn from its makers\' datasheets (supplies, a charger, three microcontrollers, CAN, RS-485, RS-232, sensors, motor drivers, memories and more) and says how they are joined. The program works out the values, adds up what every supply gives and takes, checks the pins of the microcontroller and draws the sheet. Every part says why it is there and, where a datasheet asks for it, in which section.',
       'The board is placed as the makers ask, routed on two layers, or on four where two are not enough, and checked as Ready to Order does it. No files are offered while a connection is open or a rule is broken. Seventeen examples work without any AI.',
       'A chip that none of them covers can become a circuit of your own. The model reads its datasheet and says what every pin is joined to, which parts stand about it and on which page it read that. The program looks for the quoted words on those pages, checks the circuit and draws it. You compare the two, and only then is it used.',
       'It is for boards that these circuits cover, and what they can\'t do is listed. It has nothing for mains voltage, and the model is told to refuse anything a life depends on. Read the sheet and the notes before you order: a design that passes every check can still be the wrong one for you.'] },
+  { id: 'published', h: 'PDF to Schematic: a published schematic, redrawn', img: 'whats-new/27.004-scan.webp', alt: 'A scanned page, grey and a little askew, in the Original panel at the right, and the sheet redrawn from it at the left: the same parts, values and wires, straight and in the usual colours. The status bar counts the places to look at.',
+    p: ['A chip maker\'s reference design, a board somebody published, an old drawing of your own of which only the print is left: PDF to Schematic makes a project of it. Every page chosen becomes a sheet, with the parts, pins, wires, net names, supplies, buses and sheet symbols where the page has them, and a library of the symbols as they are drawn. Colours and fonts are those of any other sheet here.',
+      'A PDF that a schematic editor printed is read by its lines and its text. A scan or a picture is cleaned, put straight and followed line by line, and its words are read by a small network that is part of the program. Nothing is sent, and no AI service is asked. A page takes seconds, or some minutes where it is a dense scan.',
+      'What it was unsure of is listed in Messages, each entry with its place: pins without numbers, names beside no wire, words that were hard to read and what else they may be. The Original panel shows the page beside the sheet and follows it.',
+      'Tools › Find Footprints then offers what a drawing seldom says: a footprint for each part, by its number, by the package written beside it, or by the size you choose for chip parts, with the pins that would have no pad. What is a guess is never ticked for you.',
+      'It is a reading, not the original design. Compare it with the page before you make a board from it, and mind the licence of what you redraw.'] },
   { id: 'layout', h: 'AI layout planning and routing', img: 'whats-new/26.195-smart-router.webp', alt: 'The Smart Router panel beside the example board it has routed by a plan: the classes in the order they were routed, each marked routed, and the result of the run.',
     p: ['The Layout Planner has the AI model you chose plan where a board\'s parts go: what belongs together, what sits at an edge, what must be close to which pin, each with its reason. A placer puts every part in its place by that plan and marks what was met.',
       'The Smart Router has the model plan the routing: net classes with their widths, layers, vias and order, the via, pours and differential pairs. The plan becomes the board\'s own classes and design rules, the autorouter carries it out, and the design rule check measures the result. The model is never asked for coordinates, every step can be undone, and Plan, Place and Route runs both with a stop at each stage.',
@@ -718,6 +744,9 @@ export const FAQ = [
     a: ['Yes. The command-line tool is Konium Designer without its window: one file run with Node that writes a project\'s Gerber, drill, placement and BOM files, its PDFs and its Output Job\'s containers, runs the electrical and design rule checks and ends with a status a build can stop on. It reads the same .PrjPcb, .SchDoc and .PcbDoc files, and other tools\' files as the program imports them. It is on the <a href="../download/#cli">Install page</a>.'] },
   { id: 'agents', q: 'Can my own AI agent work with my designs?',
     a: ['Yes, through the command-line tool, as a skill or as an MCP server. The agent can follow nets, list parts, compare two versions, run the checks and make a board from the circuit blocks of Prompt to Gerbers. It is your agent with its own account: the tool makes no connections, reads only the folders you name, and writes only into a folder you give it for that. What the agent reads of a design goes to whoever runs its model, so choose the agent accordingly.', 'It can be wrong. The tool says what is drawn, and the agent says what it makes of that. The <a href="../guides/ai-agent-altium/">guide</a> has the steps.'] },
+  { id: 'pdf-schematic', q: 'Can it turn a PDF of a schematic into a real one?',
+    a: ['Yes. PDF to Schematic redraws the pages as the sheets of a project, with real parts, wires and net names and a library of the symbols. It runs on your computer and asks no AI service.',
+      'How far to trust it depends on the page. Konium Designer\'s own eighteen example designs, printed to PDF and read back, come back as the same circuit, all but two pins of one of them whose numbers the print hides. The same designs printed on A4 and scanned in colour at 300 dots to the inch come back with 98% of their pins, and about nine in ten on the right net; scanned in grey, with 97% and about 86%. A good start, and work left to do. Drawings made by hand are not read. Whatever the source, go through the list of doubtful places and compare each sheet with its page before you order a board.'] },
   { id: 'ai-layout', q: 'Does the AI lay out my board for me?',
     a: ['It plans, and tools you can check carry the plans out. The Layout Planner asks the model you chose where the parts should go and why; a placer then places them and shows what the plan asked against what was met. The Smart Router asks the model how the nets should be routed (widths, layers, order, pours); the plan becomes ordinary net classes and design rules, the autorouter routes by them, and the design rule check measures the result. The model never gives coordinates and every step can be undone. How good a plan is depends on the model, so read it before you carry it out.'] },
   { id: 'ai-design', q: 'Can it design a whole board from a description?',

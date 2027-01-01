@@ -49,7 +49,7 @@ function cssColour(s: string, mode: SvgOptions['colours']): string {
 
 /** Text with Altium overlines (a character followed by '\' gets a bar): tspans with text-decoration. */
 function textBody(t: TextItem): string {
-  if (!t.overline || !t.text.includes('\\')) return esc(t.text.replace(/\\/g, ''));
+  if (!t.overline || !t.text.includes('\\')) return esc(t.text);
   let out = '', run = '', over = false;
   const flush = () => { if (run) out += over ? `<tspan text-decoration="overline">${esc(run)}</tspan>` : esc(run); run = ''; };
   const chars = [...t.text];
@@ -66,8 +66,9 @@ function textBody(t: TextItem): string {
 function textSvg(t: TextItem, ox: number, oy: number, mode: SvgOptions['colours']): string {
   const x = t.x + ox, y = t.y + oy;
   // A font's name comes from the file: only what a name is made of goes into the style (letters, digits, spaces, . _ -), in quotes
-  const name = (t.family ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 80);
-  const fam = name ? `'${name}', Arial, sans-serif` : 'Arial, sans-serif';
+  // (a font with those to stand in for it: "Times New Roman", serif)
+  const names = (t.family ?? '').split(',').slice(0, 6).map((f) => f.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 80)).filter(Boolean), generic = /^(?:serif|sans-serif|monospace|system-ui)$/;
+  const fam = [...names.map((n) => (generic.test(n) ? n : `'${n}'`)), ...(names.length && generic.test(names.at(-1)!) ? [] : ['Arial', 'sans-serif'])].join(', ');
   const style = `font-family:${esc(fam)};font-size:${S(t.size)}px;${t.bold ? 'font-weight:700;' : ''}${t.italic ? 'font-style:italic;' : ''}`;
   const fill = cssColour(t.color, mode);
   if (t.ink) {

@@ -634,3 +634,9 @@ Farnell with Newark and element14, TME, Arrow and LCSC searched from a BOM docum
 A sheet's title block is filled in and laid out in a window of its own, as a table beside its drawing, for one sheet or the whole project; ready-made templates, templates kept in the browser and the project's own are applied, made and edited from one list, or drawn as a document of their own that the sheets using it follow.
 
 A board brought in from another tool's file lies whole in the area a .PcbDoc has for it.
+
+## 27.001 on: PDF to Schematic
+
+A schematic that somebody published, as a PDF, a scan or a picture of a page, comes in as a project: PDF to Schematic (in the title bar, on Home and in the File menu) redraws each page as a sheet, with its parts, pins, wires, names of nets and supplies as real ones and a library of the symbols as they are drawn, on this computer and without an AI service. What the reader was unsure of is in Messages, and the Original panel shows the page beside the sheet. The command-line tool and its server for agents do the same.
+
+Tools › Find Footprints (27.003) then gives the parts what a drawing seldom says: by part number, by the size or package written beside them, by a size chosen for chip parts, each with the reason and the pins that would have no pad. The command-line tool does it with `--footprints`.

@@ -4,6 +4,7 @@ import { locale } from '../../core/locale';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Dialog } from '../Dialog';
 import { closeDialog } from './index';
+import { remindToCheck } from './CheckResult';
 import { active, docs, notify, showPrefs, tick } from '../state';
 import { settings, updateSettings } from '../../core/settings';
 import { followSuccessors, shownId } from '../../ai/models';
@@ -268,8 +269,8 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   /** Something has been made: it is opened, unless something made before it is being looked at. */
   const arrived = (k: number, to: View, page?: number) => { const at = shown.current; if (at && at.k !== null && !(at.k === k && at.view === to) && at.ready) return; setOpen(k); setView(to); if (page) void show(page, true); };
 
-  const readDrawing = async (k: number, fresh = false, model?: string) => {
-    if (!sheet || !v) return;
+  const readDrawing = async (k: number, fresh = false, model?: string): Promise<boolean> => {
+    if (!sheet || !v) return false;
     const x = v.variants[k]!;
     // Each step shown as it goes (the variant's row and the panel), and what came of each with its time
     const done: Done[] = [];
@@ -328,7 +329,7 @@ export function AiBuilderDialog({ part }: { part?: string }) {
       const rounds = settings.aiReviewRounds, landPic = pictures.find((q) => q.label === LABEL.land) ?? pictures[0];
       if (rounds > 0 && landPic && read.land.length && !r.cached && canSee && (mode !== 'konium' || serviceRuns(models, 'review'))) {
         for (let round = 1; round <= rounds; round++) {
-          if (current.current !== sheet) return;
+          if (current.current !== sheet) return false;
           step(`Checking the footprint against the drawing with ${who || 'the model'}: round ${round} of up to ${rounds}…`, `checking ${round}/${rounds}`);
           const shown = (measured?.read ?? read).land;
           try {
@@ -351,17 +352,18 @@ export function AiBuilderDialog({ part }: { part?: string }) {
         }
       }
       // Another datasheet opened meanwhile: this one's answer is no longer wanted
-      if (current.current !== sheet) return;
+      if (current.current !== sheet) return false;
       setReads((m) => new Map(m).set(k, { state: 'ready', result: r, done }));
       const fd: Draft = { ...newDraft(x, read, measured), review };
       put(k, fd);
       linkFootprint(k, nameOfFootprint(fd));
       if (mode === 'konium') void serviceConfig().then((c) => setModels((m) => ({ ...m, allowance: c.allowance }))).catch(() => { /* as it was */ });
-      arrived(k, 'footprint', land?.page ?? r.value.pages[0] ?? x.landPatternPages[0] ?? x.drawingPages[0]);
+      arrived(k, 'footprint', land?.page ?? r.value.pages[0] ?? x.landPatternPages[0] ?? x.drawingPages[0]); return true;
     } catch (e) {
       setReads((m) => new Map(m).set(k, { state: 'error', error: e instanceof Error ? e.message : String(e), done }));
       arrived(k, 'footprint');
     }
+    return false;
   };
   /* Symbols */
   /** A footprint draft's name as it stands. */
@@ -414,8 +416,8 @@ export function AiBuilderDialog({ part }: { part?: string }) {
   };
   const variantName = (k: number) => v!.variants[k]!.partNumbers[0] || v!.variants[k]!.package;
 
-  const readPins = async (k: number, fresh = false) => {
-    if (!sheet || !v) return;
+  const readPins = async (k: number, fresh = false): Promise<boolean> => {
+    if (!sheet || !v) return false;
     const x = v.variants[k]!;
     const done: Done[] = [];
     let since = Date.now();
@@ -444,17 +446,18 @@ export function AiBuilderDialog({ part }: { part?: string }) {
           : `Read by ${nameOf(got.model) || 'the model'}: ${n} pin${n === 1 ? '' : 's'}${got.answers > 1 ? ` in ${got.answers} answers${got.cut ? ` (${got.cut} cut off at ${got.cut === 1 ? 'its' : 'their'} length and gone on from)` : ''}` : ''}${x.pins && counted < x.pins ? `; ${x.pins - counted} of the package's ${x.pins} still missing` : ''}`);
       }
       // Another datasheet opened meanwhile: this one's answer is no longer wanted
-      if (current.current !== sheet) return;
+      if (current.current !== sheet) return false;
       pinsRead.current.set(k, r);
       setPinReads((m) => new Map(m).set(k, { state: 'ready', result: r, done }));
       const fd = latest.current.get(k);
       putSym(k, newSymbolDraft(r.value, symbolName(k), symbolDescription(k), fd ? nameOfFootprint(fd) : ''));
       if (mode === 'konium' && twin < 0) void serviceConfig().then((c) => setModels((m) => ({ ...m, allowance: c.allowance }))).catch(() => { /* as it was */ });
-      arrived(k, 'symbol', r.value.pages[0] ?? x.pinTablePages[0]);
+      arrived(k, 'symbol', r.value.pages[0] ?? x.pinTablePages[0]); return true;
     } catch (e) {
       setPinReads((m) => new Map(m).set(k, { state: 'error', error: e instanceof Error ? e.message : String(e), done }));
       arrived(k, 'symbol');
     }
+    return false;
   };
   /** Everything ticked, in one go: the footprints one after another, and the symbols beside them. */
   const createTicked = async () => {
@@ -463,9 +466,11 @@ export function AiBuilderDialog({ part }: { part?: string }) {
     if (f.length || y.length) { setOpen((f[0] ?? y[0])!); setView(f.length ? 'footprint' : 'symbol'); }
     setReads((m) => { const n = new Map(m); for (const k of f) n.set(k, { state: 'queued' }); return n; });
     setPinReads((m) => { const n = new Map(m); for (const k of y) n.set(k, { state: 'queued' }); return n; });
-    await Promise.all([(async () => { for (const k of f) await readDrawing(k); })(), (async () => { for (const k of y) await readPins(k); })()]);
+    let some = false; await Promise.all([(async () => { for (const k of f) some = await readDrawing(k) || some; })(), (async () => { for (const k of y) some = await readPins(k) || some; })()]);
+    if (some) remindToCheck('component');
   };
 
+  const anew = (what: Promise<boolean>) => void what.then((ok) => { if (ok) remindToCheck('component'); });
   const draft = open !== null ? drafts.get(open) : undefined;
   const made = useMemo(() => (draft ? draftFootprint(draft) : null), [draft]);
   const prims = usePrims(made?.built?.records);
@@ -741,11 +746,11 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                 {view === 'footprint' && <>
                 {!openState && <p class="small muted">Its footprint isn't made yet: tick it in the table and click Create Selected.</p>}
                 {progress(openState)}
-                {openState?.state === 'error' && retry(() => void readDrawing(open, true), 'Another model may do better: choose it above.')}
+                {openState?.state === 'error' && retry(() => anew(readDrawing(open, true)), 'Another model may do better: choose it above.')}
                 {openState?.state === 'ready' && draft && (
                   <>
                     <AskedList asked={draft.original.asked} sent={asked.current.package.get(open) ?? ''} now={fpAsk} />
-                    {retry(() => void readDrawing(open, true), <span class="muted">{usage(openState.result)} Pages read: {pageLinks(draft.read.pages)}.</span>)}
+                    {retry(() => anew(readDrawing(open, true)), <span class="muted">{usage(openState.result)} Pages read: {pageLinks(draft.read.pages)}.</span>)}
                     {how(openState)}
                     <PackageReview draft={draft} onChange={(d) => put(open, d)} prims={prims} checks={[...reviewChecks(draft), ...(made?.built?.checks ?? [])]} error={made?.error} name={made?.built?.fp.name ?? ''} />
                     <div class="ai-row ai-add">
@@ -762,11 +767,11 @@ export function AiBuilderDialog({ part }: { part?: string }) {
                 {view === 'symbol' && <>
                 {!symState && <p class="small muted">Its symbol isn't made yet: tick it in the table and click Create Selected.</p>}
                 {progress(symState)}
-                {symState?.state === 'error' && retry(() => void readPins(open, true), 'Another model may do better: choose it above.')}
+                {symState?.state === 'error' && retry(() => anew(readPins(open, true)), 'Another model may do better: choose it above.')}
                 {symState?.state === 'ready' && symDraft && (
                   <>
                     <AskedList asked={symDraft.read.asked} sent={asked.current.pins.get(open) ?? ''} now={pinAsk} />
-                    {retry(() => void readPins(open, true), <span class="muted">{usage(symState.result)} Pages read: {pageLinks(symDraft.read.pages)}.</span>)}
+                    {retry(() => anew(readPins(open, true)), <span class="muted">{usage(symState.result)} Pages read: {pageLinks(symDraft.read.pages)}.</span>)}
                     {how(symState)}
                     <SymbolReview draft={symDraft} onChange={(d) => putSym(open, d)} checks={symChecks} />
                     <div class="ai-row ai-add">

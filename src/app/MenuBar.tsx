@@ -96,6 +96,10 @@ export function MenuBar({ scope: own, od }: { scope?: MenuScope; od?: OpenDoc | 
           <ColourIcon name="schBuilder" size={14} /><span>Prompt to Gerbers</span>
         </button>
       )}
+      <button class="menubar-chip ptg" aria-label="PDF to Schematic" title="PDF to Schematic: a schematic that somebody published, as a PDF, a scan or a picture, redrawn as a project of yours"
+        onClick={() => commands.run('file.schematicFromPdf', scope)}>
+        <ColourIcon name="schPdf" size={14} /><span>PDF to Schematic</span>
+      </button>
       {featureOn('live') && (
         <button class={`menubar-chip live${live.value ? ' on' : ''}`} aria-label="Live Simulation" aria-pressed={live.value ? true : undefined}
           title={live.value ? `Live Simulation is running ${live.value.sheet}: bring it in front` : 'Live Simulation: the schematic in front runs as a circuit while you draw it, and nothing on it is changed by running it. With no schematic in front, a new circuit is opened'}

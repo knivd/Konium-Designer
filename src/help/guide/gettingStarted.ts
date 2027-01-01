@@ -471,6 +471,46 @@ export const GETTING_STARTED: Chapter = {
       ],
     },
 
+    /* ─── PDF to Schematic ─────────────────────────────────────────────────────────── */
+    {
+      id: 'gs-schematic-pdf',
+      title: 'PDF to Schematic: a published schematic, redrawn',
+      blocks: [
+        { p: "A schematic that a chip maker or a board maker publishes comes in as a project: a sheet for each page, drawn as the page is, with its parts, wires, names of nets and supplies as real ones, and a library of the symbols as they are drawn. It can be a PDF, a scan, or a picture of a page (.png, .jpg). It is done on your computer: nothing is sent and no AI service is asked." },
+        {
+          steps: [
+            "Click **PDF to Schematic** at the top of the window or on the Home page (or **File › PDF to Schematic...**), or drop the file on the window.",
+            "Click **Choose File...**. The pages are shown, the schematics among them ticked. Tick the ones you want.",
+            "Leave **Names of nets** at **Join as the drawing has it**, unless you know better: a name can join over all sheets, or on its own sheet only.",
+            "Under **Output folder**, choose where the project is saved, or leave it to be kept until you save it.",
+            "Click **Redraw**. The project opens with its first sheet, and what the reader was unsure of is in the Messages panel.",
+          ],
+        },
+        { p: "**Check it against the page.** Double-click a message: the sheet goes to the place, and the **Original** panel (**View › Workspace Panels › SCH › Original**) shows the same place on the page beside it, ringed. The panel follows the sheet as you move and zoom, so the two can be compared from corner to corner." },
+        {
+          head: ['Taken from the page', 'As on any other sheet here'],
+          table: [
+            ['Where everything stands; the shapes of the symbols', 'Colours, and one font and size for names and values'],
+            ['Pins with their numbers and names', 'Where a pin\'s number and name stand'],
+            ['Designators, values, names of nets, buses, sheet symbols, ports', 'The signs of supplies and grounds, junctions, ports'],
+            ['The border, the title block and notes, as lines and words', 'Logos and pictures are left out, and the list says so'],
+          ],
+        },
+        {
+          list: [
+            "**What reads best.** A PDF that a schematic editor printed: its lines are lines and its letters are text. Where the letters were turned into lines or outlines, the drawing is taken as it is and its words are read letter by letter.",
+            "**Scans and pictures.** The page is cleaned and put straight, its lines are followed, and its words are read letter by letter, which takes longer. A picture in colour reads better than a grey one, as wires and symbols mostly differ in colour. The words that were hard to read are in Messages, with what else they may be. Expect to correct some; the poorer the picture, the more. A page on which no part and no wire can be found makes no sheet, and drawings made by hand are not read.",
+            "**Pins without numbers.** Many drawings leave the numbers of resistors, diodes and transistors out. They get numbers from the left or the top here, and a message for every part where that matters. Set them before you give the part a footprint.",
+            "**Supply pins in words.** Where the page says GND=0V;VCC=3V3 beside a part instead of drawing the pins, the part gets them as hidden pins on those nets, and a message says so.",
+            "**A list of nets inside the PDF.** Some programs put one in. Then the sheets are checked against it, and pins without numbers take theirs from it.",
+            "**Footprints.** A drawing has none. **Tools › Find Footprints...** (also on the message that closes the reading) offers them, by part number and by the sizes written beside the parts: see [Find Footprints](#sch-find-footprints).",
+            "It is a reading, not a copy of the design. Look through the messages and compare the sheets with the pages before you make a board from them, and mind the licence of what you redraw.",
+          ],
+        },
+        { note: "The command-line tool does the same: `node konium-cli.mjs schematic Board.pdf --footprints 0603` (see [Outputs from a command line or a build server](#out-command-line))." },
+      ],
+    },
+
     /* ─── Save ───────────────────────────────────────────────────────────────────────── */
     {
       id: 'gs-save',

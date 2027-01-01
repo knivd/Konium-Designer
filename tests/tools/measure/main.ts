@@ -61,7 +61,7 @@ function one(size: number): BoardSpeed {
   return { size, objects: 0, components: 0, nets: 0, bytes: 0, violations: 0, ms: none, failed: why };
 }
 
-const build = named ?? (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.replace(/\.0$/, '');
+const build = named ?? (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.replace(/^(\d+)\.(\d+)\.0$/, (_, y: string, n: string) => `${y}.${n.padStart(3, '0')}`);
 const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { builds: BuildSpeed[] }) : { builds: [] };
 const m = machine();
 console.log(`Konium Designer ${build}: speed on ${m.cpu}, ${m.cores} cores, Node ${m.node} (pace ${m.pace} ms)`);

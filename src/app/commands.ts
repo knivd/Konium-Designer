@@ -2,6 +2,8 @@ import { ShareReviewDialog, OpenSharedDialog } from './dialogs/ShareReview';
 import { projectInFront, startComment } from './panels/CommentsPanel';
 import { reviewOf } from './shares';
 import { ImportWizardDialog } from './dialogs/ImportWizard';
+import { SchematicFromPdfDialog } from './dialogs/SchematicFromPdf';
+import { openOriginal } from './schematicPdf';
 import { ExportWizardDialog } from './dialogs/ExportWizard';
 import { commands, type Command, type Scope } from '../core/commands';
 import type { Vec2 } from '../core/geom';
@@ -177,6 +179,9 @@ commands.register(
   { id: 'share.comments', label: 'Comments', run: () => showPanel('comments') },
   { id: 'share.comment', label: 'Pin a Comment', enabled: () => !!reviewOf(projectInFront()), run: () => { showPanel('comments'); startComment(); } },
   { id: 'file.importWizard', label: 'Import Wizard', run: () => showDialog(ImportWizardDialog, { files: [] }) },
+  // Konium's: a schematic that somebody published, redrawn as a project; and the page that a sheet came from
+  { id: 'file.schematicFromPdf', label: 'PDF to Schematic...', run: () => showDialog(SchematicFromPdfDialog, { file: undefined }) },
+  { id: 'view.original', label: 'Original Page', scopes: ['sch'], run: () => openOriginal() },
   { id: 'file.exportWizard', label: 'Export Wizard', run: () => showDialog(ExportWizardDialog, { type: undefined }) },
   { id: 'file.exportKicad', label: 'KiCad Project', run: () => showDialog(ExportWizardDialog, { type: 'kicad' }) },
   { id: 'file.exportPads', label: 'PADS ASCII Design Files', run: () => showDialog(ExportWizardDialog, { type: 'pads' }) },

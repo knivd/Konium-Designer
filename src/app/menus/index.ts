@@ -18,7 +18,7 @@ for (const bar of Object.values(MENUBAR)) {
   const file = bar.find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&File' && Array.isArray(s[1]));
   if (!file || file[1].some((s) => Array.isArray(s) && s[1] === 'file.importWizard')) continue;
   const at = file[1].findIndex((s) => Array.isArray(s) && s[0] === 'S&mart PDF...');
-  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec,
+  if (at >= 0) file[1].splice(at + 1, 0, ['&Import Wizard', 'file.importWizard'] as MenuSpec, [file[1].some((s) => Array.isArray(s) && /&F/i.test(String(s[0]))) ? 'PDF to Schematic...' : 'PD&F to Schematic...', 'file.schematicFromPdf'] as MenuSpec, ['Export &Wizard', 'file.exportWizard'] as MenuSpec, ['Export SV&G...', 'file.exportSvg'] as MenuSpec,
     0, ['S&hare for Review...', 'share.new'] as MenuSpec, ['Open Shared &Design...', 'share.open'] as MenuSpec);
 }
 
@@ -138,6 +138,12 @@ for (const [scope, after] of [['schlib', 'schlib.newComponent'], ['pcblib', 'ad:
   tools[1].splice(at + 1, 0, ['Component Builder...', 'ai.componentBuilder'] as MenuSpec, ['Block From a Datasheet...', 'ai.blockBuilder'] as MenuSpec, ['Parts...', 'parts.panel'] as MenuSpec);
 }
 
+/** Tools › Find Footprints… (Konium's) in the schematic editor: after the Footprint Manager. */
+{
+  const tools = (MENUBAR.sch ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&Tools' && Array.isArray(s[1])), at = tools?.[1].findIndex((s) => Array.isArray(s) && s[1] === 'ad:WorkspaceManager:PCBLIBImplementationManagement') ?? -1;
+  if (tools && !tools[1].some((s) => Array.isArray(s) && s[1] === 'tools.findFootprints')) tools[1].splice(at < 0 ? tools[1].length : at + 1, 0, ['Find Footprints...', 'tools.findFootprints'] as MenuSpec);
+}
+
 /** View › Show Reference Point (Konium's) in both library editors, at the end. */
 for (const scope of ['schlib', 'pcblib']) {
   const view = (MENUBAR[scope] ?? []).find((s): s is [string, MenuSpec[]] => Array.isArray(s) && s[0] === '&View' && Array.isArray(s[1]));
@@ -155,7 +161,7 @@ for (const bar of Object.values(MENUBAR)) {
   const sch = nw[1].findIndex((s) => Array.isArray(s) && s[1] === 'file.newSch');
   // The general File menu (no document, or one with no editor of its own) has no Draftsman entry: at its end
   if (at >= 0) nw[1].splice(at + 1, 0, ...more); else nw[1].push(...more);
-  if (sch >= 0) nw[1].splice(sch + 1, 0, ['Prompt to Gerbers...', 'file.newFromWords'] as MenuSpec);
+  if (sch >= 0) nw[1].splice(sch + 1, 0, ['Prompt to Gerbers...', 'file.newFromWords'] as MenuSpec, ['PDF to Schematic...', 'file.schematicFromPdf'] as MenuSpec);
 }
 
 /**

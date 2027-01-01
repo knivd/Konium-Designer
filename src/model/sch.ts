@@ -33,6 +33,9 @@ export const SR_NAME: Record<number, string> = Object.fromEntries(
   Object.entries(SR).map(([k, v]) => [v, k.toLowerCase().replace(/_/g, ' ')]),
 );
 
+/** A pin's name or number apart from the others: custom font and colour, custom margin. */
+export interface PinTextOwn { font?: number; color?: Rgb; margin?: Coord }
+
 export type TextRole = 'label' | 'netlabel' | 'designator' | 'parameter' | 'sheetname' | 'filename' | 'harnesstype';
 
 export type SchShape =
@@ -44,6 +47,8 @@ export type SchShape =
   | { kind: 'arc'; c: Vec2; rx: Coord; ry: Coord; start: number; end: number; width: Coord; color: Rgb }
   | { kind: 'text'; role: TextRole; at: Vec2; text: string; font: number; orient: number; justify: number; color: Rgb; mirrored: boolean }
   | { kind: 'pin'; at: Vec2; length: Coord; orient: number; name: string; designator: string; showName: boolean; showDesignator: boolean; electrical: number; color: Rgb;
+      /** What it has of its own instead of the sheet's: a font, a colour, a distance from the body. */
+      nameOwn?: PinTextOwn; designatorOwn?: PinTextOwn;
       symbols: { inner: number; innerEdge: number; outerEdge: number; outer: number } }
   | { kind: 'junction'; at: Vec2; color: Rgb; size: number }
   /** A harness splice (wires joined) or a layout's connection point (bundles joined): its name beside it. */
@@ -207,6 +212,13 @@ export const HR = { WIRING_SHEET: 104, LAYOUT_SHEET: 105, CONNECTOR: 106, WIRE: 
 /** Harness records that behave as schematic ones (a connector as a part, its pins as pins, the sheet as the sheet). */
 const AS_SCH: Record<number, number> = { [HR.WIRING_SHEET]: SR.SHEET, [HR.LAYOUT_SHEET]: SR.SHEET, [HR.CONNECTOR]: SR.COMPONENT, [HR.CONNECTOR_PIN]: SR.PIN };
 
+/** …_POSITIONCONGLOMERATE: 1 a margin of its own, 16 a font (and colour) of its own; the bits between turn the text [read off files]. */
+function pinOwn(bag: PropertyBag, key: 'NAME' | 'DESIGNATOR', place: string, as: 'nameOwn' | 'designatorOwn'): { nameOwn?: PinTextOwn; designatorOwn?: PinTextOwn } {
+  const how = bag.int(`${place}_POSITIONCONGLOMERATE`); if (!how) return {};
+  const own: PinTextOwn = {}; if (how & 16) { own.font = bag.int(`${key}_CUSTOMFONTID`, 1); own.color = fromBgr(bag.int(`${key}_CUSTOMCOLOR`)); } if (how & 1) own.margin = schCoord(bag, `${key}_CUSTOMPOSITION_MARGIN`);
+  return { [as]: own };
+}
+
 export function deriveObject(bag: PropertyBag, index: number): SchObject {
   const raw = bag.int('RECORD', -1);
   const record = AS_SCH[raw] ?? raw;
@@ -272,6 +284,7 @@ export function deriveObject(bag: PropertyBag, index: number): SchObject {
         name: bag.get('NAME') ?? '', designator: bag.get('DESIGNATOR') ?? '',
         showName: (pc & 0x08) !== 0, showDesignator: (pc & 0x10) !== 0, electrical: bag.int('ELECTRICAL'),
         color: col(bag, 'COLOR'), hidden: base.hidden || (pc & 0x04) !== 0,
+        ...pinOwn(bag, 'NAME', 'PINNAME', 'nameOwn'), ...pinOwn(bag, 'DESIGNATOR', 'PINDESIGNATOR', 'designatorOwn'),
         symbols: { inner: bag.int('SYMBOL_INNER'), innerEdge: bag.int('SYMBOL_INNEREDGE'), outerEdge: bag.int('SYMBOL_OUTEREDGE'), outer: bag.int('SYMBOL_OUTER') } };
     }
     // SIZE: 0 smallest … 3 large (absent = smallest)

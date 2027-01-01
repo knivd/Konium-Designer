@@ -13,9 +13,10 @@ edited files open cleanly in a licensed Altium.
 | Property bags, %UTF8% twins, cp1252 | Self-consistent | Lossless for unmodified bags |
 | Schematic coordinates `X*100000 + X_FRAC` | Cross-checked (KiCad importer) | X in 10 mil steps |
 | Sheet sizes by SHEETSTYLE | Cross-checked (KiCad importer) | Table in `model/sch.ts` |
-| Font SIZE → drawn text | Cross-checked (KiCad importer) | Capital height = SIZE × 5 mil; scalable in Preferences |
+| Font SIZE → drawn text | Cross-checked (KiCad importer) | A font of SIZE n has an em of n × 9 mil (measured on the desktop software's own prints; capitals about 6 mil a point); scalable in Preferences |
 | Text ORIENTATION 2 / 3 | Cross-checked (KiCad importer) | Drawn upright (0° / 90°) with horizontal justification flipped |
 | Text anchor | Visual match | Bottom of the character cell (GDI), not the baseline; switchable in Preferences |
+| Sheet record's KONIUMPDF (Konium's own) | Ours | `page;k;x;y;file`: the page of a PDF the sheet was redrawn from, sheet units (10 mil) for a point of the page, and where the page's lower left corner lies; the file is a document of the project. Other programs leave it alone |
 | Overlines `R\S\T\` | Implemented | Character followed by `\` gets a bar |
 | Pin PINCONGLOMERATE bits | Cross-checked (KiCad importer) | orient 0–1, hidden 2, show name 3, show designator 4, locked 6 |
 | OWNERINDEX = index after header (0-based) | Cross-checked (KiCad importer) | Removal renumbers it |

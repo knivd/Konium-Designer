@@ -34,9 +34,12 @@ def inspector(page):
 def show_panel(page, pid):
     page.evaluate(f"window.konium.dock.showPanel('{pid}')"); page.wait_for_timeout(150)
 
+# The reminder to check what an AI tool has made (27.001) is off to begin with, as it would stand before every check that follows one; its own check switches it on
+NO_REMINDER = "(() => { try { if ((/\\/app\\//.test(location.pathname) || location.protocol === 'file:') && !Object.keys(localStorage).some((k) => /\\.settings\\.v\\d$/.test(k))) localStorage.setItem('konium.settings.v2', '{\"checkReminder\":false}'); } catch { /* no storage */ } })()"
+
 def cut_off(launch):
     """Browsers that never reach the live service: every page's calls to konium.app fail unless a check stands in for them (its own routes, set later, come first)."""
-    def shut(ctx): ctx.route(re.compile(r"^https?://([a-z0-9-]+\.)*konium\.app(/|$)"), lambda r: r.abort()); return ctx
+    def shut(ctx): ctx.add_init_script(NO_REMINDER); ctx.route(re.compile(r"^https?://([a-z0-9-]+\.)*konium\.app(/|$)"), lambda r: r.abort()); return ctx
     def launched(*a, **k):
         br = launch(*a, **k); page, context = br.new_page, br.new_context
         def new_page(*x, **y): pg = page(*x, **y); shut(pg.context); return pg
@@ -873,6 +876,7 @@ with sync_playwright() as p:
     page.locator(".dropdown-menu button", has_text="All").last.click()
     page.locator(".dlg-foot .btn", has_text="OK").click()
     check("Set To Defaults › All, OK clears overrides", page.evaluate("JSON.parse(localStorage.getItem('konium.settings.v2')).shortcuts['view.fit']") is None and page.locator(".prefs").count() == 0)
+    page.evaluate("window.konium.prefs.set({ checkReminder: false })")
     page.evaluate("window.konium.prefs.set({ projExpand: 'full', layoutPerKind: false, groupTabs: false })")  # (the Projects tree open again, as the rest of this run expects)
 
     # Reports › Bill of Materials, Edit › Origin, Design › Redefine Board Shape, the schematic library editor
@@ -1510,6 +1514,7 @@ with sync_playwright() as p:
     mig = page.evaluate("JSON.parse(localStorage.getItem('konium.settings.v2') || 'null')")
     check(f"Vibium-era settings and layout carry over ({mig and [mig.get('theme'), mig.get('wheel'), mig.get('schTextScale')]})",
           page.evaluate("document.documentElement.dataset.theme") == "classic" and abs(page.locator(".zone-left").bounding_box()["width"] - 333) < 2)
+    page.evaluate("window.konium.prefs.set({ checkReminder: false })")
     page.evaluate("window.konium.prefs.set({ projExpand: 'full', layoutPerKind: false, groupTabs: false })")  # (the settings were cleared: the Projects tree open again, as the rest of this run expects)
 
     # Project › Show Differences: the demo's board lacks the LED indicator; all to the PCB, then they agree
@@ -2636,7 +2641,7 @@ with sync_playwright() as p:
     shot(page, "61-report-bug.png")
     rb.locator(".btn", has_text="Send").click(); page.wait_for_timeout(1500)
     body = sent[0].decode("latin1") if sent else ""
-    check(f"…Send: posted to konium.app with the text and diagnostics, thanked ({len(body)} bytes)", "Smoke test report" in body and "smoke@example.com" in body and "Konium Designer 26." in body
+    check(f"…Send: posted to konium.app with the text and diagnostics, thanked ({len(body)} bytes)", "Smoke test report" in body and "smoke@example.com" in body and re.search(r"Konium Designer \d{2}\.\d{3}\b", body) is not None
           and page.locator(".dlg.reportbug").count() == 0 and "Report sent" in page.locator(".toast").inner_text())
     page.unroute("https://konium.app/api/report")
     # What's New on the Home page: the feature log from the site, newest first, with pictures
@@ -2648,7 +2653,7 @@ with sync_playwright() as p:
     if more: wn.locator(".news-more").click(); page.wait_for_timeout(300)
     rels_all = wn.locator(".news-release").count()
     check(f"Help › What's New: the Home page's feature log — 26.282 first, three shown, Earlier releases down to the Initial Release, their pictures, no dates ({rels}, '{more}', {rels_all} releases, {wn.locator('.news-shot').count()} pictures)",
-          wn.count() == 1 and rels == 3 and "26.282" in first and more == "Earlier releases (53)" and rels_all == 56 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 144
+          wn.count() == 1 and rels == 3 and "27.004" in first and more == "Earlier releases (54)" and rels_all == 57 and "Initial Release" in wn.inner_text() and wn.locator(".news-shot").count() == 147
           and not re.search(r"\b20[0-3]\d\b", wn.inner_text()))   # a year; a picture's 2048 pixels is not one
     sha = wn.locator(".news-release").first.locator(".news-sha")
     # The newest entry's SHA-256: this build's own when the build has an entry (a build with nothing to tell has none, and the release before keeps its own)
@@ -5129,7 +5134,7 @@ with sync_playwright() as p:
         seen[u or "/"].append(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     pg.set_viewport_size({"width": 1366, "height": 860})
     check(f"the website's {len(pages)} pages (26.169; Measured from 26.217), the seven, Measured and the guides: each titled, one heading, the trademark line, no sideways scroll on a phone ({[k for k, v in seen.items() if v != [True, 1, 1, True]] or 'all'})",
-          len(pages) == 27 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
+          len(pages) == 28 and pages[:8] == ["", "features/", "formats/", "download/", "whats-new/", "faq/", "support/", "measured/"] and all(v == [True, 1, 1, True] for v in seen.values()))
     # A guide: reached from the footer, through the guides' index; its steps numbered; Install going to the app's install window
     pg.goto(SITE); pg.locator("footer a", has_text="Guides").click(); pg.wait_for_url(SITE + "guides/")
     pg.locator("main a", has_text="Convert Altium to KiCad").click(); pg.wait_for_url(SITE + "guides/altium-to-kicad/")
@@ -7582,7 +7587,7 @@ with sync_playwright() as p:
     check(f"…signing in: a link is asked for the address typed ('{lib['mail']}'), the window waits ('{waiting[:60]}…') and carries on once it is confirmed ('{who}'); Publish then waits for the agreement ('{still}'), and with it sends the two libraries and then the record ({lib['calls'][n_before:]}), signed, with the licence ({sent.get('licence')}), the name to show ({sent.get('name')}) and nothing but a record's fields ({sorted(sent.get('record', {}).keys())}); '{done.splitlines()[0]}'",
           lib["mail"] == "ada@example.org" and "A link is on its way to ada@example.org" in waiting and "within 15 minutes" in waiting and "type the code below" in waiting and pin_shown == "4821" and "ada@example.org" in who and "contributor k-0123abcd" in who
           and still == "Next: tick the agreement (step 3)" and ready and lib["calls"][n_before:] == ["POST /blob?kind=symbol", "POST /blob?kind=footprint", "POST /publish"] and all(a == "Bearer " + LIB_TOKEN for a in lib["auth"][n_before:])
-          and sent.get("licence") == "CC0-1.0" and sent.get("name") == "Ada L." and re.fullmatch(r"26\.\d+", sent.get("app", "")) is not None
+          and sent.get("licence") == "CC0-1.0" and sent.get("name") == "Ada L." and re.fullmatch(r"\d{2}\.\d{3}", sent.get("app", "")) is not None
           and sorted(sent["record"].keys()) == ["datasheet", "description", "device", "format", "made", "maker", "mpn", "package", "pins", "symbol"]
           and "KD-EX1833-SO8 is in the world library" in done and "Unverified" in done and link == "https://github.com/o/parts/tree/main/parts/KD/KDEX1833SO8")
     pub.locator(".dlg-foot .btn", has_text="Close").click(); pg.wait_for_timeout(300)
@@ -9216,7 +9221,7 @@ E1 out 0 in 0 1
     head223 = open(cli223, encoding="utf-8").read(400)
     served223 = urllib.request.urlopen(SITE + "download/konium-cli.mjs").status
     check(f"Command-line tool (26.223): the file the build wrote ({os.path.getsize(cli223) // 1024} KB, served by the site: {served223}) runs with Node and gives the build's version ({out_v.strip()!r}); it says at its head what it is and under what licence",
-          code_v == 0 and out_v.strip() == f"Konium Designer {ver223}" and served223 == 200 and head223.startswith("#!/usr/bin/env node") and "GNU General Public License, version 3 or later" in head223 and os.path.getsize(cli223) < 9_000_000)
+          code_v == 0 and out_v.strip() == f"Konium Designer {ver223}" and served223 == 200 and head223.startswith("#!/usr/bin/env node") and "GNU General Public License, version 3 or later" in head223 and os.path.getsize(cli223) < 10_000_000)
     code_o, out_o, err_o = run223("outputs", os.path.join(work223, "Demo.PrjPcb"))
     made223 = sorted(os.listdir(os.path.join(work223, "Project Outputs for Demo"))) if os.path.isdir(os.path.join(work223, "Project Outputs for Demo")) else []
     check(f"…outputs on the demo project: status {code_o}, {len(made223)} files in Project Outputs for Demo (Gerber, drill, placement, BOM, the status report), the last line {out_o.strip().splitlines()[-1] if out_o.strip() else ''!r}",
@@ -11760,7 +11765,7 @@ E1 out 0 in 0 1
     size268 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "268-whats-new.png")
     pg.goto(SITE + "features/#layout"); pg.wait_for_timeout(500); feat268 = pg.locator("main").inner_text()
     check(f"Website (26.268): What's New opens with {first268!r}, its picture loaded ({size268}); Features tells of routing to an impedance, supply pins by way of their capacitors and equal lengths",
-          first268.startswith("26.") and size268[:2] == [1180, 760] and all(t in feat268 for t in ["A plan can ask for an impedance", "by way of the capacitor beside it", "made of one length once everything is routed"]))
+          first268.startswith(("26.", "27.")) and size268[:2] == [1180, 760] and all(t in feat268 for t in ["A plan can ask for an impedance", "by way of the capacitor beside it", "made of one length once everything is routed"]))
     c.close()
 
     # 26.269 (R33): to KiCad and back. The Export Wizard's Way back tick puts the project itself beside KiCad's
@@ -11877,7 +11882,7 @@ E1 out 0 in 0 1
     size269 = pg.evaluate("(() => { const i = document.querySelector('main img'); return [i.naturalWidth, i.naturalHeight, (i.getAttribute('src') || '').split('/').pop().split('?')[0]]; })()"); shot(pg, "269-website.png")
     pg.goto(SITE + "features/"); pg.wait_for_timeout(500); feat269 = pg.locator("main").inner_text(); pg.goto(SITE + "formats/"); pg.wait_for_timeout(500); form269 = pg.locator("main").inner_text(); pg.goto(SITE + "measured/"); pg.wait_for_timeout(500); meas269 = pg.locator("main").inner_text()
     check(f"Website (26.269): What's New opens with {first269w!r}, its picture loaded ({size269}); Features tells of part rotations and turned boards, Formats of the way back from KiCad, Measured of that round trip",
-          first269w.startswith("26.") and size269[:2] == [1180, 760] and "Part Rotations turns each part" in feat269 and "can lie the other way round" in feat269 and "Way back in the Export Wizard" in form269 and "To KiCad's files and back into the project" in meas269)
+          first269w.startswith(("26.", "27.")) and size269[:2] == [1180, 760] and "Part Rotations turns each part" in feat269 and "can lie the other way round" in feat269 and "Way back in the Export Wizard" in form269 and "To KiCad's files and back into the project" in meas269)
     c.close()
 
     # 26.270, from the trials: the list under a tab that several documents share, with a menu that closes some or all of
@@ -11930,7 +11935,7 @@ E1 out 0 in 0 1
           window.konium.state.active.value.editor.invalidate(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); for (const m of Object.keys(k)) P[m] = was[m]; return { ...k, small }; }""")
         shot(pg, f"271-texts-{n.split('.')[-1]}.png")
     check(f"26.271: zoomed far out, the texts of a board and of a sheet are drawn as they are ({seen271}), no boxes in their place",
-          seen271["Demo.PcbDoc"]["stroke"] + seen271["Demo.PcbDoc"]["fill"] >= 5 and seen271["Demo.PcbDoc"]["strokeRect"] == 0 and seen271["Demo.SchDoc"]["fillText"] >= 20 and seen271["Demo.SchDoc"]["small"] < 3)
+          seen271["Demo.PcbDoc"]["stroke"] + seen271["Demo.PcbDoc"]["fill"] >= 5 and seen271["Demo.PcbDoc"]["strokeRect"] == 0 and seen271["Demo.SchDoc"]["fillText"] >= 20 and seen271["Demo.SchDoc"]["small"] < 3.5)
     # A letter that only this program has in its stroke fonts is said in the String window, as it is typed
     pg.locator(".tree-doc", has_text="Demo.PcbDoc").first.dblclick(); pg.wait_for_timeout(700); pg.evaluate("window.konium.run('view.fit')"); pg.wait_for_timeout(500)
     at271 = pg.evaluate(f"(() => {{ const e = {ED}, t = e.doc.prims.find((x) => x.kind === 'text' && x.text.startsWith('Konium')), q = e.viewport.cam.toScreen(t.at), r = document.querySelector('canvas').getBoundingClientRect(); return [q.x + r.x + 6, q.y + r.y - 6]; }})()")
@@ -12147,7 +12152,7 @@ E1 out 0 in 0 1
         r.fulfill(status=200, content_type="application/json", body=json.dumps({"answer": a, "usage": {"in": 5200, "out": 2100, "cost": 0.04}, "model": "m/plan", "allowance": {"jobs": 25, "left": 24}}))
     c, pg = site_page("26.274-builder"); c.route("https://konium.app/api/ai/**", ai274)
     pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600)
-    home274 = pg.locator(".home-prompt textarea").count(); chip278 = pg.locator(".menubar-chip.ptg").inner_text().strip(); shot(pg, "278-home.png"); pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(200); pg.locator(".menu-popup .menu-item", has_text="New").first.hover(); pg.wait_for_timeout(500); new274 = pg.locator(".menu-popup").last.inner_text(); pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
+    home274 = pg.locator(".home-prompt textarea").count(); chip278 = pg.locator(".menubar-chip.ptg").first.inner_text().strip(); shot(pg, "278-home.png"); pg.locator(".menubar-item", has_text="File").first.click(); pg.wait_for_timeout(200); pg.locator(".menu-popup .menu-item", has_text="New").first.hover(); pg.wait_for_timeout(500); new274 = pg.locator(".menu-popup").last.inner_text(); pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
     pg.evaluate("window.konium.prefs.set({ openHomePage: false })"); pg.evaluate("window.konium.run('ai.designBuilder')"); sb = pg.locator(".dsbuilder"); sb.wait_for(timeout=10000)
     pg.wait_for_timeout(500); docked278 = pg.locator("button[aria-label='Auto-hide Prompt to Gerbers']").count()
     off274 = sb.inner_text(); shot(pg, "274-off.png")
@@ -12285,6 +12290,8 @@ E1 out 0 in 0 1
     pg.evaluate("(() => { const s = window.konium.state; s.activeId.value = s.docs.value.find((x) => /SchLib$/.test(x.name)).id; })()"); pg.wait_for_timeout(900)
     SIZE = "(() => { const o = window.konium.state.active.value.editor.doc.objects.find((o) => o.kind === 'rect'); return [(o.b.x - o.a.x) / 1e5, (o.b.y - o.a.y) / 1e5].map(Math.abs); })()"
     pg.evaluate("(() => { const e = window.konium.state.active.value.editor, o = e.doc.objects.find((o) => o.kind === 'rect'); e.selection = new Set(['o' + o.index]); e.invalidateOverlay(); })()"); pg.wait_for_timeout(200)
+    # (with room round the body: at the window's edge the view would move along with the mouse)
+    pg.evaluate("window.konium.run('view.zoomOut')"); pg.wait_for_timeout(300)
     grips279 = pg.evaluate(HANDLES); was279 = pg.evaluate(SIZE); scale279 = pg.evaluate("window.konium.state.active.value.editor.viewport.cam.scale")
     (gx, gy), step = grips279[2], 2e6 * scale279; pg.mouse.move(gx, gy); pg.mouse.down(); pg.mouse.move(gx + step / 2, gy, steps=3); pg.mouse.move(gx + step, gy - step, steps=4); pg.mouse.up(); pg.wait_for_timeout(300); shot(pg, "279-handles.png")
     big279 = pg.evaluate(SIZE); pg.keyboard.press("Control+z"); pg.wait_for_timeout(200); undone279 = pg.evaluate(SIZE)
@@ -12380,7 +12387,7 @@ E1 out 0 in 0 1
     r282 = subprocess.run(["node", cli282, "mcp", in282, "--write", out282], input="".join(json.dumps(m) + "\n" for m in said282), capture_output=True, text=True, timeout=240); got282 = {m["id"]: m for m in map(json.loads, r282.stdout.strip().splitlines())}
     text282 = lambda i: got282[i]["result"]["content"][0]["text"]
     check(f"26.282: the tool as an MCP server: nothing but messages on its output ({len(got282)} answers to 8 requests), status {r282.returncode}; the older handshake ({got282[1]['result']['protocolVersion']}) and the present protocol ({got282[8]['result']['supportedVersions'][0]}) in one session; {len(got282[2]['result']['tools'])} tools; a pin traced ({text282(3).splitlines()[0]!r}) and one through its resistor",
-          len(got282) == 8 and r282.returncode == 0 and got282[1]["result"]["protocolVersion"] == "2025-11-25" and got282[8]["result"]["supportedVersions"][0] == "2026-07-28" and len(got282[2]["result"]["tools"]) == 9 and "net +3V3" in text282(3) and "through R1 1k" in text282(3))
+          len(got282) == 8 and r282.returncode == 0 and got282[1]["result"]["protocolVersion"] == "2025-11-25" and got282[8]["result"]["supportedVersions"][0] == "2026-07-28" and len(got282[2]["result"]["tools"]) == 10 and "net +3V3" in text282(3) and "through R1 1k" in text282(3))
     check(f"\u2026a link that leads out of its folder ({text282(4)[-90:]!r}), a path outside and a folder to write into outside are refused, and nothing is written there", all(got282[i]["result"]["isError"] for i in (4, 5, 6)) and "outside the folders" in text282(4) and "outside the folders" in text282(5) and "outside the folder" in text282(6) and not [n for n in os.listdir(in282) if "kicad" in n])
     dir282 = os.path.join(out282, "Garden Watering"); made282 = [n for n in sorted(os.listdir(dir282)) if os.path.isfile(os.path.join(dir282, n))]; zip282 = os.path.join(dir282, "Project Outputs for Garden Watering", "Garden Watering-Gerber.zip")
     pg.evaluate("(l) => window.konium.openBatch(l.map((f) => ({ name: f.name, bytes: Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0)) })))", [{"name": n, "b64": base64.b64encode(open(os.path.join(dir282, n), "rb").read()).decode()} for n in made282]); pg.wait_for_timeout(2500)
@@ -12391,6 +12398,58 @@ E1 out 0 in 0 1
           "every pin accounted for" in text282(7) and made282 == ["Garden Watering.PcbDoc", "Garden Watering.PcbLib", "Garden Watering.PrjPcb", "Garden Watering.SchDoc"] and os.path.exists(zip282) and "No changes. The documents already agree." in eco282)
     s282 = subprocess.run(["node", cli282, "skill", root282], capture_output=True, text=True, timeout=60); again282 = subprocess.run(["node", os.path.join(root282, "konium-designer", "konium-cli.mjs"), "parts", in282, "U1"], capture_output=True, text=True, timeout=60).stdout
     check(f"\u2026skill writes a folder with SKILL.md and the tool, and that copy works ({again282.strip()!r})", s282.returncode == 0 and open(os.path.join(root282, "konium-designer", "SKILL.md")).read().startswith("---\nname: konium-designer\n") and again282.startswith("U1: LDO 3V3"))
+    c.close()
+    # 27.001: a published schematic redrawn: the demo project printed by the tool, dropped on the window as a PDF, its schematics ticked, redrawn as a project, a message followed to its place with the page beside it
+    import subprocess, tempfile
+    cli001 = os.path.abspath(os.path.join("site", "download", "konium-cli.mjs")); root001 = tempfile.mkdtemp(prefix="konium-pdf-"); c, pg = site_page("27.001-schematic-pdf"); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.evaluate("window.konium.prefs.set({ openHomePage: false })")
+    for f in pg.evaluate("window.konium.demoFiles().map((f) => ({ name: f.name, bytes: Array.from(f.bytes) }))"):
+        with open(os.path.join(root001, f["name"]), "wb") as fh: fh.write(bytes(f["bytes"]))
+    subprocess.run(["node", cli001, "outputs", os.path.join(root001, "Demo.PrjPcb"), "schematic-pdf", "-o", os.path.join(root001, "out")], capture_output=True, timeout=90); pdf001 = [os.path.join(d, n) for d, _, l in os.walk(os.path.join(root001, "out")) for n in l if n.endswith(".pdf")][0]; os.rename(pdf001, os.path.join(root001, "Published.pdf")); pdf001 = os.path.join(root001, "Published.pdf")
+    j001 = json.loads(subprocess.run(["node", cli001, "schematic", pdf001, "--pages", "1", "-o", os.path.join(root001, "made"), "--json", "-q"], capture_output=True, text=True, timeout=90).stdout); erc001 = subprocess.run(["node", cli001, "trace", os.path.join(root001, "made"), "U1.VOUT"], capture_output=True, text=True, timeout=60).stdout
+    check(f"27.001: the tool redraws page 1 of a PDF as a project ({j001['files']}), and a pin of it is followed ({erc001.splitlines()[0]!r})", len(j001["files"]) == 4 and [p["is"] for p in j001["pages"]] == ["schematic", "schematic", "drawing"] and "+3V3" in erc001)
+    pg.evaluate("window.konium.run('file.schematicFromPdf')"); pg.locator(".schpdf").wait_for(timeout=15000); shut001 = pg.locator(".schpdf .btn.default").is_disabled(); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pg.evaluate("""([b64, name]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: 'application/pdf' })); window.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }""", [base64.b64encode(open(pdf001, "rb").read()).decode(), "Published.pdf"])
+    pg.locator(".schpdf-page").nth(2).wait_for(timeout=60000); pg.wait_for_timeout(1500); tick001 = [x.is_checked() for x in pg.locator(".schpdf-page input").all()]; name001 = pg.locator(".schpdf-title").all_inner_texts(); shot(pg, "27001-pages.png")
+    pg.evaluate("window.konium.prefs.set({ checkReminder: true })"); pg.locator(".schpdf .btn.default").click(); pg.locator(".schpdf").wait_for(state="detached", timeout=60000); pg.wait_for_timeout(1500)
+    rem001 = pg.locator(".checkresult"); said001 = rem001.inner_text(); shot(pg, "27001-reminder.png"); pg.locator(".checkresult-quiet input").check(); rem001.locator(".btn.default").click(); pg.wait_for_timeout(300); pg.evaluate("window.konium.run('tools.preferences')"); pg.wait_for_timeout(500); box001 = pg.locator("#pref-checkReminder"); off001 = box001.is_checked(); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    check(f"27.001: when it is done a message says what to check ({said001.splitlines()[1:3]}); its box turns it off, as Preferences show ({off001})", "Original panel" in said001 and "Before you use it, check:" in said001 and rem001.count() == 0 and off001 is False)
+    docs001 = pg.evaluate("window.konium.state.docs.value.map((d) => d.name)"); parts001 = pg.evaluate("window.konium.state.active.value.doc.objects.filter((o) => o.kind === 'component').map((o) => o.designator).sort()"); prj001 = pg.evaluate("window.konium.state.projects.value.map((p) => p.prj.documents)")
+    check(f"\u2026dropped on the window: its pages {name001}, the schematics ticked ({tick001}); they are redrawn, the first open with its {len(parts001)} parts ({docs001}, {prj001}); without a PDF there is nothing to redraw ({shut001})",
+          shut001 and tick001 == [True, True, False] and docs001 == ["Demo.SchDoc"] and set(["C1", "C2", "D1", "J1", "R1", "U1"]) <= set(parts001) and prj001 == [["Demo.SchDoc", "Symbols.SchDoc", "Published.SchLib", "Published.pdf"]])
+    pg.evaluate("window.konium.run('view.original')"); pg.locator(".original canvas").wait_for(timeout=15000); pg.wait_for_timeout(1500)
+    ink001 = "(() => { const c = document.querySelector('.original canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] + d[i + 1] + d[i + 2] < 500) n++; return n; })()"
+    seen001 = pg.evaluate(ink001); msg001 = pg.evaluate("window.konium.state.messages.value.filter((m) => m.source === 'PDF to Schematic').map((m) => m.message)"); pg.evaluate("window.konium.state.messages.value.find((m) => m.source === 'PDF to Schematic')?.locate?.()"); pg.wait_for_timeout(1500); near001 = pg.evaluate(ink001); shot(pg, "27001-original.png")
+    check(f"\u2026the Original panel shows page 1 beside the sheet ({seen001} dark pixels), and goes with the sheet to the place of a message, on the page of that sheet ({near001}; {msg001[:2]})", seen001 > 300 and len(msg001) > 0 and near001 > 50 and near001 != seen001 and pg.locator(".original-head").inner_text().replace("\n", " ").split() == ["Published.pdf", "Page", "2"] and pg.evaluate("window.konium.state.active.value.name") == "Symbols.SchDoc")
+    c.close()
+
+    # 27.002: the same for a picture of a page: the demo's sheet as a screenshot, given on Home and dropped on the window, redrawn without a connection; the title bar's button; a page with nothing on it
+    c, pg = site_page("27.002-picture"); pic002 = os.path.join(root001, "Scan.png"); subprocess.run(["node", cli001, "outputs", os.path.join(root001, "Demo.PrjPcb"), "schematic-svg", "-o", os.path.join(root001, "svg")], capture_output=True, timeout=90); svg002 = [os.path.join(d, n) for d, _, l in os.walk(os.path.join(root001, "svg")) for n in l if n == "Demo.svg"][0]
+    draw002 = c.new_page(); draw002.set_viewport_size({"width": 2760, "height": 1824}); draw002.set_content('<style>*{margin:0}</style><img style="width:2760px;display:block" src="data:image/svg+xml;base64,' + base64.b64encode(open(svg002, "rb").read()).decode() + '">'); draw002.wait_for_timeout(600); draw002.screenshot(path=pic002); draw002.close()
+    pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.wait_for_timeout(600); chip002 = pg.locator(".menubar-chip", has_text="PDF to Schematic"); box002 = pg.locator(".home-drop"); there002 = (chip002.count(), box002.count(), pg.locator(".home-starts h2").all_inner_texts()); chip002.click(); pg.locator(".schpdf").wait_for(timeout=15000); by002 = pg.locator(".schpdf input[aria-label=File]").get_attribute("placeholder"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    check(f"27.002: PDF to Schematic stands in the title bar and on Home beside Prompt to Gerbers ({there002}), and takes pictures ({by002!r})", there002[:2] == (1, 1) and [t.strip() for t in there002[2]] == ["Prompt to Gerbers", "PDF to Schematic"] and "picture" in by002)
+    drop002 = """([b64, name, on]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: 'image/png' })); (on ? document.querySelector(on) : window).dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }"""
+    asked002 = []; pg.on("request", lambda r: asked002.append(r.url) if r.url.startswith("http") else None); pg.evaluate(drop002, [base64.b64encode(open(pic002, "rb").read()).decode(), "Scan.png", ".home-drop"]); pg.locator(".schpdf-page").first.wait_for(timeout=60000); pg.wait_for_timeout(1500); kind002 = pg.locator(".schpdf-title").all_inner_texts(); tick002 = pg.locator(".schpdf-page input").is_checked(); shot(pg, "27002-picture.png")
+    pg.locator(".schpdf .btn.default").click(); pg.locator(".schpdf").wait_for(state="detached", timeout=180000); pg.wait_for_timeout(1500); shot(pg, "27002-redrawn.png"); parts002 = pg.evaluate("window.konium.state.active.value.doc.objects.filter((o) => o.kind === 'component').map((o) => o.designator).sort()"); values002 = set(pg.evaluate("window.konium.state.active.value.doc.records.map((r) => r.bag?.get('TEXT')).filter(Boolean)")); docs002 = pg.evaluate("window.konium.state.projects.value.map((p) => p.prj.documents)"); out002 = [u for u in asked002 if u.split("/")[2] != URL.split("/")[2]]
+    check(f"\u2026a picture of a sheet is told for one ({kind002}) and redrawn with its parts, their values and names ({parts002}; {docs002}); nothing leaves the computer for it ({out002})", kind002 == ["Scan or picture"] and tick002 and parts002 == ["C1", "C2", "D1", "J1", "R1", "U1"] and {"10\u00b5F", "22\u00b5F", "1k", "LDO 3V3", "+3V3", "VIN"} <= values002 and docs002 == [["Demo.SchDoc", "Scan.SchLib", "Scan.png"]] and out002 == [])
+    blank002 = pg.evaluate("""async () => { const k = document.createElement('canvas'); k.width = 600; k.height = 400; const g = k.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 400); const b = await new Promise((r) => k.toBlob(r, 'image/png')); return btoa(String.fromCharCode(...new Uint8Array(await b.arrayBuffer()))); }""")
+    pg.evaluate(drop002, [blank002, "Blank.png", None]); pg.locator(".schpdf-page").first.wait_for(timeout=30000); pg.wait_for_timeout(500); pg.locator(".schpdf .btn.default").click(); pg.locator(".schpdf .error-text").first.wait_for(timeout=60000); none002 = pg.locator(".schpdf .error-text").first.inner_text(); still002 = pg.evaluate("window.konium.state.projects.value.length"); pg.keyboard.press("Escape")
+    check(f"\u2026a page with nothing on it makes no blank sheet, and the window says so ({none002!r})", "no sheet was made" in none002 and still002 == 1)
+    c.close()
+
+    # 27.003: Find Footprints: the demo's sheet redrawn from its PDF, its parts without a footprint listed with what they may take; a look at the parts library (answered here); one chosen from the libraries; assigned, undone in one step, and on a board
+    c, pg = site_page("27.003-footprints"); c.add_init_script("delete window.showOpenFilePicker"); asked003 = []
+    def parts003(route): asked003.append(route.request.url); route.fulfill(status=200, content_type="application/json", body='{"found":false}')
+    c.route("https://konium.app/api/library/**", parts003); pg.goto(URL); pg.wait_for_function("window.konium !== undefined", timeout=60000); pg.evaluate("window.konium.prefs.set({ checkReminder: true })")
+    pg.evaluate(drop002.replace("image/png", "application/pdf"), [base64.b64encode(open(pdf001, "rb").read()).decode(), "Published.pdf", None]); pg.locator(".schpdf-page").nth(2).wait_for(timeout=60000); pg.wait_for_timeout(800); pg.locator(".schpdf .btn.default").click(); pg.locator(".checkresult").wait_for(timeout=60000); pg.locator(".checkresult .btn", has_text="Find Footprints").click(); fp003 = pg.locator(".findfp"); fp003.wait_for(timeout=20000); pg.wait_for_timeout(500)
+    row003 = lambda t: fp003.locator(".grid-body .grid-row", has=pg.locator(f"span[title^='{t}']")).first
+    list003 = [r.replace("\n", " ") for r in fp003.locator(".grid-body .grid-row").all_inner_texts()]; tick003 = {t: row003(t).locator("input").is_checked() for t in ("R1", "C1", "U1")}; row003("C1").click(); pg.wait_for_timeout(200); side003 = fp003.locator(".findfp-side").inner_text(); shot(pg, "27003-footprints.png")
+    check(f"27.003: the message after a redrawing leads to Find Footprints: {len(list003)} kinds of part, the chips ticked, the regulator waiting ({tick003}); the one looked at is drawn with its pads ({side003.split(chr(10))[:6]})", len(list003) >= 5 and tick003 == {"R1": True, "C1": True, "U1": False} and "Every pin has a pad" in side003 and fp003.locator(".findfp-pic svg").count() == 1)
+    fp003.locator("#findfp-chip").select_option("0805"); pg.wait_for_timeout(300); big003 = row003("R1").locator("select").evaluate("(e) => e.selectedOptions[0].textContent"); look003 = fp003.locator(".findfp-top .btn"); words003 = look003.inner_text(); on003 = look003.is_enabled()
+    if on003: look003.click(); pg.wait_for_function("!/^Looking/.test(document.querySelector('.findfp [role=status]').textContent)", timeout=20000)
+    said003 = fp003.locator("[role=status]").inner_text(); row003("U1").locator("select").select_option("-2"); pg.locator(".browsefp").wait_for(timeout=10000); pg.locator(".browsefp input[type=search]").fill("SOT-223"); pg.wait_for_timeout(300); pg.locator(".browsefp .btn.default").click(); pg.wait_for_timeout(400); own003 = (row003("U1").locator("select").evaluate("(e) => e.selectedOptions[0].textContent"), row003("U1").locator("input").is_checked())
+    fp003.locator(".btn.default").click(); pg.wait_for_timeout(800); held003 = "(() => { const e = window.konium.state.active.value, d = e.doc; return d.objects.filter((o) => o.kind === 'component').map((c) => [c.designator, d.records.filter((r) => r.bag?.get('MODELTYPE') === 'PCBLIB' && d.objects.some((o) => o.index === +r.bag.get('OWNERINDEX') && o.owner === c.index)).map((r) => r.bag.get('MODELNAME')).join()]).sort(); })()"; have003 = dict(pg.evaluate(held003)); pg.evaluate("window.konium.run('edit.undo')"); pg.wait_for_timeout(400); gone003 = dict(pg.evaluate(held003)); pg.evaluate("window.konium.run('edit.redo')"); pg.wait_for_timeout(400)
+    check(f"\u2026another size for all chips ({big003}); the parts library asked ({words003!r}: {said003!r}, {len(asked003)} requests); one chosen from the libraries ({own003}); assigned ({have003}) and taken back in one step", "2013" in big003 and on003 and len(asked003) >= 1 and "none of these" in said003)
+    check(f"\u2026every part chosen has its footprint ({have003}), one Undo takes them all back ({set(gone003.values())})", "SOT-223" in own003[0] and own003[1] and "SOT-223" in have003["U1"] and have003["R1"] == big003 and set(gone003.values()) == {""})
     c.close()
     b.close()
 

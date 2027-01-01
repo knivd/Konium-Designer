@@ -24,6 +24,8 @@ export interface Settings {
   commandStatus: boolean;
   /** System › General › Startup: Open Home Page if no documents open. */
   openHomePage: boolean;
+  /** System › General: a message with what to check when an AI tool, or PDF to Schematic, has made something. */
+  checkReminder: boolean;
   /** System › Network Activity: look on konium.app for a newer Konium and What's New (a plain request for each); off, an installed copy stays on its version. */
   checkUpdates: boolean;
   /** System › Network Activity, off (Offline): Konium makes no connections at all (the browser is told to refuse them). */
@@ -606,6 +608,7 @@ export const DEFAULTS: Settings = {
   statusBar: true,
   commandStatus: false,
   openHomePage: true,
+  checkReminder: true,
   checkUpdates: true,
   offline: false,
   defaultUnits: 'mil',

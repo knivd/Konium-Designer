@@ -71,6 +71,7 @@ export const PAGES: Page[] = [
       { key: 'theme', label: 'UI Theme', type: { kind: 'enum', options: [['classic', 'Classic Light Grey'], ['dark', 'Konium Dark']] } },
       { key: 'toolbars', label: 'Show toolbars', help: 'View › Toolbars.', type: B },
       { key: 'accelPopups', label: 'Show menus for letter shortcuts', help: 'Off: P then W still works, without the popup.', type: B },
+      sw('checkReminder', 'Remind me to check what an AI tool has made', 'When the Component Builder, Prompt to Gerbers, a block from a datasheet, PDF to Schematic, or placing and routing by an AI plan is done: a short message with what to look at.'),
     ] },
     { title: 'Default Locations', fields: [
       en('documentPath', 'Document Path', [['last', 'The folder last used'], ['documents', 'Documents'], ['desktop', 'Desktop'], ['downloads', 'Downloads']], 'Where the file selector starts for opening and saving (a saved document goes back where it came from).'),

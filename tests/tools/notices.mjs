@@ -71,7 +71,8 @@ export const OWN = 'Konium Designer';
 
 /** Built in other than as a package: data written into the source by hand, with the notice it came with. */
 export function builtInByHand() {
-  return [{ name: 'Hershey Simplex Roman (the stroke font)', version: '', licence: 'Public domain glyphs; MIT (hersheytext)', text: readFileSync(join(HERE, 'licences', 'hershey.txt'), 'utf8').replace(/\r\n/g, '\n').trim() }];
+  return [{ name: 'Hershey Simplex Roman (the stroke font)', version: '', licence: 'Public domain glyphs; MIT (hersheytext)', text: readFileSync(join(HERE, 'licences', 'hershey.txt'), 'utf8').replace(/\r\n/g, '\n').trim() },
+    { name: 'Adobe CMap resources (character tables of East Asian fonts)', version: '', licence: 'BSD-3-Clause', text: readFileSync(join(HERE, '..', '..', 'node_modules', 'pdfjs-dist', 'cmaps', 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').replace(/^%%Copyright: ?/gm, '').trim() }];
 }
 
 /** Konium Designer's own licence: the GNU General Public License as the repository carries it, so that every copy of the one file does too. */
@@ -79,7 +80,8 @@ export function ownLicence(root) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const text = readFileSync(join(root, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').trim();
   if (!/GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/.test(text)) throw new Error('LICENSE is not the GNU General Public License, version 3');
-  return { name: OWN, version: String(pkg.version ?? ''), licence: 'GPL-3.0-or-later', text };
+  const [y, n] = String(pkg.version ?? '').split('.');
+  return { name: OWN, version: n ? `${y}.${n.padStart(3, '0')}` : '', licence: 'GPL-3.0-or-later', text };
 }
 
 /** The notices of a set of packages, by name, with what is built in by hand; Konium Designer's own licence first. */

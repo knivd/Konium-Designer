@@ -14,7 +14,7 @@ import pkg from '../package.json';
 
 const ORIGIN = 'https://konium.app/';
 /** The worker's cache as it is named in the source (the release's version; the build adds the upload's fingerprint). */
-const SITE = `konium-site-v${pkg.version.replace(/\.0$/, '')}`;
+const SITE = `konium-site-v${pkg.version.replace(/^(\d+)\.(\d+)\.0$/, (_, y: string, n: string) => `${y}.${n.padStart(3, '0')}`)}`;
 
 class MemCache {
   readonly map = new Map<string, Response>();

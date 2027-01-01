@@ -786,8 +786,33 @@ export const SCHEMATIC: Chapter = {
         },
         { p: "A name is looked up in this order: the document's own facts (its name, path, the date and time, the project's name), the part's parameters (for text that belongs to a part), the document's parameters, the project's parameters, then the sheet size. A name with no value shows nothing, unless **Display Names of Special Strings that have No Value Set** is on (Preferences › Schematic › Graphical Editing)." },
         { p: "**Tools › Parameter Manager...** opens the Parameter Table Editor For Project: its Parts and Documents tabs show every part's or sheet's parameters as a table. Change the cells, then press **Accept Changes**; each sheet's changes are one undo step there." },
-        { p: "**Tools › Footprint Manager...** lists every part of the project with its footprints: choose the current footprint of each and press **Accept Changes**." },
+        { p: "**Tools › Footprint Manager...** lists every part of the project with its footprints: choose the current footprint of each and press **Accept Changes**. Parts that have none get them from [Find Footprints](#sch-find-footprints)." },
         { p: "Parameters for a net go on a Parameter Set directive placed on the net (see [No ERC markers and directives](#sch-directives))." },
+      ],
+    },
+    {
+      id: 'sch-find-footprints',
+      title: 'Find Footprints: for parts that have none',
+      blocks: [
+        { p: "A schematic redrawn from a PDF, or drawn quickly, has parts without footprints. **Tools › Find Footprints...** lists them, those of a kind on one line, each with the footprint it may take and why. What is sure is ticked; the rest waits for a look." },
+        {
+          steps: [
+            "Set **Chip parts that say no size** to the size you use (0603, say), or **Leave them**. If most of the drawing's parts have a size written beside them, that one is chosen already.",
+            "Click **Look Up Part Numbers** if you like: the parts library is asked for the numbers that nothing on your computer goes by. The numbers are all that is sent.",
+            "Go through the list. The footprint of the line you are on is drawn at the right, with its library and whether every pin has a pad. Choose another in its box, or **Browse...** for any footprint in your libraries.",
+            "Click **Assign**. Each sheet's changes are one undo step.",
+          ],
+        },
+        {
+          head: ['Why', 'What it means'],
+          table: [
+            ['By its number, By its name', 'A part of yours, of the parts library, of the circuit blocks or of a library in reach goes by exactly that value.'],
+            ['0603 on the drawing', 'The size or package is written beside the part.'],
+            ['0603, the size chosen', 'The part says no size. Large capacitors and inductors are left unticked, as they seldom fit a small one.'],
+            ['... check the pitch, check the size of its body, check the ending of its number', 'A guess: one package name can be several sizes, and a number without its ending several packages. Never ticked for you.'],
+          ],
+        },
+        { p: "Where a part's pins had no numbers in the drawing, a known part gives them by the pins' names. A footprint that is in none of your libraries goes into a library of the project, named after it. Then **Design › Update PCB Document** takes the parts to a board. **Parts that have a footprint too** lists the others as well, to change them." },
       ],
     },
     {

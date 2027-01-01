@@ -91,7 +91,7 @@ describe('the release itself (26.222, R24)', () => {
     const order = [at('# Konium Designer'), at('](website/img/pcb-editor.webp)'), at('](docs/readme/clip.webp)'), at('**The problem:**'), at('> **Yes, AI wrote this code.**'), at('- **Run it:**'), at('**Free for any use, work included.**'), at('open a saved file in Altium Designer before')];
     expect(order).toEqual([...order].sort((a, b) => a - b));
     const pitch = readme.slice(order[3], order[4]);
-    expect(pitch.split('\n').filter((l: string) => l.startsWith('- ')).length).toBe(7);
+    expect(pitch.split('\n').filter((l: string) => l.startsWith('- ')).length).toBe(8);
     for (const f of ['website/img/pcb-editor.webp', 'docs/readme/clip.webp']) expect(existsSync(f), f).toBe(true);
     // (a clip small enough to live in the repository)
     expect(statSync('docs/readme/clip.webp').size).toBeLessThan(1_500_000);

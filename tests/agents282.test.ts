@@ -111,7 +111,7 @@ describe('the server for agents', () => {
   });
   it('offers what writes only where a folder to write into was given; each tool says what it takes', async () => {
     const names = async (w?: string) => (await serve(w).ask('tools/list', meta())).result.tools.map((t: { name: string }) => t.name);
-    const quiet = ['konium_info', 'konium_parts', 'konium_trace', 'konium_compare', 'konium_check', 'konium_blocks']; expect(await names()).toEqual(quiet); expect(await names('/out')).toEqual([...quiet, 'konium_make', 'konium_outputs', 'konium_convert']);
+    const quiet = ['konium_info', 'konium_parts', 'konium_trace', 'konium_compare', 'konium_check', 'konium_blocks']; expect(await names()).toEqual(quiet); expect(await names('/out')).toEqual([...quiet, 'konium_make', 'konium_schematic', 'konium_outputs', 'konium_convert']);
     expect((await serve().ask('tools/call', { name: 'konium_make', arguments: {}, ...meta() })).error.message).toMatch(/started without --write/);
     for (const t of TOOLS) { expect(t.name).toMatch(/^konium_[a-z]+$/); expect(t.description.length, t.name).toBeGreaterThan(60); expect(t.description).not.toMatch(/[–—]/); for (const r of t.required) expect(Object.keys(t.props)).toContain(r); }
   });

@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import { Icon } from '../icons';
 import { AiLink, AiOff, EmptyState } from './kv';
 import { active, activeId, activeScope, docs, notify, tick } from '../state';
+import { remindToCheck } from '../dialogs/CheckResult';
 import { commands } from '../../core/commands';
 import { settings } from '../../core/settings';
 import { activeProject, compileOptions, projectSheets, whenMounted } from '../project';
@@ -200,7 +201,7 @@ export function LayoutPlannerPanel() {
       ed.selection = new Set(); ed.invalidate(); tick.value++;
       void commands.run('view.fitBoard', activeScope.value);
       ed.status?.(`Layout Planner: ${plural(r.moves.length, 'part')} placed${r.left.length ? `, ${r.left.length} found no room` : ''}`);
-      if (!r.moves.length) notify(r.left.length ? 'The placer found no room on the board for the parts' : 'Nothing to place', 'error');
+      if (r.moves.length) remindToCheck('placing'); else notify(r.left.length ? 'The placer found no room on the board for the parts' : 'Nothing to place', 'error');
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     job.current = null; setBusy(null);
   };
